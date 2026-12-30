@@ -1,13 +1,14 @@
-/* Paper Pitch — Thin Vanilla JS UI Glue (All Elo math & fuzzy matching runs in Go-Wasm) */
+/* Paper Pitch — Interactive Soccer Tournament UI */
 
 const state = {
   wasmReady: false,
   catalog: [],
-  matchup: null,          // { teams: [ResolvedTeam, ResolvedTeam] }
-  lastResult: null,       // TournamentResult
+  matchup: null,
+  lastResult: null,
   lastCompressedDataUrl: null,
-  photoCache: new Map(),  // wikiTitle -> thumbnail URL (ephemeral in-memory)
-  editing: null,          // { teamIdx, playerIdx }
+  photoCache: new Map(),
+  editing: null,
+  activeSquadTab: 0,
 };
 
 const POS_DEFAULTS = {
@@ -15,50 +16,50 @@ const POS_DEFAULTS = {
   LB:  { x: 18, yA: 22, yB: 78 },
   CB:  { x: 50, yA: 20, yB: 80 },
   RB:  { x: 82, yA: 22, yB: 78 },
-  CDM: { x: 50, yA: 31, yB: 69 },
-  CM:  { x: 50, yA: 35, yB: 65 },
-  CAM: { x: 50, yA: 40, yB: 60 },
-  LM:  { x: 18, yA: 35, yB: 65 },
-  RM:  { x: 82, yA: 35, yB: 65 },
-  LW:  { x: 20, yA: 44, yB: 56 },
-  RW:  { x: 80, yA: 44, yB: 56 },
-  ST:  { x: 50, yA: 45, yB: 55 },
+  CDM: { x: 50, yA: 30, yB: 70 },
+  CM:  { x: 50, yA: 34, yB: 66 },
+  CAM: { x: 50, yA: 38, yB: 62 },
+  LM:  { x: 18, yA: 34, yB: 66 },
+  RM:  { x: 82, yA: 34, yB: 66 },
+  LW:  { x: 20, yA: 42, yB: 58 },
+  RW:  { x: 80, yA: 42, yB: 58 },
+  ST:  { x: 50, yA: 42, yB: 58 },
 };
 
 const DEMO_SCAN = {
   teams: [
     {
       name: "World Legends XI",
-      color: "#2563eb",
+      color: "#1246a0",
       players: [
         { rawName: "Buffon", pos: "GK", x: 50, y: 8 },
-        { rawName: "Roberto Carlos", pos: "LB", x: 16, y: 21 },
-        { rawName: "Maldini", pos: "CB", x: 38, y: 19 },
-        { rawName: "Van Dijk", pos: "CB", x: 62, y: 19 },
-        { rawName: "Ramos", pos: "RB", x: 84, y: 21 },
-        { rawName: "Zidane", pos: "CAM", x: 50, y: 36 },
-        { rawName: "Iniesta", pos: "CM", x: 28, y: 32 },
-        { rawName: "Modric", pos: "CM", x: 72, y: 32 },
-        { rawName: "Ronaldinho", pos: "LW", x: 20, y: 44 },
-        { rawName: "Mesi", pos: "RW", x: 80, y: 44 },
-        { rawName: "Ronaldo", pos: "ST", x: 50, y: 46 },
+        { rawName: "Roberto Carlos", pos: "LB", x: 14, y: 19 },
+        { rawName: "Maldini", pos: "CB", x: 38, y: 18 },
+        { rawName: "Van Dijk", pos: "CB", x: 62, y: 18 },
+        { rawName: "Ramos", pos: "RB", x: 86, y: 19 },
+        { rawName: "Zidane", pos: "CAM", x: 50, y: 31 },
+        { rawName: "Iniesta", pos: "CM", x: 25, y: 31 },
+        { rawName: "Modric", pos: "CM", x: 75, y: 31 },
+        { rawName: "Ronaldinho", pos: "LW", x: 16, y: 42 },
+        { rawName: "Mesi", pos: "RW", x: 84, y: 42 },
+        { rawName: "Ronaldo", pos: "ST", x: 50, y: 42 },
       ],
     },
     {
       name: "Next-Gen Superstars",
-      color: "#dc2626",
+      color: "#d43232",
       players: [
         { rawName: "Alisson", pos: "GK", x: 50, y: 92 },
-        { rawName: "Davies", pos: "LB", x: 16, y: 79 },
-        { rawName: "Saliba", pos: "CB", x: 38, y: 81 },
-        { rawName: "Ruben Dias", pos: "CB", x: 62, y: 81 },
-        { rawName: "Hakimi", pos: "RB", x: 84, y: 79 },
+        { rawName: "Davies", pos: "LB", x: 14, y: 81 },
+        { rawName: "Saliba", pos: "CB", x: 38, y: 82 },
+        { rawName: "Ruben Dias", pos: "CB", x: 62, y: 82 },
+        { rawName: "Hakimi", pos: "RB", x: 86, y: 81 },
         { rawName: "Rodri", pos: "CDM", x: 50, y: 70 },
-        { rawName: "Pedri", pos: "CM", x: 28, y: 66 },
-        { rawName: "Bellingham", pos: "CAM", x: 72, y: 66 },
-        { rawName: "Vini Jr", pos: "LW", x: 20, y: 56 },
-        { rawName: "Yamal", pos: "RW", x: 80, y: 56 },
-        { rawName: "Halnd", pos: "ST", x: 50, y: 54 },
+        { rawName: "Pedri", pos: "CM", x: 25, y: 69 },
+        { rawName: "Bellingham", pos: "CAM", x: 75, y: 69 },
+        { rawName: "Vini Jr", pos: "LW", x: 16, y: 58 },
+        { rawName: "Yamal", pos: "RW", x: 84, y: 58 },
+        { rawName: "Halnd", pos: "ST", x: 50, y: 58 },
       ],
     },
   ],
@@ -81,6 +82,40 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function getPitchShortName(name) {
+  const clean = String(name || "").trim();
+  if (clean.length <= 12) return clean;
+  const parts = clean.split(/\s+/);
+  if (parts.length >= 2) {
+    const last = parts[parts.length - 1];
+    // Preserve common two-word football names like "Van Dijk" or "Vini Jr"
+    const prev = parts[parts.length - 2];
+    if (["van", "de", "da", "del", "di", "la", "le"].includes(prev.toLowerCase()) || last.toLowerCase() === "jr" || last.toLowerCase() === "jr.") {
+      const pair = `${prev} ${last}`;
+      if (pair.length <= 13) return pair;
+    }
+    return last.length <= 13 ? last : `${last.slice(0, 11)}…`;
+  }
+  return `${clean.slice(0, 11)}…`;
+}
+
+function formatRating(val) {
+  const num = Number(val);
+  return Number.isFinite(num) ? num.toFixed(1) : String(val ?? "");
+}
+
+function setStatusBadge(label, stateClass) {
+  const statusEl = $("wasmStatus");
+  if (!statusEl) return;
+  statusEl.className = `engine-status ${stateClass}`;
+  const textEl = statusEl.querySelector(".status-label");
+  if (textEl) {
+    textEl.textContent = label;
+  } else {
+    statusEl.textContent = label;
+  }
+}
+
 function showBanner(msg, type = "info") {
   const el = $("scanBanner");
   el.textContent = msg;
@@ -92,9 +127,24 @@ function hideBanner() {
   $("scanBanner").classList.add("hidden");
 }
 
-// --- Bootstrapping Go-Wasm + Player Catalog ---
+function selectSquadTab(idx) {
+  state.activeSquadTab = idx;
+  const tabA = $("tabSquadA");
+  const tabB = $("tabSquadB");
+  const paneA = $("squadPaneA");
+  const paneB = $("squadPaneB");
+  if (!tabA || !tabB || !paneA || !paneB) return;
+
+  tabA.classList.toggle("active", idx === 0);
+  tabB.classList.toggle("active", idx === 1);
+  tabA.setAttribute("aria-selected", String(idx === 0));
+  tabB.setAttribute("aria-selected", String(idx === 1));
+  paneA.classList.toggle("active", idx === 0);
+  paneB.classList.toggle("active", idx === 1);
+}
+
+// --- Bootstrapping Simulator & Player Catalog ---
 async function boot() {
-  const statusEl = $("wasmStatus");
   try {
     const go = new Go();
     const [wasmRes, catalogRes] = await Promise.all([
@@ -109,23 +159,21 @@ async function boot() {
     const initOut = JSON.parse(window.PaperSoccerSim.initPlayerDB(catalogText));
     if (initOut.error) throw new Error(initOut.error);
 
-    // Populate datalist for quick autocomplete in Edit Player modal
     const dl = $("catalogDatalist");
     dl.innerHTML = state.catalog
-      .map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.pos)} · ${p.ovr} OVR (${escapeHtml(p.club)})</option>`)
+      .map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.pos)} · ${p.ovr} (${escapeHtml(p.club)})</option>`)
       .join("");
 
     state.wasmReady = true;
-    statusEl.textContent = `Go-Wasm Ready · ${initOut.count} Players`;
-    statusEl.className = "pill pill-ready";
+    setStatusBadge(`${initOut.count} stars ready`, "is-ready");
   } catch (err) {
-    console.error("Failed to boot Go-Wasm:", err);
-    statusEl.textContent = "Wasm Load Error";
-    showBanner(`Could not initialize simulator engine: ${err.message}`, "error");
+    console.error("Failed to initialize game:", err);
+    setStatusBadge("Unable to load", "is-error");
+    showBanner("The pitch is still waking up — try refreshing the page.", "error");
   }
 }
 
-// --- Image Compression (<canvas>) before POST /api/scan ---
+// --- Image Compression before Scan ---
 async function compressImageFile(file, maxSide = 1400, quality = 0.82) {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
@@ -146,10 +194,10 @@ async function compressImageFile(file, maxSide = 1400, quality = 0.82) {
 
 async function scanPaperDataUrl(dataUrl) {
   if (!state.wasmReady) {
-    showBanner("Simulator engine is still loading, please wait a second…", "info");
+    showBanner("Getting the pitch ready — please wait a second…", "info");
     return;
   }
-  showBanner("🔍 Scanning your paper teams with Cloudflare Workers AI…", "info");
+  showBanner("Reading your drawing and spotting the players…", "info");
   try {
     const resp = await fetch("/api/scan", {
       method: "POST",
@@ -158,30 +206,29 @@ async function scanPaperDataUrl(dataUrl) {
     });
     const data = await resp.json();
     if (!resp.ok) {
-      throw new Error(data.error || `Scan failed (HTTP ${resp.status})`);
+      throw new Error(data.error || "Could not read that drawing");
     }
     loadScanIntoPitch(data);
     const total = data.teams.reduce((sum, t) => sum + t.players.length, 0);
     showBanner(
-      `✅ Found ${total} players across 2 teams! Review on the pitch below (tap any player to fix spelling).`,
+      `Spotted ${total} players across 2 teams! Tap any player on the pitch to fix a spelling or swap positions.`,
       "success"
     );
   } catch (err) {
     showBanner(
-      `⚠️ ${err.message} — You can also click "Try Demo Matchup" or "Build Teams Manually" to play right away.`,
+      `${err.message} — Try another photo, or tap "Play Demo Match" or "Build Teams" to jump right in.`,
       "error"
     );
   }
 }
 
-// --- Player Photo Lookup (Wikipedia REST API, cached in memory only) ---
+// --- Player Photo Lookup ---
 async function resolvePlayerPhoto(player) {
   if (player.img) return player.img;
   if (!player.wiki) return null;
   if (state.photoCache.has(player.wiki)) {
     return state.photoCache.get(player.wiki);
   }
-  // Mark pending with null to avoid duplicate concurrent fetches
   state.photoCache.set(player.wiki, null);
   try {
     const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(player.wiki)}`;
@@ -192,7 +239,6 @@ async function resolvePlayerPhoto(player) {
     if (thumb) {
       state.photoCache.set(player.wiki, thumb);
       player.img = thumb;
-      // Update any rendered avatars matching this player ID
       document.querySelectorAll(`[data-photo-id="${CSS.escape(player.id)}"]`).forEach((box) => {
         box.innerHTML = `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(player.name)}" loading="lazy" />`;
       });
@@ -218,7 +264,7 @@ function hydrateAllPhotos() {
 function loadScanIntoPitch(scanPayload) {
   const out = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(scanPayload)));
   if (out.error) {
-    showBanner(`Error resolving teams: ${out.error}`, "error");
+    showBanner(`Could not build teams: ${out.error}`, "error");
     return;
   }
   state.matchup = out;
@@ -243,7 +289,6 @@ function recalculateAndRender() {
 function renderPitchAndRosters() {
   const [teamA, teamB] = state.matchup.teams;
 
-  // Header & Elo comparison
   $("teamANameInput").value = teamA.name;
   $("teamBNameInput").value = teamB.name;
   $("teamAElo").textContent = Math.round(teamA.ratings.overall);
@@ -253,10 +298,10 @@ function renderPitchAndRosters() {
 
   const probA = Math.round((teamA.ratings.winProb || 0.5) * 100);
   const probB = 100 - probA;
-  $("winProbA").style.width = `${Math.max(12, Math.min(88, probA))}%`;
-  $("winProbA").textContent = `${probA}%`;
-  $("winProbB").style.width = `${Math.max(12, Math.min(88, probB))}%`;
-  $("winProbB").textContent = `${probB}%`;
+  $("winProbA").style.width = `${Math.max(8, Math.min(92, probA))}%`;
+  $("winProbB").style.width = `${Math.max(8, Math.min(92, probB))}%`;
+  if ($("winProbALabel")) $("winProbALabel").textContent = `${probA}%`;
+  if ($("winProbBLabel")) $("winProbBLabel").textContent = `${probB}%`;
 
   $("pitchLabelA").textContent = teamA.name;
   $("pitchLabelB").textContent = teamB.name;
@@ -274,6 +319,7 @@ function renderPitchAndRosters() {
       token.style.top = `${p.y}%`;
       token.dataset.teamIdx = String(tIdx);
       token.dataset.playerIdx = String(pIdx);
+      token.title = `${p.name} (${p.assignedPos})`;
 
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
       const avatarInner = cachedImg
@@ -281,7 +327,7 @@ function renderPitchAndRosters() {
         : `<span>${escapeHtml(getInitials(p.name))}</span>`;
 
       const oopBadge = p.positionFit < 0.85
-        ? `<span class="token-oop" title="Out of position (${Math.round(p.positionFit * 100)}% fit)">⚠️</span>`
+        ? `<span class="token-oop" title="Out of position (${Math.round(p.positionFit * 100)}% fit)">OOP</span>`
         : "";
 
       token.innerHTML = `
@@ -289,8 +335,8 @@ function renderPitchAndRosters() {
         <span class="token-ovr">${p.ovr}</span>
         ${oopBadge}
         <div class="token-plate">
-          <div class="token-name">${escapeHtml(p.name)}</div>
-          <div class="token-pos">${escapeHtml(p.assignedPos)} · ${Math.round(p.effectiveElo)}</div>
+          <div class="token-name">${escapeHtml(getPitchShortName(p.name))}</div>
+          <div class="token-pos">${escapeHtml(p.assignedPos)}</div>
         </div>
       `;
 
@@ -299,7 +345,6 @@ function renderPitchAndRosters() {
     });
   });
 
-  // Render Roster Lists
   renderRosterList($("rosterListA"), teamA, 0);
   renderRosterList($("rosterListB"), teamB, 1);
 }
@@ -312,21 +357,25 @@ function renderRosterList(container, team, teamIdx) {
       ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
       : `<span>${escapeHtml(getInitials(p.name))}</span>`;
 
-    const fitNote = p.positionFit < 0.85
-      ? ` · ⚠️ OOP (nat: ${p.naturalPos})`
+    const subHtml = p.positionFit < 0.85
+      ? `<span class="oop-flag">Out of position (plays ${escapeHtml(p.naturalPos)})</span>`
       : p.isCustom
-        ? " · ✨ Custom"
-        : ` · ${p.club}`;
+        ? `Custom player`
+        : escapeHtml(p.club);
 
     const row = document.createElement("div");
     row.className = "roster-row";
     row.innerHTML = `
+      <span class="roster-pos">${escapeHtml(p.assignedPos)}</span>
       <div class="roster-thumb" data-photo-id="${escapeHtml(p.id)}">${thumbHtml}</div>
       <div class="roster-info">
         <div class="roster-name">${escapeHtml(p.name)}</div>
-        <div class="roster-sub">${escapeHtml(p.assignedPos)} · OVR ${p.ovr}${escapeHtml(fitNote)}</div>
+        <div class="roster-sub">${subHtml}</div>
       </div>
-      <div class="roster-elo">${Math.round(p.effectiveElo)}<div class="roster-sub">Elo</div></div>
+      <div class="roster-elo">
+        ${Math.round(p.effectiveElo)}
+        <div class="roster-ovr-sub">OVR ${p.ovr}</div>
+      </div>
     `;
     row.addEventListener("click", () => openEditModal(teamIdx, pIdx));
     container.appendChild(row);
@@ -387,8 +436,8 @@ function openEditModal(teamIdx, playerIdx) {
   $("editOvrSlider").value = String(p.ovr);
   $("editOvrValue").textContent = String(p.ovr);
   $("editMatchHint").textContent = p.isCustom
-    ? "Custom player — type a famous player's name to pull their real stats & photo!"
-    : `Matched to ${p.name} (${p.club}) · Natural position: ${p.naturalPos} · Fit: ${Math.round(p.positionFit * 100)}%`;
+    ? "Custom player — type a famous star's name to pull their stats and photo, or pick your own rating!"
+    : `${p.name} (${p.club}) · Best position: ${p.naturalPos} · Fit: ${Math.round(p.positionFit * 100)}%`;
 
   $("playerModal").showModal();
 }
@@ -403,7 +452,6 @@ function saveModalEdit(e) {
   const newPos = $("editPosSelect").value;
   const newOvr = Number($("editOvrSlider").value);
 
-  // If the name changed, re-run Go-Wasm fuzzy matching for this single player!
   if (newName && newName.toLowerCase() !== p.name.toLowerCase()) {
     const singleScan = {
       teams: [{ name: "tmp", players: [{ rawName: newName, pos: newPos, x: p.x, y: p.y }] }],
@@ -412,7 +460,6 @@ function saveModalEdit(e) {
     if (!resolved.error && resolved.teams[0]?.players[0]) {
       const fresh = resolved.teams[0].players[0];
       fresh.id = `${fresh.id}-${Date.now()}`;
-      // Respect slider if user moved it away from old OVR on custom players
       if (fresh.isCustom && newOvr !== p.ovr) {
         fresh.ovr = newOvr;
       }
@@ -447,11 +494,12 @@ function addNewPlayer(teamIdx) {
   const fresh = resolved.teams[0].players[0];
   fresh.id = `${fresh.id}-${Date.now()}`;
   state.matchup.teams[teamIdx].players.push(fresh);
+  selectSquadTab(teamIdx);
   recalculateAndRender();
   openEditModal(teamIdx, state.matchup.teams[teamIdx].players.length - 1);
 }
 
-// --- Run Tournament Simulation in Go-Wasm ---
+// --- Run Tournament ---
 function runTournament() {
   if (!state.wasmReady || !state.matchup) return;
   const numGames = Math.max(1, Math.min(10000, Number($("numGamesInput").value) || 100));
@@ -463,30 +511,28 @@ function runTournament() {
     dynamicElo: $("dynamicEloCheck").checked,
   };
 
-  const t0 = performance.now();
   const res = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(cfg)));
-  const elapsedMs = (performance.now() - t0).toFixed(1);
-
   if (res.error) {
-    showBanner(`Simulation error: ${res.error}`, "error");
+    showBanner(`Could not play tournament: ${res.error}`, "error");
     return;
   }
   state.lastResult = res;
-  renderResults(res, elapsedMs);
+  renderResults(res);
   $("resultsSection").classList.remove("hidden");
   $("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function renderResults(res, elapsedMs) {
+function renderResults(res) {
   const [tA, tB] = res.teams;
-  $("championSubtitle").textContent = `${res.numGames.toLocaleString()}-GAME TOURNAMENT CHAMPION`;
+  const seriesLabel = res.numGames === 1 ? "FINAL MATCH WINNER" : `${res.numGames.toLocaleString()}-GAME TOURNAMENT CHAMPION`;
+  $("championSubtitle").textContent = seriesLabel;
   $("championName").textContent = res.winnerName;
   $("championHeadline").textContent =
     `${tA.name} (${tA.wins}W–${tA.draws}D–${tA.losses}L, ${tA.goalsFor} goals) vs. ` +
     `${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L, ${tB.goalsFor} goals)`;
-  $("simTimingBadge").textContent = `⚡ ${res.numGames.toLocaleString()} games in ${elapsedMs} ms (Go-Wasm)`;
+  $("simTimingBadge").textContent = `${res.numGames.toLocaleString()} ${res.numGames === 1 ? "match" : "matches"} played`;
 
-  // Head-to-head summary cards
+  // Head-to-head summary
   $("h2hGrid").innerHTML = res.teams
     .map((t, i) => {
       const gd = t.goalsFor - t.goalsAgainst;
@@ -494,25 +540,25 @@ function renderResults(res, elapsedMs) {
       const eloDelta = Math.round(t.endElo - t.startElo);
       const eloSign = eloDelta >= 0 ? `+${eloDelta}` : `${eloDelta}`;
       return `
-        <div class="h2h-card">
+        <div class="h2h-card team-${i}">
           <h3 class="${i === 0 ? "blue-text" : "red-text"}">${escapeHtml(t.name)}</h3>
           <div class="h2h-stats">
-            <div class="stat-box"><div class="stat-val">${t.wins}-${t.draws}-${t.losses}</div><div class="stat-lbl">W-D-L</div></div>
-            <div class="stat-box"><div class="stat-val">${t.winRate}%</div><div class="stat-lbl">Win Rate</div></div>
-            <div class="stat-box"><div class="stat-val">${t.goalsFor} (${gdSign})</div><div class="stat-lbl">Goals (GD)</div></div>
-            <div class="stat-box"><div class="stat-val">${t.endElo}</div><div class="stat-lbl">End Elo (${eloSign})</div></div>
+            <div class="stat-col"><div class="stat-val">${t.wins}-${t.draws}-${t.losses}</div><div class="stat-lbl">W-D-L</div></div>
+            <div class="stat-col"><div class="stat-val">${t.winRate}%</div><div class="stat-lbl">Win Rate</div></div>
+            <div class="stat-col"><div class="stat-val">${t.goalsFor} (${gdSign})</div><div class="stat-lbl">Goals (GD)</div></div>
+            <div class="stat-col"><div class="stat-val">${t.endElo}</div><div class="stat-lbl">Rating (${eloSign})</div></div>
           </div>
         </div>
       `;
     })
     .join("");
 
-  // Awards podium
+  // Awards podium using the Canva Paper-Cut Trophy Badges
   const awards = [
-    { icon: "⭐", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${p.avgRating} avg rating · ${p.motmAwards} MOTM` },
-    { icon: "⚽", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
-    { icon: "🎯", title: "Top Playmaker", p: res.playmaker, stat: (p) => `${p.assists} assists · ${p.goals} goals` },
-    { icon: "🧤", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
+    { badge: "/assets/badge-mvp.png", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${formatRating(p.avgRating)} avg rating · ${p.motmAwards} MOTM` },
+    { badge: "/assets/badge-boot.png", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
+    { badge: "/assets/badge-playmaker.png", title: "Top Playmaker", p: res.playmaker, stat: (p) => `${p.assists} assists · ${p.goals} goals` },
+    { badge: "/assets/badge-glove.png", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
   ];
 
   $("awardsGrid").innerHTML = awards
@@ -524,37 +570,48 @@ function renderResults(res, elapsedMs) {
         : `<span>${escapeHtml(getInitials(a.p.name))}</span>`;
       return `
         <div class="award-card">
-          <div class="award-avatar" data-photo-id="${escapeHtml(a.p.playerId)}">${av}</div>
+          <div class="award-visual">
+            <img src="${a.badge}" alt="${escapeHtml(a.title)} badge" class="award-badge-img" width="64" height="64" />
+            <div class="award-avatar" data-photo-id="${escapeHtml(a.p.playerId)}">${av}</div>
+          </div>
           <div>
-            <div class="award-title">${a.icon} ${a.title}</div>
+            <div class="award-title">${escapeHtml(a.title)}</div>
             <div class="award-player">${escapeHtml(a.p.name)}</div>
-            <div class="award-stat">${escapeHtml(a.p.teamName)} (${escapeHtml(a.p.assignedPos)})</div>
-            <div class="award-stat"><strong>${escapeHtml(a.stat(a.p))}</strong></div>
+            <div class="award-team">${escapeHtml(a.p.teamName)} &middot; ${escapeHtml(a.p.assignedPos)}</div>
+            <div class="award-stat">${escapeHtml(a.stat(a.p))}</div>
           </div>
         </div>
       `;
     })
     .join("");
 
-  // SVG Elo Momentum Chart
   renderEloChart(res);
 
   // Top Scorers Table
   if (res.topScorers && res.topScorers.length) {
     $("topScorersTable").innerHTML = `
       <table class="scorers-table">
-        <thead><tr><th>#</th><th>Player</th><th>Team</th><th>Goals</th><th>Ast</th><th>Rtg</th></tr></thead>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Player</th>
+            <th>Team</th>
+            <th class="num">G</th>
+            <th class="num">A</th>
+            <th class="num">Rtg</th>
+          </tr>
+        </thead>
         <tbody>
           ${res.topScorers
             .map(
               (s, idx) => `
               <tr>
-                <td>${idx + 1}</td>
+                <td class="mono">${idx + 1}</td>
                 <td><strong>${escapeHtml(s.name)}</strong></td>
                 <td class="${s.teamIndex === 0 ? "blue-text" : "red-text"}">${escapeHtml(s.teamName)}</td>
-                <td><strong>${s.goals}</strong></td>
-                <td>${s.assists}</td>
-                <td>${s.avgRating}</td>
+                <td class="num"><strong>${s.goals}</strong></td>
+                <td class="num">${s.assists}</td>
+                <td class="num">${formatRating(s.avgRating)}</td>
               </tr>`
             )
             .join("")}
@@ -562,30 +619,30 @@ function renderResults(res, elapsedMs) {
       </table>
     `;
   } else {
-    $("topScorersTable").innerHTML = `<p class="muted small">No goals scored in this series!</p>`;
+    $("topScorersTable").innerHTML = `<p class="empty-note">No goals were scored in this series!</p>`;
   }
 
-  // Biggest Win + Sample Matches
-  $("biggestWinBadge").textContent = res.biggestWin ? `🔥 Biggest Win: ${res.biggestWin}` : "";
+  // Biggest Win + Match Highlights
+  $("biggestWinBadge").textContent = res.biggestWin ? `Biggest Win: ${res.biggestWin}` : "";
   $("matchLogList").innerHTML = (res.sampleMatches || [])
     .map((m) => {
       const goalsHtml = m.goals.length
         ? m.goals
             .map((g) => {
-              const tag = g.teamIndex === 0 ? "🔵" : "🔴";
-              const ast = g.assistName ? ` (ast. ${escapeHtml(g.assistName)})` : "";
-              return `${tag} ${g.minute}' ${escapeHtml(g.scorerName)}${ast}`;
+              const dotCls = g.teamIndex === 0 ? "dot-a" : "dot-b";
+              const ast = g.assistName ? ` (${escapeHtml(g.assistName)})` : "";
+              return `<span class="goal-entry"><span class="kit-dot ${dotCls}"></span>${g.minute}' ${escapeHtml(g.scorerName)}${ast}</span>`;
             })
-            .join(" · ")
-        : "Goalless tactical battle";
+            .join("")
+        : "Goalless draw";
       return `
         <div class="match-item">
           <div class="match-scoreline">
-            <span>Game #${m.gameNumber}</span>
-            <span>${escapeHtml(tA.name)} ${m.scoreA} – ${m.scoreB} ${escapeHtml(tB.name)}</span>
+            <span class="match-num">MATCH #${m.gameNumber}</span>
+            <span class="match-score-text">${escapeHtml(tA.name)} ${m.scoreA} – ${m.scoreB} ${escapeHtml(tB.name)}</span>
           </div>
           <div class="match-goals">${goalsHtml}</div>
-          <div class="match-goals">⭐ MOTM: <strong>${escapeHtml(m.mvpName)}</strong> (${m.mvpRating})</div>
+          <div class="match-motm">Player of the Match: <strong>${escapeHtml(m.mvpName)}</strong> (${formatRating(m.mvpRating)})</div>
         </div>
       `;
     })
@@ -593,18 +650,28 @@ function renderResults(res, elapsedMs) {
 }
 
 function renderEloChart(res) {
+  const [tA, tB] = res.teams;
+  const legendEl = $("eloChartLegend");
+  if (legendEl) {
+    legendEl.innerHTML = `
+      <span class="legend-item"><span class="kit-dot dot-a"></span>${escapeHtml(tA.name)}</span>
+      <span class="legend-item"><span class="kit-dot dot-b"></span>${escapeHtml(tB.name)}</span>
+    `;
+  }
+
   const pts = res.eloHistory || [];
   if (pts.length < 2) {
-    $("eloChartContainer").innerHTML = `<p class="muted small">Simulate multiple games with Dynamic Elo enabled to see the momentum curve.</p>`;
+    $("eloChartContainer").innerHTML = `<p class="empty-note">Play multiple games with "Team form shifts" on to see the momentum graph.</p>`;
     return;
   }
 
   const w = 540;
-  const h = 210;
-  const pad = { top: 18, right: 18, bottom: 28, left: 46 };
+  const h = 220;
+  const pad = { top: 16, right: 16, bottom: 28, left: 46 };
   const allElos = pts.flatMap((p) => [p.eloA, p.eloB]);
   const minElo = Math.floor((Math.min(...allElos) - 20) / 10) * 10;
   const maxElo = Math.ceil((Math.max(...allElos) + 20) / 10) * 10;
+  const midElo = Math.round((minElo + maxElo) / 2);
   const eloSpan = Math.max(40, maxElo - minElo);
   const maxGame = Math.max(1, pts[pts.length - 1].game);
 
@@ -613,64 +680,129 @@ function renderEloChart(res) {
 
   const lineA = pts.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloA).toFixed(1)}`).join(" ");
   const lineB = pts.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloB).toFixed(1)}`).join(" ");
+  const last = pts[pts.length - 1];
 
   $("eloChartContainer").innerHTML = `
-    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Elo progression chart">
-      <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${h - pad.bottom}" stroke="rgba(255,255,255,0.2)" />
-      <line x1="${pad.left}" y1="${h - pad.bottom}" x2="${w - pad.right}" y2="${h - pad.bottom}" stroke="rgba(255,255,255,0.2)" />
-      <text x="${pad.left - 6}" y="${pad.top + 4}" text-anchor="end" fill="#94a3b8" font-size="10">${maxElo}</text>
-      <text x="${pad.left - 6}" y="${h - pad.bottom}" text-anchor="end" fill="#94a3b8" font-size="10">${minElo}</text>
-      <text x="${w - pad.right}" y="${h - 8}" text-anchor="end" fill="#94a3b8" font-size="10">Game ${maxGame}</text>
-      <text x="${pad.left}" y="${h - 8}" text-anchor="start" fill="#94a3b8" font-size="10">Start</text>
-      <path d="${lineA}" fill="none" stroke="#60a5fa" stroke-width="3" stroke-linecap="round" />
-      <path d="${lineB}" fill="none" stroke="#f87171" stroke-width="3" stroke-linecap="round" />
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Series momentum chart">
+      <line x1="${pad.left}" y1="${pad.top}" x2="${w - pad.right}" y2="${pad.top}" stroke="#e3dac6" stroke-dasharray="3 3" />
+      <line x1="${pad.left}" y1="${sy(midElo).toFixed(1)}" x2="${w - pad.right}" y2="${sy(midElo).toFixed(1)}" stroke="#e3dac6" stroke-dasharray="3 3" />
+      <line x1="${pad.left}" y1="${h - pad.bottom}" x2="${w - pad.right}" y2="${h - pad.bottom}" stroke="#c8bc9f" />
+      <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${h - pad.bottom}" stroke="#c8bc9f" />
+      <text x="${pad.left - 8}" y="${pad.top + 4}" text-anchor="end" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">${maxElo}</text>
+      <text x="${pad.left - 8}" y="${sy(midElo) + 4}" text-anchor="end" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">${midElo}</text>
+      <text x="${pad.left - 8}" y="${h - pad.bottom + 3}" text-anchor="end" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">${minElo}</text>
+      <text x="${pad.left}" y="${h - 8}" text-anchor="start" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">Kickoff</text>
+      <text x="${w - pad.right}" y="${h - 8}" text-anchor="end" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="10">Game ${maxGame}</text>
+      <path d="${lineA}" fill="none" stroke="#1246a0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${lineB}" fill="none" stroke="#d43232" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloA).toFixed(1)}" r="4.5" fill="#1246a0" stroke="#ffffff" stroke-width="1.5" />
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloB).toFixed(1)}" r="4.5" fill="#d43232" stroke="#ffffff" stroke-width="1.5" />
     </svg>
   `;
 }
 
-// --- Client-Side PNG Trophy Card Export (Stateless Keepsake!) ---
-function exportResultCardPng() {
+function loadImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// --- Printable / Shareable Matchday Trophy Card PNG ---
+async function exportResultCardPng() {
   const res = state.lastResult;
   if (!res) return;
   const [tA, tB] = res.teams;
   const canvas = document.createElement("canvas");
-  canvas.width = 1000;
-  canvas.height = 600;
+  canvas.width = 1080;
+  canvas.height = 640;
   const ctx = canvas.getContext("2d");
 
-  const grad = ctx.createLinearGradient(0, 0, 1000, 600);
-  grad.addColorStop(0, "#0f172a");
-  grad.addColorStop(1, "#14532d");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1000, 600);
+  const [trophyImg, logoImg] = await Promise.all([
+    loadImage("/assets/badge-trophy.png"),
+    loadImage("/assets/logo.png"),
+  ]);
 
-  ctx.strokeStyle = "#f59e0b";
-  ctx.lineWidth = 6;
-  ctx.strokeRect(18, 18, 964, 564);
+  // Warm cream paper base
+  ctx.fillStyle = "#faf6ec";
+  ctx.fillRect(0, 0, 1080, 640);
 
-  ctx.fillStyle = "#fde68a";
-  ctx.font = "bold 24px system-ui, sans-serif";
-  ctx.fillText(`⚽ PAPER PITCH · ${res.numGames.toLocaleString()}-GAME TOURNAMENT`, 55, 78);
+  // Royal navy header band
+  ctx.fillStyle = "#0b2a6b";
+  ctx.fillRect(0, 0, 1080, 224);
+
+  // Sunny yellow top stripe
+  ctx.fillStyle = "#ffd41a";
+  ctx.fillRect(0, 0, 1080, 10);
+
+  // Frame border
+  ctx.strokeStyle = "#e3dac6";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(20, 20, 1040, 600);
+
+  if (trophyImg) {
+    ctx.drawImage(trophyImg, 48, 48, 134, 134);
+  }
+  if (logoImg) {
+    ctx.drawImage(logoImg, 948, 52, 80, 80);
+  }
+
+  const textX = trophyImg ? 204 : 56;
+  ctx.fillStyle = "#ffd41a";
+  ctx.font = "700 20px 'Nunito', system-ui, sans-serif";
+  const seriesLabel = res.numGames === 1 ? "PAPER PITCH  ·  FINAL MATCH WINNER" : `PAPER PITCH  ·  ${res.numGames.toLocaleString()}-GAME CHAMPION`;
+  ctx.fillText(seriesLabel, textX, 82);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 50px system-ui, sans-serif";
-  ctx.fillText(`🏆 ${res.winnerName}`, 55, 148);
+  ctx.font = "700 54px 'Fredoka', system-ui, sans-serif";
+  ctx.fillText(res.winnerName, textX, 146);
 
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "bold 26px system-ui, sans-serif";
-  ctx.fillText(`${tA.name}: ${tA.wins}W-${tA.draws}D-${tA.losses}L (${tA.goalsFor} GF · Elo ${tA.endElo})`, 55, 220);
-  ctx.fillText(`${tB.name}: ${tB.wins}W-${tB.draws}D-${tB.losses}L (${tB.goalsFor} GF · Elo ${tB.endElo})`, 55, 264);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+  ctx.font = "600 21px 'Nunito', system-ui, sans-serif";
+  ctx.fillText(
+    `${tA.name} (${tA.wins}W–${tA.draws}D–${tA.losses}L)  vs.  ${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L)`,
+    textX,
+    188
+  );
 
-  const lines = [
-    res.tournamentMvp && `⭐ MVP: ${res.tournamentMvp.name} (${res.tournamentMvp.avgRating} avg rating)`,
-    res.goldenBoot && `⚽ Golden Boot: ${res.goldenBoot.name} (${res.goldenBoot.goals} goals)`,
-    res.playmaker && `🎯 Playmaker: ${res.playmaker.name} (${res.playmaker.assists} assists)`,
-    res.goldenGlove && `🧤 Golden Glove: ${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} CS, ${res.goldenGlove.saves} saves)`,
+  // Scorelines section
+  ctx.fillStyle = "#1246a0";
+  ctx.fillRect(56, 266, 9, 36);
+  ctx.fillStyle = "#0b2a6b";
+  ctx.font = "700 25px 'Nunito', system-ui, sans-serif";
+  ctx.fillText(`${tA.name}: ${tA.wins}W-${tA.draws}D-${tA.losses}L  ·  ${tA.goalsFor} Goals  ·  Rating ${tA.endElo}`, 80, 293);
+
+  ctx.fillStyle = "#d43232";
+  ctx.fillRect(56, 318, 9, 36);
+  ctx.fillStyle = "#0b2a6b";
+  ctx.fillText(`${tB.name}: ${tB.wins}W-${tB.draws}D-${tB.losses}L  ·  ${tB.goalsFor} Goals  ·  Rating ${tB.endElo}`, 80, 345);
+
+  ctx.fillStyle = "#e3dac6";
+  ctx.fillRect(56, 386, 968, 2);
+
+  const awards = [
+    res.tournamentMvp && ["PLAYER OF THE TOURNAMENT", `${res.tournamentMvp.name} (${formatRating(res.tournamentMvp.avgRating)} avg)`],
+    res.goldenBoot && ["GOLDEN BOOT", `${res.goldenBoot.name} (${res.goldenBoot.goals} goals)`],
+    res.playmaker && ["TOP PLAYMAKER", `${res.playmaker.name} (${res.playmaker.assists} assists)`],
+    res.goldenGlove && ["GOLDEN GLOVE", `${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} clean sheets)`],
   ].filter(Boolean);
 
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 26px system-ui, sans-serif";
-  lines.forEach((line, i) => ctx.fillText(line, 55, 345 + i * 50));
+  awards.forEach(([label, val], idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const x = 56 + col * 490;
+    const y = 434 + row * 82;
+
+    ctx.fillStyle = "#107a35";
+    ctx.font = "800 14px 'Nunito', system-ui, sans-serif";
+    ctx.fillText(label, x, y);
+
+    ctx.fillStyle = "#0b2a6b";
+    ctx.font = "700 24px 'Fredoka', system-ui, sans-serif";
+    ctx.fillText(val, x, y + 30);
+  });
 
   const link = document.createElement("a");
   link.download = `paper-pitch-${res.numGames}-games.png`;
@@ -682,7 +814,7 @@ function exportResultCardPng() {
 function wireEvents() {
   const handleFile = async (file) => {
     if (!file || !file.type.startsWith("image/")) {
-      showBanner("Please select a photo (JPEG, PNG, or WebP).", "error");
+      showBanner("Please pick a photo of your drawing.", "error");
       return;
     }
     try {
@@ -692,7 +824,7 @@ function wireEvents() {
       $("photoPreviewWrap").classList.remove("hidden");
       await scanPaperDataUrl(dataUrl);
     } catch (err) {
-      showBanner(`Could not read image: ${err.message}`, "error");
+      showBanner(`Could not open that photo: ${err.message}`, "error");
     }
   };
 
@@ -732,8 +864,8 @@ function wireEvents() {
           players: [
             { rawName: "Blue Keeper", pos: "GK", x: 50, y: 10 },
             { rawName: "Blue Defender", pos: "CB", x: 50, y: 24 },
-            { rawName: "Blue Mid", pos: "CM", x: 50, y: 36 },
-            { rawName: "Blue Striker", pos: "ST", x: 50, y: 45 },
+            { rawName: "Blue Mid", pos: "CM", x: 50, y: 34 },
+            { rawName: "Blue Striker", pos: "ST", x: 50, y: 43 },
           ],
         },
         {
@@ -741,8 +873,8 @@ function wireEvents() {
           players: [
             { rawName: "Red Keeper", pos: "GK", x: 50, y: 90 },
             { rawName: "Red Defender", pos: "CB", x: 50, y: 76 },
-            { rawName: "Red Mid", pos: "CM", x: 50, y: 64 },
-            { rawName: "Red Striker", pos: "ST", x: 50, y: 55 },
+            { rawName: "Red Mid", pos: "CM", x: 50, y: 66 },
+            { rawName: "Red Striker", pos: "ST", x: 50, y: 57 },
           ],
         },
       ],
@@ -750,6 +882,9 @@ function wireEvents() {
   });
 
   $("btnPrintSheet").addEventListener("click", () => window.print());
+
+  $("tabSquadA")?.addEventListener("click", () => selectSquadTab(0));
+  $("tabSquadB")?.addEventListener("click", () => selectSquadTab(1));
 
   $("teamANameInput").addEventListener("input", (e) => {
     if (state.matchup) {
@@ -769,7 +904,6 @@ function wireEvents() {
   $("btnAddTeamA").addEventListener("click", () => addNewPlayer(0));
   $("btnAddTeamB").addEventListener("click", () => addNewPlayer(1));
 
-  // Modal wiring
   $("editOvrSlider").addEventListener("input", (e) => {
     $("editOvrValue").textContent = e.target.value;
   });
@@ -784,7 +918,6 @@ function wireEvents() {
     recalculateAndRender();
   });
 
-  // Simulation presets & button
   document.querySelectorAll(".btn-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".btn-chip").forEach((b) => b.classList.remove("active"));

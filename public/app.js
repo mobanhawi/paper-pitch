@@ -163,6 +163,29 @@ function normalizeKey(str) {
     .trim();
 }
 
+// Transliteration-tolerant key: "Mohammed El-Nenny", "Muhamed Elneny" and "mohamed al neny" all line up.
+function searchKey(str) {
+  let t = normalizeKey(str)
+    .replace(/\b(?:el|al|ul)\b/g, " ")
+    .replace(/\b(?:abd|abdel|abdul|abdal|abdol)\b/g, "abdel")
+    .replace(/\b(?:mohamed|mohammed|mohammad|muhammad|muhammed|mohamad|muhamed|mohd)\b/g, "mohamed")
+    .replace(/\b(?:ahmad|ahmet)\b/g, "ahmed")
+    .replace(/\b(?:youssef|yousef|yusuf|yossef|yusef|youssif)\b/g, "yusuf")
+    .replace(/\b(?:mahmood|mahmoud|mahmud)\b/g, "mahmoud")
+    .replace(/\b(?:hasan|hassan)\b/g, "hassan")
+    .replace(/\b(?:hussein|hussain|hossein|husain|hosain)\b/g, "hussein")
+    .replace(/\b(?:ibrahim|ebrahim|brahim)\b/g, "ibrahim")
+    .replace(/\b(?:gaafar|jaafar|gafar|jafar|gaffar)\b/g, "gaafar")
+    .replace(/\b(?:ismail|ismael|ismaeel|esmail|ismaiel)\b/g, "ismail")
+    .replace(/\b(?:salah|salaah|saleh|salih)\b/g, "salah")
+    .replace(/\b(?:sayed|sayyid|said|saeed|sayd)\b/g, "sayed")
+    .replace(/ph/g, "f")
+    .replace(/([a-z])\1+/g, "$1") // collapse doubled letters (gaafar -> gafar, hassan -> hasan)
+    .replace(/\s+/g, " ")
+    .trim();
+  return t;
+}
+
 function levenshtein(a, b) {
   const m = a.length;
   const n = b.length;
@@ -399,11 +422,84 @@ function getDraftThemePool(themeKey) {
   return state.catalog.filter(def.match);
 }
 
+// Every typed word must start a word in the name or an alias (any order, spelling variants, joined or split).
+function tokenMatch(qk, nameK, aliasKs) {
+  if (!qk) return false;
+  const qTokens = qk.split(" ");
+  return [nameK, ...aliasKs].some((cand) => {
+    const ct = cand.split(" ");
+    if (qTokens.every((qt) => ct.some((w) => w.startsWith(qt)))) return true;
+    return qk.length >= 4 && cand.replace(/ /g, "").includes(qk.replace(/ /g, ""));
+  });
+}
+
+// --- Arabic-script search: compare consonant skeletons (محمد صلاح ~ "Mohamed Salah") ---
+const ARABIC_RE = /[\u0600-\u06FF]/;
+const AR_CONSONANTS = {
+  "ب": "b", "پ": "b", "ت": "t", "ة": "", "ث": "t", "ج": "g", "چ": "g", "ح": "h", "خ": "k", "د": "d", "ذ": "d",
+  "ر": "r", "ز": "z", "س": "s", "ش": "s", "ص": "s", "ض": "d", "ط": "t", "ظ": "d", "غ": "g", "ف": "f",
+  "ق": "k", "ك": "k", "گ": "g", "ل": "l", "م": "m", "ن": "n", "ه": "h",
+};
+function arabicSkeletonTokens(str) {
+  return String(str || "")
+    .replace(/[\u064B-\u065F\u0640]/g, "") // diacritics, tatweel
+    .split(/[^\u0600-\u06FF]+/)
+    .filter(Boolean)
+    .map((w) => {
+      const base = w.length > 3 && w.startsWith("ال") ? w.slice(2) : w; // drop "El/Al-"
+      return [...base].map((c) => AR_CONSONANTS[c] || "").join("");
+    })
+    .filter(Boolean);
+}
+function latinSkeletonTokens(str) {
+  return searchKey(str)
+    .split(" ")
+    .filter(Boolean)
+    .map((w) =>
+      w
+        .replace(/^(?:el|al)(?=[a-z]{3})/, "")
+        .replace(/sh|ch|kh|th/g, (m) => ({ sh: "s", ch: "k", kh: "k", th: "t" })[m])
+        .replace(/[qc]/g, "k")
+        .replace(/j/g, "g")
+        .replace(/[pv]/g, (m) => (m === "p" ? "b" : "f"))
+        .replace(/x/g, "ks")
+        .replace(/[aeiouyw]/g, "")
+    )
+    .filter(Boolean);
+}
+function skeletonClose(a, b) {
+  if (b.startsWith(a)) return true;
+  return a.length >= 4 && levenshtein(a, b.slice(0, a.length + 1)) <= 1;
+}
+// 0 = no match, 2 = exact skeleton match, 1 = close match.
+function arabicMatch(qTokens, player) {
+  const joinedQ = qTokens.join("");
+  let best = 0;
+  for (const c of [player.name, ...(player.aliases || [])]) {
+    const ct = latinSkeletonTokens(c);
+    if (ct.join("") === joinedQ || (ct.length === qTokens.length && qTokens.every((qt, i) => qt === ct[i]))) return 2;
+    if (qTokens.every((qt) => ct.some((w) => skeletonClose(qt, w))) || (joinedQ.length >= 4 && ct.join("").startsWith(joinedQ))) best = 1;
+  }
+  return best;
+}
+
 // --- Local Catalog Fuzzy Search ---
 function searchLocalCatalog(query, opts = {}) {
   const q = normalizeKey(query);
   const { preferredPos = "", preferredRole = "", limit = 8, theme = "all" } = opts;
   const pool = getDraftThemePool(theme);
+  const qk = searchKey(query);
+
+  if (ARABIC_RE.test(query)) {
+    const qTokens = arabicSkeletonTokens(query);
+    if (!qTokens.length) return [];
+    return pool
+      .map((p) => ({ p, m: arabicMatch(qTokens, p) }))
+      .filter((x) => x.m)
+      .sort((a, b) => b.m - a.m || b.p.ovr - a.p.ovr)
+      .slice(0, limit)
+      .map((x) => x.p);
+  }
 
   if (!q) {
     // When empty, return top stars matching preferred position/role first
@@ -428,6 +524,8 @@ function searchLocalCatalog(query, opts = {}) {
     const posNorm = normalizeKey(p.pos);
     const aliasNorms = (p.aliases || []).map(normalizeKey);
     const words = nameNorm.split(" ");
+    const nameK = searchKey(p.name);
+    const aliasKs = (p.aliases || []).map(searchKey);
 
     let score = 0;
 
@@ -439,15 +537,17 @@ function searchLocalCatalog(query, opts = {}) {
       score = 92;
     } else if (nameNorm.includes(q) || aliasNorms.some((a) => a.includes(q))) {
       score = 80;
+    } else if (tokenMatch(qk, nameK, aliasKs)) {
+      score = 88;
     } else if (nationNorm.startsWith(q) || clubNorm.includes(q) || posNorm === q) {
       score = 62;
     } else if (q.length >= 3) {
       // Fuzzy typo tolerance (e.g. "oliver khan" -> "oliver kahn", "ronaldinio" -> "ronaldinho")
-      const targets = [nameNorm, ...words, ...aliasNorms];
+      const targets = [nameNorm, ...words, ...aliasNorms, nameK, ...nameK.split(" "), ...aliasKs];
       let bestSim = 0;
       for (const t of targets) {
         if (!t || Math.abs(t.length - q.length) > 3) continue;
-        const dist = levenshtein(q, t);
+        const dist = Math.min(levenshtein(q, t), levenshtein(qk, t));
         const sim = 1 - dist / Math.max(q.length, t.length);
         if (sim > bestSim) bestSim = sim;
       }
@@ -497,50 +597,58 @@ function estimateOvrFromBio(text) {
 function isMensFootballerPage(page) {
   const desc = String(page.description || "").toLowerCase();
   const extract = String(page.extract || "").toLowerCase();
-  const combined = `${desc} ${extract}`;
 
-  // Exclude non-soccer sports, clubs, leagues, disambiguation, and women's football
-  if (
-    /american football|australian rules|gaelic football|rugby|football club|football league|football season|stadium|disambiguation|topics referred to|list of|women's|womens|female|women footballer/.test(
-      combined
-    )
-  ) {
+  // Description is a short label like "Egyptian footballer (born 1992)", so judge clubs/other sports by it alone.
+  // (A real player's bio mentions "Football Club" all the time.)
+  if (/american football|australian rules|gaelic football|rugby|football club|football league|football season|football team|stadium|disambiguation|topics referred to|list of|women's|womens|female|women footballer/.test(desc)) {
     return false;
   }
+  if (/\bdisambiguation\b|may refer to|topics referred to/.test(extract)) return false;
+  if (/^(?:list of|\d{4}|.*\b(?:season|christmas|golden boot|ea sports|fifa \d)\b)/i.test(String(page.title || ""))) return false;
+  // Women's players: description above, or the bio talking about "she/her".
+  if (/\b(?:she|her)\b/.test(extract) || /women's|female/.test(extract.slice(0, 160))) return false;
+  // Arabic: "لاعب كرة قدم" is a (male) footballer; "لاعبة" is female.
+  if (/لاعبة/.test(desc + extract)) return false;
+  if (/لاعب كرة قدم|لاعب كرة القدم/.test(desc + extract)) return true;
 
-  // Must be a footballer / soccer player (or football manager who played professionally)
   if (/\bfootballer\b|\bsoccer player\b/.test(desc)) return true;
-  if (/\bfootball manager\b/.test(desc) && /\bformer (?:professional )?footballer\b|\bplayed as a\b/.test(extract)) {
+  if (/\bfootball manager\b|\bcoach\b/.test(desc) && /\bformer (?:professional )?footballer\b|\bplayed as a\b|\bformer (?:\w+ )?international\b/.test(extract)) {
     return true;
   }
-  return /\bprofessional footballer\b|\bformer footballer\b|\bplayed as a (?:goalkeeper|defender|midfielder|forward|striker|winger)\b/.test(
+  return /\bprofessional footballer\b|\bformer footballer\b|\bassociation football\b|\bplayed as a (?:goalkeeper|defender|midfielder|forward|striker|winger)\b/.test(
     extract
   );
 }
 
 async function searchGlobalFootballers(query, signal) {
-  const norm = normalizeKey(query);
-  if (norm.length < 3) return [];
+  const trimmedQ = String(query || "").trim();
+  const isArabic = ARABIC_RE.test(trimmedQ);
+  const norm = isArabic ? trimmedQ : normalizeKey(query);
+  if (norm.length < (isArabic ? 2 : 3)) return [];
   if (state.globalSearchCache.has(norm)) {
     return state.globalSearchCache.get(norm);
   }
 
   try {
+    const lang = isArabic ? "ar" : "en";
     const params = new URLSearchParams({
       action: "query",
       generator: "search",
-      gsrsearch: `${query.trim()} footballer`,
-      gsrlimit: "8",
-      prop: "pageimages|description|extracts",
+      gsrsearch: isArabic ? `${trimmedQ} لاعب كرة قدم` : `${trimmedQ} footballer`,
+      gsrlimit: "14",
+      prop: "pageimages|description|extracts|langlinks",
+      lllang: "en",
+      lllimit: "50",
       exintro: "1",
       explaintext: "1",
       exsentences: "2",
+      exlimit: "max",
       piprop: "thumbnail",
       pithumbsize: "120",
       format: "json",
       origin: "*",
     });
-    const resp = await fetch(`https://en.wikipedia.org/w/api.php?${params.toString()}`, { signal });
+    const resp = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`, { signal });
     if (!resp.ok) return [];
     const data = await resp.json();
     const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
@@ -548,28 +656,33 @@ async function searchGlobalFootballers(query, signal) {
     const results = [];
     for (const page of pages) {
       if (!isMensFootballerPage(page)) continue;
-      const cleanName = String(page.title || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      // Arabic pages: use the English page (when there is one) so the player gets a Latin name and photo lookup.
+      const enTitle = isArabic ? page.langlinks?.[0]?.["*"] || page.langlinks?.[0]?.title || "" : page.title;
+      if (isArabic && !enTitle) continue;
+      const cleanName = String(enTitle || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
       const bio = `${page.description || ""} ${page.extract || ""}`;
       const { pos, role } = inferPositionFromBio(bio);
       const ovr = estimateOvrFromBio(bio);
-      const subtitle = String(page.description || "World Football Star")
-        .replace(/\(born[^)]*\)/gi, "")
-        .replace(/\(\d{4}[-–]\d{4}\)/g, "")
-        .trim();
+      const subtitle = isArabic
+        ? "World Football"
+        : String(page.description || "World Football Star")
+            .replace(/\(born[^)]*\)/gi, "")
+            .replace(/\(\d{4}[-–]\d{4}\)/g, "")
+            .trim();
 
       results.push({
-        id: `global-${page.pageid}`,
+        id: `global-${lang}-${page.pageid}`,
         name: cleanName,
         club: subtitle || "World Football",
         nation: "",
         pos,
         role,
         ovr,
-        wiki: String(page.title || "").replace(/\s+/g, "_"),
+        wiki: String(enTitle || "").replace(/\s+/g, "_"),
         img: page.thumbnail?.source || "",
         isGlobal: true,
       });
-      if (results.length >= 5) break;
+      if (results.length >= 6) break;
     }
 
     state.globalSearchCache.set(norm, results);
@@ -783,7 +896,7 @@ function attachPlayerAutocomplete({
     });
 
     const trimmed = query.trim();
-    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= 3 && local.length < 5;
+    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= (ARABIC_RE.test(trimmed) ? 2 : 3);
 
     renderMenu(query, local, [], shouldSearchGlobal);
 
@@ -1766,10 +1879,22 @@ async function resolvePlayerPhoto(player) {
   }
   state.photoCache.set(player.wiki, null);
   try {
-    const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(player.wiki)}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const json = await res.json();
+    const summary = async (title) => {
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+      if (!r.ok) return null;
+      return r.json();
+    };
+    let json = await summary(player.wiki);
+    if (!json || json.type === "disambiguation") {
+      // Saved page missing or ambiguous: find the footballer by name instead.
+      const q = new URLSearchParams({
+        action: "query", list: "search", srsearch: `${player.name} footballer`,
+        srlimit: "1", format: "json", origin: "*",
+      });
+      const sr = await fetch(`https://en.wikipedia.org/w/api.php?${q}`);
+      const top = sr.ok ? (await sr.json())?.query?.search?.[0]?.title : null;
+      json = top ? await summary(top.replace(/\s+/g, "_")) : null;
+    }
     const thumb = json?.thumbnail?.source || null;
     if (thumb) {
       state.photoCache.set(player.wiki, thumb);

@@ -133,9 +133,16 @@
         <div class="draft-head">
           <div class="draft-turn-info">
             <span id="draftStepBadge" class="draft-step-pill">Pick 1 of 22</span>
+            <span id="draftTimerBadge" class="draft-timer-pill hidden" aria-label="Pick timer">0:30</span>
             <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn &mdash; Pick a Goalkeeper (GK)</div>
           </div>
           <div class="draft-controls">
+            <select id="draftTimerSelect" class="draft-timer-select" aria-label="Draft pick timer">
+              <option value="0" selected>No Timer</option>
+              <option value="15">15s Clock</option>
+              <option value="30">30s Clock</option>
+              <option value="60">60s Clock</option>
+            </select>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled>Undo</button>
             <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button">Auto-Fill Rest</button>
             <button id="btnDraftClose" class="btn btn-text btn-xs" type="button">Done</button>
@@ -188,20 +195,14 @@
           <div class="elo-readout">
             <span id="teamAElo" class="elo-value">1000</span>
             <span class="elo-unit">TEAM RATING</span>
+            <span id="teamAChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
           </div>
           <div id="teamAMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
+          <div id="teamAChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
         </div>
 
-        <div class="expectancy-block">
-          <div class="expectancy-labels">
-            <span id="winProbALabel" class="prob-num prob-a-text">50%</span>
-            <span class="expectancy-title">Win Chance</span>
-            <span id="winProbBLabel" class="prob-num prob-b-text">50%</span>
-          </div>
-          <div class="winprob-bar" title="Estimated win chance before kickoff">
-            <div id="winProbA" class="winprob-a" style="width:50%"></div>
-            <div id="winProbB" class="winprob-b" style="width:50%"></div>
-          </div>
+        <div class="vs-block" aria-hidden="true">
+          <span class="vs-badge">VS</span>
         </div>
 
         <div class="club-block club-b">
@@ -210,10 +211,12 @@
             <span class="kit-swatch swatch-b" aria-hidden="true"></span>
           </div>
           <div class="elo-readout">
-            <span id="teamBElo" class="elo-value">1000</span>
+            <span id="teamBChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
             <span class="elo-unit">TEAM RATING</span>
+            <span id="teamBElo" class="elo-value">1000</span>
           </div>
           <div id="teamBMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
+          <div id="teamBChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
         </div>
       </div>
 
@@ -241,11 +244,17 @@
                 <path d="M 378 488 A 10 10 0 0 1 388 478" fill="none" stroke="rgba(255,255,255,0.84)" stroke-width="1.6" />
               </svg>
 
+              <svg id="pitchChemLayer" class="pitch-chem-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="pitchLabelA" class="pitch-half-label top-label">TEAM A</div>
               <div id="pitchLabelB" class="pitch-half-label bottom-label">TEAM B</div>
               <div id="pitchGhostLayer" class="pitch-ghost-layer"></div>
               <div id="pitchPlayersLayer" class="pitch-players-layer"></div>
             </div>
+          </div>
+          <div id="pitchChemLegend" class="pitch-chem-legend hidden">
+            <span class="chem-key"><i class="chem-swatch perfect"></i>Club + Country</span>
+            <span class="chem-key"><i class="chem-swatch club"></i>Same Club</span>
+            <span class="chem-key"><i class="chem-swatch country"></i>Same Country</span>
           </div>
         </div>
 
@@ -342,6 +351,87 @@
       </div>
     </section>
 
+    <!-- LIVE SIMULATION PROGRESS THEATER -->
+    <section id="simTheater" class="sim-theater hidden" aria-live="polite">
+      <div class="theater-head">
+        <div class="theater-title-wrap">
+          <span class="live-pill"><i class="live-dot" aria-hidden="true"></i>LIVE MATCHDAY</span>
+          <h2 id="theaterTitle">Playing Matches...</h2>
+          <p id="theaterSub" class="theater-sub">Tracking possession, shots, stamina, and big moments</p>
+        </div>
+        <button id="btnSkipSim" class="btn btn-outline btn-xs" type="button">Skip to Results</button>
+      </div>
+
+      <div class="theater-progress-wrap">
+        <div class="theater-progress-track">
+          <div id="theaterProgressFill" class="theater-progress-fill" style="width:0%"></div>
+        </div>
+        <span id="theaterProgressPct" class="theater-progress-pct">0%</span>
+      </div>
+
+      <div class="theater-grid">
+        <!-- Live Pulsing Pitch Heat Map -->
+        <div class="theater-card">
+          <div class="theater-card-head">
+            <span>Live Action Heat Map</span>
+            <span id="theaterClockBadge" class="theater-clock">0'</span>
+          </div>
+          <div id="simLiveHeatmap" class="live-heatmap-box"></div>
+        </div>
+
+        <!-- Live Scoreboard, Stamina & Play-by-Play Ticker -->
+        <div class="theater-card theater-center-card">
+          <div class="theater-card-head">
+            <span>Series Scoreboard</span>
+            <span id="theaterMatchCounter" class="mono">Match 0 / 0</span>
+          </div>
+          <div class="theater-tally">
+            <div class="tally-side tally-a">
+              <span id="theaterNameA" class="tally-name blue-text">Blue Team</span>
+              <span id="theaterWinsA" class="tally-num blue-text">0</span>
+              <span class="tally-lbl">Wins</span>
+            </div>
+            <div class="tally-mid">
+              <span id="theaterDraws" class="tally-draw-num">0</span>
+              <span class="tally-lbl">Draws</span>
+            </div>
+            <div class="tally-side tally-b">
+              <span id="theaterNameB" class="tally-name red-text">Red Team</span>
+              <span id="theaterWinsB" class="tally-num red-text">0</span>
+              <span class="tally-lbl">Wins</span>
+            </div>
+          </div>
+
+          <div class="theater-stamina-wrap">
+            <div class="stamina-row">
+              <span id="theaterStamLabelA" class="stamina-lbl blue-text">Blue Energy</span>
+              <div class="stamina-track"><div id="theaterStamBarA" class="stamina-fill fill-a" style="width:100%"></div></div>
+              <span id="theaterStamValA" class="mono stamina-val">100%</span>
+            </div>
+            <div class="stamina-row">
+              <span id="theaterStamLabelB" class="stamina-lbl red-text">Red Energy</span>
+              <div class="stamina-track"><div id="theaterStamBarB" class="stamina-fill fill-b" style="width:100%"></div></div>
+              <span id="theaterStamValB" class="mono stamina-val">100%</span>
+            </div>
+          </div>
+
+          <div class="theater-ticker-wrap">
+            <span class="theater-ticker-kicker">Latest Moment</span>
+            <div id="theaterTicker" class="theater-ticker">Blowing the opening whistle...</div>
+          </div>
+        </div>
+
+        <!-- Live Momentum Sparkline -->
+        <div class="theater-card">
+          <div class="theater-card-head">
+            <span>Live Momentum Graph</span>
+            <span id="theaterGoalsBadge" class="mono">0 Goals</span>
+          </div>
+          <div id="simLiveSparkline" class="live-sparkline-box"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- STEP 4: TOURNAMENT RESULTS -->
     <section id="resultsSection" class="results-section hidden">
       <div class="champion-banner">
@@ -372,6 +462,66 @@
         <h3>Tournament Awards</h3>
       </div>
       <div class="awards-grid" id="awardsGrid"></div>
+
+      <!-- Pitch Heat Map & Team Stamina Curve -->
+      <div class="analytics-grid analytics-even">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Pitch Heat Map &amp; Shots</h3>
+              <p class="panel-sub">Where each team attacked and took their shots</p>
+            </div>
+            <div class="heatmap-tabs" role="group" aria-label="Heat map team filter">
+              <button class="hm-tab active" data-hm="both" type="button">Both</button>
+              <button class="hm-tab" data-hm="0" type="button" id="hmTabA">Blue</button>
+              <button class="hm-tab" data-hm="1" type="button" id="hmTabB">Red</button>
+            </div>
+          </div>
+          <div id="resultHeatmapContainer" class="result-heatmap-wrap"></div>
+          <div class="heatmap-legend">
+            <span class="hm-key"><i class="hm-dot goal"></i>Goal</span>
+            <span class="hm-key"><i class="hm-dot sot"></i>On Target</span>
+            <span class="hm-key"><i class="hm-dot miss"></i>Off Target</span>
+            <span id="hmDirectionNote" class="hm-dir-note">Blue attacks &darr; &middot; Red attacks &uarr;</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Team Stamina &amp; Energy</h3>
+              <p class="panel-sub">How fitness held up from kickoff to the 90th minute</p>
+            </div>
+            <div id="staminaChartLegend" class="chart-legend"></div>
+          </div>
+          <div id="staminaChartContainer" class="elo-chart-container"></div>
+          <div id="staminaSummaryNote" class="chart-footnote"></div>
+        </div>
+      </div>
+
+      <!-- Goals by Minute & Attack Styles -->
+      <div class="analytics-grid analytics-even">
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>Goals by Match Minute</h3>
+              <p class="panel-sub">Early blitzes vs. dramatic late winners when legs tire</p>
+            </div>
+            <div id="periodChartLegend" class="chart-legend"></div>
+          </div>
+          <div id="periodChartContainer" class="elo-chart-container"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>How Goals Were Scored</h3>
+              <p class="panel-sub">Open play, fast counters, headers, free kicks, and penalties</p>
+            </div>
+          </div>
+          <div id="attackStyleContainer" class="attack-style-list"></div>
+        </div>
+      </div>
 
       <!-- Momentum Chart & Top Scorers -->
       <div class="analytics-grid">

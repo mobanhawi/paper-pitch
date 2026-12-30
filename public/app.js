@@ -1238,10 +1238,22 @@ async function resolvePlayerPhoto(player) {
   }
   state.photoCache.set(player.wiki, null);
   try {
-    const url = `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(player.wiki)}`;
-    const res = await fetch(url);
-    if (!res.ok) return null;
-    const json = await res.json();
+    const summary = async (title) => {
+      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+      if (!r.ok) return null;
+      return r.json();
+    };
+    let json = await summary(player.wiki);
+    if (!json || json.type === "disambiguation") {
+      // Saved page missing or ambiguous: find the footballer by name instead.
+      const q = new URLSearchParams({
+        action: "query", list: "search", srsearch: `${player.name} footballer`,
+        srlimit: "1", format: "json", origin: "*",
+      });
+      const sr = await fetch(`https://en.wikipedia.org/w/api.php?${q}`);
+      const top = sr.ok ? (await sr.json())?.query?.search?.[0]?.title : null;
+      json = top ? await summary(top.replace(/\s+/g, "_")) : null;
+    }
     const thumb = json?.thumbnail?.source || null;
     if (thumb) {
       state.photoCache.set(player.wiki, thumb);

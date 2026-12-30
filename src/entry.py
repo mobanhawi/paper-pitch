@@ -2,8 +2,12 @@
 
 Public, zero-AI architecture:
 - Static frontend + Go-Wasm (`./public`) served directly by Cloudflare Static Assets.
+- Canonical 301 redirects from legacy/www domains to https://eltashkeela.com.
 - `/api/rooms` & `/api/rooms/:code/ws` coordinate Live 1v1 Draft Rooms via
-  the `MatchRoom` SQLite-backed Durable Object with Hibernatable WebSockets.
+  the `MatchRoom` SQLite-backed Durable Object with Hibernatable WebSockets
+  and Durable Object Alarms for turn timeouts and 24h TTL cleanup.
+- `/api/telemetry` accepts strict zero-PII funnel events (`room_created`,
+  `room_joined`, `draft_completed`, `sim_shared`).
 - Match simulations run 100% client-side in Go-Wasm using a server-issued
   deterministic PRNG seed so both players see the exact same match results.
 """
@@ -22,12 +26,15 @@ from workers import DurableObject, Response, WorkerEntrypoint
 
 from room_logic import (
     apply_action,
+    apply_timeout,
     assign_seat,
     build_public_info,
     build_snapshot,
     create_room_state,
     generate_room_code,
+    get_canonical_redirect_url,
     normalize_room_code,
+    sanitize_telemetry_event,
 )
 
 ROOM_TTL_MS = 24 * 60 * 60 * 1000
@@ -43,6 +50,12 @@ def _json_response(body: dict[str, Any], status: int = 200) -> Response:
             "Cache-Control": "no-store",
         },
     )
+
+
+def _log_telemetry(event: str, *, mode: str = "1v1", lang: str = "en", **extra: Any) -> None:
+    record = sanitize_telemetry_event({"event": event, "mode": mode, "lang": lang, **extra})
+    if record:
+        print(json.dumps(record, separators=(",", ":")))
 
 
 def _get_websockets(ctx: Any) -> list[Any]:
@@ -103,9 +116,22 @@ class MatchRoom(DurableObject):
         self._state_cache = json.loads(str(state_json))
         return self._state_cache
 
-    def _save_state(self, room: dict[str, Any]) -> None:
+    def _schedule_next_alarm(self, room: dict[str, Any], now_ms: int) -> None:
+        ttl_at = int(room.get("updatedAt") or now_ms) + ROOM_TTL_MS
+        deadline = room.get("turnDeadline")
+        next_at = ttl_at
+        if (
+            deadline is not None
+            and room.get("phase") in {"banning", "drafting", "captain"}
+            and int(deadline) < ttl_at
+        ):
+            next_at = max(now_ms + 250, int(deadline) + 150)
+        self.ctx.storage.setAlarm(next_at)
+
+    def _save_state(self, room: dict[str, Any], *, touch_updated: bool = True) -> None:
         now_ms = int(time.time() * 1000)
-        room["updatedAt"] = now_ms
+        if touch_updated:
+            room["updatedAt"] = now_ms
         self.ctx.storage.sql.exec(
             """
             INSERT INTO room_state (id, state_json, updated_at)
@@ -115,10 +141,10 @@ class MatchRoom(DurableObject):
                 updated_at = excluded.updated_at
             """,
             json.dumps(room),
-            now_ms,
+            int(room.get("updatedAt") or now_ms),
         )
         self._state_cache = room
-        self.ctx.storage.setAlarm(now_ms + ROOM_TTL_MS)
+        self._schedule_next_alarm(room, now_ms)
 
     def _presence(self) -> dict[str, Any]:
         red_online = False
@@ -141,10 +167,13 @@ class MatchRoom(DurableObject):
 
     def _broadcast_state(self, room: dict[str, Any]) -> None:
         presence = self._presence()
+        now_ms = int(time.time() * 1000)
         for ws in _get_websockets(self.ctx):
             att = _read_attachment(ws)
             role = str(att.get("role") or "spectator")
-            msg = json.dumps({"type": "state", "room": build_snapshot(room, role, presence)})
+            msg = json.dumps(
+                {"type": "state", "room": build_snapshot(room, role, presence, now_ms=now_ms)}
+            )
             try:
                 ws.send(msg)
             except Exception:
@@ -179,6 +208,8 @@ class MatchRoom(DurableObject):
 
         if path == "/internal/info" and method == "GET":
             room = self._load_state()
+            if room is not None and apply_timeout(room):
+                self._save_state(room, touch_updated=False)
             info = build_public_info(room, self._presence())
             return _json_response(info, status=200 if info["exists"] else 404)
 
@@ -195,8 +226,15 @@ class MatchRoom(DurableObject):
         raw_token = (qs.get("token", [""])[0] or "").strip()
         token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
         team_name = (qs.get("team", [""])[0] or "").strip() or None
+        lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
 
+        had_blue = room["seats"]["blue"] is not None
+        had_red = room["seats"]["red"] is not None
         role = assign_seat(room, token, requested_team_name=team_name)
+        apply_timeout(room)
+
+        if (role == "red" and not had_red) or (role == "blue" and not had_blue):
+            _log_telemetry("room_joined", mode="1v1", lang=lang, matchNumber=room.get("matchNumber", 1))
 
         client, server = WebSocketPair.new().object_values()
         self.ctx.acceptWebSocket(server)
@@ -233,6 +271,7 @@ class MatchRoom(DurableObject):
 
         att = _read_attachment(ws)
         role = str(att.get("role") or "spectator")
+        prev_phase = room.get("phase")
         outcome = apply_action(room, role, payload)
         kind = outcome.get("kind")
 
@@ -246,6 +285,13 @@ class MatchRoom(DurableObject):
                 except Exception:
                     pass
         elif kind == "broadcast":
+            if prev_phase == "drafting" and room.get("phase") in {"captain", "ready", "finished"}:
+                _log_telemetry(
+                    "draft_completed",
+                    mode="1v1",
+                    numGames=room.get("numGames", 100),
+                    matchNumber=room.get("matchNumber", 1),
+                )
             self._save_state(room)
             self._broadcast_state(room)
 
@@ -264,29 +310,70 @@ class MatchRoom(DurableObject):
             self._broadcast_state(room)
 
     async def alarm(self) -> None:
-        for ws in _get_websockets(self.ctx):
-            try:
-                ws.close(1000, "Room expired")
-            except Exception:
-                pass
-        self._state_cache = None
-        await self.ctx.storage.deleteAll()
+        now_ms = int(time.time() * 1000)
+        room = self._load_state()
+        if room is None:
+            return
+
+        updated_at = int(room.get("updatedAt") or now_ms)
+        if now_ms >= updated_at + ROOM_TTL_MS:
+            for ws in _get_websockets(self.ctx):
+                try:
+                    ws.close(1000, "Room expired")
+                except Exception:
+                    pass
+            self._state_cache = None
+            await self.ctx.storage.deleteAll()
+            return
+
+        prev_phase = room.get("phase")
+        changed = apply_timeout(room, now_ms=now_ms)
+        if changed:
+            if prev_phase == "drafting" and room.get("phase") in {"captain", "ready", "finished"}:
+                _log_telemetry(
+                    "draft_completed",
+                    mode="1v1",
+                    numGames=room.get("numGames", 100),
+                    matchNumber=room.get("matchNumber", 1),
+                )
+            self._save_state(room, touch_updated=False)
+            self._broadcast_state(room)
+        else:
+            self._schedule_next_alarm(room, now_ms)
 
 
 class Default(WorkerEntrypoint):
     async def fetch(self, request: Any) -> Response:
-        parsed = urlparse(str(request.url))
+        url_str = str(request.url)
+        parsed = urlparse(url_str)
         path = parsed.path
         method = str(request.method).upper()
+
+        # Canonical 301 redirect for www.eltashkeela.com & legacy paper-pitch.mobanhawi.com
+        if not path.startswith("/api/") and method in {"GET", "HEAD"}:
+            redirect_to = get_canonical_redirect_url(url_str)
+            if redirect_to:
+                return Response(
+                    None,
+                    status=301,
+                    headers={
+                        "Location": redirect_to,
+                        "Cache-Control": "public, max-age=3600",
+                    },
+                )
 
         if path == "/api/health" and method == "GET":
             return _json_response(
                 {
                     "status": "ok",
                     "app": "eltashkeela",
+                    "domain": "eltashkeela.com",
                     "mode": "public-live-1v1",
                 }
             )
+
+        if path == "/api/telemetry" and method == "POST":
+            return await self._handle_telemetry(request)
 
         if path == "/api/rooms" and method == "POST":
             return await self._create_room(request)
@@ -312,6 +399,20 @@ class Default(WorkerEntrypoint):
 
         return await self.env.ASSETS.fetch(request)
 
+    async def _handle_telemetry(self, request: Any) -> Response:
+        try:
+            raw = await request.text()
+            body = json.loads(raw) if raw else {}
+        except Exception:
+            return _json_response({"error": "Invalid JSON body"}, status=400)
+
+        record = sanitize_telemetry_event(body)
+        if record is None:
+            return _json_response({"error": "Unsupported telemetry event"}, status=400)
+
+        print(json.dumps(record, separators=(",", ":")))
+        return Response(None, status=204, headers={"Cache-Control": "no-store"})
+
     async def _create_room(self, request: Any) -> Response:
         body: dict[str, Any] = {}
         try:
@@ -323,6 +424,7 @@ class Default(WorkerEntrypoint):
         except Exception:
             return _json_response({"error": "Invalid JSON body"}, status=400)
 
+        lang = str(body.get("lang") or "en").strip().lower()
         for _ in range(5):
             code = generate_room_code()
             stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(code))
@@ -340,6 +442,7 @@ class Default(WorkerEntrypoint):
             )
             if init_resp.status == 201:
                 info = json.loads(await init_resp.text())
+                _log_telemetry("room_created", mode="1v1", lang=lang, numGames=body.get("numGames", 100))
                 return _json_response(
                     {
                         "code": code,

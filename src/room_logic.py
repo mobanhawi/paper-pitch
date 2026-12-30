@@ -7,14 +7,29 @@ Python Durable Object.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import secrets
 import time
 import unicodedata
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ROOM_CODE_RE = re.compile(r"^[A-Z2-9]{4,10}$")
+
+CANONICAL_HOST = "eltashkeela.com"
+REDIRECT_LEGACY_HOSTS = frozenset({
+    "www.eltashkeela.com",
+    "paper-pitch.mobanhawi.com",
+})
+
+ALLOWED_TELEMETRY_EVENTS = frozenset({
+    "room_created",
+    "room_joined",
+    "draft_completed",
+    "sim_shared",
+})
 
 ALLOWED_EMOJIS = frozenset({"⚽", "🔥", "🏆", "😱", "👏", "😂", "🇪🇬", "💪"})
 VALID_POSITIONS = frozenset({
@@ -22,6 +37,10 @@ VALID_POSITIONS = frozenset({
     "CDM", "CM", "CAM", "LM", "RM",
     "LW", "RW", "ST", "CF", "LF", "RF", "SS",
 })
+
+BAN_DURATION_MS = 20_000
+TURN_DURATION_MS = 25_000
+CAPTAIN_DURATION_MS = 20_000
 
 DRAFT_ROUNDS: list[dict[str, Any]] = [
     {"pos": "GK",  "role": "GK",  "x": 50, "yBlue": 8,  "yRed": 92, "label": "Goalkeeper"},
@@ -38,6 +57,89 @@ DRAFT_ROUNDS: list[dict[str, Any]] = [
 ]
 
 TOTAL_DRAFT_PICKS = len(DRAFT_ROUNDS) * 2
+
+# Deterministic server-side fallback pool used when a per-turn countdown expires.
+AUTO_PICK_POOL: list[dict[str, Any]] = [
+    {"id": "hadary", "name": "Essam El-Hadary", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "GK", "ovr": 88, "pac": 56, "sho": 40, "pas": 74, "dri": 58, "def": 55, "phy": 86, "gk": 90, "wiki": "Essam_El-Hadary"},
+    {"id": "shenawy", "name": "Mohamed El-Shenawy", "club": "Al Ahly", "nation": "Egypt", "pos": "GK", "ovr": 84, "pac": 54, "sho": 38, "pas": 72, "dri": 55, "def": 52, "phy": 83, "gk": 85, "wiki": "Mohamed_El_Shenawy"},
+    {"id": "alisson", "name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "pos": "GK", "ovr": 89, "pac": 56, "sho": 40, "pas": 85, "dri": 60, "def": 55, "phy": 82, "gk": 90, "wiki": "Alisson_Becker"},
+    {"id": "buffon", "name": "Gianluigi Buffon", "club": "Juventus Legends", "nation": "Italy", "pos": "GK", "ovr": 91, "pac": 50, "sho": 35, "pas": 76, "dri": 54, "def": 52, "phy": 84, "gk": 92, "wiki": "Gianluigi_Buffon"},
+    {"id": "moawad", "name": "Sayed Moawad", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "LB", "ovr": 83, "pac": 86, "sho": 70, "pas": 81, "dri": 82, "def": 79, "phy": 76, "gk": 22, "wiki": "Sayed_Moawad"},
+    {"id": "maaloul", "name": "Ali Maâloul", "club": "Al Ahly", "nation": "Tunisia", "pos": "LB", "ovr": 83, "pac": 84, "sho": 76, "pas": 85, "dri": 81, "def": 77, "phy": 75, "gk": 20, "wiki": "Ali_Maâloul"},
+    {"id": "fatouh", "name": "Ahmed Fatouh", "club": "Zamalek", "nation": "Egypt", "pos": "LB", "ovr": 81, "pac": 83, "sho": 69, "pas": 80, "dri": 80, "def": 78, "phy": 74, "gk": 20, "wiki": "Ahmed_Fatouh"},
+    {"id": "rcarlos", "name": "Roberto Carlos", "club": "Real Madrid Legends", "nation": "Brazil", "pos": "LB", "ovr": 91, "pac": 94, "sho": 88, "pas": 85, "dri": 84, "def": 84, "phy": 88, "gk": 20, "wiki": "Roberto_Carlos"},
+    {"id": "gomaa", "name": "Wael Gomaa", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "CB", "ovr": 88, "pac": 76, "sho": 52, "pas": 74, "dri": 68, "def": 90, "phy": 90, "gk": 22, "wiki": "Wael_Gomaa"},
+    {"id": "hegazi", "name": "Ahmed Hegazi", "club": "Egypt", "nation": "Egypt", "pos": "CB", "ovr": 83, "pac": 72, "sho": 54, "pas": 73, "dri": 66, "def": 84, "phy": 88, "gk": 20, "wiki": "Ahmed_Hegazi"},
+    {"id": "abdelmonem", "name": "Mohamed Abdelmonem", "club": "Nice", "nation": "Egypt", "pos": "CB", "ovr": 83, "pac": 80, "sho": 55, "pas": 79, "dri": 75, "def": 84, "phy": 82, "gk": 20, "wiki": "Mohamed_Abdelmonem"},
+    {"id": "maldini", "name": "Paolo Maldini", "club": "AC Milan Legends", "nation": "Italy", "pos": "CB", "ovr": 94, "pac": 85, "sho": 58, "pas": 82, "dri": 76, "def": 96, "phy": 86, "gk": 20, "wiki": "Paolo_Maldini"},
+    {"id": "vandijk", "name": "Virgil van Dijk", "club": "Liverpool", "nation": "Netherlands", "pos": "CB", "ovr": 90, "pac": 81, "sho": 64, "pas": 79, "dri": 73, "def": 91, "phy": 89, "gk": 20, "wiki": "Virgil_van_Dijk"},
+    {"id": "ramos", "name": "Sergio Ramos", "club": "Real Madrid Legends", "nation": "Spain", "pos": "CB", "ovr": 91, "pac": 82, "sho": 74, "pas": 81, "dri": 76, "def": 91, "phy": 90, "gk": 20, "wiki": "Sergio_Ramos"},
+    {"id": "fathy", "name": "Ahmed Fathy", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "RB", "ovr": 85, "pac": 84, "sho": 76, "pas": 81, "dri": 78, "def": 84, "phy": 87, "gk": 20, "wiki": "Ahmed_Fathy"},
+    {"id": "hany", "name": "Mohamed Hany", "club": "Al Ahly", "nation": "Egypt", "pos": "RB", "ovr": 80, "pac": 82, "sho": 66, "pas": 77, "dri": 76, "def": 79, "phy": 77, "gk": 20, "wiki": "Mohamed_Hany"},
+    {"id": "cafu", "name": "Cafu", "club": "AC Milan Legends", "nation": "Brazil", "pos": "RB", "ovr": 92, "pac": 91, "sho": 72, "pas": 85, "dri": 86, "def": 86, "phy": 84, "gk": 20, "wiki": "Cafu"},
+    {"id": "hakimi", "name": "Achraf Hakimi", "club": "Paris Saint-Germain", "nation": "Morocco", "pos": "RB", "ovr": 87, "pac": 94, "sho": 75, "pas": 82, "dri": 83, "def": 79, "phy": 80, "gk": 20, "wiki": "Achraf_Hakimi"},
+    {"id": "shawky", "name": "Mohamed Shawky", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "CDM", "ovr": 84, "pac": 76, "sho": 75, "pas": 83, "dri": 78, "def": 84, "phy": 85, "gk": 20, "wiki": "Mohamed_Shawky"},
+    {"id": "tarekhamed", "name": "Tarek Hamed", "club": "Zamalek Legends", "nation": "Egypt", "pos": "CDM", "ovr": 84, "pac": 76, "sho": 68, "pas": 79, "dri": 74, "def": 86, "phy": 89, "gk": 20, "wiki": "Tarek_Hamed"},
+    {"id": "rodri", "name": "Rodri", "club": "Manchester City", "nation": "Spain", "pos": "CDM", "ovr": 91, "pac": 68, "sho": 81, "pas": 89, "dri": 84, "def": 88, "phy": 86, "gk": 20, "wiki": "Rodri_(footballer,_born_1996)"},
+    {"id": "kante", "name": "N'Golo Kanté", "club": "Chelsea Legends", "nation": "France", "pos": "CDM", "ovr": 89, "pac": 82, "sho": 68, "pas": 81, "dri": 82, "def": 90, "phy": 87, "gk": 20, "wiki": "N'Golo_Kanté"},
+    {"id": "hassan", "name": "Ahmed Hassan", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "CM", "ovr": 88, "pac": 82, "sho": 84, "pas": 87, "dri": 86, "def": 76, "phy": 84, "gk": 20, "wiki": "Ahmed_Hassan"},
+    {"id": "emam", "name": "Emam Ashour", "club": "Al Ahly", "nation": "Egypt", "pos": "CM", "ovr": 84, "pac": 84, "sho": 83, "pas": 83, "dri": 84, "def": 75, "phy": 82, "gk": 20, "wiki": "Emam_Ashour"},
+    {"id": "modric", "name": "Luka Modrić", "club": "Real Madrid", "nation": "Croatia", "pos": "CM", "ovr": 90, "pac": 74, "sho": 79, "pas": 92, "dri": 90, "def": 74, "phy": 70, "gk": 20, "wiki": "Luka_Modrić"},
+    {"id": "iniesta", "name": "Andrés Iniesta", "club": "Barcelona Legends", "nation": "Spain", "pos": "CM", "ovr": 92, "pac": 78, "sho": 78, "pas": 93, "dri": 94, "def": 66, "phy": 68, "gk": 20, "wiki": "Andrés_Iniesta"},
+    {"id": "aboutrika", "name": "Mohamed Aboutrika", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "CAM", "ovr": 90, "pac": 80, "sho": 89, "pas": 91, "dri": 91, "def": 56, "phy": 78, "gk": 20, "wiki": "Mohamed_Aboutrika"},
+    {"id": "hazem", "name": "Hazem Emam", "club": "Zamalek Legends", "nation": "Egypt", "pos": "CAM", "ovr": 88, "pac": 82, "sho": 83, "pas": 90, "dri": 92, "def": 50, "phy": 72, "gk": 20, "wiki": "Hazem_Emam"},
+    {"id": "zidane", "name": "Zinedine Zidane", "club": "Real Madrid Legends", "nation": "France", "pos": "CAM", "ovr": 95, "pac": 81, "sho": 88, "pas": 94, "dri": 96, "def": 66, "phy": 84, "gk": 20, "wiki": "Zinedine_Zidane"},
+    {"id": "debruyne", "name": "Kevin De Bruyne", "club": "Manchester City", "nation": "Belgium", "pos": "CAM", "ovr": 90, "pac": 74, "sho": 87, "pas": 94, "dri": 86, "def": 64, "phy": 78, "gk": 20, "wiki": "Kevin_De_Bruyne"},
+    {"id": "marmoush", "name": "Omar Marmoush", "club": "Manchester City", "nation": "Egypt", "pos": "LW", "ovr": 86, "pac": 91, "sho": 85, "pas": 82, "dri": 88, "def": 46, "phy": 76, "gk": 18, "wiki": "Omar_Marmoush"},
+    {"id": "trezeguet", "name": "Mahmoud Trezeguet", "club": "Egypt", "nation": "Egypt", "pos": "LW", "ovr": 83, "pac": 88, "sho": 80, "pas": 79, "dri": 84, "def": 56, "phy": 78, "gk": 18, "wiki": "Trézéguet_(Egyptian_footballer)"},
+    {"id": "ronaldinho", "name": "Ronaldinho", "club": "Barcelona Legends", "nation": "Brazil", "pos": "LW", "ovr": 94, "pac": 91, "sho": 89, "pas": 91, "dri": 97, "def": 42, "phy": 78, "gk": 18, "wiki": "Ronaldinho"},
+    {"id": "vinicius", "name": "Vinícius Júnior", "club": "Real Madrid", "nation": "Brazil", "pos": "LW", "ovr": 91, "pac": 96, "sho": 85, "pas": 83, "dri": 95, "def": 34, "phy": 70, "gk": 16, "wiki": "Vinícius_Júnior"},
+    {"id": "salah", "name": "Mohamed Salah", "club": "Liverpool", "nation": "Egypt", "pos": "RW", "ovr": 91, "pac": 90, "sho": 90, "pas": 86, "dri": 90, "def": 46, "phy": 78, "gk": 18, "wiki": "Mohamed_Salah"},
+    {"id": "zizo", "name": "Ahmed Sayed Zizo", "club": "Zamalek", "nation": "Egypt", "pos": "RW", "ovr": 85, "pac": 87, "sho": 84, "pas": 85, "dri": 86, "def": 54, "phy": 78, "gk": 18, "wiki": "Zizo_(footballer)"},
+    {"id": "barakat", "name": "Mohamed Barakat", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "RW", "ovr": 87, "pac": 90, "sho": 83, "pas": 85, "dri": 90, "def": 54, "phy": 74, "gk": 18, "wiki": "Mohamed_Barakat"},
+    {"id": "messi", "name": "Lionel Messi", "club": "Inter Miami", "nation": "Argentina", "pos": "RW", "ovr": 90, "pac": 80, "sho": 89, "pas": 90, "dri": 94, "def": 34, "phy": 64, "gk": 18, "wiki": "Lionel_Messi"},
+    {"id": "khatib", "name": "Mahmoud El-Khatib", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "ST", "ovr": 91, "pac": 87, "sho": 92, "pas": 86, "dri": 92, "def": 42, "phy": 76, "gk": 18, "wiki": "Mahmoud_El_Khatib"},
+    {"id": "hossam", "name": "Hossam Hassan", "club": "Egypt Legends", "nation": "Egypt", "pos": "ST", "ovr": 89, "pac": 86, "sho": 90, "pas": 78, "dri": 84, "def": 48, "phy": 86, "gk": 18, "wiki": "Hossam_Hassan"},
+    {"id": "mostafa", "name": "Mostafa Mohamed", "club": "Nantes", "nation": "Egypt", "pos": "ST", "ovr": 83, "pac": 82, "sho": 84, "pas": 74, "dri": 78, "def": 44, "phy": 86, "gk": 18, "wiki": "Mostafa_Mohamed_(footballer)"},
+    {"id": "haaland", "name": "Erling Haaland", "club": "Manchester City", "nation": "Norway", "pos": "ST", "ovr": 91, "pac": 89, "sho": 94, "pas": 70, "dri": 81, "def": 45, "phy": 90, "gk": 16, "wiki": "Erling_Haaland"},
+    {"id": "mbappe", "name": "Kylian Mbappé", "club": "Real Madrid", "nation": "France", "pos": "ST", "ovr": 92, "pac": 97, "sho": 91, "pas": 82, "dri": 93, "def": 36, "phy": 78, "gk": 14, "wiki": "Kylian_Mbappé"},
+]
+
+
+def get_canonical_redirect_url(url: str) -> str | None:
+    """Return canonical https://eltashkeela.com URL if request arrived on a legacy/www host."""
+    parts = urlsplit(str(url or ""))
+    host = (parts.hostname or "").lower()
+    if host not in REDIRECT_LEGACY_HOSTS:
+        return None
+    return urlunsplit(("https", CANONICAL_HOST, parts.path or "/", parts.query, ""))
+
+
+def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
+    """Validate and strip telemetry payloads to strict zero-PII fields."""
+    if not isinstance(payload, dict):
+        return None
+    event = str(payload.get("event") or "").strip().lower()
+    if event not in ALLOWED_TELEMETRY_EVENTS:
+        return None
+    mode = str(payload.get("mode") or "1v1").strip().lower()
+    if mode not in {"1v1", "solo", "league", "ghost"}:
+        mode = "1v1"
+    lang = str(payload.get("lang") or "en").strip().lower()
+    if lang not in {"en", "ar"}:
+        lang = "en"
+    out: dict[str, Any] = {
+        "telemetry": True,
+        "event": event,
+        "mode": mode,
+        "lang": lang,
+        "ts": int(time.time() * 1000),
+    }
+    if "numGames" in payload:
+        out["numGames"] = clamp_int(payload.get("numGames"), 1, 10000, 100)
+    if "matchNumber" in payload:
+        out["matchNumber"] = clamp_int(payload.get("matchNumber"), 1, 999, 1)
+    return out
 
 
 def generate_room_code(length: int = 6) -> str:
@@ -115,6 +217,19 @@ def get_draft_slot(step: int, first_pick_role: str) -> dict[str, Any] | None:
     }
 
 
+def get_series_label(match_number: int, series: dict[str, Any] | None = None) -> dict[str, str]:
+    """Return automatic bilingual series escalation label for Match 1, 2, and 3+."""
+    n = max(1, int(match_number or 1))
+    if n == 1:
+        return {"key": "first_leg", "en": "First Leg", "ar": "ماتش الذهاب"}
+    if n == 2:
+        return {"key": "return_leg", "en": "Return Leg", "ar": "ماتش الإياب"}
+    s = series or {}
+    if int(s.get("redWins", 0)) == int(s.get("blueWins", 0)):
+        return {"key": "decider", "en": "Decider", "ar": "الماتش الفاصل"}
+    return {"key": "derby", "en": "Derby / Decider", "ar": "ديربي / حسم السلسلة"}
+
+
 def sanitize_player(
     raw: Any, fallback_pos: str, fallback_x: float, fallback_y: float
 ) -> dict[str, Any] | None:
@@ -153,11 +268,53 @@ def sanitize_player(
         "x": round(clamp_float(raw.get("x"), 5.0, 95.0, fallback_x), 1),
         "y": round(clamp_float(raw.get("y"), 5.0, 95.0, fallback_y), 1),
         "isCustom": is_custom,
+        "isCaptain": bool(raw.get("isCaptain", False)),
     }
+    if raw.get("era"):
+        player["era"] = str(raw.get("era"))[:24]
     img = raw.get("img")
     if isinstance(img, str) and img.startswith("https://"):
         player["img"] = img[:300]
     return player
+
+
+def _sanitize_ban_entry(raw: Any, by_role: str) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    name = str(raw.get("name") or raw.get("rawName") or "").strip()[:48]
+    if not name:
+        return None
+    return {
+        "id": str(raw.get("id") or normalize_key(name))[:64],
+        "name": name,
+        "wiki": str(raw.get("wiki") or "").strip()[:120],
+        "pos": str(raw.get("pos") or raw.get("assignedPos") or "").upper()[:6],
+        "ovr": clamp_int(raw.get("ovr"), 40, 99, 85),
+        "by": by_role,
+    }
+
+
+def _ensure_room_defaults(room: dict[str, Any]) -> None:
+    """Backfill fields for rooms persisted before v1.1 hardening."""
+    if "turnDurationMs" not in room:
+        room["turnDurationMs"] = TURN_DURATION_MS
+    if "turnDeadline" not in room:
+        room["turnDeadline"] = None
+    if "pendingBans" not in room:
+        room["pendingBans"] = {"red": None, "blue": None}
+    if "bans" not in room:
+        room["bans"] = []
+    if "series" not in room:
+        room["series"] = {
+            "redWins": 0,
+            "blueWins": 0,
+            "draws": 0,
+            "defendingChamp": None,
+            "reportedMatches": {},
+        }
+    for team in room.get("teams", []):
+        if "captainId" not in team:
+            team["captainId"] = None
 
 
 def create_room_state(
@@ -165,6 +322,7 @@ def create_room_state(
     *,
     host_team_name: str | None = None,
     num_games: int = 100,
+    turn_duration_ms: int = TURN_DURATION_MS,
     now_ms: int | None = None,
 ) -> dict[str, Any]:
     ts = int(now_ms if now_ms is not None else time.time() * 1000)
@@ -179,22 +337,99 @@ def create_room_state(
         "dynamicElo": True,
         "seed": None,
         "matchNumber": 1,
+        "turnDurationMs": clamp_int(turn_duration_ms, 5_000, 120_000, TURN_DURATION_MS),
+        "turnDeadline": None,
+        "pendingBans": {"red": None, "blue": None},
+        "bans": [],
+        "series": {
+            "redWins": 0,
+            "blueWins": 0,
+            "draws": 0,
+            "defendingChamp": None,
+            "reportedMatches": {},
+        },
         "seats": {
             "red": None,
             "blue": None,
         },
         "teams": [
-            {"name": "Blue Squad", "color": "#1246a0", "players": []},
-            {"name": sanitize_team_name(host_team_name, "Red Squad"), "color": "#d43232", "players": []},
+            {"name": "Blue Squad", "color": "#1246a0", "captainId": None, "players": []},
+            {"name": sanitize_team_name(host_team_name, "Red Squad"), "color": "#d43232", "captainId": None, "players": []},
         ],
         "history": [],
     }
 
 
+def _now(now_ms: int | None = None) -> int:
+    return int(now_ms if now_ms is not None else time.time() * 1000)
+
+
+def _enter_banning_phase(room: dict[str, Any], now_ms: int | None = None) -> None:
+    ts = _now(now_ms)
+    room["phase"] = "banning"
+    room["pendingBans"] = {"red": None, "blue": None}
+    room["bans"] = []
+    room["turnDeadline"] = ts + BAN_DURATION_MS
+
+
+def _enter_drafting_phase(room: dict[str, Any], now_ms: int | None = None) -> None:
+    ts = _now(now_ms)
+    room["phase"] = "drafting"
+    room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
+
+
+def _enter_captain_phase(room: dict[str, Any], now_ms: int | None = None) -> None:
+    ts = _now(now_ms)
+    room["phase"] = "captain"
+    room["turnDeadline"] = ts + CAPTAIN_DURATION_MS
+    for team in room["teams"]:
+        team["captainId"] = None
+        for p in team["players"]:
+            p["isCaptain"] = False
+
+
+def _finalize_bans_and_start_draft(room: dict[str, Any], now_ms: int | None = None) -> None:
+    pending = room.get("pendingBans") or {}
+    revealed: list[dict[str, Any]] = []
+    seen_keys: set[str] = set()
+    for role in ("red", "blue"):
+        entry = pending.get(role)
+        if isinstance(entry, dict) and not entry.get("skipped") and entry.get("name"):
+            key = normalize_key(entry.get("wiki") or entry.get("name") or "")
+            if key and key not in seen_keys:
+                seen_keys.add(key)
+                revealed.append(entry)
+    room["bans"] = revealed
+    _enter_drafting_phase(room, now_ms=now_ms)
+
+
+def _auto_assign_missing_captains(room: dict[str, Any]) -> None:
+    for team in room["teams"]:
+        if team.get("captainId") or not team["players"]:
+            continue
+        # Deterministic: pick highest OVR player (ties broken by first index)
+        best = max(team["players"], key=lambda p: (int(p.get("ovr", 0)), -team["players"].index(p)))
+        team["captainId"] = best["id"]
+        for p in team["players"]:
+            p["isCaptain"] = p["id"] == best["id"]
+
+
+def _kickoff_now(room: dict[str, Any]) -> None:
+    _auto_assign_missing_captains(room)
+    room["seed"] = random_seed()
+    room["phase"] = "finished"
+    room["turnDeadline"] = None
+
+
 def assign_seat(
-    room: dict[str, Any], token: str, requested_team_name: str | None = None
+    room: dict[str, Any],
+    token: str,
+    requested_team_name: str | None = None,
+    *,
+    now_ms: int | None = None,
 ) -> str:
     """Assign or reconnect a player token to 'red', 'blue', or 'spectator'."""
+    _ensure_room_defaults(room)
     seats = room["seats"]
     if seats["red"] and seats["red"]["token"] == token:
         role = "red"
@@ -218,9 +453,20 @@ def assign_seat(
         role = "spectator"
 
     if room["phase"] == "lobby" and seats["red"] and seats["blue"]:
-        room["phase"] = "drafting"
+        _enter_banning_phase(room, now_ms=now_ms)
 
     return role
+
+
+def is_player_banned(room: dict[str, Any], name: str, wiki: str = "") -> dict[str, Any] | None:
+    norm_name = normalize_key(name)
+    norm_wiki = normalize_key(wiki)
+    for b in room.get("bans") or []:
+        if norm_wiki and b.get("wiki") and normalize_key(b["wiki"]) == norm_wiki:
+            return b
+        if norm_name and normalize_key(b.get("name", "")) == norm_name:
+            return b
+    return None
 
 
 def find_clash_team(
@@ -242,6 +488,115 @@ def find_clash_team(
     return None
 
 
+def choose_deterministic_autopick(room: dict[str, Any], slot: dict[str, Any]) -> dict[str, Any]:
+    """Deterministically pick an available fallback player for the timed-out slot."""
+    pos = slot["pos"]
+    role = slot["role"]
+
+    def _is_available(cand: dict[str, Any]) -> bool:
+        if is_player_banned(room, cand["name"], cand.get("wiki", "")):
+            return False
+        if find_clash_team(room, cand["name"], cand.get("wiki", "")):
+            return False
+        return True
+
+    exact = [p for p in AUTO_PICK_POOL if p["pos"] == pos and _is_available(p)]
+    same_role = [p for p in AUTO_PICK_POOL if role_for_pos(p["pos"]) == role and _is_available(p)]
+    any_avail = [p for p in AUTO_PICK_POOL if _is_available(p)]
+
+    pool = exact or same_role or any_avail
+    if pool:
+        # Sort by OVR desc, then deterministic hash tie-break based on room + match + step
+        seed_prefix = f"{room['code']}:{room.get('matchNumber', 1)}:{slot['step']}"
+        pool.sort(
+            key=lambda p: (
+                -int(p["ovr"]),
+                hashlib.sha256(f"{seed_prefix}:{p['id']}".encode()).hexdigest(),
+            )
+        )
+        chosen = dict(pool[0])
+        chosen["id"] = f"{chosen['id']}_auto_{slot['step']}"
+        chosen["assignedPos"] = pos
+        chosen["naturalPos"] = pool[0]["pos"]
+        return sanitize_player(chosen, pos, slot["x"], slot["y"])  # type: ignore[return-value]
+
+    # Ultimate fallback if pool ever exhausted
+    return sanitize_player(
+        {
+            "id": f"auto_{room['code'].lower()}_{slot['step']}",
+            "name": f"Auto {pos} #{slot['step'] + 1}",
+            "club": "El Tashkeela XI",
+            "nation": "Egypt",
+            "pos": pos,
+            "ovr": 80,
+            "isCustom": True,
+        },
+        pos,
+        slot["x"],
+        slot["y"],
+    )  # type: ignore[return-value]
+
+
+def apply_timeout(room: dict[str, Any], now_ms: int | None = None) -> bool:
+    """Resolve an expired turn deadline deterministically. Returns True if state changed."""
+    _ensure_room_defaults(room)
+    ts = _now(now_ms)
+    deadline = room.get("turnDeadline")
+    if deadline is None or ts < int(deadline):
+        return False
+
+    phase = room.get("phase")
+    if phase == "banning":
+        for role in ("red", "blue"):
+            if room["pendingBans"].get(role) is None:
+                room["pendingBans"][role] = {"skipped": True, "by": role}
+        _finalize_bans_and_start_draft(room, now_ms=ts)
+        return True
+
+    if phase == "drafting":
+        slot = get_draft_slot(room["draftStep"], room["firstPickRole"])
+        if not slot:
+            _enter_captain_phase(room, now_ms=ts)
+            return True
+        auto_player = choose_deterministic_autopick(room, slot)
+        auto_player["assignedPos"] = slot["pos"]
+        auto_player["role"] = slot["role"]
+        auto_player["x"] = slot["x"]
+        auto_player["y"] = slot["y"]
+        auto_player["autoPicked"] = True
+
+        room["teams"][slot["teamIdx"]]["players"].append(auto_player)
+        room["history"].append({
+            "teamIdx": slot["teamIdx"],
+            "playerId": auto_player["id"],
+            "seat": slot["seat"],
+            "autoPicked": True,
+        })
+        room["draftStep"] += 1
+        if room["seats"]["red"]:
+            room["seats"]["red"]["ready"] = False
+        if room["seats"]["blue"]:
+            room["seats"]["blue"]["ready"] = False
+
+        if room["draftStep"] >= TOTAL_DRAFT_PICKS:
+            _enter_captain_phase(room, now_ms=ts)
+        else:
+            room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
+        return True
+
+    if phase == "captain":
+        _kickoff_now(room)
+        return True
+
+    return False
+
+
+def _seat_connection_status(claimed: bool, online: bool) -> str:
+    if not claimed:
+        return "waiting"
+    return "live" if online else "reconnecting"
+
+
 def build_public_info(
     room: dict[str, Any] | None, presence: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -261,6 +616,7 @@ def build_public_info(
             "draftStep": 0,
             "totalPicks": TOTAL_DRAFT_PICKS,
         }
+    _ensure_room_defaults(room)
     return {
         "exists": True,
         "code": room["code"],
@@ -271,16 +627,32 @@ def build_public_info(
         "blueTaken": room["seats"]["blue"] is not None,
         "redOnline": bool(pres.get("redOnline", False)),
         "blueOnline": bool(pres.get("blueOnline", False)),
+        "redStatus": _seat_connection_status(room["seats"]["red"] is not None, bool(pres.get("redOnline", False))),
+        "blueStatus": _seat_connection_status(room["seats"]["blue"] is not None, bool(pres.get("blueOnline", False))),
         "spectatorCount": int(pres.get("spectatorCount", 0)),
         "draftStep": int(room["draftStep"]),
         "totalPicks": TOTAL_DRAFT_PICKS,
+        "matchNumber": int(room.get("matchNumber", 1)),
+        "series": {
+            "redWins": int(room["series"].get("redWins", 0)),
+            "blueWins": int(room["series"].get("blueWins", 0)),
+            "draws": int(room["series"].get("draws", 0)),
+            "defendingChamp": room["series"].get("defendingChamp"),
+        },
+        "seriesLabel": get_series_label(room.get("matchNumber", 1), room["series"]),
     }
 
 
 def build_snapshot(
-    room: dict[str, Any], viewer_role: str, presence: dict[str, Any]
+    room: dict[str, Any],
+    viewer_role: str,
+    presence: dict[str, Any],
+    *,
+    now_ms: int | None = None,
 ) -> dict[str, Any]:
-    """Build a client-safe room snapshot without leaking seat tokens."""
+    """Build a client-safe room snapshot without leaking seat tokens or hidden opponent bans."""
+    _ensure_room_defaults(room)
+    ts = _now(now_ms)
     current_slot = (
         get_draft_slot(room["draftStep"], room["firstPickRole"])
         if room["phase"] == "drafting"
@@ -288,15 +660,31 @@ def build_snapshot(
     )
     last_pick = room["history"][-1] if room["history"] else None
     can_undo = (
-        room["phase"] in {"drafting", "ready"}
+        room["phase"] in {"drafting", "ready", "captain"}
         and last_pick is not None
         and last_pick.get("seat") == viewer_role
     )
     team_idx = 0 if viewer_role == "blue" else (1 if viewer_role == "red" else None)
 
+    red_claimed = room["seats"]["red"] is not None
+    blue_claimed = room["seats"]["blue"] is not None
+    red_online = bool(presence.get("redOnline", False))
+    blue_online = bool(presence.get("blueOnline", False))
+
+    pending = room.get("pendingBans") or {}
+    red_ban_locked = pending.get("red") is not None
+    blue_ban_locked = pending.get("blue") is not None
+    your_ban = pending.get(viewer_role) if viewer_role in {"red", "blue"} else None
+    opp_role = "blue" if viewer_role == "red" else ("red" if viewer_role == "blue" else None)
+    opp_ban_locked = bool(pending.get(opp_role) is not None) if opp_role else False
+
+    series = room["series"]
     return {
         "code": room["code"],
         "phase": room["phase"],
+        "serverNow": ts,
+        "turnDeadline": room.get("turnDeadline"),
+        "turnDurationMs": int(room.get("turnDurationMs") or TURN_DURATION_MS),
         "firstPickRole": room["firstPickRole"],
         "draftStep": room["draftStep"],
         "totalPicks": TOTAL_DRAFT_PICKS,
@@ -304,6 +692,20 @@ def build_snapshot(
         "dynamicElo": room["dynamicElo"],
         "seed": room["seed"],
         "matchNumber": room["matchNumber"],
+        "series": {
+            "redWins": int(series.get("redWins", 0)),
+            "blueWins": int(series.get("blueWins", 0)),
+            "draws": int(series.get("draws", 0)),
+            "defendingChamp": series.get("defendingChamp"),
+        },
+        "seriesLabel": get_series_label(room["matchNumber"], series),
+        "bans": room["bans"] if room["phase"] != "banning" else [],
+        "banState": {
+            "redLocked": red_ban_locked,
+            "blueLocked": blue_ban_locked,
+            "yourBan": your_ban,
+            "opponentLocked": opp_ban_locked,
+        },
         "teams": room["teams"],
         "currentSlot": current_slot,
         "canUndo": can_undo,
@@ -313,22 +715,50 @@ def build_snapshot(
         },
         "seats": {
             "red": {
-                "claimed": room["seats"]["red"] is not None,
-                "online": bool(presence.get("redOnline", False)),
-                "ready": bool(room["seats"]["red"]["ready"]) if room["seats"]["red"] else False,
+                "claimed": red_claimed,
+                "online": red_online,
+                "connectionStatus": _seat_connection_status(red_claimed, red_online),
+                "ready": bool(room["seats"]["red"]["ready"]) if red_claimed else False,
+                "captainSelected": bool(room["teams"][1].get("captainId")),
             },
             "blue": {
-                "claimed": room["seats"]["blue"] is not None,
-                "online": bool(presence.get("blueOnline", False)),
-                "ready": bool(room["seats"]["blue"]["ready"]) if room["seats"]["blue"] else False,
+                "claimed": blue_claimed,
+                "online": blue_online,
+                "connectionStatus": _seat_connection_status(blue_claimed, blue_online),
+                "ready": bool(room["seats"]["blue"]["ready"]) if blue_claimed else False,
+                "captainSelected": bool(room["teams"][0].get("captainId")),
             },
         },
         "spectatorCount": int(presence.get("spectatorCount", 0)),
     }
 
 
+def _record_series_winner(room: dict[str, Any], match_number: int, winner: str) -> bool:
+    if winner not in {"red", "blue", "draw"}:
+        return False
+    series = room["series"]
+    reported = series.setdefault("reportedMatches", {})
+    key = str(match_number)
+    if key in reported:
+        return False
+    reported[key] = winner
+    if winner == "red":
+        series["redWins"] = int(series.get("redWins", 0)) + 1
+        series["defendingChamp"] = "red"
+    elif winner == "blue":
+        series["blueWins"] = int(series.get("blueWins", 0)) + 1
+        series["defendingChamp"] = "blue"
+    else:
+        series["draws"] = int(series.get("draws", 0)) + 1
+    return True
+
+
 def apply_action(
-    room: dict[str, Any], role: str, payload: dict[str, Any]
+    room: dict[str, Any],
+    role: str,
+    payload: dict[str, Any],
+    *,
+    now_ms: int | None = None,
 ) -> dict[str, Any]:
     """Apply a client WebSocket action to room state.
 
@@ -338,7 +768,14 @@ def apply_action(
       {"kind": "error", "message": "..."}
       {"kind": "noop"}
     """
+    _ensure_room_defaults(room)
+    ts = _now(now_ms)
     action = str(payload.get("type") or "")
+
+    if action == "check_timeout":
+        if apply_timeout(room, now_ms=ts):
+            return {"kind": "broadcast"}
+        return {"kind": "noop"}
 
     if action == "reaction":
         emoji = str(payload.get("emoji") or "")
@@ -356,7 +793,7 @@ def apply_action(
                 "emoji": emoji,
                 "role": role,
                 "senderName": sender_name,
-                "ts": int(time.time() * 1000),
+                "ts": ts,
             },
         }
 
@@ -382,6 +819,25 @@ def apply_action(
             room["dynamicElo"] = bool(payload.get("dynamicElo"))
         return {"kind": "broadcast"}
 
+    if action == "submit_ban":
+        if room["phase"] != "banning":
+            return {"kind": "error", "message": "Ban round is not active right now."}
+        entry = _sanitize_ban_entry(payload.get("player"), role)
+        if not entry:
+            return {"kind": "error", "message": "Choose a valid player to ban."}
+        room["pendingBans"][role] = entry
+        if room["pendingBans"].get("red") is not None and room["pendingBans"].get("blue") is not None:
+            _finalize_bans_and_start_draft(room, now_ms=ts)
+        return {"kind": "broadcast"}
+
+    if action == "skip_ban":
+        if room["phase"] != "banning":
+            return {"kind": "noop"}
+        room["pendingBans"][role] = {"skipped": True, "by": role}
+        if room["pendingBans"].get("red") is not None and room["pendingBans"].get("blue") is not None:
+            _finalize_bans_and_start_draft(room, now_ms=ts)
+        return {"kind": "broadcast"}
+
     if action == "draft_pick":
         if room["phase"] != "drafting":
             return {"kind": "error", "message": "Draft is not active right now."}
@@ -397,6 +853,13 @@ def apply_action(
         clean["role"] = slot["role"]
         clean["x"] = slot["x"]
         clean["y"] = slot["y"]
+
+        banned = is_player_banned(room, clean["name"], clean["wiki"])
+        if banned:
+            return {
+                "kind": "error",
+                "message": f"{clean['name']} was banned in the Ban Round — pick someone else!",
+            }
 
         clash_team = find_clash_team(room, clean["name"], clean["wiki"])
         if clash_team:
@@ -419,24 +882,49 @@ def apply_action(
             room["seats"]["blue"]["ready"] = False
 
         if room["draftStep"] >= TOTAL_DRAFT_PICKS:
-            room["phase"] = "ready"
+            _enter_captain_phase(room, now_ms=ts)
+        else:
+            room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
 
         return {"kind": "broadcast"}
 
     if action == "undo_pick":
-        if room["phase"] not in {"drafting", "ready"}:
+        if room["phase"] not in {"drafting", "ready", "captain"}:
             return {"kind": "noop"}
         if not room["history"] or room["history"][-1].get("seat") != role:
             return {"kind": "error", "message": "You can only undo your own most recent pick."}
         last = room["history"].pop()
         team = room["teams"][last["teamIdx"]]
         team["players"] = [p for p in team["players"] if p.get("id") != last["playerId"]]
+        if team.get("captainId") == last["playerId"]:
+            team["captainId"] = None
         room["draftStep"] = max(0, room["draftStep"] - 1)
-        room["phase"] = "drafting"
+        _enter_drafting_phase(room, now_ms=ts)
         if room["seats"]["red"]:
             room["seats"]["red"]["ready"] = False
         if room["seats"]["blue"]:
             room["seats"]["blue"]["ready"] = False
+        return {"kind": "broadcast"}
+
+    if action == "set_captain":
+        if room["phase"] not in {"captain", "ready", "drafting"}:
+            return {"kind": "noop"}
+        team = room["teams"][my_team_idx]
+        if not team["players"]:
+            return {"kind": "error", "message": "Draft at least one player before picking a captain."}
+        player_id = str(payload.get("playerId") or "").strip()
+        matched = next((p for p in team["players"] if p.get("id") == player_id), None)
+        if matched is None:
+            return {"kind": "error", "message": "Selected captain is not on your squad."}
+        team["captainId"] = matched["id"]
+        for p in team["players"]:
+            p["isCaptain"] = p["id"] == matched["id"]
+        if (
+            room["phase"] == "captain"
+            and room["teams"][0].get("captainId")
+            and room["teams"][1].get("captainId")
+        ):
+            _kickoff_now(room)
         return {"kind": "broadcast"}
 
     if action == "move_player":
@@ -463,15 +951,19 @@ def apply_action(
         )
         if not clean:
             return {"kind": "error", "message": "Invalid player update."}
+        banned = is_player_banned(room, clean["name"], clean["wiki"])
+        if banned:
+            return {"kind": "error", "message": f"{clean['name']} was banned in the Ban Round!"}
         clash_team = find_clash_team(room, clean["name"], clean["wiki"], exclude=(my_team_idx, p_idx))
         if clash_team:
             return {"kind": "error", "message": f"{clean['name']} is already on {clash_team}!"}
         clean["id"] = existing["id"]
+        clean["isCaptain"] = bool(existing.get("isCaptain", False))
         team["players"][p_idx] = clean
         return {"kind": "broadcast"}
 
     if action == "set_ready":
-        if room["phase"] not in {"drafting", "ready"}:
+        if room["phase"] not in {"drafting", "ready", "captain"}:
             return {"kind": "noop"}
         if not room["teams"][0]["players"] or not room["teams"][1]["players"]:
             return {
@@ -484,8 +976,10 @@ def apply_action(
         seat["ready"] = bool(payload.get("ready", False))
         if room["seats"]["red"] and room["seats"]["blue"]:
             if room["seats"]["red"]["ready"] and room["seats"]["blue"]["ready"]:
-                room["seed"] = random_seed()
-                room["phase"] = "finished"
+                if room["phase"] == "drafting":
+                    _enter_captain_phase(room, now_ms=ts)
+                else:
+                    _kickoff_now(room)
         return {"kind": "broadcast"}
 
     if action == "kickoff":
@@ -494,9 +988,8 @@ def apply_action(
                 "kind": "error",
                 "message": "Both teams need at least 1 player before kickoff!",
             }
-        if room["phase"] == "ready":
-            room["seed"] = random_seed()
-            room["phase"] = "finished"
+        if room["phase"] in {"ready", "captain"}:
+            _kickoff_now(room)
         elif room["phase"] == "drafting":
             seat = room["seats"][role]
             if seat:
@@ -507,25 +1000,46 @@ def apply_action(
                 and room["seats"]["red"]["ready"]
                 and room["seats"]["blue"]["ready"]
             ):
-                room["seed"] = random_seed()
-                room["phase"] = "finished"
+                _enter_captain_phase(room, now_ms=ts)
         return {"kind": "broadcast"}
 
+    if action == "report_result":
+        if room["phase"] != "finished" or not room.get("seed"):
+            return {"kind": "noop"}
+        match_no = clamp_int(payload.get("matchNumber"), 1, 999, int(room.get("matchNumber", 1)))
+        if match_no != int(room.get("matchNumber", 1)):
+            return {"kind": "noop"}
+        if payload.get("seed") is not None and int(payload.get("seed")) != int(room["seed"]):
+            return {"kind": "noop"}
+        winner = str(payload.get("winner") or "").strip().lower()
+        if _record_series_winner(room, match_no, winner):
+            return {"kind": "broadcast"}
+        return {"kind": "noop"}
+
     if action == "rematch":
+        # Optional fallback winner if client triggers rematch before report_result settled
+        last_winner = str(payload.get("lastWinner") or "").strip().lower()
+        if room["phase"] == "finished" and last_winner in {"red", "blue", "draw"}:
+            _record_series_winner(room, int(room.get("matchNumber", 1)), last_winner)
+
         room["firstPickRole"] = "blue" if room["firstPickRole"] == "red" else "red"
         room["draftStep"] = 0
         room["seed"] = None
         room["matchNumber"] = int(room.get("matchNumber", 1)) + 1
         room["teams"][0]["players"] = []
         room["teams"][1]["players"] = []
+        room["teams"][0]["captainId"] = None
+        room["teams"][1]["captainId"] = None
         room["history"] = []
         if room["seats"]["red"]:
             room["seats"]["red"]["ready"] = False
         if room["seats"]["blue"]:
             room["seats"]["blue"]["ready"] = False
-        room["phase"] = (
-            "drafting" if (room["seats"]["red"] and room["seats"]["blue"]) else "lobby"
-        )
+        if room["seats"]["red"] and room["seats"]["blue"]:
+            _enter_banning_phase(room, now_ms=ts)
+        else:
+            room["phase"] = "lobby"
+            room["turnDeadline"] = None
         return {"kind": "broadcast"}
 
     return {"kind": "error", "message": f"Unknown action: {action}"}

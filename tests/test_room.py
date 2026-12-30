@@ -1,7 +1,8 @@
-"""Unit tests for El Tashkeela Live 1v1 Draft Room state machine."""
+"""Unit tests for El Tashkeela Live 1v1 Draft Room state machine (Milestone 1)."""
 
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import unittest
@@ -10,19 +11,78 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from room_logic import (  # noqa: E402
+    BAN_DURATION_MS,
+    CAPTAIN_DURATION_MS,
     TOTAL_DRAFT_PICKS,
+    TURN_DURATION_MS,
     apply_action,
+    apply_timeout,
     assign_seat,
     build_public_info,
     build_snapshot,
     create_room_state,
     generate_room_code,
+    get_canonical_redirect_url,
     get_draft_slot,
+    get_series_label,
     normalize_room_code,
+    sanitize_telemetry_event,
 )
 
 
+def _complete_ban_round(
+    room: dict,
+    *,
+    red_ban: dict | None = None,
+    blue_ban: dict | None = None,
+    now_ms: int = 1_000_000,
+) -> None:
+    if red_ban is None:
+        apply_action(room, "red", {"type": "skip_ban"}, now_ms=now_ms)
+    else:
+        apply_action(room, "red", {"type": "submit_ban", "player": red_ban}, now_ms=now_ms)
+    if blue_ban is None:
+        apply_action(room, "blue", {"type": "skip_ban"}, now_ms=now_ms + 100)
+    else:
+        apply_action(room, "blue", {"type": "submit_ban", "player": blue_ban}, now_ms=now_ms + 100)
+
+
 class RoomLogicTests(unittest.TestCase):
+    def test_canonical_redirect_and_zero_pii_telemetry(self) -> None:
+        self.assertEqual(
+            get_canonical_redirect_url("https://www.eltashkeela.com/about?ref=1"),
+            "https://eltashkeela.com/about?ref=1",
+        )
+        self.assertEqual(
+            get_canonical_redirect_url("https://paper-pitch.mobanhawi.com/room/KORA72"),
+            "https://eltashkeela.com/room/KORA72",
+        )
+        self.assertIsNone(get_canonical_redirect_url("https://eltashkeela.com/"))
+        self.assertIsNone(get_canonical_redirect_url("http://localhost:8787/"))
+
+        # Zero-PII telemetry allowlist strips arbitrary fields
+        ev = sanitize_telemetry_event(
+            {
+                "event": "room_created",
+                "mode": "1v1",
+                "lang": "ar",
+                "numGames": 100,
+                "ip": "1.2.3.4",
+                "token": "secret-token",
+                "teamName": "Private Name",
+            }
+        )
+        assert ev is not None
+        self.assertEqual(ev["event"], "room_created")
+        self.assertEqual(ev["lang"], "ar")
+        self.assertNotIn("ip", ev)
+        self.assertNotIn("token", ev)
+        self.assertNotIn("teamName", ev)
+
+        self.assertIsNone(sanitize_telemetry_event({"event": "unknown_event"}))
+        for allowed in ("room_created", "room_joined", "draft_completed", "sim_shared"):
+            self.assertIsNotNone(sanitize_telemetry_event({"event": allowed}))
+
     def test_room_code_generation_and_validation(self) -> None:
         code = generate_room_code()
         self.assertEqual(len(code), 6)
@@ -30,40 +90,131 @@ class RoomLogicTests(unittest.TestCase):
         self.assertIsNone(normalize_room_code("O01I"))  # ambiguous chars excluded
         self.assertIsNone(normalize_room_code("ab"))
 
-    def test_seat_assignment_reconnection_and_spectators(self) -> None:
-        room = create_room_state("KORA72", host_team_name="Cairo XI")
+    def test_seat_assignment_reconnection_status_and_spectators(self) -> None:
+        now = 1_700_000_000_000
+        room = create_room_state("KORA72", host_team_name="Cairo XI", now_ms=now)
         self.assertEqual(room["phase"], "lobby")
 
-        r1 = assign_seat(room, "token-red-1111")
+        r1 = assign_seat(room, "token-red-1111", now_ms=now)
         self.assertEqual(r1, "red")
         self.assertEqual(room["phase"], "lobby")
 
         # Reconnecting with same token keeps red seat
-        self.assertEqual(assign_seat(room, "token-red-1111"), "red")
+        self.assertEqual(assign_seat(room, "token-red-1111", now_ms=now + 100), "red")
 
-        # Second distinct player takes blue and auto-starts drafting
-        r2 = assign_seat(room, "token-blue-2222", requested_team_name="Alexandria FC")
+        # Second distinct player takes blue and starts 1-Ban Round
+        r2 = assign_seat(room, "token-blue-2222", requested_team_name="Alexandria FC", now_ms=now + 200)
         self.assertEqual(r2, "blue")
         self.assertEqual(room["teams"][0]["name"], "Alexandria FC")
-        self.assertEqual(room["phase"], "drafting")
+        self.assertEqual(room["phase"], "banning")
+        self.assertEqual(room["turnDeadline"], now + 200 + BAN_DURATION_MS)
 
         # Third visitor becomes spectator
-        r3 = assign_seat(room, "token-spec-3333")
+        r3 = assign_seat(room, "token-spec-3333", now_ms=now + 300)
         self.assertEqual(r3, "spectator")
 
-        # Snapshot must never leak seat tokens
-        snap = build_snapshot(room, "blue", {"redOnline": True, "blueOnline": True, "spectatorCount": 1})
+        # Snapshot broadcasts live / reconnecting status and never leaks seat tokens
+        snap = build_snapshot(
+            room,
+            "blue",
+            {"redOnline": False, "blueOnline": True, "spectatorCount": 1},
+            now_ms=now + 400,
+        )
         serialized = json.dumps(snap)
         self.assertNotIn("token-red-1111", serialized)
         self.assertNotIn("token-blue-2222", serialized)
+        self.assertEqual(snap["seats"]["red"]["connectionStatus"], "reconnecting")
+        self.assertEqual(snap["seats"]["blue"]["connectionStatus"], "live")
         self.assertEqual(snap["you"]["role"], "blue")
         self.assertEqual(snap["you"]["teamIdx"], 0)
         self.assertEqual(snap["spectatorCount"], 1)
 
+    def test_silent_ban_round_and_ban_enforcement(self) -> None:
+        now = 1_700_000_000_000
+        room = create_room_state("BAN777", now_ms=now)
+        assign_seat(room, "tok-red-0001", now_ms=now)
+        assign_seat(room, "tok-blue-0002", now_ms=now + 10)
+        self.assertEqual(room["phase"], "banning")
+
+        # Red silently bans Salah
+        res1 = apply_action(
+            room,
+            "red",
+            {"type": "submit_ban", "player": {"name": "Mohamed Salah", "wiki": "Mohamed_Salah", "ovr": 91}},
+            now_ms=now + 20,
+        )
+        self.assertEqual(res1["kind"], "broadcast")
+        self.assertEqual(room["phase"], "banning")
+
+        # Blue snapshot must NOT reveal Red's banned player yet
+        blue_snap = build_snapshot(room, "blue", {"redOnline": True, "blueOnline": True, "spectatorCount": 0})
+        self.assertEqual(blue_snap["bans"], [])
+        self.assertTrue(blue_snap["banState"]["opponentLocked"])
+        self.assertIsNone(blue_snap["banState"]["yourBan"])
+        self.assertNotIn("Mohamed Salah", json.dumps(blue_snap))
+
+        # Blue silently bans Messi -> both bans reveal and drafting begins!
+        res2 = apply_action(
+            room,
+            "blue",
+            {"type": "submit_ban", "player": {"name": "Lionel Messi", "wiki": "Lionel_Messi", "ovr": 90}},
+            now_ms=now + 30,
+        )
+        self.assertEqual(res2["kind"], "broadcast")
+        self.assertEqual(room["phase"], "drafting")
+        self.assertEqual(len(room["bans"]), 2)
+        self.assertEqual(room["turnDeadline"], now + 30 + TURN_DURATION_MS)
+
+        # Red cannot draft banned player
+        blocked = apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "Mohamed Salah", "pos": "GK", "ovr": 91, "wiki": "Mohamed_Salah"}},
+            now_ms=now + 40,
+        )
+        self.assertEqual(blocked["kind"], "error")
+        self.assertIn("banned", blocked["message"].lower())
+
+    def test_turn_countdown_deterministic_autopick_and_ban_timeout(self) -> None:
+        now = 1_700_000_000_000
+        room_a = create_room_state("TIME99", now_ms=now)
+        assign_seat(room_a, "tok-red-0001", now_ms=now)
+        assign_seat(room_a, "tok-blue-0002", now_ms=now)
+
+        # Red bans El-Hadary; Blue times out during ban round
+        apply_action(
+            room_a,
+            "red",
+            {"type": "submit_ban", "player": {"name": "Essam El-Hadary", "wiki": "Essam_El-Hadary", "ovr": 88}},
+            now_ms=now + 1000,
+        )
+        # Before deadline -> no timeout
+        self.assertFalse(apply_timeout(room_a, now_ms=now + BAN_DURATION_MS - 1))
+        # At deadline -> ban round finishes and drafting starts
+        self.assertTrue(apply_timeout(room_a, now_ms=now + BAN_DURATION_MS + 1))
+        self.assertEqual(room_a["phase"], "drafting")
+        self.assertEqual(len(room_a["bans"]), 1)
+
+        # Clone room to verify deterministic auto-pick produces identical player
+        room_b = copy.deepcopy(room_a)
+        draft_deadline = room_a["turnDeadline"]
+        self.assertTrue(apply_timeout(room_a, now_ms=draft_deadline + 1))
+        self.assertTrue(apply_timeout(room_b, now_ms=draft_deadline + 1))
+
+        self.assertEqual(room_a["draftStep"], 1)
+        pick_a = room_a["teams"][1]["players"][0]
+        pick_b = room_b["teams"][1]["players"][0]
+        self.assertEqual(pick_a["name"], pick_b["name"])
+        self.assertEqual(pick_a["assignedPos"], "GK")
+        # Must never auto-pick the banned player
+        self.assertNotEqual(pick_a["name"], "Essam El-Hadary")
+
     def test_turn_enforcement_clash_prevention_and_undo(self) -> None:
-        room = create_room_state("KORA72")
-        assign_seat(room, "tok-red-0001")
-        assign_seat(room, "tok-blue-0002")
+        now = 1_700_000_000_000
+        room = create_room_state("KORA72", now_ms=now)
+        assign_seat(room, "tok-red-0001", now_ms=now)
+        assign_seat(room, "tok-blue-0002", now_ms=now)
+        _complete_ban_round(room, now_ms=now + 50)
 
         # Blue cannot pick on Red's turn
         out = apply_action(room, "blue", {"type": "draft_pick", "player": {"name": "Buffon", "pos": "GK", "ovr": 91}})
@@ -102,10 +253,14 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(room["draftStep"], 0)
         self.assertEqual(len(room["teams"][1]["players"]), 0)
 
-    def test_full_22_pick_draft_kickoff_and_rematch(self) -> None:
-        room = create_room_state("NILE99")
-        assign_seat(room, "tok-red-0001")
-        assign_seat(room, "tok-blue-0002")
+    def test_full_22_pick_draft_captain_series_wdl_crown_and_escalation(self) -> None:
+        now = 1_700_000_000_000
+        room = create_room_state("NILE99", now_ms=now)
+        assign_seat(room, "tok-red-0001", now_ms=now)
+        assign_seat(room, "tok-blue-0002", now_ms=now)
+        self.assertEqual(get_series_label(room["matchNumber"], room["series"])["en"], "First Leg")
+
+        _complete_ban_round(room, now_ms=now + 50)
 
         for step in range(TOTAL_DRAFT_PICKS):
             slot = get_draft_slot(step, room["firstPickRole"])
@@ -114,34 +269,87 @@ class RoomLogicTests(unittest.TestCase):
                 room,
                 slot["seat"],
                 {"type": "draft_pick", "player": {"name": f"Player {step + 1}", "pos": slot["pos"], "ovr": 85}},
+                now_ms=now + 100 + step * 10,
             )
             self.assertEqual(res["kind"], "broadcast")
 
-        self.assertEqual(room["phase"], "ready")
+        # Enters Captain's Armband (C) phase before kickoff
+        self.assertEqual(room["phase"], "captain")
         self.assertEqual(len(room["teams"][0]["players"]), 11)
         self.assertEqual(len(room["teams"][1]["players"]), 11)
 
-        # Kickoff generates deterministic positive seed
-        kick = apply_action(room, "red", {"type": "kickoff"})
-        self.assertEqual(kick["kind"], "broadcast")
+        red_cap_id = room["teams"][1]["players"][10]["id"]
+        blue_cap_id = room["teams"][0]["players"][10]["id"]
+        res_c1 = apply_action(room, "red", {"type": "set_captain", "playerId": red_cap_id})
+        self.assertEqual(res_c1["kind"], "broadcast")
+        self.assertEqual(room["phase"], "captain")
+        self.assertTrue(room["teams"][1]["players"][10]["isCaptain"])
+
+        # Second captain selection automatically triggers deterministic kickoff
+        res_c2 = apply_action(room, "blue", {"type": "set_captain", "playerId": blue_cap_id})
+        self.assertEqual(res_c2["kind"], "broadcast")
         self.assertEqual(room["phase"], "finished")
         self.assertIsInstance(room["seed"], int)
         self.assertGreater(room["seed"], 0)
+        self.assertTrue(room["teams"][0]["players"][10]["isCaptain"])
 
-        # Rematch flips firstPickRole and resets rosters
-        rematch = apply_action(room, "blue", {"type": "rematch"})
+        # Report deterministic result -> updates W-D-L and Defending Champ Crown (idempotent)
+        rep1 = apply_action(
+            room,
+            "red",
+            {"type": "report_result", "matchNumber": 1, "seed": room["seed"], "winner": "red"},
+        )
+        self.assertEqual(rep1["kind"], "broadcast")
+        rep_dup = apply_action(
+            room,
+            "blue",
+            {"type": "report_result", "matchNumber": 1, "seed": room["seed"], "winner": "red"},
+        )
+        self.assertEqual(rep_dup["kind"], "noop")
+        self.assertEqual(room["series"]["redWins"], 1)
+        self.assertEqual(room["series"]["blueWins"], 0)
+        self.assertEqual(room["series"]["defendingChamp"], "red")
+
+        # Rematch -> flips firstPickRole, escalates to Return Leg, preserves W-D-L & Crown
+        rematch = apply_action(room, "blue", {"type": "rematch"}, now_ms=now + 50_000)
         self.assertEqual(rematch["kind"], "broadcast")
         self.assertEqual(room["firstPickRole"], "blue")
         self.assertEqual(room["matchNumber"], 2)
-        self.assertEqual(room["phase"], "drafting")
+        self.assertEqual(room["phase"], "banning")
         self.assertIsNone(room["seed"])
         self.assertEqual(len(room["teams"][0]["players"]), 0)
         self.assertEqual(len(room["teams"][1]["players"]), 0)
+        self.assertEqual(room["series"]["redWins"], 1)
+        self.assertEqual(room["series"]["defendingChamp"], "red")
+        self.assertEqual(get_series_label(room["matchNumber"], room["series"])["en"], "Return Leg")
+
+        # Match 2 finishes with Blue winning -> ties series 1-0-1, Blue takes Crown, Match 3 is Decider
+        _complete_ban_round(room, now_ms=now + 51_000)
+        apply_action(room, "blue", {"type": "draft_pick", "player": {"name": "Aboutrika", "pos": "GK", "ovr": 90}})
+        apply_action(room, "red", {"type": "draft_pick", "player": {"name": "Salah", "pos": "GK", "ovr": 91}})
+        apply_action(room, "blue", {"type": "set_ready", "ready": True})
+        apply_action(room, "red", {"type": "set_ready", "ready": True})
+        self.assertEqual(room["phase"], "captain")
+        # Captain phase timeout auto-assigns highest OVR captains and kicks off!
+        self.assertTrue(apply_timeout(room, now_ms=room["turnDeadline"] + 1))
+        self.assertEqual(room["phase"], "finished")
+        self.assertIsNotNone(room["teams"][0]["captainId"])
+        self.assertIsNotNone(room["teams"][1]["captainId"])
+
+        apply_action(room, "blue", {"type": "report_result", "matchNumber": 2, "seed": room["seed"], "winner": "blue"})
+        self.assertEqual(room["series"]["blueWins"], 1)
+        self.assertEqual(room["series"]["defendingChamp"], "blue")
+
+        apply_action(room, "red", {"type": "rematch"}, now_ms=now + 90_000)
+        self.assertEqual(room["matchNumber"], 3)
+        self.assertEqual(get_series_label(room["matchNumber"], room["series"])["en"], "Decider")
 
     def test_early_ready_kickoff_and_reactions(self) -> None:
-        room = create_room_state("EGYPT7")
-        assign_seat(room, "tok-red-0001")
-        assign_seat(room, "tok-blue-0002")
+        now = 1_700_000_000_000
+        room = create_room_state("EGYPT7", now_ms=now)
+        assign_seat(room, "tok-red-0001", now_ms=now)
+        assign_seat(room, "tok-blue-0002", now_ms=now)
+        _complete_ban_round(room, now_ms=now + 10)
 
         apply_action(room, "red", {"type": "draft_pick", "player": {"name": "Mohamed Salah", "pos": "RW", "ovr": 91}})
         apply_action(room, "blue", {"type": "draft_pick", "player": {"name": "Mohamed Aboutrika", "pos": "CAM", "ovr": 89}})
@@ -150,10 +358,13 @@ class RoomLogicTests(unittest.TestCase):
         apply_action(room, "red", {"type": "set_ready", "ready": True})
         self.assertEqual(room["phase"], "drafting")
 
-        # Blue ready -> starts immediately with shared seed
+        # Blue ready -> enters Captain phase, then kickoff starts immediately with shared seed
         apply_action(room, "blue", {"type": "set_ready", "ready": True})
+        self.assertEqual(room["phase"], "captain")
+        apply_action(room, "red", {"type": "kickoff"})
         self.assertEqual(room["phase"], "finished")
         self.assertGreater(room["seed"], 0)
+        self.assertEqual(room["teams"][1]["captainId"], room["teams"][1]["players"][0]["id"])
 
         # Valid reaction vs invalid emoji
         react = apply_action(room, "red", {"type": "reaction", "emoji": "🇪🇬"})
@@ -166,6 +377,8 @@ class RoomLogicTests(unittest.TestCase):
         info = build_public_info(room, {"redOnline": True, "blueOnline": False, "spectatorCount": 0})
         self.assertTrue(info["exists"])
         self.assertEqual(info["code"], "EGYPT7")
+        self.assertEqual(info["redStatus"], "live")
+        self.assertEqual(info["blueStatus"], "reconnecting")
 
 
 if __name__ == "__main__":

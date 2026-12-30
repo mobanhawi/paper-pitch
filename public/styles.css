@@ -3544,3 +3544,191 @@ html[dir="rtl"] .entry-actions .icon {
     margin-inline-start: 0;
   }
 }
+
+/* =========================================================
+   Milestone 1: MatchRoom Resilience, Ban Round, Captain (C) & Series Pills
+   ========================================================= */
+.series-label-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+.series-record-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: #0b2a6b;
+  color: #ffffff;
+}
+
+.presence-status.is-reconnecting {
+  color: #b45309;
+  font-weight: 800;
+  animation: pulseFade 1.2s ease-in-out infinite;
+}
+
+@keyframes pulseFade {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.draft-bar.turn-ban {
+  border-color: #dc2626;
+  background: linear-gradient(135deg, #fff5f5 0%, #fffbeb 100%);
+}
+
+.draft-bar.turn-captain {
+  border-color: #d97706;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef9c3 100%);
+}
+
+.draft-banned-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.45rem 0 0.2rem;
+  font-size: 0.8rem;
+}
+
+.banned-strip-lbl {
+  font-weight: 800;
+  color: #991b1b;
+}
+
+.banned-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  font-weight: 700;
+  font-size: 0.75rem;
+}
+
+.draft-phase-hint {
+  margin: 0.25rem 0 0.55rem;
+  font-size: 0.86rem;
+  color: #334155;
+  font-weight: 600;
+}
+
+.draft-ban-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.6rem;
+}
+
+.draft-ban-input-row .draft-ac-wrap {
+  flex: 1;
+}
+
+.ban-pick-chip {
+  border-color: #fca5a5;
+  background: #fff1f2;
+  color: #991b1b;
+}
+
+.ban-pick-chip:hover {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
+
+.draft-captain-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.captain-pick-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.captain-pick-chip:hover {
+  border-color: #d97706;
+  background: #fffbeb;
+  transform: translateY(-1px);
+}
+
+.captain-pick-chip.is-selected {
+  border-color: #d97706;
+  background: #fef3c7;
+  color: #78350f;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+}
+
+.captain-chip-pos {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #475569;
+}
+
+.captain-chip-badge {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.1rem 0.38rem;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #ffffff;
+}
+
+.token-captain {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+  z-index: 3;
+}
+
+.captain-tag {
+  display: inline-block;
+  margin-inline-start: 0.3rem;
+  padding: 0.05rem 0.34rem;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  font-size: 0.7rem;
+  font-weight: 800;
+  vertical-align: middle;
+}

@@ -36,7 +36,16 @@ const state = {
     timerSeconds: 0,
     timerRemaining: 0,
     timerId: null,
+    previewCandidate: null,
+    previewLinks: [],
+    focusedSlotIdx: null,
+    firstPickDone: false,
   },
+  swap: {
+    active: false,
+    first: null, // { teamIdx, playerIdx }
+  },
+  opponentToastTimer: null,
   live: {
     active: false,
     code: "",
@@ -51,6 +60,7 @@ const state = {
     renameTimer: null,
     lastSimKey: "",
     lastWinner: null,
+    lastDraftStep: 0,
     token: getOrCreateClientToken(),
   },
   heatmapMode: "both",
@@ -354,10 +364,10 @@ function findPlayerClash(candidateName, candidateWiki = "", excludeRef = null) {
       }
       const p = team.players[pIdx];
       if (normalizeKey(p.name) === normName) {
-        return { teamIdx: tIdx, teamName: team.name, player: p };
+        return { teamIdx: tIdx, teamName: team.name, player: p, playerIdx: pIdx };
       }
       if (normWiki && p.wiki && normalizeKey(p.wiki) === normWiki) {
-        return { teamIdx: tIdx, teamName: team.name, player: p };
+        return { teamIdx: tIdx, teamName: team.name, player: p, playerIdx: pIdx };
       }
     }
   }
@@ -605,132 +615,39 @@ function searchLocalCatalog(query, opts = {}) {
     }
   }
 
+  const trimmedRaw = String(query || "").trim();
+  if (trimmedRaw && state.wasmReady && window.PaperSoccerSim?.searchPlayers) {
+    try {
+      const wasmMatches = JSON.parse(
+        window.PaperSoccerSim.searchPlayers(
+          JSON.stringify({
+            query: trimmedRaw,
+            pos: preferredPos || "",
+            role: preferredRole || "",
+            limit: Math.max(limit * 2, 40),
+          })
+        )
+      );
+      if (Array.isArray(wasmMatches) && wasmMatches.length > 0) {
+        const allowedIds = theme && theme !== "all" ? new Set(pool.map((p) => p.id)) : null;
+        const filtered = wasmMatches
+          .map((m) => m.player)
+          .filter((p) => !allowedIds || allowedIds.has(p.id))
+          .slice(0, limit);
+        if (filtered.length > 0) return filtered;
+      }
+    } catch {
+      // Fall back to JS matcher below
+    }
+  }
+
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, limit).map((s) => s.player);
 }
 
-// --- Live Global Men's Footballer Search (Wikipedia Open Directory) ---
-function inferPositionFromBio(text) {
-  const t = String(text || "").toLowerCase();
-  if (/\bgoalkeeper\b|\bkeeper\b/.test(t)) return { pos: "GK", role: "GK" };
-  if (/\bleft[- ]back\b|\bleft wing[- ]back\b/.test(t)) return { pos: "LB", role: "DEF" };
-  if (/\bright[- ]back\b|\bright wing[- ]back\b/.test(t)) return { pos: "RB", role: "DEF" };
-  if (/\bcentre[- ]back\b|\bcenter[- ]back\b|\bdefender\b|\bfull[- ]back\b|\bsweeper\b/.test(t)) return { pos: "CB", role: "DEF" };
-  if (/\bdefensive midfielder\b|\bholding midfielder\b/.test(t)) return { pos: "CDM", role: "MID" };
-  if (/\battacking midfielder\b|\bplaymaker\b/.test(t)) return { pos: "CAM", role: "MID" };
-  if (/\bmidfielder\b/.test(t)) return { pos: "CM", role: "MID" };
-  if (/\bleft winger\b/.test(t)) return { pos: "LW", role: "FWD" };
-  if (/\bright winger\b|\bwinger\b/.test(t)) return { pos: "RW", role: "FWD" };
-  if (/\bstriker\b|\bforward\b|\bcentre[- ]forward\b|\bcenter[- ]forward\b/.test(t)) return { pos: "ST", role: "FWD" };
-  return { pos: "CM", role: "MID" };
-}
-
-function estimateOvrFromBio(text) {
-  const t = String(text || "").toLowerCase();
-  let ovr = 79;
-  if (/ballon d'or|world player of the year|fifa 100|greatest of all time/.test(t)) ovr = 90;
-  else if (/world cup winner|champions league|golden boot|golden glove|golden ball|european champion/.test(t)) ovr = 86;
-  else if (/world cup|premier league|la liga|serie a|bundesliga|ligue 1|africa cup of nations|egypt national/.test(t)) ovr = 83;
-  else if (/national team|international/.test(t)) ovr = 81;
-  return ovr;
-}
-
-function isMensFootballerPage(page) {
-  const desc = String(page.description || "").toLowerCase();
-  const extract = String(page.extract || "").toLowerCase();
-
-  // Description is a short label like "Egyptian footballer (born 1992)", so judge clubs/other sports by it alone.
-  // (A real player's bio mentions "Football Club" all the time.)
-  if (/american football|australian rules|gaelic football|rugby|football club|football league|football season|football team|stadium|disambiguation|topics referred to|list of|women's|womens|female|women footballer/.test(desc)) {
-    return false;
-  }
-  if (/\bdisambiguation\b|may refer to|topics referred to/.test(extract)) return false;
-  if (/^(?:list of|\d{4}|.*\b(?:season|christmas|golden boot|ea sports|fifa \d)\b)/i.test(String(page.title || ""))) return false;
-  // Women's players: description above, or the bio talking about "she/her".
-  if (/\b(?:she|her)\b/.test(extract) || /women's|female/.test(extract.slice(0, 160))) return false;
-  // Arabic: "لاعب كرة قدم" is a (male) footballer; "لاعبة" is female.
-  if (/لاعبة/.test(desc + extract)) return false;
-  if (/لاعب كرة قدم|لاعب كرة القدم/.test(desc + extract)) return true;
-
-  if (/\bfootballer\b|\bsoccer player\b/.test(desc)) return true;
-  if (/\bfootball manager\b|\bcoach\b/.test(desc) && /\bformer (?:professional )?footballer\b|\bplayed as a\b|\bformer (?:\w+ )?international\b/.test(extract)) {
-    return true;
-  }
-  return /\bprofessional footballer\b|\bformer footballer\b|\bassociation football\b|\bplayed as a (?:goalkeeper|defender|midfielder|forward|striker|winger)\b/.test(
-    extract
-  );
-}
-
-async function searchGlobalFootballers(query, signal) {
-  const trimmedQ = String(query || "").trim();
-  const isArabic = ARABIC_RE.test(trimmedQ);
-  const norm = isArabic ? trimmedQ : normalizeKey(query);
-  if (norm.length < (isArabic ? 2 : 3)) return [];
-  if (state.globalSearchCache.has(norm)) {
-    return state.globalSearchCache.get(norm);
-  }
-
-  try {
-    const lang = isArabic ? "ar" : "en";
-    const params = new URLSearchParams({
-      action: "query",
-      generator: "search",
-      gsrsearch: isArabic ? `${trimmedQ} لاعب كرة قدم` : `${trimmedQ} footballer`,
-      gsrlimit: "14",
-      prop: "pageimages|description|extracts|langlinks",
-      lllang: "en",
-      lllimit: "50",
-      exintro: "1",
-      explaintext: "1",
-      exsentences: "2",
-      exlimit: "max",
-      piprop: "thumbnail",
-      pithumbsize: "120",
-      format: "json",
-      origin: "*",
-    });
-    const resp = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`, { signal });
-    if (!resp.ok) return [];
-    const data = await resp.json();
-    const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
-
-    const results = [];
-    for (const page of pages) {
-      if (!isMensFootballerPage(page)) continue;
-      // Arabic pages: use the English page (when there is one) so the player gets a Latin name and photo lookup.
-      const enTitle = isArabic ? page.langlinks?.[0]?.["*"] || page.langlinks?.[0]?.title || "" : page.title;
-      if (isArabic && !enTitle) continue;
-      const cleanName = String(enTitle || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
-      const bio = `${page.description || ""} ${page.extract || ""}`;
-      const { pos, role } = inferPositionFromBio(bio);
-      const ovr = estimateOvrFromBio(bio);
-      const subtitle = isArabic
-        ? "World Football"
-        : String(page.description || "World Football Star")
-            .replace(/\(born[^)]*\)/gi, "")
-            .replace(/\(\d{4}[-–]\d{4}\)/g, "")
-            .trim();
-
-      results.push({
-        id: `global-${lang}-${page.pageid}`,
-        name: cleanName,
-        club: subtitle || "World Football",
-        nation: "",
-        pos,
-        role,
-        ovr,
-        wiki: String(enTitle || "").replace(/\s+/g, "_"),
-        img: page.thumbnail?.source || "",
-        isGlobal: true,
-      });
-      if (results.length >= 6) break;
-    }
-
-    state.globalSearchCache.set(norm, results);
-    return results;
-  } catch {
-    return [];
-  }
+// --- 100% Offline-First Catalog (Zero Runtime External API Calls) ---
+async function searchGlobalFootballers() {
+  return [];
 }
 
 // --- Convert Catalog / Global / Custom Pick into a ResolvedPlayer ---
@@ -1654,36 +1571,255 @@ function renderDraftBar() {
   $("btnDraftAutoFill").classList.remove("hidden");
   updateDraftTimerUI();
 
+  document.body.classList.add("mobile-drafting");
   renderQuickPicksForSlot(slot, locPosLabel, activeTheme, themeDef);
   renderPitchGhostSlot();
+}
+
+function normalizeClubChemKey(club, nation) {
+  let s = String(club || "").trim().toLowerCase();
+  if (!s || ["custom", "unknown", "world football", "legends", "free agent"].includes(s)) return "";
+  s = s.replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim();
+  const n = String(nation || "").trim().toLowerCase();
+  if (n && s === n) return "";
+  return s;
+}
+
+function computeCandidateLinkDelta(teamIdx, candidate, slot) {
+  const team = state.matchup?.teams?.[teamIdx];
+  if (!team || !slot) return { chemDelta: 0, linkScore: 0, previewLinks: [] };
+
+  const candClub = normalizeClubChemKey(candidate.club, candidate.nation);
+  const candNation = String(candidate.nation || "").trim().toLowerCase();
+  const candEra = String(candidate.era || "").trim().toLowerCase();
+
+  let linkPoints = 0;
+  const previewLinks = [];
+  for (const mate of team.players) {
+    const dist = Math.hypot((mate.x || 50) - slot.x, (mate.y || 50) - slot.y);
+    if (dist > 52) continue;
+    const mateClub = normalizeClubChemKey(mate.club, mate.nation);
+    const mateNation = String(mate.nation || "").trim().toLowerCase();
+    const mateEra = String(mate.era || "").trim().toLowerCase();
+
+    let w = 0;
+    const sameClub = Boolean(candClub && candClub === mateClub);
+    const sameNation = Boolean(candNation && candNation === mateNation);
+    const sameEra = Boolean(candEra && candEra === mateEra);
+    if (sameClub) w += 3;
+    if (sameNation) w += 2;
+    if (sameEra) w += 1;
+    if (w > 0) {
+      linkPoints += w;
+      previewLinks.push({
+        fromX: slot.x,
+        fromY: slot.y,
+        toX: mate.x,
+        toY: mate.y,
+        tier: sameClub ? "green" : "amber",
+      });
+    }
+  }
+
+  const posBonus = candidate.pos === slot.pos ? 3 : candidate.role === slot.role ? 1 : -4;
+  const chemDelta = Math.max(0, Math.min(18, Math.round(linkPoints * 1.1 + (posBonus > 0 ? 1 : 0))));
+  return {
+    chemDelta,
+    linkScore: linkPoints * 1.6 + posBonus,
+    previewLinks,
+  };
+}
+
+function openPlayerStatDrawer(player) {
+  const drawer = $("playerStatDrawer");
+  if (!drawer || !player) return;
+  const lang = i18n()?.getLang() || "en";
+  const displayName = lang === "ar" && player.nameAr ? `${player.nameAr} (${player.name})` : player.name;
+  $("statDrawerName").textContent = displayName;
+  $("statDrawerScope").textContent = player.scope || "2026/27 Modern";
+  const st = player.stats || { g: 0, a: 0, apps: 0 };
+  const att = player.att || Math.round((player.sho + player.dri + player.pas) / 3) || player.ovr;
+  const defVal = player.role === "GK" ? player.gk : player.def;
+  $("statDrawerLine2").textContent =
+    lang === "ar"
+      ? `${st.apps} مباراة · ${st.g} هدف · ${st.a} أسيست · هجوم ${att} / دفاع ${defVal} (تقييم ${player.ovr})`
+      : `${st.apps} Apps · ${st.g}G · ${st.a}A · ATT ${att} / DEF ${defVal} (OVR ${player.ovr})`;
+  $("statDrawerClub").textContent = `${player.club} · ${player.nation}${player.era ? ` · ${player.era}` : ""}`;
+  const link = $("statDrawerDisagreeLink");
+  if (link) {
+    const title = encodeURIComponent(`Rating feedback: ${player.name} (${player.ovr})`);
+    link.href = `https://github.com/mobanhawi/paper-pitch/issues/new?title=${title}`;
+  }
+  drawer.classList.remove("hidden");
+}
+
+function closePlayerStatDrawer() {
+  $("playerStatDrawer")?.classList.add("hidden");
+}
+
+function showOpponentPickToast(teamName, player) {
+  const toast = $("opponentPickToast");
+  if (!toast || !player) return;
+  toast.textContent = t("opponentPicked", {
+    team: teamName,
+    name: player.name,
+    pos: player.assignedPos || player.pos || "",
+  });
+  toast.classList.remove("hidden");
+  clearTimeout(state.opponentToastTimer);
+  state.opponentToastTimer = setTimeout(() => {
+    toast.classList.add("hidden");
+  }, 2800);
+}
+
+function selectPreviewCandidate(candidate, deltaInfo, slot) {
+  const isSame = state.draft.previewCandidate?.id === candidate.id;
+  if (isSame) {
+    draftPickPlayer(candidate);
+    return;
+  }
+  state.draft.previewCandidate = candidate;
+  state.draft.previewLinks = deltaInfo.previewLinks || [];
+  renderPitchChemLinks();
+
+  document.querySelectorAll("#draftQuickPicks .candidate-card").forEach((el) => {
+    el.classList.toggle("is-selected", el.dataset.playerId === candidate.id);
+  });
+
+  const confirmBtn = $("btnDraftConfirmPick");
+  if (confirmBtn) {
+    confirmBtn.classList.remove("hidden");
+    const shortName = getPitchShortName(candidate.name);
+    confirmBtn.textContent =
+      deltaInfo.chemDelta > 0
+        ? t("lockInDelta", { name: shortName, delta: deltaInfo.chemDelta })
+        : t("lockIn", { name: shortName });
+    confirmBtn.onclick = () => draftPickPlayer(candidate);
+  }
 }
 
 function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDef = DRAFT_THEMES.all) {
   const quickLabel = $("draftQuickLabel");
   const quickWrap = $("draftQuickPicks");
+  const trayHint = $("draftTraySlotHint");
+  const trayQuickFill = $("btnTrayQuickFill");
+  const confirmBtn = $("btnDraftConfirmPick");
+
   quickLabel.textContent =
     activeTheme === "all"
       ? t("quickLabel", { label: locPosLabel })
-      : `Top ${themeDef.label} ${locPosLabel}:`;
+      : `Top 5 ${themeDef.label} ${locPosLabel}:`;
+  if (trayHint) {
+    trayHint.textContent = `${slot.pos} · ${locPosLabel}`;
+  }
+  if (trayQuickFill) {
+    trayQuickFill.classList.toggle("hidden", state.live.active);
+  }
 
-  const topPicks = searchLocalCatalog("", {
+  // Pre-filter by tapped slot position/role (e.g. CB shows defenders first)
+  const rawPool = searchLocalCatalog("", {
     preferredPos: slot.pos,
     preferredRole: slot.role,
     theme: activeTheme,
-    limit: 60,
-  })
-    .filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki))
-    .slice(0, 8);
+    limit: 120,
+  }).filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki));
+
+  const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
+  const candidateBase = (roleFiltered.length >= 5 ? roleFiltered : rawPool).slice(0, 30);
+
+  // Pre-sort 5 candidates by ovr + live linkDelta
+  const ranked = candidateBase
+    .map((p) => {
+      const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+      return {
+        player: p,
+        deltaInfo,
+        fitScore: p.ovr + deltaInfo.linkScore,
+      };
+    })
+    .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr)
+    .slice(0, 5);
 
   quickWrap.innerHTML = "";
-  topPicks.forEach((p) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "quick-pick-chip";
-    chip.innerHTML = `<span>${escapeHtml(p.name)}</span><span class="quick-pick-ovr">${p.ovr}</span>`;
-    chip.addEventListener("click", () => draftPickPlayer(p));
-    quickWrap.appendChild(chip);
+  const prevId = state.draft.previewCandidate?.id;
+  let stillSelected = false;
+
+  ranked.forEach(({ player: p, deltaInfo }, idx) => {
+    const card = document.createElement("div");
+    card.className = `candidate-card ${idx === 0 ? "is-best-fit" : ""} ${prevId === p.id ? "is-selected" : ""}`;
+    card.dataset.playerId = p.id;
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    if (prevId === p.id) stillSelected = true;
+
+    const bestBadge = idx === 0 ? `<span class="best-fit-badge">${escapeHtml(t("bestFit"))}</span>` : "";
+    const deltaChip =
+      deltaInfo.chemDelta > 0
+        ? `<span class="cand-chem-delta">+${deltaInfo.chemDelta}</span>`
+        : "";
+    const lang = i18n()?.getLang() || "en";
+    const displayName = lang === "ar" && p.nameAr ? p.nameAr : getPitchShortName(p.name);
+
+    card.innerHTML = `
+      <div class="cand-top">
+        <span class="cand-pos">${escapeHtml(p.pos)}</span>
+        ${bestBadge}
+        <button type="button" class="cand-info-pill" aria-label="Player stats">i</button>
+      </div>
+      <div class="cand-name">${escapeHtml(displayName)}</div>
+      <div class="cand-club">${escapeHtml(p.club)}</div>
+      <div class="cand-foot">
+        <span class="cand-ovr">${p.ovr}</span>
+        ${deltaChip}
+      </div>
+    `;
+
+    // `i` pill opens 3-line stat-sheet drawer without picking
+    const infoBtn = card.querySelector(".cand-info-pill");
+    infoBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      openPlayerStatDrawer(p);
+    });
+
+    // Touch press-and-hold (420ms) also opens 3-line stat-sheet drawer
+    let holdTimer = null;
+    let held = false;
+    card.addEventListener("pointerdown", () => {
+      held = false;
+      holdTimer = setTimeout(() => {
+        held = true;
+        openPlayerStatDrawer(p);
+      }, 420);
+    });
+    const clearHold = () => {
+      if (holdTimer) {
+        clearTimeout(holdTimer);
+        holdTimer = null;
+      }
+    };
+    card.addEventListener("pointerup", clearHold);
+    card.addEventListener("pointerleave", clearHold);
+    card.addEventListener("pointercancel", clearHold);
+
+    card.addEventListener("click", () => {
+      if (held) return;
+      selectPreviewCandidate(p, deltaInfo, slot);
+    });
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        selectPreviewCandidate(p, deltaInfo, slot);
+      }
+    });
+
+    quickWrap.appendChild(card);
   });
+
+  if (!stillSelected && confirmBtn) {
+    state.draft.previewCandidate = null;
+    state.draft.previewLinks = [];
+    confirmBtn.classList.add("hidden");
+  }
 }
 
 // --- Live 1v1 Draft Room (Durable Object + WebSocket Client) ---
@@ -1869,12 +2005,25 @@ function leaveLiveRoom() {
 
 function applyLiveRoomSnapshot(room) {
   const prevPhase = state.live.room?.phase;
+  const prevStep = state.live.lastDraftStep || 0;
+  const prevTeams = state.live.room?.teams;
   state.live.room = room;
+  state.live.lastDraftStep = room.draftStep || 0;
   if (typeof room.serverNow === "number") {
     state.live.clockOffsetMs = room.serverNow - Date.now();
   }
   if (room.turnDeadline !== state.live.timeoutSentForDeadline) {
     state.live.timeoutSentForDeadline = null;
+  }
+
+  // Show slim auto-dismissing toast when opponent drafts a player
+  if (prevTeams && room.draftStep > prevStep && room.you?.role !== "spectator") {
+    const oppTeamIdx = room.you?.teamIdx === 1 ? 0 : 1;
+    const prevLen = prevTeams[oppTeamIdx]?.players?.length || 0;
+    const curPlayers = room.teams[oppTeamIdx]?.players || [];
+    if (curPlayers.length > prevLen) {
+      showOpponentPickToast(room.teams[oppTeamIdx].name, curPlayers[curPlayers.length - 1]);
+    }
   }
 
   // Resolve teams through Go-Wasm so Elo ratings, formation, and win probabilities stay exact
@@ -2167,54 +2316,13 @@ async function boot() {
   }
 }
 
-// --- Player Photo Lookup ---
+// --- Offline-First Player Avatars (Zero External Runtime APIs) ---
 async function resolvePlayerPhoto(player) {
-  if (player.img) return player.img;
-  if (!player.wiki) return null;
-  if (state.photoCache.has(player.wiki)) {
-    return state.photoCache.get(player.wiki);
-  }
-  state.photoCache.set(player.wiki, null);
-  try {
-    const summary = async (title) => {
-      const r = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
-      if (!r.ok) return null;
-      return r.json();
-    };
-    let json = await summary(player.wiki);
-    if (!json || json.type === "disambiguation") {
-      // Saved page missing or ambiguous: find the footballer by name instead.
-      const q = new URLSearchParams({
-        action: "query", list: "search", srsearch: `${player.name} footballer`,
-        srlimit: "1", format: "json", origin: "*",
-      });
-      const sr = await fetch(`https://en.wikipedia.org/w/api.php?${q}`);
-      const top = sr.ok ? (await sr.json())?.query?.search?.[0]?.title : null;
-      json = top ? await summary(top.replace(/\s+/g, "_")) : null;
-    }
-    const thumb = json?.thumbnail?.source || null;
-    if (thumb) {
-      state.photoCache.set(player.wiki, thumb);
-      player.img = thumb;
-      document.querySelectorAll(`[data-photo-id="${CSS.escape(player.id)}"]`).forEach((box) => {
-        box.innerHTML = `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(player.name)}" loading="lazy" />`;
-      });
-    }
-    return thumb;
-  } catch {
-    return null;
-  }
+  return player?.img || null;
 }
 
 function hydrateAllPhotos() {
-  if (!state.matchup) return;
-  for (const team of state.matchup.teams) {
-    for (const p of team.players) {
-      if (!p.isCustom && p.wiki && !p.img) {
-        resolvePlayerPhoto(p);
-      }
-    }
-  }
+  // All avatars render immediately from local initials/badges with zero external API calls.
 }
 
 // --- Loading & Rendering Matchup ---
@@ -2279,6 +2387,14 @@ function renderPitchChemLinks() {
       );
     });
   });
+  // Render preview green/amber links when tapping a candidate card in the draft tray
+  (state.draft.previewLinks || []).forEach((pl) => {
+    const stroke = pl.tier === "green" ? "#22c55e" : "#f59e0b";
+    lines.push(
+      `<line x1="${pl.fromX}" y1="${pl.fromY}" x2="${pl.toX}" y2="${pl.toY}" stroke="${stroke}" stroke-width="1.05" stroke-dasharray="2.2 1.2" stroke-linecap="round" opacity="0.96" />`
+    );
+  });
+
   svg.innerHTML = lines.join("");
   if (legend) {
     legend.classList.toggle("hidden", lines.length === 0);
@@ -2297,23 +2413,29 @@ function renderPitchAndRosters() {
 
   const chemA = Math.round(teamA.ratings.chemistry || 0);
   const chemB = Math.round(teamB.ratings.chemistry || 0);
+  const attChemA = Math.round(teamA.ratings.attChem ?? chemA);
+  const defChemA = Math.round(teamA.ratings.defChem ?? chemA);
+  const attChemB = Math.round(teamB.ratings.attChem ?? chemB);
+  const defChemB = Math.round(teamB.ratings.defChem ?? chemB);
   const pillA = $("teamAChemPill");
   const pillB = $("teamBChemPill");
   if (pillA) {
-    pillA.textContent = `CHEM ${chemA}`;
+    pillA.textContent = t("attDefChem", { att: attChemA, def: defChemA });
     pillA.className = `chem-pill ${chemTierClass(chemA)}`;
-    pillA.title = `Team Chemistry ${chemA}/100 (Position ${teamA.ratings.chemPosition || 0} + Country ${teamA.ratings.chemCountry || 0} + Club ${teamA.ratings.chemClub || 0})`;
+    pillA.title = `ATT Chem ${attChemA} · DEF Chem ${defChemA} · Overall ${chemA}/100`;
   }
   if (pillB) {
-    pillB.textContent = `CHEM ${chemB}`;
+    pillB.textContent = t("attDefChem", { att: attChemB, def: defChemB });
     pillB.className = `chem-pill ${chemTierClass(chemB)}`;
-    pillB.title = `Team Chemistry ${chemB}/100 (Position ${teamB.ratings.chemPosition || 0} + Country ${teamB.ratings.chemCountry || 0} + Club ${teamB.ratings.chemClub || 0})`;
+    pillB.title = `ATT Chem ${attChemB} · DEF Chem ${defChemB} · Overall ${chemB}/100`;
   }
   if ($("teamAChemBreakdown")) {
-    $("teamAChemBreakdown").textContent = `Chemistry: Pos ${teamA.ratings.chemPosition || 0} · Country ${teamA.ratings.chemCountry || 0} · Club ${teamA.ratings.chemClub || 0}`;
+    const ggA = teamA.ratings.goldenGenBonus ? ` · ⭐ Golden Gen (${teamA.ratings.goldenGenEra})` : "";
+    $("teamAChemBreakdown").textContent = `CHEM ${chemA} · Pos ${teamA.ratings.chemPosition || 0} · Country ${teamA.ratings.chemCountry || 0} · Club ${teamA.ratings.chemClub || 0}${ggA}`;
   }
   if ($("teamBChemBreakdown")) {
-    $("teamBChemBreakdown").textContent = `Chemistry: Pos ${teamB.ratings.chemPosition || 0} · Country ${teamB.ratings.chemCountry || 0} · Club ${teamB.ratings.chemClub || 0}`;
+    const ggB = teamB.ratings.goldenGenBonus ? ` · ⭐ Golden Gen (${teamB.ratings.goldenGenEra})` : "";
+    $("teamBChemBreakdown").textContent = `CHEM ${chemB} · Pos ${teamB.ratings.chemPosition || 0} · Country ${teamB.ratings.chemCountry || 0} · Club ${teamB.ratings.chemClub || 0}${ggB}`;
   }
 
   const defendingChamp = state.live.active ? state.live.room?.series?.defendingChamp : null;
@@ -2414,6 +2536,51 @@ function canEditTeam(teamIdx) {
   return room.you?.teamIdx === teamIdx;
 }
 
+function toggleSwapMode(forceState = null) {
+  state.swap.active = forceState === null ? !state.swap.active : Boolean(forceState);
+  state.swap.first = null;
+  const btn = $("btnSwapMode");
+  if (btn) {
+    btn.classList.toggle("is-active", state.swap.active);
+    btn.textContent = state.swap.active ? t("btnQuickSwapActive") : t("btnQuickSwap");
+  }
+  document.querySelectorAll(".pitch-token.is-swap-selected").forEach((el) => el.classList.remove("is-swap-selected"));
+}
+
+function handleSwapTap(teamIdx, playerIdx, tokenEl) {
+  if (!canEditTeam(teamIdx) || !state.matchup) return;
+  if (!state.swap.first) {
+    state.swap.first = { teamIdx, playerIdx };
+    tokenEl?.classList.add("is-swap-selected");
+    return;
+  }
+  const first = state.swap.first;
+  if (first.teamIdx !== teamIdx || first.playerIdx === playerIdx) {
+    toggleSwapMode(false);
+    return;
+  }
+  const team = state.matchup.teams[teamIdx];
+  const p1 = team.players[first.playerIdx];
+  const p2 = team.players[playerIdx];
+  if (p1 && p2) {
+    const tmpPos = p1.assignedPos;
+    const tmpX = p1.x;
+    const tmpY = p1.y;
+    p1.assignedPos = p2.assignedPos;
+    p1.x = p2.x;
+    p1.y = p2.y;
+    p2.assignedPos = tmpPos;
+    p2.x = tmpX;
+    p2.y = tmpY;
+    if (state.live.active) {
+      sendLiveAction({ type: "edit_player", playerIdx: first.playerIdx, player: p1 });
+      sendLiveAction({ type: "edit_player", playerIdx, player: p2 });
+    }
+    recalculateAndRender();
+  }
+  toggleSwapMode(false);
+}
+
 // --- Drag-on-Pitch or Click-to-Edit ---
 function attachDragOrClick(token, teamIdx, playerIdx) {
   if (!canEditTeam(teamIdx)) {
@@ -2454,7 +2621,11 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
       token.removeEventListener("pointermove", onMove);
       token.removeEventListener("pointerup", onUp);
       if (!moved) {
-        openEditModal(teamIdx, playerIdx);
+        if (state.swap.active) {
+          handleSwapTap(teamIdx, playerIdx, token);
+        } else {
+          openEditModal(teamIdx, playerIdx);
+        }
       } else if (state.live.active) {
         const p = state.matchup.teams[teamIdx].players[playerIdx];
         sendLiveAction({ type: "move_player", playerIdx, x: p.x, y: p.y });
@@ -3504,6 +3675,9 @@ function wireEvents() {
   });
   $("btnDraftUndo")?.addEventListener("click", undoDraftPick);
   $("btnDraftAutoFill")?.addEventListener("click", autoFillRemainingDraft);
+  $("btnTrayQuickFill")?.addEventListener("click", autoFillRemainingDraft);
+  $("btnSwapMode")?.addEventListener("click", () => toggleSwapMode());
+  $("btnCloseStatDrawer")?.addEventListener("click", closePlayerStatDrawer);
   $("btnDraftClose")?.addEventListener("click", closeDraftMode);
   $("btnDraftKickoff")?.addEventListener("click", () => {
     if (state.live.active) {

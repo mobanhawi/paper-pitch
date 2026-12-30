@@ -1,0 +1,61 @@
+id,name,name_ar,club,nation,pos,comp_tier,minutes,apps,goals,assists,clean_sheets,aliases
+shenawy,Mohamed El-Shenawy,محمد الشناوي,Al Ahly,Egypt,GK,CAF_CL,2520,28,0,0,16,El-Shenawy|Shenawy|الشناوي|محمد الشناوي
+shobeir,Mostafa Shobeir,مصطفى شوبير,Al Ahly,Egypt,GK,CAF_CL,1260,14,0,0,9,Shobeir|شوبير|مصطفى شوبير
+hany,Mohamed Hany,محمد هاني,Al Ahly,Egypt,RB,CAF_CL,2160,25,1,5,12,Hany|هاني|محمد هاني
+rabia,Ramy Rabia,رامي ربيعة,Al Ahly,Egypt,CB,CAF_CL,2340,26,3,1,15,Rabia|ربيعة|رامي ربيعة
+yasser,Yasser Ibrahim,ياسر إبراهيم,Al Ahly,Egypt,CB,CAF_CL,2190,25,2,0,14,Yasser|ياسر ابراهيم
+dari,Achraf Dari,أشرف داري,Al Ahly,Egypt,CB,CAF_CL,1890,22,2,1,12,Dari|داري|اشرف داري
+maaloul,Ali Maâloul,علي معلول,Al Ahly,Tunisia,LB,CAF_CL,1980,23,4,9,11,Maaloul|معلول|علي معلول
+attia,Marwan Attia,مروان عطية,Al Ahly,Egypt,CDM,CAF_CL,2430,27,2,5,14,Attia|Marwan|مروان عطية
+koka_ahly,Ahmed Nabil Koka,أحمد نبيل كوكا,Al Ahly,Egypt,CDM,CAF_CL,1710,21,2,4,10,Koka|كوكا|احمد نبيل كوكا
+emam,Emam Ashour,إمام عاشور,Al Ahly,Egypt,CM,CAF_CL,2410,28,11,9,0,Ashour|Emam|3ashour|إمام عاشور|عاشور
+afsha,Mohamed Magdy Afsha,محمد مجدي أفشة,Al Ahly,Egypt,CAM,CAF_CL,1920,26,7,10,0,Afsha|أفشة|افشه|القاضية
+shahat,Hussein El-Shahat,حسين الشحات,Al Ahly,Egypt,LW,CAF_CL,2100,26,9,8,0,El-Shahat|Shahat|الشحات|حسين الشحات
+taher,Taher Mohamed Taher,طاهر محمد طاهر,Al Ahly,Egypt,RW,CAF_CL,1840,24,7,6,0,Taher|طاهر
+wessam,Wessam Abou Ali,وسام أبو علي,Al Ahly,Palestine,ST,CAF_CL,2320,27,19,5,0,Abou Ali|Wessam|وسام ابو علي
+kahraba,Mahmoud Kahraba,محمود كهربا,Al Ahly,Egypt,ST,CAF_CL,1420,21,9,4,0,Kahraba|كهربا|محمود كهربا
+bencharki,Achraf Bencharki,أشرف بن شرقي,Al Ahly,Morocco,LW,CAF_CL,1960,24,10,7,0,Bencharki|بن شرقي|اشرف بن شرقي
+awwad,Mohamed Awwad,محمد عواد,Zamalek,Egypt,GK,CAF_CC,2250,25,0,0,12,Awwad|عواد|محمد عواد
+sobhy_gk,Mohamed Sobhy,محمد صبحي,Zamalek,Egypt,GK,CAF_CC,1170,13,0,0,6,Sobhy|صبحي
+fatouh,Ahmed Fatouh,أحمد فتوح,Zamalek,Egypt,LB,CAF_CC,2080,24,2,6,10,Fatouh|فتوح|احمد فتوح
+gaber,Omar Gaber,عمر جابر,Zamalek,Egypt,RB,CAF_CC,2140,25,2,5,10,Omar Gaber|عمر جابر
+mathlouthi,Hamza Mathlouthi,حمزة المثلوثي,Zamalek,Tunisia,CB,CAF_CC,2190,25,2,2,11,Mathlouthi|المثلوثي
+hossam_abdelmaguid,Hossam Abdelmaguid,حسام عبد المجيد,Zamalek,Egypt,CB,CAF_CC,2280,26,3,1,11,Abdelmaguid|حسام عبد المجيد
+donga,Nabil Emad Donga,نبيل عماد دونجا,Zamalek,Egypt,CDM,CAF_CC,2340,27,3,4,11,Donga|دونجا|نبيل دونجا
+shehata_m,Mohamed Shehata,محمد شحاتة,Zamalek,Egypt,CM,CAF_CC,1920,24,4,6,0,Shehata|محمد شحاتة
+abdallah_said,Abdallah El-Said,عبد الله السعيد,Zamalek,Egypt,CAM,CAF_CC,2150,26,8,10,0,Abdallah Said|El-Said|عبد الله السعيد|السعيد
+nasser_maher,Nasser Maher,ناصر ماهر,Zamalek,Egypt,CAM,CAF_CC,1860,24,6,8,0,Nasser Maher|ناصر ماهر
+zizo,Ahmed Sayed Zizo,أحمد سيد زيزو,Zamalek,Egypt,RW,CAF_CC,2460,28,15,12,0,Zizo|زيزو|احمد سيد زيزو
+mostafa_shalaby,Mostafa Shalaby,مصطفى شلبي,Zamalek,Egypt,LW,CAF_CC,1940,25,7,7,0,Shalaby|مصطفى شلبي
+jaziri,Seifeddine Jaziri,سيف الدين الجزيري,Zamalek,Tunisia,ST,CAF_CC,1980,25,13,4,0,Jaziri|الجزيري|سيف الجزيري
+nasser_mansy,Nasser Mansy,ناصر منسي,Zamalek,Egypt,ST,CAF_CC,1740,24,12,3,0,Mansy|ناصر منسي
+a_shenawy,Ahmed El-Shenawy,أحمد الشناوي,Pyramids FC,Egypt,GK,CAF_CL,2430,27,0,0,15,Ahmed Shenawy|احمد الشناوي
+chibi,Mohamed Chibi,محمد الشيبي,Pyramids FC,Morocco,RB,CAF_CL,2360,27,4,11,13,Chibi|الشيبي|محمد الشيبي
+hamdy_m,Mohamed Hamdy,محمد حمدي,Pyramids FC,Egypt,LB,CAF_CL,2190,25,2,6,12,Mohamed Hamdy|محمد حمدي
+ali_gabr,Ali Gabr,علي جبر,Pyramids FC,Egypt,CB,CAF_CL,2250,26,3,0,13,Ali Gabr|علي جبر
+samy_a,Ahmed Samy,أحمد سامي,Pyramids FC,Egypt,CB,CAF_CL,2180,25,2,1,12,Ahmed Samy|احمد سامي
+toure_b,Blati Touré,بلاتي توريه,Pyramids FC,Burkina Faso,CDM,CAF_CL,2290,26,2,5,12,Blati Toure|بلاتي توريه
+lasheen,Mohanad Lasheen,مهند لاشين,Pyramids FC,Egypt,CM,CAF_CL,2040,25,3,6,0,Lasheen|مهند لاشين
+el_karti,Walid El-Karti,وليد الكرتي,Pyramids FC,Morocco,CAM,CAF_CL,2210,26,7,9,0,El-Karti|الكرتي|وليد الكرتي
+fathi_mostafa,Mostafa Fathi,مصطفى فتحي,Pyramids FC,Egypt,RW,CAF_CL,2120,27,11,8,0,Mostafa Fathi|مصطفى فتحي
+ibrahim_adel,Ibrahim Adel,إبراهيم عادل,Pyramids FC,Egypt,LW,CAF_CL,2280,27,13,8,0,Ibrahim Adel|ابراهيم عادل
+mayele,Fiston Mayele,فيستون ماييلي,Pyramids FC,DR Congo,ST,CAF_CL,2340,28,18,5,0,Mayele|ماييلي|فيستون ماييلي
+ramadan_sobhi,Ramadan Sobhi,رمضان صبحي,Pyramids FC,Egypt,LW,CAF_CL,1890,24,8,7,0,Ramadan|رمضان صبحي
+mahmoud_gad,Mahmoud Gad,محمود جاد,Al Masry,Egypt,GK,EPL_MID,2250,25,0,0,11,Gad|محمود جاد
+salah_mohsen,Salah Mohsen,صلاح محسن,Al Masry,Egypt,ST,EPL_MID,1920,25,11,4,0,Salah Mohsen|صلاح محسن
+mido_gaber,Mido Gaber,ميدو جابر,Al Masry,Egypt,RW,EPL_MID,2010,26,8,7,0,Mido Gaber|ميدو جابر
+mahmoud_hamada,Mahmoud Hamada,محمود حمادة,Al Masry,Egypt,CDM,EPL_MID,2160,25,3,4,9,Hamada|محمود حمادة
+ahmed_kendouci,Ahmed Kendouci,أحمد قندوسي,Ceramica Cleopatra,Algeria,CM,EPL_MID,2220,26,9,10,0,Kendouci|قندوسي|احمد قندوسي
+sadiq_ugola,Sadiq Ougola,صديق أوجولا,Ceramica Cleopatra,Nigeria,RW,EPL_MID,2080,26,10,7,0,Ougola|صديق اوجولا
+marwan_osama,Marwan Osman,مروان عثمان,Ceramica Cleopatra,Egypt,ST,EPL_MID,1790,24,10,4,0,Marwan Osman|مروان عثمان
+omar_el_saei,Omar El-Saei,عمر الساعي,Ismaily,Egypt,CM,EPL_MID,1840,24,5,7,0,El-Saei|عمر الساعي
+abdelrahman_magdy,Abdelrahman Magdy,عبد الرحمن مجدي,Ismaily,Egypt,RW,EPL_MID,1960,25,9,6,0,Abdelrahman Magdy|عبد الرحمن مجدي
+osama_faisal,Osama Faisal,أسامة فيصل,National Bank,Egypt,ST,EPL_MID,2040,26,13,3,0,Osama Faisal|اسامة فيصل
+yaw_annor,Yaw Annor,ياو أنور,National Bank,Ghana,LW,EPL_MID,1910,25,9,6,0,Yaw Annor|ياو انور
+mahmoud_zalaka,Mahmoud Zalaka,محمود زلاكة,ZED FC,Egypt,CAM,EPL_MID,1980,25,8,8,0,Zalaka|زلاكة|محمود زلاكة
+mostafa_ziko,Mostafa Ziko,مصطفى زيكو,ZED FC,Egypt,LW,EPL_MID,2060,26,11,6,0,Ziko|مصطفى زيكو
+mabululu,Mabululu,مابولولو,Al Ittihad Alexandria,Angola,ST,EPL_MID,1980,25,14,3,0,Mabululu|مابولولو
+ahmed_atef,Ahmed Atef,أحمد عاطف,Modern Sport,Egypt,ST,EPL_MID,1820,24,10,4,0,Ahmed Atef|احمد عاطف
+hossam_ashraf,Hossam Ashraf,حسام أشرف,Baladiyat El Mahalla,Egypt,ST,EPL_LOW,1960,26,12,3,0,Hossam Ashraf|حسام اشرف
+ahmed_amin_ofa,Ahmed Amin Ofa,أحمد أمين أوفا,ENPPI,Egypt,ST,EPL_LOW,1890,25,11,2,0,Ofa|اوفا|احمد امين اوفا
+youth_bench_prospect,Youssef Bench,يوسف بديل,ENPPI,Egypt,ST,EPL_LOW,180,3,2,0,0,Youth Prospect

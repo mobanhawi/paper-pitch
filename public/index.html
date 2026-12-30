@@ -205,10 +205,13 @@
         </div>
         <div class="section-bar-right">
           <p id="pitchSectionNote" class="section-note" data-i18n="sectionNote">Drag players on the pitch &middot; Tap anyone to edit</p>
+          <button id="btnSwapMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnQuickSwap">Quick Swap (2 Players)</button>
           <button id="btnShareMatchup" class="btn btn-outline btn-xs" type="button" data-i18n="btnShareMatchup">Share Squad Link</button>
           <button id="btnStartDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnStartDraft">Start 11v11 Draft</button>
         </div>
       </div>
+
+      <div id="opponentPickToast" class="opponent-pick-toast hidden" aria-live="polite"></div>
 
       <!-- Alternating Turn-by-Turn 11v11 Draft Bar -->
       <div id="draftBar" class="draft-bar hidden" aria-live="polite">
@@ -226,7 +229,7 @@
               <option value="60">60s Clock</option>
             </select>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
-            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Auto-Fill Rest</button>
+            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
             <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
             <button id="btnDraftClose" class="btn btn-text btn-xs" type="button" data-i18n="btnDraftClose">Done</button>
           </div>
@@ -277,14 +280,14 @@
           <span class="draft-theme-label">Draft Pool:</span>
           <div id="draftThemePills" class="draft-theme-pills" role="group" aria-label="Draft theme pool">
             <button class="theme-pill active" data-theme="all" type="button">All Stars</button>
+            <button class="theme-pill" data-theme="egypt" type="button">Egyptian Players</button>
+            <button class="theme-pill" data-theme="legends" type="button">Legends</button>
             <button class="theme-pill" data-theme="premier_league" type="button">Premier League</button>
             <button class="theme-pill" data-theme="champions_league" type="button">Champions League</button>
-            <button class="theme-pill" data-theme="legends" type="button">Legends</button>
-            <button class="theme-pill" data-theme="egypt" type="button">Egyptian Players</button>
             <button class="theme-pill" data-theme="la_liga" type="button">La Liga</button>
             <button class="theme-pill" data-theme="modern" type="button">Current Stars</button>
           </div>
-          <span id="draftPoolCount" class="draft-pool-count">354 players</span>
+          <span id="draftPoolCount" class="draft-pool-count">401 players</span>
         </div>
 
         <div class="draft-progress-track" aria-hidden="true">
@@ -304,7 +307,7 @@
               autocomplete="off"
               spellcheck="false"
               data-i18n-placeholder="searchDraftPlaceholder"
-              placeholder="Type any player (e.g. Salah, Aboutrika, Messi, Zidane) or a friend's name…"
+              placeholder="Search EN / عربي / Franco (e.g. Salah, Trika, 7adary, زيزو)…"
               aria-label="Search player to draft"
               aria-autocomplete="list"
               aria-expanded="false"
@@ -312,9 +315,20 @@
             <div id="draftAcMenu" class="ac-menu hidden" role="listbox"></div>
           </div>
 
-          <div class="draft-quick-row">
-            <span id="draftQuickLabel" class="draft-quick-label">Top Goalkeepers:</span>
-            <div id="draftQuickPicks" class="draft-quick-picks"></div>
+          <div id="draftThumbTray" class="draft-thumb-tray">
+            <div class="draft-quick-head">
+              <span id="draftQuickLabel" class="draft-quick-label">Top 5 Best Fits:</span>
+              <span id="draftTraySlotHint" class="draft-tray-slot-hint"></span>
+            </div>
+            <div id="draftQuickPicks" class="draft-candidate-cards"></div>
+            <div id="draftTrayConfirmRow" class="draft-tray-confirm-row">
+              <button id="btnDraftConfirmPick" class="btn btn-primary btn-sm draft-confirm-btn hidden" type="button">
+                Lock in
+              </button>
+              <button id="btnTrayQuickFill" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnDraftAutoFill">
+                Quick Fill Rest
+              </button>
+            </div>
           </div>
         </div>
 
@@ -743,7 +757,7 @@
       <div class="footer-brand">
         <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Free Football Draft &amp; Match Simulator</strong>
         <p class="footer-credit" data-i18n="footerCredit">
-          Player portraits are loaded via Wikipedia / Wikimedia Commons under their respective Creative Commons licenses.
+          100% offline-first player database and deterministic Go-Wasm match engine — zero external runtime APIs, zero login required.
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer navigation">
@@ -754,6 +768,27 @@
       </nav>
     </div>
   </footer>
+
+  <!-- 3-Line Player Stat-Sheet Drawer (card tap-and-hold or `i` pill) -->
+  <aside id="playerStatDrawer" class="stat-drawer hidden" role="dialog" aria-label="Player stat sheet">
+    <div class="stat-drawer-line1">
+      <strong id="statDrawerName">Player</strong>
+      <span id="statDrawerScope" class="stat-scope-badge">2026/27 EPL</span>
+      <button id="btnCloseStatDrawer" class="icon-btn stat-drawer-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="statDrawerLine2" class="stat-drawer-line2">Apps 0 · G 0 · A 0 · ATT 0 / DEF 0</div>
+    <div class="stat-drawer-line3">
+      <span id="statDrawerClub" class="stat-drawer-club"></span>
+      <a
+        id="statDrawerDisagreeLink"
+        class="stat-disagree-link"
+        href="https://github.com/mobanhawi/paper-pitch/issues/new?title=Rating+Feedback"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-i18n="disagreeRating"
+      >Disagree with rating?</a>
+    </div>
+  </aside>
 
   <!-- Player Edit Modal -->
   <dialog id="playerModal" class="modal">

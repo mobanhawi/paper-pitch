@@ -134,6 +134,29 @@ function normalizeKey(str) {
     .trim();
 }
 
+// Transliteration-tolerant key: "Mohammed El-Nenny", "Muhamed Elneny" and "mohamed al neny" all line up.
+function searchKey(str) {
+  let t = normalizeKey(str)
+    .replace(/\b(?:el|al|ul)\b/g, " ")
+    .replace(/\b(?:abd|abdel|abdul|abdal|abdol)\b/g, "abdel")
+    .replace(/\b(?:mohamed|mohammed|mohammad|muhammad|muhammed|mohamad|muhamed|mohd)\b/g, "mohamed")
+    .replace(/\b(?:ahmad|ahmet)\b/g, "ahmed")
+    .replace(/\b(?:youssef|yousef|yusuf|yossef|yusef|youssif)\b/g, "yusuf")
+    .replace(/\b(?:mahmood|mahmoud|mahmud)\b/g, "mahmoud")
+    .replace(/\b(?:hasan|hassan)\b/g, "hassan")
+    .replace(/\b(?:hussein|hussain|hossein|husain|hosain)\b/g, "hussein")
+    .replace(/\b(?:ibrahim|ebrahim|brahim)\b/g, "ibrahim")
+    .replace(/\b(?:gaafar|jaafar|gafar|jafar|gaffar)\b/g, "gaafar")
+    .replace(/\b(?:ismail|ismael|ismaeel|esmail|ismaiel)\b/g, "ismail")
+    .replace(/\b(?:salah|salaah|saleh|salih)\b/g, "salah")
+    .replace(/\b(?:sayed|sayyid|said|saeed|sayd)\b/g, "sayed")
+    .replace(/ph/g, "f")
+    .replace(/([a-z])\1+/g, "$1") // collapse doubled letters (gaafar -> gafar, hassan -> hasan)
+    .replace(/\s+/g, " ")
+    .trim();
+  return t;
+}
+
 function levenshtein(a, b) {
   const m = a.length;
   const n = b.length;
@@ -370,11 +393,23 @@ function getDraftThemePool(themeKey) {
   return state.catalog.filter(def.match);
 }
 
+// Every typed word must start a word in the name or an alias (any order, spelling variants, joined or split).
+function tokenMatch(qk, nameK, aliasKs) {
+  if (!qk) return false;
+  const qTokens = qk.split(" ");
+  return [nameK, ...aliasKs].some((cand) => {
+    const ct = cand.split(" ");
+    if (qTokens.every((qt) => ct.some((w) => w.startsWith(qt)))) return true;
+    return qk.length >= 4 && cand.replace(/ /g, "").includes(qk.replace(/ /g, ""));
+  });
+}
+
 // --- Local Catalog Fuzzy Search ---
 function searchLocalCatalog(query, opts = {}) {
   const q = normalizeKey(query);
   const { preferredPos = "", preferredRole = "", limit = 8, theme = "all" } = opts;
   const pool = getDraftThemePool(theme);
+  const qk = searchKey(query);
 
   if (!q) {
     // When empty, return top stars matching preferred position/role first
@@ -399,6 +434,8 @@ function searchLocalCatalog(query, opts = {}) {
     const posNorm = normalizeKey(p.pos);
     const aliasNorms = (p.aliases || []).map(normalizeKey);
     const words = nameNorm.split(" ");
+    const nameK = searchKey(p.name);
+    const aliasKs = (p.aliases || []).map(searchKey);
 
     let score = 0;
 
@@ -410,15 +447,17 @@ function searchLocalCatalog(query, opts = {}) {
       score = 92;
     } else if (nameNorm.includes(q) || aliasNorms.some((a) => a.includes(q))) {
       score = 80;
+    } else if (tokenMatch(qk, nameK, aliasKs)) {
+      score = 88;
     } else if (nationNorm.startsWith(q) || clubNorm.includes(q) || posNorm === q) {
       score = 62;
     } else if (q.length >= 3) {
       // Fuzzy typo tolerance (e.g. "oliver khan" -> "oliver kahn", "ronaldinio" -> "ronaldinho")
-      const targets = [nameNorm, ...words, ...aliasNorms];
+      const targets = [nameNorm, ...words, ...aliasNorms, nameK, ...nameK.split(" "), ...aliasKs];
       let bestSim = 0;
       for (const t of targets) {
         if (!t || Math.abs(t.length - q.length) > 3) continue;
-        const dist = levenshtein(q, t);
+        const dist = Math.min(levenshtein(q, t), levenshtein(qk, t));
         const sim = 1 - dist / Math.max(q.length, t.length);
         if (sim > bestSim) bestSim = sim;
       }

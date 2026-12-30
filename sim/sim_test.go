@@ -1,6 +1,9 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
+	"sort"
 	"testing"
 )
 
@@ -306,3 +309,242 @@ func TestChemistryStaminaEntropyAndHeatmaps(t *testing.T) {
 }
 
 
+
+func TestGoldenSeedDeterminismAndSplitPCG(t *testing.T) {
+	teamA := makeUniformXI("Cairo XI", 86, 84, 83, 84, 85, 82, 82, 86)
+	teamB := makeUniformXI("Alexandria FC", 85, 82, 82, 82, 82, 83, 84, 85)
+	teamA.Players[10].IsCaptain = true
+	teamB.Players[10].IsCaptain = true
+
+	cfg := SimConfig{
+		Teams:       []ResolvedTeam{teamA, teamB},
+		NumGames:    50,
+		DynamicElo:  true,
+		Seed:        20261230,
+		Mode:        "1v1",
+		MatchNumber: 1,
+	}
+
+	r1 := SimulateTournament(cfg)
+	r2 := SimulateTournament(cfg)
+
+	b1, err := json.Marshal(r1)
+	if err != nil {
+		t.Fatalf("marshal r1: %v", err)
+	}
+	b2, err := json.Marshal(r2)
+	if err != nil {
+		t.Fatalf("marshal r2: %v", err)
+	}
+	if string(b1) != string(b2) {
+		t.Fatalf("golden-seed determinism violation: identical seed produced different JSON")
+	}
+
+	// Verify Split-PCG sub-streams produce distinct sequences
+	s := newSimRNGStreams(20261230)
+	vMatch := s.match.Uint64()
+	vEvents := s.events.Uint64()
+	vInj := s.injuries.Uint64()
+	if vMatch == vEvents || vMatch == vInj || vEvents == vInj {
+		t.Fatalf("split-PCG streams collided: match=%d events=%d injuries=%d", vMatch, vEvents, vInj)
+	}
+}
+
+func Test10KScorelineCalibrationAndFixedEntropy(t *testing.T) {
+	eqA := makeUniformXI("Alpha", 85, 82, 82, 82, 82, 82, 82, 85)
+	eqB := makeUniformXI("Beta", 85, 82, 82, 82, 82, 82, 82, 85)
+
+	// Run 10,000 individual calibrated matches (using 100 batches of 100 or 1 batch of 10000)
+	res := SimulateTournament(SimConfig{
+		Teams:      []ResolvedTeam{eqA, eqB},
+		NumGames:   10000,
+		DynamicElo: false,
+		Seed:       77777,
+	})
+	if res.NumGames != 10000 {
+		t.Fatalf("expected 10000 games, got %d", res.NumGames)
+	}
+
+	redRate := float64(res.Highlights.RedCards) / 100.0
+	penRate := float64(res.Highlights.Penalties) / 100.0
+	injRate := float64(res.Highlights.Injuries) / 100.0
+	gkRate := float64(res.Highlights.GKSwings) / 100.0
+	goalsPerGame := float64(res.Teams[0].GoalsFor+res.Teams[1].GoalsFor) / 10000.0
+	t.Logf("10K Calibration: %.2f goals/game | Red %.2f%% | Pen %.2f%% | Inj %.2f%% | GKSwing %.2f%% | Chaos %.1f%%",
+		goalsPerGame, redRate, penRate, injRate, gkRate, res.Highlights.LateOrChaosRate)
+
+	if redRate < 5.0 || redRate > 8.5 {
+		t.Errorf("red card rate %.2f%% outside target ~6-7%%", redRate)
+	}
+	if penRate < 16.0 || penRate > 22.5 {
+		t.Errorf("penalty rate %.2f%% outside target ~18-20%%", penRate)
+	}
+	if injRate < 7.5 || injRate > 12.0 {
+		t.Errorf("injury rate %.2f%% outside target ~9-10%%", injRate)
+	}
+	if gkRate < 6.0 || gkRate > 10.5 {
+		t.Errorf("GK swing rate %.2f%% outside target ~8%%", gkRate)
+	}
+
+	// Verify scoreline distribution peaks at realistic 1-0, 2-1, 1-1, 2-0 across 10,000 single matches
+	scoreCounts := make(map[string]int)
+	for i := 1; i <= 10000; i++ {
+		one := SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{eqA, eqB},
+			NumGames:   1,
+			DynamicElo: false,
+			Seed:       int64(100000 + i),
+		})
+		m := one.SampleMatches[0]
+		hi, lo := m.ScoreA, m.ScoreB
+		if lo > hi {
+			hi, lo = lo, hi
+		}
+		scoreCounts[fmt.Sprintf("%d-%d", hi, lo)]++
+	}
+	type scEntry struct {
+		score string
+		cnt   int
+	}
+	ranked := make([]scEntry, 0, len(scoreCounts))
+	for k, v := range scoreCounts {
+		ranked = append(ranked, scEntry{k, v})
+	}
+	sort.Slice(ranked, func(i, j int) bool { return ranked[i].cnt > ranked[j].cnt })
+	top5 := make(map[string]bool)
+	for i := 0; i < 5 && i < len(ranked); i++ {
+		top5[ranked[i].score] = true
+		t.Logf("Scoreline #%d: %s (%d / 10000 = %.1f%%)", i+1, ranked[i].score, ranked[i].cnt, float64(ranked[i].cnt)/100.0)
+	}
+	for _, want := range []string{"1-0", "2-1", "1-1", "2-0"} {
+		if !top5[want] {
+			t.Errorf("expected realistic peak scoreline %q in top 5, got top5=%v", want, ranked[:5])
+		}
+	}
+
+	// Verify structured SimHighlights output
+	if len(res.Highlights.SingleMatchBeats) != 3 {
+		t.Errorf("expected 3 singleMatchBeats, got %d", len(res.Highlights.SingleMatchBeats))
+	}
+	if res.Highlights.WildestMatch == "" || res.Highlights.BiggestMargin == "" || res.Highlights.ChemistryEdge == "" {
+		t.Errorf("expected populated series highlights, got %+v", res.Highlights)
+	}
+}
+
+func TestAttackVsDefenseChemistryGoldenGenAndVenues(t *testing.T) {
+	glassCannon := makeUniformXI("GlassCannon", 84, 80, 80, 80, 80, 80, 80, 84)
+	// Attackers (indices 6..10: CM, CAM, LW, RW, ST) share Al Ahly + Egypt + 2000s;
+	// Defenders + GK (indices 0..5) are from completely different clubs/countries/eras.
+	distinctClubs := []string{"Ajax", "Porto", "Napoli", "Lyon", "Sevilla", "Roma"}
+	distinctNations := []string{"Poland", "Sweden", "Japan", "Chile", "Austria", "Serbia"}
+	for i := range glassCannon.Players {
+		glassCannon.Players[i].X = float64(15 + (i%4)*22)
+		glassCannon.Players[i].Y = float64(10 + (i/4)*11)
+		if i >= 6 {
+			glassCannon.Players[i].Club = "Al Ahly"
+			glassCannon.Players[i].Nation = "Egypt"
+			glassCannon.Players[i].Era = "2000s"
+		} else {
+			glassCannon.Players[i].Club = distinctClubs[i]
+			glassCannon.Players[i].Nation = distinctNations[i]
+			glassCannon.Players[i].Era = fmt.Sprintf("era%d", i)
+		}
+	}
+	c := ComputeUnitChemistry(glassCannon.Players)
+	if c.AttChem <= c.DefChem+15 {
+		t.Errorf("expected GlassCannon AttChem (%d) to significantly exceed DefChem (%d)", c.AttChem, c.DefChem)
+	}
+	if c.GoldenGenBonus {
+		t.Errorf("expected no Golden Generation bonus with only 5 same-era players")
+	}
+
+	// Now give 9 starters the same "2000s" era -> Golden Generation +5 bonus triggers!
+	golden := makeUniformXI("Golden2000s", 84, 80, 80, 80, 80, 80, 80, 84)
+	for i := range golden.Players {
+		golden.Players[i].Club = "Al Ahly"
+		golden.Players[i].Nation = "Egypt"
+		if i < 9 {
+			golden.Players[i].Era = "2000s"
+		}
+	}
+	cg := ComputeUnitChemistry(golden.Players)
+	if !cg.GoldenGenBonus || cg.GoldenGenEra != "2000s" {
+		t.Errorf("expected Golden Generation bonus for 2000s era, got bonus=%v era=%q", cg.GoldenGenBonus, cg.GoldenGenEra)
+	}
+
+	// Verify auto-alternating Home/Away/Derby venue resolution
+	if got := resolveVenueForConfig(SimConfig{Mode: "solo"}); got != "neutral" {
+		t.Errorf("solo venue = %q, want neutral", got)
+	}
+	if got := resolveVenueForConfig(SimConfig{Mode: "1v1", MatchNumber: 1}); got != "homeB" {
+		t.Errorf("1v1 match 1 venue = %q, want homeB", got)
+	}
+	if got := resolveVenueForConfig(SimConfig{Mode: "1v1", MatchNumber: 2}); got != "homeA" {
+		t.Errorf("1v1 match 2 venue = %q, want homeA", got)
+	}
+	if got := resolveVenueForConfig(SimConfig{Mode: "1v1", MatchNumber: 3}); got != "derby" {
+		t.Errorf("1v1 match 3 venue = %q, want derby", got)
+	}
+}
+
+func TestBilingualFuzzyMatcherAndClubDisambiguation(t *testing.T) {
+	cat := []CatalogPlayer{
+		{ID: "aboutrika", Name: "Mohamed Aboutrika", NameAr: "محمد أبو تريكة", Aliases: []string{"Aboutrika", "Trika", "تريكة"}, Club: "Al Ahly Legends", Nation: "Egypt", PrimaryPos: "CAM", Role: RoleMID, OVR: 90},
+		{ID: "zizo", Name: "Ahmed Sayed Zizo", NameAr: "أحمد سيد زيزو", Aliases: []string{"Zizo", "زيزو"}, Club: "Zamalek", Nation: "Egypt", PrimaryPos: "RW", Role: RoleFWD, OVR: 85},
+		{ID: "kahraba", Name: "Mahmoud Kahraba", NameAr: "محمود كهربا", Aliases: []string{"Kahraba", "كهربا"}, Club: "Al Ahly", Nation: "Egypt", PrimaryPos: "ST", Role: RoleFWD, OVR: 80},
+		{ID: "hadary", Name: "Essam El-Hadary", NameAr: "عصام الحضري", Aliases: []string{"El-Hadary", "Hadary"}, Club: "Al Ahly Legends", Nation: "Egypt", PrimaryPos: "GK", Role: RoleGK, OVR: 88},
+		{ID: "m_shenawy", Name: "Mohamed El-Shenawy", NameAr: "محمد الشناوي", Aliases: []string{"El-Shenawy", "Shenawy"}, Club: "Al Ahly", Nation: "Egypt", PrimaryPos: "GK", Role: RoleGK, OVR: 84},
+		{ID: "a_shenawy", Name: "Ahmed El-Shenawy", NameAr: "أحمد الشناوي", Aliases: []string{"El-Shenawy", "Shenawy"}, Club: "Pyramids FC", Nation: "Egypt", PrimaryPos: "GK", Role: RoleGK, OVR: 81},
+		{ID: "emam_ashour", Name: "Emam Ashour", NameAr: "إمام عاشور", Aliases: []string{"Ashour", "Emam"}, Club: "Al Ahly", Nation: "Egypt", PrimaryPos: "CM", Role: RoleMID, OVR: 84},
+		{ID: "hazem_emam", Name: "Hazem Emam", NameAr: "حازم إمام", Aliases: []string{"Hazem", "Emam"}, Club: "Zamalek Legends", Nation: "Egypt", PrimaryPos: "CAM", Role: RoleMID, OVR: 88},
+	}
+
+	// Arabic character folding (tashkeel + أ/إ/آ->ا + ة->ه + ى->ي + ignore ال)
+	if got := NormalizeArabic("أَبُو تَرِيكَة"); got != "ابو تريكه" {
+		t.Errorf("NormalizeArabic tashkeel/hamza/taa = %q, want %q", got, "ابو تريكه")
+	}
+	if got := NormalizeArabic("الحضري"); got != "حضري" {
+		t.Errorf("NormalizeArabic strip ال = %q, want %q", got, "حضري")
+	}
+
+	// Bilingual + Franco-Arabic + Nickname queries
+	cases := []struct {
+		query  string
+		wantID string
+	}{
+		{"Trika", "aboutrika"},
+		{"أبوتريكة", "aboutrika"},
+		{"تريكة", "aboutrika"},
+		{"Zizo", "zizo"},
+		{"زيزو", "zizo"},
+		{"Kahraba", "kahraba"},
+		{"كهربا", "kahraba"},
+		{"7adary", "hadary"},
+		{"3ashour", "emam_ashour"},
+		{"الحضري", "hadary"},
+	}
+	for _, tc := range cases {
+		got, conf := MatchPlayer(tc.query, cat)
+		if got == nil || got.ID != tc.wantID {
+			t.Errorf("MatchPlayer(%q) = %v (conf=%.2f), want %q", tc.query, got, conf, tc.wantID)
+		}
+	}
+
+	// Club-first disambiguation!
+	ahlyGK := SearchPlayers(SearchQuery{Query: "Ahly Shenawy", Limit: 5}, cat)
+	if len(ahlyGK) == 0 || ahlyGK[0].Player.ID != "m_shenawy" {
+		t.Errorf("SearchPlayers('Ahly Shenawy') top = %+v, want m_shenawy", ahlyGK)
+	}
+	pyrGK := SearchPlayers(SearchQuery{Query: "Pyramids Shenawy", Limit: 5}, cat)
+	if len(pyrGK) == 0 || pyrGK[0].Player.ID != "a_shenawy" {
+		t.Errorf("SearchPlayers('Pyramids Shenawy') top = %+v, want a_shenawy", pyrGK)
+	}
+	zamEmam := SearchPlayers(SearchQuery{Query: "Zamalek Emam", Limit: 5}, cat)
+	if len(zamEmam) == 0 || zamEmam[0].Player.ID != "hazem_emam" {
+		t.Errorf("SearchPlayers('Zamalek Emam') top = %+v, want hazem_emam", zamEmam)
+	}
+	ahlyEmam := SearchPlayers(SearchQuery{Query: "Ahly Emam", Limit: 5}, cat)
+	if len(ahlyEmam) == 0 || ahlyEmam[0].Player.ID != "emam_ashour" {
+		t.Errorf("SearchPlayers('Ahly Emam') top = %+v, want emam_ashour", ahlyEmam)
+	}
+}

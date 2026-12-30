@@ -76,12 +76,29 @@ func jsSimulateTournament(_ js.Value, args []js.Value) any {
 	return string(out)
 }
 
+func jsSearchPlayers(_ js.Value, args []js.Value) any {
+	if len(args) < 1 {
+		return jsonError("missing search query JSON argument")
+	}
+	var q SearchQuery
+	if err := json.Unmarshal([]byte(args[0].String()), &q); err != nil {
+		return jsonError(fmt.Sprintf("invalid search query: %v", err))
+	}
+	res := SearchPlayers(q, playerCatalog)
+	out, err := json.Marshal(res)
+	if err != nil {
+		return jsonError(fmt.Sprintf("marshal error: %v", err))
+	}
+	return string(out)
+}
+
 func main() {
 	api := js.Global().Get("Object").New()
 	api.Set("initPlayerDB", js.FuncOf(jsInitPlayerDB))
 	api.Set("resolveTeams", js.FuncOf(jsResolveTeams))
 	api.Set("recalculateMatchup", js.FuncOf(jsRecalculateMatchup))
 	api.Set("simulateTournament", js.FuncOf(jsSimulateTournament))
+	api.Set("searchPlayers", js.FuncOf(jsSearchPlayers))
 	js.Global().Set("PaperSoccerSim", api)
 
 	// Keep the Go runtime alive to handle calls from JS.

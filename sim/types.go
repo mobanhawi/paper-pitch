@@ -10,36 +10,50 @@ const (
 	RoleFWD Role = "FWD"
 )
 
+// PlayerHeadlineStats holds optional real-world headline stats shown in the stat drawer.
+type PlayerHeadlineStats struct {
+	Goals   int `json:"g"`
+	Assists int `json:"a"`
+	Apps    int `json:"apps"`
+}
+
 // CatalogPlayer is a known pro/legend soccer player loaded from players.min.json.
 type CatalogPlayer struct {
-	ID         string   `json:"id"`
-	Name       string   `json:"name"`
-	Aliases    []string `json:"aliases,omitempty"`
-	Club       string   `json:"club"`
-	Nation     string   `json:"nation"`
-	PrimaryPos string   `json:"pos"`      // e.g. "ST", "LW", "CM", "CB", "GK"
-	Role       Role     `json:"role"`     // "GK", "DEF", "MID", "FWD"
-	OVR        int      `json:"ovr"`      // 1-99 overall rating
-	PAC        int      `json:"pac"`      // Pace
-	SHO        int      `json:"sho"`      // Shooting
-	PAS        int      `json:"pas"`      // Passing
-	DRI        int      `json:"dri"`      // Dribbling
-	DEF        int      `json:"def"`      // Defending
-	PHY        int      `json:"phy"`      // Physical
-	GK         int      `json:"gk"`       // Goalkeeping
-	WikiTitle  string   `json:"wiki,omitempty"`
-	ImageURL   string   `json:"img,omitempty"`
+	ID         string               `json:"id"`
+	Name       string               `json:"name"`
+	NameAr     string               `json:"nameAr,omitempty"`
+	Aliases    []string             `json:"aliases,omitempty"`
+	Club       string               `json:"club"`
+	Nation     string               `json:"nation"`
+	Era        string               `json:"era,omitempty"`   // "classic", "90s", "2000s", "2010s", "modern"
+	Scope      string               `json:"scope,omitempty"` // e.g. "2026/27 EPL", "2000s Legend", "Abroad"
+	PrimaryPos string               `json:"pos"`             // e.g. "ST", "LW", "CM", "CB", "GK"
+	Role       Role                 `json:"role"`            // "GK", "DEF", "MID", "FWD"
+	OVR        int                  `json:"ovr"`             // 1-99 overall rating
+	ATT        int                  `json:"att,omitempty"`   // Attacking split rating
+	PAC        int                  `json:"pac"`             // Pace
+	SHO        int                  `json:"sho"`             // Shooting
+	PAS        int                  `json:"pas"`             // Passing
+	DRI        int                  `json:"dri"`             // Dribbling
+	DEF        int                  `json:"def"`             // Defending
+	PHY        int                  `json:"phy"`             // Physical
+	GK         int                  `json:"gk"`              // Goalkeeping
+	Stats      *PlayerHeadlineStats `json:"stats,omitempty"`
+	WikiTitle  string               `json:"wiki,omitempty"`
+	ImageURL   string               `json:"img,omitempty"`
 }
 
-// ScannedPlayer is what the Python Worker's Vision AI extracts from the paper photo.
+// ScannedPlayer is a lightweight player entry resolved against the catalog.
 type ScannedPlayer struct {
-	RawName string  `json:"rawName"`
-	Pos     string  `json:"pos"` // Specific or broad pos, e.g. "GK", "CB", "CM", "ST"
-	X       float64 `json:"x"`   // 0..100 left-to-right across pitch
-	Y       float64 `json:"y"`   // 0..100 top-to-bottom on pitch
+	RawName   string  `json:"rawName"`
+	Pos       string  `json:"pos"` // Specific or broad pos, e.g. "GK", "CB", "CM", "ST"
+	X         float64 `json:"x"`   // 0..100 left-to-right across pitch
+	Y         float64 `json:"y"`   // 0..100 top-to-bottom on pitch
+	Era       string  `json:"era,omitempty"`
+	IsCaptain bool    `json:"isCaptain,omitempty"`
 }
 
-// ScannedTeam groups scanned players for one side.
+// ScannedTeam groups players for one side.
 type ScannedTeam struct {
 	Name    string          `json:"name"`
 	Color   string          `json:"color,omitempty"`
@@ -58,7 +72,8 @@ type ResolvedPlayer struct {
 	Name         string  `json:"name"`
 	Club         string  `json:"club"`
 	Nation       string  `json:"nation"`
-	AssignedPos  string  `json:"assignedPos"`  // Where drawn on paper (e.g. "ST", "GK")
+	Era          string  `json:"era,omitempty"`
+	AssignedPos  string  `json:"assignedPos"`  // Assigned slot on pitch (e.g. "ST", "GK")
 	AssignedRole Role    `json:"assignedRole"` // Broad line ("GK", "DEF", "MID", "FWD")
 	NaturalPos   string  `json:"naturalPos"`
 	NaturalRole  Role    `json:"naturalRole"`
@@ -76,31 +91,37 @@ type ResolvedPlayer struct {
 	PositionFit  float64 `json:"positionFit"`  // 0.45..1.00
 	EffectiveElo float64 `json:"effectiveElo"` // BaseElo adjusted by position fit
 	IsCustom     bool    `json:"isCustom"`
+	IsCaptain    bool    `json:"isCaptain,omitempty"`
 	MatchScore   float64 `json:"matchScore"` // 0..1 confidence from fuzzy matcher
 	WikiTitle    string  `json:"wiki,omitempty"`
 	ImageURL     string  `json:"img,omitempty"`
 }
 
-// ChemistryLink represents a club and/or country synergy bond between two teammates on the pitch.
+// ChemistryLink represents a club, country, and/or era synergy bond between two teammates on the pitch.
 type ChemistryLink struct {
 	FromIndex int    `json:"fromIndex"`
 	ToIndex   int    `json:"toIndex"`
-	Kind      string `json:"kind"` // "perfect" (club + country), "club", or "country"
+	Kind      string `json:"kind"` // "perfect" (club + country), "club", "country", or "era"
 	Label     string `json:"label"`
+	Weight    int    `json:"weight,omitempty"`
 }
 
-// LineElos breaks a team's Elo strength down by tactical line and chemistry.
+// LineElos breaks a team's Elo strength down by tactical line and Attack/Defense chemistry.
 type LineElos struct {
-	Overall      float64 `json:"overall"`
-	Attack       float64 `json:"attack"`
-	Midfield     float64 `json:"midfield"`
-	Defense      float64 `json:"defense"`
-	Keeper       float64 `json:"keeper"`
-	WinProb      float64 `json:"winProb"`      // Pre-match Elo win expectancy (0..1)
-	Chemistry    int     `json:"chemistry"`    // 0..100 overall team chemistry (Position + Country + Club)
-	ChemPosition int     `json:"chemPosition"` // 0..45 from playing in natural positions
-	ChemCountry  int     `json:"chemCountry"`  // 0..28 from shared country links
-	ChemClub     int     `json:"chemClub"`     // 0..27 from shared club links
+	Overall        float64 `json:"overall"`
+	Attack         float64 `json:"attack"`
+	Midfield       float64 `json:"midfield"`
+	Defense        float64 `json:"defense"`
+	Keeper         float64 `json:"keeper"`
+	WinProb        float64 `json:"winProb"`        // Pre-match Elo win expectancy (0..1)
+	Chemistry      int     `json:"chemistry"`      // 0..100 overall team chemistry
+	AttChem        int     `json:"attChem"`        // 0..100 attacking unit chemistry (FWD + creative MID)
+	DefChem        int     `json:"defChem"`        // 0..100 defensive unit chemistry (DEF + pivots + GK)
+	ChemPosition   int     `json:"chemPosition"`   // 0..45 from playing in natural positions
+	ChemCountry    int     `json:"chemCountry"`    // 0..28 from shared country links
+	ChemClub       int     `json:"chemClub"`       // 0..27 from shared club links
+	GoldenGenEra   string  `json:"goldenGenEra,omitempty"`
+	GoldenGenBonus bool    `json:"goldenGenBonus,omitempty"`
 }
 
 // ResolvedTeam holds resolved players and team Elo summary.
@@ -108,6 +129,7 @@ type ResolvedTeam struct {
 	Name      string           `json:"name"`
 	Color     string           `json:"color"`
 	Formation string           `json:"formation"`
+	CaptainID string           `json:"captainId,omitempty"`
 	Players   []ResolvedPlayer `json:"players"`
 	Ratings   LineElos         `json:"ratings"`
 	ChemLinks []ChemistryLink  `json:"chemLinks,omitempty"`
@@ -119,11 +141,15 @@ type MatchupPayload struct {
 }
 
 // SimConfig configures an N-game tournament simulation.
+// Entropy is fixed and non-tunable by design.
 type SimConfig struct {
-	Teams      []ResolvedTeam `json:"teams"`
-	NumGames   int            `json:"numGames"`
-	DynamicElo bool           `json:"dynamicElo"`
-	Seed       int64          `json:"seed,omitempty"`
+	Teams       []ResolvedTeam `json:"teams"`
+	NumGames    int            `json:"numGames"`
+	DynamicElo  bool           `json:"dynamicElo"`
+	Seed        int64          `json:"seed,omitempty"`
+	Mode        string         `json:"mode,omitempty"`        // "solo", "1v1", "league"
+	MatchNumber int            `json:"matchNumber,omitempty"` // Used for auto-alternating Home/Away/Derby in 1v1
+	Venue       string         `json:"venue,omitempty"`       // Optional explicit override: "neutral", "homeA", "homeB", "derby"
 }
 
 // GoalEvent records an individual goal inside a simulated match.
@@ -137,26 +163,38 @@ type GoalEvent struct {
 	GoalType   string `json:"goalType,omitempty"` // "", "Counter", "Header", "Free Kick", "Pen"
 }
 
+// MatchIncident records key non-goal turning points (red card, penalty, injury, GK swing, late surge).
+type MatchIncident struct {
+	Minute     int    `json:"minute"`
+	TeamIndex  int    `json:"teamIndex"`
+	Kind       string `json:"kind"` // "red_card", "penalty", "injury", "gk_swing", "late_surge"
+	PlayerName string `json:"playerName,omitempty"`
+	DetailEn   string `json:"detailEn"`
+	DetailAr   string `json:"detailAr"`
+}
+
 // MatchResult summarizes a single simulated game.
 type MatchResult struct {
-	GameNumber     int         `json:"gameNumber"`
-	ScoreA         int         `json:"scoreA"`
-	ScoreB         int         `json:"scoreB"`
-	EloAAfter      float64     `json:"eloAAfter"`
-	EloBAfter      float64     `json:"eloBAfter"`
-	PossessionA    int         `json:"possessionA"`
-	PossessionB    int         `json:"possessionB"`
-	ShotsA         int         `json:"shotsA"`
-	ShotsB         int         `json:"shotsB"`
-	ShotsOnTargetA int         `json:"shotsOnTargetA"`
-	ShotsOnTargetB int         `json:"shotsOnTargetB"`
-	XGA            float64     `json:"xgA"`
-	XGB            float64     `json:"xgB"`
-	EndStaminaA    int         `json:"endStaminaA"`
-	EndStaminaB    int         `json:"endStaminaB"`
-	Goals          []GoalEvent `json:"goals"`
-	MVPName        string      `json:"mvpName"`
-	MVPRating      float64     `json:"mvpRating"`
+	GameNumber     int             `json:"gameNumber"`
+	ScoreA         int             `json:"scoreA"`
+	ScoreB         int             `json:"scoreB"`
+	EloAAfter      float64         `json:"eloAAfter"`
+	EloBAfter      float64         `json:"eloBAfter"`
+	PossessionA    int             `json:"possessionA"`
+	PossessionB    int             `json:"possessionB"`
+	ShotsA         int             `json:"shotsA"`
+	ShotsB         int             `json:"shotsB"`
+	ShotsOnTargetA int             `json:"shotsOnTargetA"`
+	ShotsOnTargetB int             `json:"shotsOnTargetB"`
+	XGA            float64         `json:"xgA"`
+	XGB            float64         `json:"xgB"`
+	EndStaminaA    int             `json:"endStaminaA"`
+	EndStaminaB    int             `json:"endStaminaB"`
+	Venue          string          `json:"venue,omitempty"`
+	Goals          []GoalEvent     `json:"goals"`
+	Events         []MatchIncident `json:"events,omitempty"`
+	MVPName        string          `json:"mvpName"`
+	MVPRating      float64         `json:"mvpRating"`
 }
 
 // PlayerTournamentStats tracks cumulative performance across all N games.
@@ -208,6 +246,8 @@ type TeamTournamentSummary struct {
 	TotalXG       float64         `json:"totalXG"`
 	AvgEndStamina float64         `json:"avgEndStamina"`
 	Chemistry     int             `json:"chemistry"`
+	AttChem       int             `json:"attChem"`
+	DefChem       int             `json:"defChem"`
 	GoalStyles    AttackBreakdown `json:"goalStyles"`
 }
 
@@ -243,6 +283,30 @@ type GoalMinuteBucket struct {
 	GoalsB int    `json:"goalsB"`
 }
 
+// HighlightBeat represents one of the 3 key beats for a single-match recap.
+type HighlightBeat struct {
+	Kind string `json:"kind"` // "unit_edge", "turning_point", "verdict"
+	En   string `json:"en"`
+	Ar   string `json:"ar"`
+}
+
+// SimHighlights provides compact bilingual highlights for single matches and N-game series.
+type SimHighlights struct {
+	Venue            string          `json:"venue"`
+	SingleMatchBeats []HighlightBeat `json:"singleMatchBeats"`
+	WildestMatch     string          `json:"wildest_match"`
+	WildestMatchAr   string          `json:"wildest_match_ar"`
+	BiggestMargin    string          `json:"biggest_margin"`
+	BiggestMarginAr  string          `json:"biggest_margin_ar"`
+	ChemistryEdge    string          `json:"chemistry_edge"`
+	ChemistryEdgeAr  string          `json:"chemistry_edge_ar"`
+	LateOrChaosRate  float64         `json:"late_or_chaos_rate"` // 0..100 %
+	RedCards         int             `json:"redCards"`
+	Penalties        int             `json:"penalties"`
+	Injuries         int             `json:"injuries"`
+	GKSwings         int             `json:"gkSwings"`
+}
+
 // TournamentResult is the complete output rendered by the Tournament Dashboard.
 type TournamentResult struct {
 	NumGames       int                     `json:"numGames"`
@@ -258,6 +322,7 @@ type TournamentResult struct {
 	SampleMatches  []MatchResult           `json:"sampleMatches"`
 	EloHistory     []EloPoint              `json:"eloHistory"`
 	BiggestWin     string                  `json:"biggestWin"`
+	Highlights     SimHighlights           `json:"highlights"`
 	HeatmapCols    int                     `json:"heatmapCols"`
 	HeatmapRows    int                     `json:"heatmapRows"`
 	HeatmapA       []float64               `json:"heatmapA"`
@@ -265,4 +330,19 @@ type TournamentResult struct {
 	ShotMap        []ShotPoint             `json:"shotMap"`
 	StaminaCurve   []StaminaPoint          `json:"staminaCurve"`
 	GoalsByPeriod  []GoalMinuteBucket      `json:"goalsByPeriod"`
+}
+
+// SearchQuery configures bilingual fuzzy player search from JS.
+type SearchQuery struct {
+	Query    string `json:"query"`
+	ClubHint string `json:"clubHint,omitempty"`
+	Pos      string `json:"pos,omitempty"`
+	Role     string `json:"role,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
+}
+
+// SearchMatch pairs a CatalogPlayer with its bilingual match score.
+type SearchMatch struct {
+	Player CatalogPlayer `json:"player"`
+	Score  float64       `json:"score"`
 }

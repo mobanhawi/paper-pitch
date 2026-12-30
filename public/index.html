@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Paper Pitch — Draw it. Snap it. Play it!</title>
-  <meta name="description" content="Draw two soccer teams on paper, snap a photo, arrange your players on the pitch, and play a tournament to crown a champion." />
+  <meta name="description" content="Draw two soccer teams on paper, snap a photo, draft stars onto the pitch, and play a tournament to crown a champion." />
   <link rel="icon" href="/assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
   <link rel="preload" as="image" href="/assets/badge-mvp.png" />
@@ -54,28 +54,29 @@
         <div class="entry-copy">
           <h2>Turn your drawing into a real tournament!</h2>
           <p class="lead">
-            Sketch two soccer squads on any piece of paper &mdash; your favorite superstars or your own friends &mdash;
-            snap a photo, arrange them on the pitch, and play for the cup.
+            Sketch two soccer squads on any piece of paper &mdash; World Cup legends, Egyptian heroes, current stars, or your own friends &mdash;
+            snap a photo or draft your 11v11 teams head-to-head.
           </p>
 
           <div class="entry-actions">
-            <button id="btnDemoMatchup" class="btn btn-primary" type="button">
-              <span>Play Demo Match</span>
+            <button id="btnDraftTeams" class="btn btn-primary" type="button">
+              <span>Draft 11v11 Teams</span>
               <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
-            <button id="btnBlankTeams" class="btn btn-outline" type="button">Build Teams</button>
+            <button id="btnDemoMatchup" class="btn btn-outline" type="button">Play Demo Match</button>
+            <button id="btnBlankTeams" class="btn btn-outline" type="button">Build Manually</button>
           </div>
 
           <dl class="process-strip">
             <div>
-              <dt>1. Draw It</dt>
-              <dd>Write player names on two halves of a paper pitch</dd>
+              <dt>1. Draw or Draft</dt>
+              <dd>Snap a paper pitch or draft Red vs. Blue turn by turn</dd>
             </div>
             <div>
-              <dt>2. Snap It</dt>
-              <dd>Take a photo to bring your players onto the field</dd>
+              <dt>2. Pick Any Star</dt>
+              <dd>Search World Cup legends, top-league stars, or your friends</dd>
             </div>
             <div>
               <dt>3. Play It</dt>
@@ -121,7 +122,60 @@
           <p class="kicker">Starting Lineups</p>
           <h2>Your Matchup</h2>
         </div>
-        <p class="section-note">Drag players around the pitch &middot; Tap anyone to edit their name, position, or rating</p>
+        <div class="section-bar-right">
+          <p class="section-note">Drag players on the pitch &middot; Tap anyone to edit</p>
+          <button id="btnStartDraft" class="btn btn-outline btn-xs" type="button">Start 11v11 Draft</button>
+        </div>
+      </div>
+
+      <!-- Alternating Turn-by-Turn 11v11 Draft Bar (Red GK -> Blue GK -> ... -> ST) -->
+      <div id="draftBar" class="draft-bar hidden" aria-live="polite">
+        <div class="draft-head">
+          <div class="draft-turn-info">
+            <span id="draftStepBadge" class="draft-step-pill">Pick 1 of 22</span>
+            <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn &mdash; Pick a Goalkeeper (GK)</div>
+          </div>
+          <div class="draft-controls">
+            <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled>Undo</button>
+            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button">Auto-Fill Rest</button>
+            <button id="btnDraftClose" class="btn btn-text btn-xs" type="button">Done</button>
+          </div>
+        </div>
+
+        <div class="draft-progress-track" aria-hidden="true">
+          <div id="draftProgressFill" class="draft-progress-fill" style="width:0%"></div>
+        </div>
+
+        <div id="draftPickerBody" class="draft-picker-body">
+          <div class="ac-wrap draft-ac-wrap">
+            <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="M13.2 13.2L17 17" stroke-linecap="round" />
+            </svg>
+            <input
+              id="draftSearchInput"
+              class="ac-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Type any player (e.g. Oliver Kahn, Salah, Aboutrika) or a friend's name…"
+              aria-label="Search player to draft"
+              aria-autocomplete="list"
+              aria-expanded="false"
+            />
+            <div id="draftAcMenu" class="ac-menu hidden" role="listbox"></div>
+          </div>
+
+          <div class="draft-quick-row">
+            <span id="draftQuickLabel" class="draft-quick-label">Top Goalkeepers:</span>
+            <div id="draftQuickPicks" class="draft-quick-picks"></div>
+          </div>
+        </div>
+
+        <div id="draftCompleteBanner" class="draft-complete hidden">
+          <span>All 22 players drafted &mdash; both squads are ready!</span>
+          <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button">Go to Kick Off</button>
+        </div>
       </div>
 
       <!-- Scoreboard Matchup Strip -->
@@ -129,13 +183,13 @@
         <div class="club-block club-a">
           <div class="club-tag">
             <span class="kit-swatch swatch-a" aria-hidden="true"></span>
-            <input id="teamANameInput" class="team-name-input" type="text" value="Blue Strikers" aria-label="Team A Name" />
+            <input id="teamANameInput" class="team-name-input" type="text" value="Blue Team" aria-label="Team A Name" />
           </div>
           <div class="elo-readout">
-            <span id="teamAElo" class="elo-value">1700</span>
+            <span id="teamAElo" class="elo-value">1000</span>
             <span class="elo-unit">TEAM RATING</span>
           </div>
-          <div id="teamAMeta" class="team-meta">4-3-3 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
+          <div id="teamAMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
         </div>
 
         <div class="expectancy-block">
@@ -152,14 +206,14 @@
 
         <div class="club-block club-b">
           <div class="club-tag">
-            <input id="teamBNameInput" class="team-name-input" type="text" value="Red United" aria-label="Team B Name" />
+            <input id="teamBNameInput" class="team-name-input" type="text" value="Red Team" aria-label="Team B Name" />
             <span class="kit-swatch swatch-b" aria-hidden="true"></span>
           </div>
           <div class="elo-readout">
-            <span id="teamBElo" class="elo-value">1700</span>
+            <span id="teamBElo" class="elo-value">1000</span>
             <span class="elo-unit">TEAM RATING</span>
           </div>
-          <div id="teamBMeta" class="team-meta">4-3-3 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
+          <div id="teamBMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
         </div>
       </div>
 
@@ -189,6 +243,7 @@
 
               <div id="pitchLabelA" class="pitch-half-label top-label">TEAM A</div>
               <div id="pitchLabelB" class="pitch-half-label bottom-label">TEAM B</div>
+              <div id="pitchGhostLayer" class="pitch-ghost-layer"></div>
               <div id="pitchPlayersLayer" class="pitch-players-layer"></div>
             </div>
           </div>
@@ -199,26 +254,56 @@
           <div class="squad-tabs" role="tablist" aria-label="Squad selector">
             <button id="tabSquadA" class="squad-tab active" data-squad="0" type="button" role="tab" aria-selected="true">
               <span class="kit-dot dot-a" aria-hidden="true"></span>
-              <span id="rosterHeadingA">Team A</span>
+              <span id="rosterHeadingA">Blue Team (0)</span>
             </button>
             <button id="tabSquadB" class="squad-tab" data-squad="1" type="button" role="tab" aria-selected="false">
               <span class="kit-dot dot-b" aria-hidden="true"></span>
-              <span id="rosterHeadingB">Team B</span>
+              <span id="rosterHeadingB">Red Team (0)</span>
             </button>
           </div>
 
           <div id="squadPaneA" class="squad-pane active" role="tabpanel">
-            <div class="squad-pane-bar">
-              <span class="squad-col-label">Pos &middot; Player</span>
-              <button id="btnAddTeamA" class="btn btn-text btn-xs text-a" type="button">+ Add Player</button>
+            <div class="squad-quick-add">
+              <div class="ac-wrap">
+                <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path d="M13.2 13.2L17 17" stroke-linecap="round" />
+                </svg>
+                <input
+                  id="quickAddInputA"
+                  class="ac-input ac-input-sm"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Quick-add any player to Blue…"
+                  aria-label="Quick add player to Team A"
+                />
+                <div id="quickAddMenuA" class="ac-menu hidden" role="listbox"></div>
+              </div>
+              <button id="btnAddTeamA" class="btn btn-text btn-xs text-a" type="button">+ Custom</button>
             </div>
             <div id="rosterListA" class="roster-list"></div>
           </div>
 
           <div id="squadPaneB" class="squad-pane" role="tabpanel">
-            <div class="squad-pane-bar">
-              <span class="squad-col-label">Pos &middot; Player</span>
-              <button id="btnAddTeamB" class="btn btn-text btn-xs text-b" type="button">+ Add Player</button>
+            <div class="squad-quick-add">
+              <div class="ac-wrap">
+                <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path d="M13.2 13.2L17 17" stroke-linecap="round" />
+                </svg>
+                <input
+                  id="quickAddInputB"
+                  class="ac-input ac-input-sm"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Quick-add any player to Red…"
+                  aria-label="Quick add player to Team B"
+                />
+                <div id="quickAddMenuB" class="ac-menu hidden" role="listbox"></div>
+              </div>
+              <button id="btnAddTeamB" class="btn btn-text btn-xs text-b" type="button">+ Custom</button>
             </div>
             <div id="rosterListB" class="roster-list"></div>
           </div>
@@ -337,11 +422,26 @@
         </button>
       </div>
       <div class="modal-body">
-        <label class="field">
-          <span>Player Name</span>
-          <input id="editNameInput" type="text" required placeholder="e.g. Lionel Messi or your own name" list="catalogDatalist" />
-          <datalist id="catalogDatalist"></datalist>
-        </label>
+        <div class="field">
+          <label for="editNameInput">Player Name (search any star or type a custom name)</label>
+          <div class="ac-wrap">
+            <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="M13.2 13.2L17 17" stroke-linecap="round" />
+            </svg>
+            <input
+              id="editNameInput"
+              class="ac-input"
+              type="text"
+              required
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="e.g. Oliver Kahn, Aboutrika, Salah, or your name"
+              aria-autocomplete="list"
+            />
+            <div id="editAcMenu" class="ac-menu hidden" role="listbox"></div>
+          </div>
+        </div>
         <div class="field-row">
           <label class="field">
             <span>Position</span>

@@ -404,12 +404,73 @@ function tokenMatch(qk, nameK, aliasKs) {
   });
 }
 
+// --- Arabic-script search: compare consonant skeletons (محمد صلاح ~ "Mohamed Salah") ---
+const ARABIC_RE = /[\u0600-\u06FF]/;
+const AR_CONSONANTS = {
+  "ب": "b", "پ": "b", "ت": "t", "ة": "", "ث": "t", "ج": "g", "چ": "g", "ح": "h", "خ": "k", "د": "d", "ذ": "d",
+  "ر": "r", "ز": "z", "س": "s", "ش": "s", "ص": "s", "ض": "d", "ط": "t", "ظ": "d", "غ": "g", "ف": "f",
+  "ق": "k", "ك": "k", "گ": "g", "ل": "l", "م": "m", "ن": "n", "ه": "h",
+};
+function arabicSkeletonTokens(str) {
+  return String(str || "")
+    .replace(/[\u064B-\u065F\u0640]/g, "") // diacritics, tatweel
+    .split(/[^\u0600-\u06FF]+/)
+    .filter(Boolean)
+    .map((w) => {
+      const base = w.length > 3 && w.startsWith("ال") ? w.slice(2) : w; // drop "El/Al-"
+      return [...base].map((c) => AR_CONSONANTS[c] || "").join("");
+    })
+    .filter(Boolean);
+}
+function latinSkeletonTokens(str) {
+  return searchKey(str)
+    .split(" ")
+    .filter(Boolean)
+    .map((w) =>
+      w
+        .replace(/^(?:el|al)(?=[a-z]{3})/, "")
+        .replace(/sh|ch|kh|th/g, (m) => ({ sh: "s", ch: "k", kh: "k", th: "t" })[m])
+        .replace(/[qc]/g, "k")
+        .replace(/j/g, "g")
+        .replace(/[pv]/g, (m) => (m === "p" ? "b" : "f"))
+        .replace(/x/g, "ks")
+        .replace(/[aeiouyw]/g, "")
+    )
+    .filter(Boolean);
+}
+function skeletonClose(a, b) {
+  if (b.startsWith(a)) return true;
+  return a.length >= 4 && levenshtein(a, b.slice(0, a.length + 1)) <= 1;
+}
+// 0 = no match, 2 = exact skeleton match, 1 = close match.
+function arabicMatch(qTokens, player) {
+  const joinedQ = qTokens.join("");
+  let best = 0;
+  for (const c of [player.name, ...(player.aliases || [])]) {
+    const ct = latinSkeletonTokens(c);
+    if (ct.join("") === joinedQ || (ct.length === qTokens.length && qTokens.every((qt, i) => qt === ct[i]))) return 2;
+    if (qTokens.every((qt) => ct.some((w) => skeletonClose(qt, w))) || (joinedQ.length >= 4 && ct.join("").startsWith(joinedQ))) best = 1;
+  }
+  return best;
+}
+
 // --- Local Catalog Fuzzy Search ---
 function searchLocalCatalog(query, opts = {}) {
   const q = normalizeKey(query);
   const { preferredPos = "", preferredRole = "", limit = 8, theme = "all" } = opts;
   const pool = getDraftThemePool(theme);
   const qk = searchKey(query);
+
+  if (ARABIC_RE.test(query)) {
+    const qTokens = arabicSkeletonTokens(query);
+    if (!qTokens.length) return [];
+    return pool
+      .map((p) => ({ p, m: arabicMatch(qTokens, p) }))
+      .filter((x) => x.m)
+      .sort((a, b) => b.m - a.m || b.p.ovr - a.p.ovr)
+      .slice(0, limit)
+      .map((x) => x.p);
+  }
 
   if (!q) {
     // When empty, return top stars matching preferred position/role first

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paper Pitch — Soccer Paper-to-Tournament Simulator</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand">
+      <span class="brand-ball" aria-hidden="true">⚽</span>
+      <div>
+        <h1>Paper Pitch</h1>
+        <p class="subtitle">Draw two teams on paper · Scan · Simulate N games with Elo</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="wasmStatus" class="pill pill-loading">Loading Go-Wasm…</span>
+      <button id="btnPrintSheet" class="btn btn-ghost" type="button">🖨️ Print Pitch Sheet</button>
+    </div>
+  </header>
+
+  <main class="container no-print">
+    <!-- STEP 1: UPLOAD PAPER -->
+    <section id="uploadSection" class="card hero-card">
+      <div class="hero-grid">
+        <div>
+          <span class="step-badge">STEP 1 · SCAN PAPER</span>
+          <h2>Upload Your Drawn Soccer Teams</h2>
+          <p class="muted">
+            Draw two teams on a piece of paper (real stars like <strong>Messi</strong>, <strong>Yamal</strong>,
+            <strong>Haaland</strong> — or your own friends!), snap a photo, and watch them battle in a full tournament.
+          </p>
+
+          <label id="dropZone" class="dropzone" for="photoInput">
+            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden />
+            <div class="dropzone-icon">📸</div>
+            <div class="dropzone-title">Tap to Take Photo or Upload Paper</div>
+            <div class="dropzone-hint">Compressed locally in your browser · Never stored on a server</div>
+          </label>
+
+          <div class="quick-actions">
+            <button id="btnDemoMatchup" class="btn btn-primary" type="button">⚡ Try Demo Matchup</button>
+            <button id="btnBlankTeams" class="btn btn-secondary" type="button">✏️ Build Teams Manually</button>
+          </div>
+
+          <div id="scanBanner" class="banner hidden" role="status"></div>
+        </div>
+
+        <div id="photoPreviewWrap" class="photo-preview hidden">
+          <div class="preview-header">
+            <span>Uploaded Sheet (In-Memory Only)</span>
+            <button id="btnRescan" class="btn btn-small btn-primary" type="button">🔍 Scan Again</button>
+          </div>
+          <img id="photoPreviewImg" alt="Uploaded paper soccer lineup" />
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: PITCH REVIEW & QUICK-FIX EDITOR -->
+    <section id="pitchSection" class="hidden">
+      <div class="section-head">
+        <div>
+          <span class="step-badge">STEP 2 · REVIEW LINEUPS</span>
+          <h2>Interactive Pitch &amp; Elo Matchup</h2>
+          <p class="muted">Tap any player card to fix handwriting, swap positions, or tweak ratings — or drag players on the pitch.</p>
+        </div>
+        <div class="team-actions">
+          <button id="btnAddTeamA" class="btn btn-small btn-blue" type="button">+ Player (Team A)</button>
+          <button id="btnAddTeamB" class="btn btn-small btn-red" type="button">+ Player (Team B)</button>
+        </div>
+      </div>
+
+      <!-- Team Elo Comparison Strip -->
+      <div class="card matchup-strip">
+        <div class="team-summary team-a">
+          <input id="teamANameInput" class="team-name-input" type="text" value="Blue Strikers" aria-label="Team A Name" />
+          <div class="elo-big">
+            <span id="teamAElo">1700</span>
+            <span class="elo-label">ELO</span>
+          </div>
+          <div id="teamAMeta" class="team-meta">4-3-3 · ATT 0 · MID 0 · DEF 0 · GK 0</div>
+        </div>
+
+        <div class="vs-box">
+          <div class="vs-text">VS</div>
+          <div class="winprob-bar" title="Pre-match Elo win expectancy">
+            <div id="winProbA" class="winprob-a" style="width:50%">50%</div>
+            <div id="winProbB" class="winprob-b" style="width:50%">50%</div>
+          </div>
+          <div class="winprob-caption">Pre-Match Elo Win Expectancy</div>
+        </div>
+
+        <div class="team-summary team-b">
+          <input id="teamBNameInput" class="team-name-input" type="text" value="Red United" aria-label="Team B Name" />
+          <div class="elo-big">
+            <span id="teamBElo">1700</span>
+            <span class="elo-label">ELO</span>
+          </div>
+          <div id="teamBMeta" class="team-meta">4-3-3 · ATT 0 · MID 0 · DEF 0 · GK 0</div>
+        </div>
+      </div>
+
+      <!-- Visual 2D Pitch -->
+      <div class="pitch-wrapper">
+        <div id="soccerPitch" class="soccer-pitch" aria-label="Interactive soccer pitch">
+          <div class="pitch-line halfway-line"></div>
+          <div class="pitch-circle center-circle"></div>
+          <div class="pitch-box box-top"></div>
+          <div class="pitch-box box-bottom"></div>
+          <div class="pitch-goal goal-top"></div>
+          <div class="pitch-goal goal-bottom"></div>
+          <div id="pitchLabelA" class="pitch-half-label top-label">TEAM A HALF</div>
+          <div id="pitchLabelB" class="pitch-half-label bottom-label">TEAM B HALF</div>
+          <div id="pitchPlayersLayer" class="pitch-players-layer"></div>
+        </div>
+      </div>
+
+      <!-- Roster Cards Drawer -->
+      <div class="rosters-grid">
+        <div class="card roster-card">
+          <h3 id="rosterHeadingA" class="roster-heading blue-text">Team A Squad</h3>
+          <div id="rosterListA" class="roster-list"></div>
+        </div>
+        <div class="card roster-card">
+          <h3 id="rosterHeadingB" class="roster-heading red-text">Team B Squad</h3>
+          <div id="rosterListB" class="roster-list"></div>
+        </div>
+      </div>
+
+      <!-- STEP 3: SIMULATE N GAMES -->
+      <div class="card sim-controls">
+        <div>
+          <span class="step-badge">STEP 3 · SIMULATE TOURNAMENT</span>
+          <h2>Kick Off the Series</h2>
+        </div>
+        <div class="sim-bar">
+          <div class="preset-group" role="group" aria-label="Number of games presets">
+            <button class="btn btn-chip" data-n="1" type="button">1 Game</button>
+            <button class="btn btn-chip" data-n="5" type="button">5-Game Cup</button>
+            <button class="btn btn-chip" data-n="10" type="button">10 Games</button>
+            <button class="btn btn-chip active" data-n="100" type="button">100 Games</button>
+            <button class="btn btn-chip" data-n="1000" type="button">1,000 Games</button>
+          </div>
+          <label class="inline-field">
+            <span>Games (N):</span>
+            <input id="numGamesInput" type="number" min="1" max="10000" value="100" />
+          </label>
+          <label class="inline-check">
+            <input id="dynamicEloCheck" type="checkbox" checked />
+            <span>Live Dynamic Elo</span>
+          </label>
+          <button id="btnSimulate" class="btn btn-kickoff" type="button">⚽ Kick Off Tournament!</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 4: TOURNAMENT RESULTS -->
+    <section id="resultsSection" class="hidden">
+      <div class="card champion-banner">
+        <div class="trophy-icon">🏆</div>
+        <div>
+          <div id="championSubtitle" class="champion-sub">100-GAME TOURNAMENT CHAMPION</div>
+          <h2 id="championName">Blue Strikers</h2>
+          <p id="championHeadline" class="muted"></p>
+        </div>
+        <div class="champion-actions">
+          <span id="simTimingBadge" class="pill pill-ready"></span>
+          <button id="btnExportCard" class="btn btn-secondary" type="button">🖼️ Save Result Card (PNG)</button>
+        </div>
+      </div>
+
+      <!-- Head-to-Head Summary Cards -->
+      <div id="h2hGrid" class="h2h-grid"></div>
+
+      <!-- Tournament Awards Podium -->
+      <div class="awards-grid" id="awardsGrid"></div>
+
+      <!-- Elo Momentum Chart + Top Scorers -->
+      <div class="analytics-grid">
+        <div class="card">
+          <h3>📈 Elo Momentum Over Tournament</h3>
+          <p class="muted small">Tracks how each team's Elo shifts game-by-game with goal-difference weighting.</p>
+          <div id="eloChartContainer" class="elo-chart-container"></div>
+        </div>
+        <div class="card">
+          <h3>🥇 Top Scorers Leaderboard</h3>
+          <div id="topScorersTable"></div>
+        </div>
+      </div>
+
+      <!-- Sample Match Log -->
+      <div class="card">
+        <div class="section-head compact">
+          <h3>📋 Match Log</h3>
+          <span id="biggestWinBadge" class="pill"></span>
+        </div>
+        <div id="matchLogList" class="match-log-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Player Edit Modal -->
+  <dialog id="playerModal" class="modal">
+    <form id="playerEditForm" method="dialog" class="modal-box">
+      <div class="modal-head">
+        <h3>Edit Player</h3>
+        <button id="btnCloseModal" type="button" class="icon-btn" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <label class="field">
+          <span>Player Name (type a real star or custom name)</span>
+          <input id="editNameInput" type="text" required placeholder="e.g. Lionel Messi or Super Leo" list="catalogDatalist" />
+          <datalist id="catalogDatalist"></datalist>
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>Position on Pitch</span>
+            <select id="editPosSelect">
+              <option value="GK">GK — Goalkeeper</option>
+              <option value="LB">LB — Left Back</option>
+              <option value="CB">CB — Center Back</option>
+              <option value="RB">RB — Right Back</option>
+              <option value="CDM">CDM — Defensive Mid</option>
+              <option value="CM">CM — Center Mid</option>
+              <option value="CAM">CAM — Attacking Mid</option>
+              <option value="LM">LM — Left Mid</option>
+              <option value="RM">RM — Right Mid</option>
+              <option value="LW">LW — Left Winger</option>
+              <option value="RW">RW — Right Winger</option>
+              <option value="ST">ST — Striker</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Overall Rating (OVR): <strong id="editOvrValue">85</strong></span>
+            <input id="editOvrSlider" type="range" min="50" max="99" value="85" />
+          </label>
+        </div>
+        <p id="editMatchHint" class="muted small"></p>
+      </div>
+      <div class="modal-foot">
+        <button id="btnDeletePlayer" type="button" class="btn btn-danger">🗑️ Remove</button>
+        <div class="spacer"></div>
+        <button id="btnCancelModal" type="button" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Player</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Printable Pitch Sheet (Only Visible When Printing!) -->
+  <section class="print-only print-sheet">
+    <h1>⚽ Paper Pitch — Draw Your Two Soccer Teams!</h1>
+    <p>Write each player's name where you want them to play on the field, then snap a photo with Paper Pitch.</p>
+    <div class="print-team-header">TEAM A NAME: _______________________________________</div>
+    <div class="print-pitch">
+      <div class="print-goal-top">GOAL A (Team A GK here)</div>
+      <div class="print-halfway">HALFWAY LINE</div>
+      <div class="print-goal-bottom">GOAL B (Team B GK here)</div>
+    </div>
+    <div class="print-team-header">TEAM B NAME: _______________________________________</div>
+  </section>
+
+  <script src="/wasm_exec.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

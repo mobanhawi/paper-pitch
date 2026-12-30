@@ -1,4 +1,4 @@
-/* Paper Pitch — Interactive Soccer Tournament UI */
+/* Paper Pitch — Interactive Soccer Tournament UI, Autocomplete & 11v11 Draft */
 
 const state = {
   wasmReady: false,
@@ -7,24 +7,66 @@ const state = {
   lastResult: null,
   lastCompressedDataUrl: null,
   photoCache: new Map(),
+  globalSearchCache: new Map(),
   editing: null,
+  editingPickedCandidate: null,
   activeSquadTab: 0,
+  draft: {
+    active: false,
+    step: 0,
+    history: [], // [{ teamIdx, playerIdx }]
+  },
 };
 
 const POS_DEFAULTS = {
-  GK:  { x: 50, yA: 9,  yB: 91 },
-  LB:  { x: 18, yA: 22, yB: 78 },
-  CB:  { x: 50, yA: 20, yB: 80 },
-  RB:  { x: 82, yA: 22, yB: 78 },
-  CDM: { x: 50, yA: 30, yB: 70 },
-  CM:  { x: 50, yA: 34, yB: 66 },
-  CAM: { x: 50, yA: 38, yB: 62 },
-  LM:  { x: 18, yA: 34, yB: 66 },
-  RM:  { x: 82, yA: 34, yB: 66 },
-  LW:  { x: 20, yA: 42, yB: 58 },
-  RW:  { x: 80, yA: 42, yB: 58 },
+  GK:  { x: 50, yA: 8,  yB: 92 },
+  LB:  { x: 14, yA: 19, yB: 81 },
+  CB:  { x: 50, yA: 18, yB: 82 },
+  RB:  { x: 86, yA: 19, yB: 81 },
+  CDM: { x: 50, yA: 31, yB: 70 },
+  CM:  { x: 25, yA: 31, yB: 69 },
+  CAM: { x: 75, yA: 31, yB: 69 },
+  LM:  { x: 16, yA: 34, yB: 66 },
+  RM:  { x: 84, yA: 34, yB: 66 },
+  LW:  { x: 16, yA: 42, yB: 58 },
+  RW:  { x: 84, yA: 42, yB: 58 },
   ST:  { x: 50, yA: 42, yB: 58 },
 };
+
+const POS_LABELS = {
+  GK: "Goalkeeper",
+  LB: "Left Back",
+  CB: "Center Back",
+  RB: "Right Back",
+  CDM: "Defensive Midfielder",
+  CM: "Center Midfielder",
+  CAM: "Attacking Midfielder",
+  LM: "Left Midfielder",
+  RM: "Right Midfielder",
+  LW: "Left Winger",
+  RW: "Right Winger",
+  ST: "Striker",
+};
+
+// Alternating 22-pick 11v11 draft order: Red (teamIdx 1) picks GK, then Blue (teamIdx 0) picks GK, etc.
+const DRAFT_ROUNDS = [
+  { pos: "GK",  role: "GK",  x: 50, yBlue: 8,  yRed: 92, label: "Goalkeeper" },
+  { pos: "LB",  role: "DEF", x: 14, yBlue: 19, yRed: 81, label: "Left Back" },
+  { pos: "CB",  role: "DEF", x: 38, yBlue: 18, yRed: 82, label: "Center Back" },
+  { pos: "CB",  role: "DEF", x: 62, yBlue: 18, yRed: 82, label: "Center Back" },
+  { pos: "RB",  role: "DEF", x: 86, yBlue: 19, yRed: 81, label: "Right Back" },
+  { pos: "CDM", role: "MID", x: 50, yBlue: 31, yRed: 70, label: "Defensive Midfielder" },
+  { pos: "CM",  role: "MID", x: 25, yBlue: 31, yRed: 69, label: "Center Midfielder" },
+  { pos: "CAM", role: "MID", x: 75, yBlue: 31, yRed: 69, label: "Attacking Midfielder" },
+  { pos: "LW",  role: "FWD", x: 16, yBlue: 42, yRed: 58, label: "Left Winger" },
+  { pos: "RW",  role: "FWD", x: 84, yBlue: 42, yRed: 58, label: "Right Winger" },
+  { pos: "ST",  role: "FWD", x: 50, yBlue: 42, yRed: 58, label: "Striker" },
+];
+
+const DRAFT_SLOTS = DRAFT_ROUNDS.flatMap((slot) => [
+  { teamIdx: 1, pos: slot.pos, role: slot.role, x: slot.x, y: slot.yRed,  label: slot.label }, // Red first
+  { teamIdx: 0, pos: slot.pos, role: slot.role, x: slot.x, y: slot.yBlue, label: slot.label }, // Blue second
+]);
 
 const DEMO_SCAN = {
   teams: [
@@ -65,7 +107,7 @@ const DEMO_SCAN = {
   ],
 };
 
-// --- DOM Shortcuts ---
+// --- DOM & Text Helpers ---
 const $ = (id) => document.getElementById(id);
 
 function escapeHtml(str) {
@@ -74,6 +116,53 @@ function escapeHtml(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function normalizeKey(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function levenshtein(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  let curr = new Array(n + 1);
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[n];
+}
+
+function highlightMatch(text, query) {
+  const safe = escapeHtml(text);
+  const q = String(query || "").trim();
+  if (q.length < 2) return safe;
+  const normText = normalizeKey(text);
+  const normQ = normalizeKey(q);
+  if (!normQ) return safe;
+  // Direct case-insensitive substring highlight when ASCII matches cleanly
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx >= 0) {
+    return (
+      escapeHtml(text.slice(0, idx)) +
+      `<mark>${escapeHtml(text.slice(idx, idx + q.length))}</mark>` +
+      escapeHtml(text.slice(idx + q.length))
+    );
+  }
+  if (normText.includes(normQ)) return safe;
+  return safe;
 }
 
 function getInitials(name) {
@@ -88,9 +177,8 @@ function getPitchShortName(name) {
   const parts = clean.split(/\s+/);
   if (parts.length >= 2) {
     const last = parts[parts.length - 1];
-    // Preserve common two-word football names like "Van Dijk" or "Vini Jr"
     const prev = parts[parts.length - 2];
-    if (["van", "de", "da", "del", "di", "la", "le"].includes(prev.toLowerCase()) || last.toLowerCase() === "jr" || last.toLowerCase() === "jr.") {
+    if (["van", "de", "da", "del", "di", "la", "le", "el", "al"].includes(prev.toLowerCase()) || last.toLowerCase() === "jr" || last.toLowerCase() === "jr.") {
       const pair = `${prev} ${last}`;
       if (pair.length <= 13) return pair;
     }
@@ -102,6 +190,14 @@ function getPitchShortName(name) {
 function formatRating(val) {
   const num = Number(val);
   return Number.isFinite(num) ? num.toFixed(1) : String(val ?? "");
+}
+
+function roleForPos(pos) {
+  const p = String(pos || "CM").toUpperCase();
+  if (p === "GK") return "GK";
+  if (["CB", "LB", "RB", "LWB", "RWB"].includes(p)) return "DEF";
+  if (["ST", "CF", "LW", "RW", "LF", "RF", "SS"].includes(p)) return "FWD";
+  return "MID";
 }
 
 function setStatusBadge(label, stateClass) {
@@ -143,6 +239,706 @@ function selectSquadTab(idx) {
   paneB.classList.toggle("active", idx === 1);
 }
 
+// --- Clash / Duplicate Prevention Across Both Teams ---
+function findPlayerClash(candidateName, candidateWiki = "", excludeRef = null) {
+  if (!state.matchup) return null;
+  const normName = normalizeKey(candidateName);
+  const normWiki = normalizeKey(candidateWiki);
+  if (!normName) return null;
+
+  for (let tIdx = 0; tIdx < state.matchup.teams.length; tIdx++) {
+    const team = state.matchup.teams[tIdx];
+    for (let pIdx = 0; pIdx < team.players.length; pIdx++) {
+      if (excludeRef && excludeRef.teamIdx === tIdx && excludeRef.playerIdx === pIdx) {
+        continue;
+      }
+      const p = team.players[pIdx];
+      if (normalizeKey(p.name) === normName) {
+        return { teamIdx: tIdx, teamName: team.name, player: p };
+      }
+      if (normWiki && p.wiki && normalizeKey(p.wiki) === normWiki) {
+        return { teamIdx: tIdx, teamName: team.name, player: p };
+      }
+    }
+  }
+  return null;
+}
+
+// --- Spatial Non-Overlap Placement on Pitch ---
+function findFreeSpotOnPitch(teamIdx, pos) {
+  const def = POS_DEFAULTS[pos] || POS_DEFAULTS.CM;
+  const baseX = def.x;
+  const baseY = teamIdx === 0 ? def.yA : def.yB;
+  const existing = state.matchup?.teams[teamIdx]?.players || [];
+
+  const isClear = (x, y) =>
+    existing.every((p) => Math.hypot(p.x - x, p.y - y) >= 10.5);
+
+  if (isClear(baseX, baseY)) return { x: baseX, y: baseY };
+
+  const offsets = [
+    [-16, 0], [16, 0], [-28, 0], [28, 0],
+    [0, teamIdx === 0 ? 9 : -9], [-16, teamIdx === 0 ? 9 : -9], [16, teamIdx === 0 ? 9 : -9],
+    [0, teamIdx === 0 ? -9 : 9], [-24, teamIdx === 0 ? -7 : 7], [24, teamIdx === 0 ? -7 : 7],
+    [-34, 4], [34, 4], [-10, 14], [10, 14],
+  ];
+  for (const [dx, dy] of offsets) {
+    const nx = Math.max(10, Math.min(90, baseX + dx));
+    const ny = teamIdx === 0
+      ? Math.max(8, Math.min(44, baseY + dy))
+      : Math.max(56, Math.min(92, baseY + dy));
+    if (isClear(nx, ny)) return { x: nx, y: ny };
+  }
+  return {
+    x: Math.max(12, Math.min(88, baseX + (Math.random() - 0.5) * 26)),
+    y: baseY,
+  };
+}
+
+// --- Local Catalog Fuzzy Search ---
+function searchLocalCatalog(query, opts = {}) {
+  const q = normalizeKey(query);
+  const { preferredPos = "", preferredRole = "", limit = 8 } = opts;
+
+  if (!q) {
+    // When empty, return top stars matching preferred position/role first
+    return [...state.catalog]
+      .sort((a, b) => {
+        const aExactPos = preferredPos && a.pos === preferredPos ? 1 : 0;
+        const bExactPos = preferredPos && b.pos === preferredPos ? 1 : 0;
+        if (aExactPos !== bExactPos) return bExactPos - aExactPos;
+        const aRole = preferredRole && a.role === preferredRole ? 1 : 0;
+        const bRole = preferredRole && b.role === preferredRole ? 1 : 0;
+        if (aRole !== bRole) return bRole - aRole;
+        return b.ovr - a.ovr;
+      })
+      .slice(0, limit);
+  }
+
+  const scored = [];
+  for (const p of state.catalog) {
+    const nameNorm = normalizeKey(p.name);
+    const clubNorm = normalizeKey(p.club);
+    const nationNorm = normalizeKey(p.nation);
+    const posNorm = normalizeKey(p.pos);
+    const aliasNorms = (p.aliases || []).map(normalizeKey);
+    const words = nameNorm.split(" ");
+
+    let score = 0;
+
+    if (nameNorm === q || aliasNorms.includes(q)) {
+      score = 120;
+    } else if (nameNorm.startsWith(q) || aliasNorms.some((a) => a.startsWith(q))) {
+      score = 100;
+    } else if (words.some((w) => w.startsWith(q))) {
+      score = 92;
+    } else if (nameNorm.includes(q) || aliasNorms.some((a) => a.includes(q))) {
+      score = 80;
+    } else if (nationNorm.startsWith(q) || clubNorm.includes(q) || posNorm === q) {
+      score = 62;
+    } else if (q.length >= 3) {
+      // Fuzzy typo tolerance (e.g. "oliver khan" -> "oliver kahn", "ronaldinio" -> "ronaldinho")
+      const targets = [nameNorm, ...words, ...aliasNorms];
+      let bestSim = 0;
+      for (const t of targets) {
+        if (!t || Math.abs(t.length - q.length) > 3) continue;
+        const dist = levenshtein(q, t);
+        const sim = 1 - dist / Math.max(q.length, t.length);
+        if (sim > bestSim) bestSim = sim;
+      }
+      if (bestSim >= 0.68) {
+        score = Math.round(bestSim * 78);
+      }
+    }
+
+    if (score > 0) {
+      if (preferredPos && p.pos === preferredPos) score += 8;
+      else if (preferredRole && p.role === preferredRole) score += 4;
+      score += p.ovr * 0.08;
+      scored.push({ player: p, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.player);
+}
+
+// --- Live Global Men's Footballer Search (Wikipedia Open Directory) ---
+function inferPositionFromBio(text) {
+  const t = String(text || "").toLowerCase();
+  if (/\bgoalkeeper\b|\bkeeper\b/.test(t)) return { pos: "GK", role: "GK" };
+  if (/\bleft[- ]back\b|\bleft wing[- ]back\b/.test(t)) return { pos: "LB", role: "DEF" };
+  if (/\bright[- ]back\b|\bright wing[- ]back\b/.test(t)) return { pos: "RB", role: "DEF" };
+  if (/\bcentre[- ]back\b|\bcenter[- ]back\b|\bdefender\b|\bfull[- ]back\b|\bsweeper\b/.test(t)) return { pos: "CB", role: "DEF" };
+  if (/\bdefensive midfielder\b|\bholding midfielder\b/.test(t)) return { pos: "CDM", role: "MID" };
+  if (/\battacking midfielder\b|\bplaymaker\b/.test(t)) return { pos: "CAM", role: "MID" };
+  if (/\bmidfielder\b/.test(t)) return { pos: "CM", role: "MID" };
+  if (/\bleft winger\b/.test(t)) return { pos: "LW", role: "FWD" };
+  if (/\bright winger\b|\bwinger\b/.test(t)) return { pos: "RW", role: "FWD" };
+  if (/\bstriker\b|\bforward\b|\bcentre[- ]forward\b|\bcenter[- ]forward\b/.test(t)) return { pos: "ST", role: "FWD" };
+  return { pos: "CM", role: "MID" };
+}
+
+function estimateOvrFromBio(text) {
+  const t = String(text || "").toLowerCase();
+  let ovr = 79;
+  if (/ballon d'or|world player of the year|fifa 100|greatest of all time/.test(t)) ovr = 90;
+  else if (/world cup winner|champions league|golden boot|golden glove|golden ball|european champion/.test(t)) ovr = 86;
+  else if (/world cup|premier league|la liga|serie a|bundesliga|ligue 1|africa cup of nations|egypt national/.test(t)) ovr = 83;
+  else if (/national team|international/.test(t)) ovr = 81;
+  return ovr;
+}
+
+function isMensFootballerPage(page) {
+  const desc = String(page.description || "").toLowerCase();
+  const extract = String(page.extract || "").toLowerCase();
+  const combined = `${desc} ${extract}`;
+
+  // Exclude non-soccer sports, clubs, leagues, disambiguation, and women's football
+  if (
+    /american football|australian rules|gaelic football|rugby|football club|football league|football season|stadium|disambiguation|topics referred to|list of|women's|womens|female|women footballer/.test(
+      combined
+    )
+  ) {
+    return false;
+  }
+
+  // Must be a footballer / soccer player (or football manager who played professionally)
+  if (/\bfootballer\b|\bsoccer player\b/.test(desc)) return true;
+  if (/\bfootball manager\b/.test(desc) && /\bformer (?:professional )?footballer\b|\bplayed as a\b/.test(extract)) {
+    return true;
+  }
+  return /\bprofessional footballer\b|\bformer footballer\b|\bplayed as a (?:goalkeeper|defender|midfielder|forward|striker|winger)\b/.test(
+    extract
+  );
+}
+
+async function searchGlobalFootballers(query, signal) {
+  const norm = normalizeKey(query);
+  if (norm.length < 3) return [];
+  if (state.globalSearchCache.has(norm)) {
+    return state.globalSearchCache.get(norm);
+  }
+
+  try {
+    const params = new URLSearchParams({
+      action: "query",
+      generator: "search",
+      gsrsearch: `${query.trim()} footballer`,
+      gsrlimit: "8",
+      prop: "pageimages|description|extracts",
+      exintro: "1",
+      explaintext: "1",
+      exsentences: "2",
+      piprop: "thumbnail",
+      pithumbsize: "120",
+      format: "json",
+      origin: "*",
+    });
+    const resp = await fetch(`https://en.wikipedia.org/w/api.php?${params.toString()}`, { signal });
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+
+    const results = [];
+    for (const page of pages) {
+      if (!isMensFootballerPage(page)) continue;
+      const cleanName = String(page.title || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      const bio = `${page.description || ""} ${page.extract || ""}`;
+      const { pos, role } = inferPositionFromBio(bio);
+      const ovr = estimateOvrFromBio(bio);
+      const subtitle = String(page.description || "World Football Star")
+        .replace(/\(born[^)]*\)/gi, "")
+        .replace(/\(\d{4}[-–]\d{4}\)/g, "")
+        .trim();
+
+      results.push({
+        id: `global-${page.pageid}`,
+        name: cleanName,
+        club: subtitle || "World Football",
+        nation: "",
+        pos,
+        role,
+        ovr,
+        wiki: String(page.title || "").replace(/\s+/g, "_"),
+        img: page.thumbnail?.source || "",
+        isGlobal: true,
+      });
+      if (results.length >= 5) break;
+    }
+
+    state.globalSearchCache.set(norm, results);
+    return results;
+  } catch {
+    return [];
+  }
+}
+
+// --- Convert Catalog / Global / Custom Pick into a ResolvedPlayer ---
+function buildResolvedFromSelection(pick, teamIdx, assignedPos, coords) {
+  const pos = assignedPos || pick.pos || "CM";
+  const role = roleForPos(pos);
+  const { x, y } = coords || findFreeSpotOnPitch(teamIdx, pos);
+
+  // If it's a local catalog star, let Go-Wasm resolve exact attributes & position fit
+  if (!pick.isGlobal && !pick.isCustom) {
+    const singleScan = {
+      teams: [{ name: "tmp", players: [{ rawName: pick.name, pos, x, y }] }],
+    };
+    const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(singleScan)));
+    const fresh = resolved?.teams?.[0]?.players?.[0];
+    if (fresh) {
+      fresh.id = `${fresh.id}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      if (pick.img) fresh.img = pick.img;
+      return fresh;
+    }
+  }
+
+  // Global Wikipedia footballer or custom friend: construct clean ResolvedPlayer & let RecalculateMatchup score it
+  const singleScan = {
+    teams: [{ name: "tmp", players: [{ rawName: pick.name, pos, x, y }] }],
+  };
+  const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(singleScan)));
+  const fresh = resolved?.teams?.[0]?.players?.[0];
+  if (!fresh) return null;
+
+  fresh.id = `${pick.id || "custom"}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  fresh.name = pick.name;
+  fresh.assignedPos = pos;
+  fresh.assignedRole = role;
+
+  if (pick.isGlobal) {
+    const natPos = pick.pos || pos;
+    const natRole = pick.role || roleForPos(natPos);
+    fresh.naturalPos = natPos;
+    fresh.naturalRole = natRole;
+    fresh.ovr = pick.ovr || 81;
+    fresh.club = pick.club || "World Football";
+    fresh.wiki = pick.wiki || "";
+    fresh.img = pick.img || "";
+    fresh.isCustom = false;
+    if (natRole === "GK") {
+      fresh.gk = Math.min(96, fresh.ovr + 1);
+    }
+    if (fresh.wiki && fresh.img) {
+      state.photoCache.set(fresh.wiki, fresh.img);
+    }
+  }
+
+  return fresh;
+}
+
+// --- Shared Custom Autocomplete Controller ---
+function attachPlayerAutocomplete({
+  inputEl,
+  menuEl,
+  getOptions = () => ({}),
+  onSelect,
+  allowCustom = true,
+  customLabel = (q) => `Add "${q}" as Custom Player`,
+}) {
+  if (!inputEl || !menuEl) return null;
+
+  let activeIdx = -1;
+  let currentEntries = [];
+  let debounceTimer = null;
+  let abortCtrl = null;
+
+  const closeMenu = () => {
+    menuEl.classList.add("hidden");
+    inputEl.setAttribute("aria-expanded", "false");
+    activeIdx = -1;
+  };
+
+  const renderMenu = (query, localItems, globalItems, searchingGlobal) => {
+    const opts = getOptions();
+    const excludeRef = opts.excludeRef || null;
+    currentEntries = [];
+
+    const seenNames = new Set();
+    let html = "";
+
+    const renderPlayerRow = (p, badgeOverride = null) => {
+      const clash = findPlayerClash(p.name, p.wiki, excludeRef);
+      const isTaken = Boolean(clash);
+      const entryIdx = currentEntries.length;
+      currentEntries.push({ type: "player", player: p, isTaken, clash });
+
+      const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
+      const thumb = cachedImg
+        ? `<img src="${escapeHtml(cachedImg)}" alt="" />`
+        : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+      const meta = [p.club, p.nation].filter(Boolean).join(" · ");
+      const rightSlot = isTaken
+        ? `<span class="ac-taken-tag">On ${escapeHtml(clash.teamName)}</span>`
+        : `<span class="ac-ovr">${badgeOverride || p.ovr}</span>`;
+
+      return `
+        <div class="ac-item ${isTaken ? "is-taken" : ""}" role="option" data-ac-idx="${entryIdx}">
+          <span class="ac-pos">${escapeHtml(p.pos || "CM")}</span>
+          <div class="ac-thumb">${thumb}</div>
+          <div class="ac-main">
+            <div class="ac-name">${highlightMatch(p.name, query)}</div>
+            <div class="ac-meta">${escapeHtml(meta || "World Football")}</div>
+          </div>
+          ${rightSlot}
+        </div>
+      `;
+    };
+
+    if (localItems.length) {
+      html += `<div class="ac-section-label">${query.trim() ? "Featured Stars & Legends" : "Suggested Players"}</div>`;
+      for (const p of localItems) {
+        seenNames.add(normalizeKey(p.name));
+        html += renderPlayerRow(p);
+      }
+    }
+
+    const dedupGlobal = (globalItems || []).filter((g) => !seenNames.has(normalizeKey(g.name)));
+    if (dedupGlobal.length) {
+      html += `<div class="ac-section-label">More Real Players Worldwide</div>`;
+      for (const g of dedupGlobal) {
+        html += renderPlayerRow(g);
+      }
+    } else if (searchingGlobal) {
+      html += `<div class="ac-status-row">Searching more players worldwide…</div>`;
+    }
+
+    const trimmed = query.trim();
+    if (allowCustom && trimmed.length >= 2) {
+      const exactExists = [...localItems, ...dedupGlobal].some((p) => normalizeKey(p.name) === normalizeKey(trimmed));
+      if (!exactExists) {
+        const clash = findPlayerClash(trimmed, "", excludeRef);
+        const isTaken = Boolean(clash);
+        const entryIdx = currentEntries.length;
+        currentEntries.push({
+          type: "custom",
+          player: { name: trimmed, pos: opts.preferredPos || "CM", ovr: 80, isCustom: true },
+          isTaken,
+          clash,
+        });
+        html += isTaken
+          ? `<div class="ac-status-row">${escapeHtml(trimmed)} is already on ${escapeHtml(clash.teamName)}</div>`
+          : `<div class="ac-custom-item" role="option" data-ac-idx="${entryIdx}">
+              <span>+ ${escapeHtml(customLabel(trimmed))}</span>
+              <span class="ac-pos">${escapeHtml(opts.preferredPos || "CM")}</span>
+            </div>`;
+      }
+    }
+
+    if (!html) {
+      html = `<div class="ac-status-row">Type a player's name, club, or country…</div>`;
+    }
+
+    menuEl.innerHTML = html;
+    menuEl.classList.remove("hidden");
+    inputEl.setAttribute("aria-expanded", "true");
+
+    // Highlight first available selectable entry automatically
+    activeIdx = currentEntries.findIndex((e) => !e.isTaken);
+    updateHighlight();
+  };
+
+  const updateHighlight = () => {
+    menuEl.querySelectorAll("[data-ac-idx]").forEach((el) => {
+      const idx = Number(el.dataset.acIdx);
+      el.classList.toggle("is-active", idx === activeIdx);
+      if (idx === activeIdx) {
+        el.scrollIntoView({ block: "nearest" });
+      }
+    });
+  };
+
+  const commitEntry = (idx) => {
+    const entry = currentEntries[idx];
+    if (!entry) return;
+    if (entry.isTaken) {
+      showBanner(`${entry.player.name} is already on ${entry.clash.teamName} — pick another player!`, "error");
+      return;
+    }
+    closeMenu();
+    onSelect(entry.player);
+  };
+
+  const triggerSearch = () => {
+    const query = inputEl.value;
+    const opts = getOptions();
+    const local = searchLocalCatalog(query, {
+      preferredPos: opts.preferredPos || "",
+      preferredRole: opts.preferredRole || "",
+      limit: 7,
+    });
+
+    const trimmed = query.trim();
+    const shouldSearchGlobal = trimmed.length >= 3 && local.length < 5;
+
+    renderMenu(query, local, [], shouldSearchGlobal);
+
+    clearTimeout(debounceTimer);
+    if (abortCtrl) {
+      abortCtrl.abort();
+      abortCtrl = null;
+    }
+
+    if (shouldSearchGlobal) {
+      debounceTimer = setTimeout(async () => {
+        abortCtrl = new AbortController();
+        const globalHits = await searchGlobalFootballers(trimmed, abortCtrl.signal);
+        if (inputEl.value.trim() === trimmed && !menuEl.classList.contains("hidden")) {
+          renderMenu(query, local, globalHits, false);
+        }
+      }, 240);
+    }
+  };
+
+  inputEl.addEventListener("focus", triggerSearch);
+  inputEl.addEventListener("input", triggerSearch);
+
+  inputEl.addEventListener("keydown", (e) => {
+    if (menuEl.classList.contains("hidden")) {
+      if (e.key === "ArrowDown") {
+        triggerSearch();
+        e.preventDefault();
+      }
+      return;
+    }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      for (let step = 1; step <= currentEntries.length; step++) {
+        const next = (activeIdx + step) % currentEntries.length;
+        if (!currentEntries[next].isTaken) {
+          activeIdx = next;
+          updateHighlight();
+          break;
+        }
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      for (let step = 1; step <= currentEntries.length; step++) {
+        const prev = (activeIdx - step + currentEntries.length) % currentEntries.length;
+        if (!currentEntries[prev].isTaken) {
+          activeIdx = prev;
+          updateHighlight();
+          break;
+        }
+      }
+    } else if (e.key === "Enter") {
+      if (activeIdx >= 0 && currentEntries[activeIdx] && !currentEntries[activeIdx].isTaken) {
+        e.preventDefault();
+        commitEntry(activeIdx);
+      }
+    } else if (e.key === "Escape") {
+      closeMenu();
+    }
+  });
+
+  menuEl.addEventListener("mousedown", (e) => {
+    const row = e.target.closest("[data-ac-idx]");
+    if (!row) return;
+    e.preventDefault();
+    commitEntry(Number(row.dataset.acIdx));
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!inputEl.contains(e.target) && !menuEl.contains(e.target)) {
+      closeMenu();
+    }
+  });
+
+  return { closeMenu, triggerSearch };
+}
+
+// --- Alternating 11v11 Draft Mode (Red GK -> Blue GK -> ... -> ST) ---
+function startDraftMode() {
+  if (!state.wasmReady) {
+    showBanner("Getting the pitch ready — please wait a second…", "info");
+    return;
+  }
+  hideBanner();
+
+  const resolved = JSON.parse(
+    window.PaperSoccerSim.resolveTeams(
+      JSON.stringify({
+        teams: [
+          { name: "Blue Team", color: "#1246a0", players: [] },
+          { name: "Red Team", color: "#d43232", players: [] },
+        ],
+      })
+    )
+  );
+  state.matchup = resolved;
+  state.lastResult = null;
+  state.draft = { active: true, step: 0, history: [] };
+
+  $("pitchSection").classList.remove("hidden");
+  $("resultsSection").classList.add("hidden");
+  selectSquadTab(1); // Red picks first!
+  renderPitchAndRosters();
+  renderDraftBar();
+
+  $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  setTimeout(() => $("draftSearchInput")?.focus(), 200);
+}
+
+function getCurrentDraftSlot() {
+  if (!state.draft.active || state.draft.step >= DRAFT_SLOTS.length) return null;
+  return DRAFT_SLOTS[state.draft.step];
+}
+
+function draftPickPlayer(pick) {
+  const slot = getCurrentDraftSlot();
+  if (!slot || !state.matchup) return;
+
+  const clash = findPlayerClash(pick.name, pick.wiki);
+  if (clash) {
+    showBanner(`${pick.name} is already on ${clash.teamName} — pick someone else!`, "error");
+    return;
+  }
+  hideBanner();
+
+  const fresh = buildResolvedFromSelection(pick, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
+  if (!fresh) return;
+
+  const team = state.matchup.teams[slot.teamIdx];
+  team.players.push(fresh);
+  state.draft.history.push({ teamIdx: slot.teamIdx, playerIdx: team.players.length - 1 });
+  state.draft.step += 1;
+
+  // Switch squad tab to the team that's up next
+  const nextSlot = getCurrentDraftSlot();
+  if (nextSlot) {
+    selectSquadTab(nextSlot.teamIdx);
+  }
+
+  recalculateAndRender();
+  renderDraftBar();
+
+  const input = $("draftSearchInput");
+  if (input) {
+    input.value = "";
+    if (nextSlot) input.focus();
+  }
+}
+
+function undoDraftPick() {
+  if (!state.draft.active || !state.draft.history.length || !state.matchup) return;
+  const last = state.draft.history.pop();
+  state.matchup.teams[last.teamIdx].players.splice(last.playerIdx, 1);
+  state.draft.step = Math.max(0, state.draft.step - 1);
+
+  const slot = getCurrentDraftSlot();
+  if (slot) selectSquadTab(slot.teamIdx);
+
+  recalculateAndRender();
+  renderDraftBar();
+  $("draftSearchInput")?.focus();
+}
+
+function autoFillRemainingDraft() {
+  if (!state.draft.active || !state.matchup) return;
+  while (state.draft.step < DRAFT_SLOTS.length) {
+    const slot = DRAFT_SLOTS[state.draft.step];
+    const candidates = searchLocalCatalog("", {
+      preferredPos: slot.pos,
+      preferredRole: slot.role,
+      limit: 60,
+    });
+    const chosen = candidates.find((p) => !findPlayerClash(p.name, p.wiki));
+    if (!chosen) break;
+    const fresh = buildResolvedFromSelection(chosen, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
+    if (!fresh) break;
+    const team = state.matchup.teams[slot.teamIdx];
+    team.players.push(fresh);
+    state.draft.history.push({ teamIdx: slot.teamIdx, playerIdx: team.players.length - 1 });
+    state.draft.step += 1;
+  }
+  recalculateAndRender();
+  renderDraftBar();
+}
+
+function closeDraftMode() {
+  state.draft.active = false;
+  $("draftBar").classList.add("hidden");
+  renderPitchGhostSlot();
+}
+
+function renderPitchGhostSlot() {
+  const ghostLayer = $("pitchGhostLayer");
+  if (!ghostLayer) return;
+  const slot = getCurrentDraftSlot();
+  if (!slot) {
+    ghostLayer.innerHTML = "";
+    return;
+  }
+  const colorCls = slot.teamIdx === 1 ? "ghost-red" : "ghost-blue";
+  ghostLayer.innerHTML = `
+    <div class="pitch-ghost-slot ${colorCls}" style="left:${slot.x}%;top:${slot.y}%;">
+      ${escapeHtml(slot.pos)}
+    </div>
+  `;
+}
+
+function renderDraftBar() {
+  const bar = $("draftBar");
+  if (!bar) return;
+  if (!state.draft.active) {
+    bar.classList.add("hidden");
+    renderPitchGhostSlot();
+    return;
+  }
+
+  bar.classList.remove("hidden");
+  const total = DRAFT_SLOTS.length;
+  const done = state.draft.step;
+  $("draftProgressFill").style.width = `${Math.round((done / total) * 100)}%`;
+  $("btnDraftUndo").disabled = state.draft.history.length === 0;
+
+  const slot = getCurrentDraftSlot();
+  if (!slot) {
+    bar.className = "draft-bar turn-done";
+    $("draftStepBadge").textContent = `${total} / ${total} Drafted`;
+    $("draftTurnTitle").textContent = "Draft Complete!";
+    $("draftPickerBody").classList.add("hidden");
+    $("draftCompleteBanner").classList.remove("hidden");
+    $("btnDraftAutoFill").classList.add("hidden");
+    renderPitchGhostSlot();
+    return;
+  }
+
+  const teamName = state.matchup?.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Team" : "Blue Team");
+  bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
+  $("draftStepBadge").textContent = `Pick ${done + 1} of ${total}`;
+  $("draftTurnTitle").textContent = `${teamName}'s Turn — Pick a ${slot.label} (${slot.pos})`;
+  $("draftPickerBody").classList.remove("hidden");
+  $("draftCompleteBanner").classList.add("hidden");
+  $("btnDraftAutoFill").classList.remove("hidden");
+
+  // Render instant one-tap top undrafted quick picks for this exact position
+  const quickLabel = $("draftQuickLabel");
+  const quickWrap = $("draftQuickPicks");
+  quickLabel.textContent = `Top ${slot.label}s:`;
+
+  const topPicks = searchLocalCatalog("", {
+    preferredPos: slot.pos,
+    preferredRole: slot.role,
+    limit: 30,
+  })
+    .filter((p) => !findPlayerClash(p.name, p.wiki))
+    .slice(0, 8);
+
+  quickWrap.innerHTML = "";
+  topPicks.forEach((p) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "quick-pick-chip";
+    chip.innerHTML = `<span>${escapeHtml(p.name)}</span><span class="quick-pick-ovr">${p.ovr}</span>`;
+    chip.addEventListener("click", () => draftPickPlayer(p));
+    quickWrap.appendChild(chip);
+  });
+
+  renderPitchGhostSlot();
+}
+
 // --- Bootstrapping Simulator & Player Catalog ---
 async function boot() {
   try {
@@ -159,13 +955,8 @@ async function boot() {
     const initOut = JSON.parse(window.PaperSoccerSim.initPlayerDB(catalogText));
     if (initOut.error) throw new Error(initOut.error);
 
-    const dl = $("catalogDatalist");
-    dl.innerHTML = state.catalog
-      .map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.pos)} · ${p.ovr} (${escapeHtml(p.club)})</option>`)
-      .join("");
-
     state.wasmReady = true;
-    setStatusBadge(`${initOut.count} stars ready`, "is-ready");
+    setStatusBadge(`${initOut.count}+ stars ready`, "is-ready");
   } catch (err) {
     console.error("Failed to initialize game:", err);
     setStatusBadge("Unable to load", "is-error");
@@ -208,6 +999,7 @@ async function scanPaperDataUrl(dataUrl) {
     if (!resp.ok) {
       throw new Error(data.error || "Could not read that drawing");
     }
+    closeDraftMode();
     loadScanIntoPitch(data);
     const total = data.teams.reduce((sum, t) => sum + t.players.length, 0);
     showBanner(
@@ -216,7 +1008,7 @@ async function scanPaperDataUrl(dataUrl) {
     );
   } catch (err) {
     showBanner(
-      `${err.message} — Try another photo, or tap "Play Demo Match" or "Build Teams" to jump right in.`,
+      `${err.message} — Try another photo, or tap "Draft 11v11 Teams" or "Play Demo Match" to jump right in.`,
       "error"
     );
   }
@@ -308,7 +1100,6 @@ function renderPitchAndRosters() {
   $("rosterHeadingA").textContent = `${teamA.name} (${teamA.players.length})`;
   $("rosterHeadingB").textContent = `${teamB.name} (${teamB.players.length})`;
 
-  // Render Pitch Tokens
   const layer = $("pitchPlayersLayer");
   layer.innerHTML = "";
   state.matchup.teams.forEach((team, tIdx) => {
@@ -347,10 +1138,15 @@ function renderPitchAndRosters() {
 
   renderRosterList($("rosterListA"), teamA, 0);
   renderRosterList($("rosterListB"), teamB, 1);
+  renderPitchGhostSlot();
 }
 
 function renderRosterList(container, team, teamIdx) {
   container.innerHTML = "";
+  if (!team.players.length) {
+    container.innerHTML = `<div class="roster-empty">No players picked yet — search above or use the Draft bar!</div>`;
+    return;
+  }
   team.players.forEach((p, pIdx) => {
     const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
     const thumbHtml = cachedImg
@@ -429,14 +1225,17 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
 // --- Player Edit Modal ---
 function openEditModal(teamIdx, playerIdx) {
   state.editing = { teamIdx, playerIdx };
+  state.editingPickedCandidate = null;
   const p = state.matchup.teams[teamIdx].players[playerIdx];
 
   $("editNameInput").value = p.name;
   $("editPosSelect").value = p.assignedPos;
   $("editOvrSlider").value = String(p.ovr);
   $("editOvrValue").textContent = String(p.ovr);
-  $("editMatchHint").textContent = p.isCustom
-    ? "Custom player — type a famous star's name to pull their stats and photo, or pick your own rating!"
+  const hint = $("editMatchHint");
+  hint.className = "modal-hint";
+  hint.textContent = p.isCustom
+    ? "Custom player — type any star's name to pull their stats and photo, or pick your own rating!"
     : `${p.name} (${p.club}) · Best position: ${p.naturalPos} · Fit: ${Math.round(p.positionFit * 100)}%`;
 
   $("playerModal").showModal();
@@ -451,15 +1250,31 @@ function saveModalEdit(e) {
   const newName = $("editNameInput").value.trim();
   const newPos = $("editPosSelect").value;
   const newOvr = Number($("editOvrSlider").value);
+  const picked = state.editingPickedCandidate;
 
-  if (newName && newName.toLowerCase() !== p.name.toLowerCase()) {
-    const singleScan = {
-      teams: [{ name: "tmp", players: [{ rawName: newName, pos: newPos, x: p.x, y: p.y }] }],
-    };
-    const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(singleScan)));
-    if (!resolved.error && resolved.teams[0]?.players[0]) {
-      const fresh = resolved.teams[0].players[0];
-      fresh.id = `${fresh.id}-${Date.now()}`;
+  // Prevent player clashes across both squads
+  const clash = findPlayerClash(newName, picked?.wiki || "", { teamIdx, playerIdx });
+  if (clash) {
+    const hint = $("editMatchHint");
+    hint.className = "modal-hint is-error";
+    hint.textContent = `${newName} is already on ${clash.teamName} — choose a different player so there are no clashes!`;
+    return;
+  }
+
+  if (picked && normalizeKey(picked.name) === normalizeKey(newName)) {
+    const fresh = buildResolvedFromSelection(picked, teamIdx, newPos, { x: p.x, y: p.y });
+    if (fresh) {
+      fresh.ovr = newOvr;
+      state.matchup.teams[teamIdx].players[playerIdx] = fresh;
+    }
+  } else if (newName && newName.toLowerCase() !== p.name.toLowerCase()) {
+    const fresh = buildResolvedFromSelection(
+      { name: newName, pos: newPos, ovr: newOvr, isCustom: false },
+      teamIdx,
+      newPos,
+      { x: p.x, y: p.y }
+    );
+    if (fresh) {
       if (fresh.isCustom && newOvr !== p.ovr) {
         fresh.ovr = newOvr;
       }
@@ -472,27 +1287,38 @@ function saveModalEdit(e) {
 
   $("playerModal").close();
   recalculateAndRender();
+  if (state.draft.active) renderDraftBar();
+}
+
+function quickAddPlayerToTeam(teamIdx, pick) {
+  if (!state.matchup) return;
+  const clash = findPlayerClash(pick.name, pick.wiki);
+  if (clash) {
+    showBanner(`${pick.name} is already on ${clash.teamName} — pick someone else!`, "error");
+    return;
+  }
+  hideBanner();
+  const pos = pick.pos || "CM";
+  const coords = findFreeSpotOnPitch(teamIdx, pos);
+  const fresh = buildResolvedFromSelection(pick, teamIdx, pos, coords);
+  if (!fresh) return;
+  state.matchup.teams[teamIdx].players.push(fresh);
+  selectSquadTab(teamIdx);
+  recalculateAndRender();
+  if (state.draft.active) renderDraftBar();
 }
 
 function addNewPlayer(teamIdx) {
   if (!state.matchup) return;
   const pos = "CM";
-  const def = POS_DEFAULTS[pos];
-  const jitterX = (Math.random() - 0.5) * 30;
-  const singleScan = {
-    teams: [{
-      name: "tmp",
-      players: [{
-        rawName: `New Star ${state.matchup.teams[teamIdx].players.length + 1}`,
-        pos,
-        x: Math.max(12, Math.min(88, def.x + jitterX)),
-        y: teamIdx === 0 ? def.yA : def.yB,
-      }],
-    }],
-  };
-  const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(singleScan)));
-  const fresh = resolved.teams[0].players[0];
-  fresh.id = `${fresh.id}-${Date.now()}`;
+  const coords = findFreeSpotOnPitch(teamIdx, pos);
+  const fresh = buildResolvedFromSelection(
+    { name: `New Star ${state.matchup.teams[teamIdx].players.length + 1}`, pos, ovr: 80, isCustom: true },
+    teamIdx,
+    pos,
+    coords
+  );
+  if (!fresh) return;
   state.matchup.teams[teamIdx].players.push(fresh);
   selectSquadTab(teamIdx);
   recalculateAndRender();
@@ -502,6 +1328,12 @@ function addNewPlayer(teamIdx) {
 // --- Run Tournament ---
 function runTournament() {
   if (!state.wasmReady || !state.matchup) return;
+  const [teamA, teamB] = state.matchup.teams;
+  if (!teamA.players.length || !teamB.players.length) {
+    showBanner("Add at least 1 player to both teams before kicking off!", "error");
+    return;
+  }
+
   const numGames = Math.max(1, Math.min(10000, Number($("numGamesInput").value) || 100));
   $("numGamesInput").value = String(numGames);
 
@@ -532,7 +1364,6 @@ function renderResults(res) {
     `${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L, ${tB.goalsFor} goals)`;
   $("simTimingBadge").textContent = `${res.numGames.toLocaleString()} ${res.numGames === 1 ? "match" : "matches"} played`;
 
-  // Head-to-head summary
   $("h2hGrid").innerHTML = res.teams
     .map((t, i) => {
       const gd = t.goalsFor - t.goalsAgainst;
@@ -553,7 +1384,6 @@ function renderResults(res) {
     })
     .join("");
 
-  // Awards podium using the Canva Paper-Cut Trophy Badges
   const awards = [
     { badge: "/assets/badge-mvp.png", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${formatRating(p.avgRating)} avg rating · ${p.motmAwards} MOTM` },
     { badge: "/assets/badge-golden-boot.png", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
@@ -587,7 +1417,6 @@ function renderResults(res) {
 
   renderEloChart(res);
 
-  // Top Scorers Table
   if (res.topScorers && res.topScorers.length) {
     $("topScorersTable").innerHTML = `
       <table class="scorers-table">
@@ -622,7 +1451,6 @@ function renderResults(res) {
     $("topScorersTable").innerHTML = `<p class="empty-note">No goals were scored in this series!</p>`;
   }
 
-  // Biggest Win + Match Highlights
   $("biggestWinBadge").textContent = res.biggestWin ? `Biggest Win: ${res.biggestWin}` : "";
   $("matchLogList").innerHTML = (res.sampleMatches || [])
     .map((m) => {
@@ -725,19 +1553,15 @@ async function exportResultCardPng() {
     loadImage("/assets/logo.png"),
   ]);
 
-  // Warm cream paper base
   ctx.fillStyle = "#faf6ec";
   ctx.fillRect(0, 0, 1080, 640);
 
-  // Royal navy header band
   ctx.fillStyle = "#0b2a6b";
   ctx.fillRect(0, 0, 1080, 224);
 
-  // Sunny yellow top stripe
   ctx.fillStyle = "#ffd41a";
   ctx.fillRect(0, 0, 1080, 10);
 
-  // Frame border
   ctx.strokeStyle = "#e3dac6";
   ctx.lineWidth = 3;
   ctx.strokeRect(20, 20, 1040, 600);
@@ -767,7 +1591,6 @@ async function exportResultCardPng() {
     188
   );
 
-  // Scorelines section
   ctx.fillStyle = "#1246a0";
   ctx.fillRect(56, 266, 9, 36);
   ctx.fillStyle = "#0b2a6b";
@@ -850,13 +1673,19 @@ function wireEvents() {
     if (state.lastCompressedDataUrl) scanPaperDataUrl(state.lastCompressedDataUrl);
   });
 
+  // 3 Separate Start Modes: Draft 11v11 | Play Demo Match | Build Manually
+  $("btnDraftTeams").addEventListener("click", startDraftMode);
+  $("btnStartDraft").addEventListener("click", startDraftMode);
+
   $("btnDemoMatchup").addEventListener("click", () => {
     hideBanner();
+    closeDraftMode();
     loadScanIntoPitch(DEMO_SCAN);
   });
 
   $("btnBlankTeams").addEventListener("click", () => {
     hideBanner();
+    closeDraftMode();
     loadScanIntoPitch({
       teams: [
         {
@@ -881,6 +1710,93 @@ function wireEvents() {
     });
   });
 
+  // Draft controls
+  $("btnDraftUndo").addEventListener("click", undoDraftPick);
+  $("btnDraftAutoFill").addEventListener("click", autoFillRemainingDraft);
+  $("btnDraftClose").addEventListener("click", closeDraftMode);
+  $("btnDraftKickoff").addEventListener("click", () => {
+    closeDraftMode();
+    $("btnSimulate").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+
+  // Attach rich custom Autocomplete to all 4 inputs:
+  // 1. Draft Bar search (alternating Red -> Blue)
+  attachPlayerAutocomplete({
+    inputEl: $("draftSearchInput"),
+    menuEl: $("draftAcMenu"),
+    getOptions: () => {
+      const slot = getCurrentDraftSlot();
+      return {
+        preferredPos: slot?.pos || "",
+        preferredRole: slot?.role || "",
+      };
+    },
+    customLabel: (q) => {
+      const slot = getCurrentDraftSlot();
+      return `Draft "${q}" as ${slot ? slot.label : "Custom Player"}`;
+    },
+    onSelect: (player) => draftPickPlayer(player),
+  });
+
+  // 2. Squad A Quick-Add search
+  attachPlayerAutocomplete({
+    inputEl: $("quickAddInputA"),
+    menuEl: $("quickAddMenuA"),
+    customLabel: (q) => `Add "${q}" to Blue Team`,
+    onSelect: (player) => {
+      quickAddPlayerToTeam(0, player);
+      $("quickAddInputA").value = "";
+    },
+  });
+
+  // 3. Squad B Quick-Add search
+  attachPlayerAutocomplete({
+    inputEl: $("quickAddInputB"),
+    menuEl: $("quickAddMenuB"),
+    customLabel: (q) => `Add "${q}" to Red Team`,
+    onSelect: (player) => {
+      quickAddPlayerToTeam(1, player);
+      $("quickAddInputB").value = "";
+    },
+  });
+
+  // 4. Edit Player Modal search
+  attachPlayerAutocomplete({
+    inputEl: $("editNameInput"),
+    menuEl: $("editAcMenu"),
+    getOptions: () => ({
+      preferredPos: $("editPosSelect").value,
+      preferredRole: roleForPos($("editPosSelect").value),
+      excludeRef: state.editing,
+    }),
+    customLabel: (q) => `Use "${q}" as Custom Player`,
+    onSelect: (player) => {
+      state.editingPickedCandidate = player;
+      $("editNameInput").value = player.name;
+      if (player.pos && POS_LABELS[player.pos]) {
+        $("editPosSelect").value = player.pos;
+      }
+      if (player.ovr) {
+        $("editOvrSlider").value = String(player.ovr);
+        $("editOvrValue").textContent = String(player.ovr);
+      }
+      const hint = $("editMatchHint");
+      hint.className = "modal-hint";
+      hint.textContent = player.isCustom
+        ? "Custom player — set their position and rating, then click Save!"
+        : `${player.name} (${player.club || "World Football"}) · Best position: ${player.pos} · Rating: ${player.ovr}`;
+    },
+  });
+
+  $("editNameInput").addEventListener("input", () => {
+    if (
+      state.editingPickedCandidate &&
+      normalizeKey($("editNameInput").value) !== normalizeKey(state.editingPickedCandidate.name)
+    ) {
+      state.editingPickedCandidate = null;
+    }
+  });
+
   $("btnPrintSheet").addEventListener("click", () => window.print());
 
   $("tabSquadA")?.addEventListener("click", () => selectSquadTab(0));
@@ -891,6 +1807,7 @@ function wireEvents() {
       state.matchup.teams[0].name = e.target.value;
       $("pitchLabelA").textContent = e.target.value || "Team A";
       $("rosterHeadingA").textContent = `${e.target.value || "Team A"} (${state.matchup.teams[0].players.length})`;
+      if (state.draft.active) renderDraftBar();
     }
   });
   $("teamBNameInput").addEventListener("input", (e) => {
@@ -898,6 +1815,7 @@ function wireEvents() {
       state.matchup.teams[1].name = e.target.value;
       $("pitchLabelB").textContent = e.target.value || "Team B";
       $("rosterHeadingB").textContent = `${e.target.value || "Team B"} (${state.matchup.teams[1].players.length})`;
+      if (state.draft.active) renderDraftBar();
     }
   });
 
@@ -916,6 +1834,7 @@ function wireEvents() {
     state.matchup.teams[teamIdx].players.splice(playerIdx, 1);
     $("playerModal").close();
     recalculateAndRender();
+    if (state.draft.active) renderDraftBar();
   });
 
   document.querySelectorAll(".btn-chip").forEach((btn) => {

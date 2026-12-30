@@ -1,26 +1,37 @@
-"""Cloudflare Python Worker entrypoint for Paper Soccer Simulator.
+"""Cloudflare Python Worker + SQLite Durable Object entrypoint for El Tashkeela.
 
-Stateless architecture:
-- Static frontend + Go-Wasm (`./public`) are served directly by Cloudflare Static Assets.
-- Only `/api/*` hits this Worker.
-- `POST /api/scan` verifies Cloudflare Access JWT (when configured), sends the compressed
-  paper image in memory to Cloudflare Workers AI, returns normalized team JSON, and
-  immediately discards the image (zero storage).
+Public, zero-AI architecture:
+- Static frontend + Go-Wasm (`./public`) served directly by Cloudflare Static Assets.
+- `/api/rooms` & `/api/rooms/:code/ws` coordinate Live 1v1 Draft Rooms via
+  the `MatchRoom` SQLite-backed Durable Object with Hibernatable WebSockets.
+- Match simulations run 100% client-side in Go-Wasm using a server-issued
+  deterministic PRNG seed so both players see the exact same match results.
 """
 
 from __future__ import annotations
 
 import json
+import re
+import secrets
+import time
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
-from workers import Response, WorkerEntrypoint
+from js import WebSocketPair
+from workers import DurableObject, Response, WorkerEntrypoint
 
-from access import AccessAuthError, verify_access_jwt
-from scanner import build_vision_messages, extract_json_object, normalize_scan_result
+from room_logic import (
+    apply_action,
+    assign_seat,
+    build_public_info,
+    build_snapshot,
+    create_room_state,
+    generate_room_code,
+    normalize_room_code,
+)
 
-DEFAULT_VISION_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
-MAX_IMAGE_DATA_URL_BYTES = 4 * 1024 * 1024  # 4 MB safety ceiling
+ROOM_TTL_MS = 24 * 60 * 60 * 1000
+ROOM_PATH_RE = re.compile(r"^/api/rooms/([^/]+)(/ws)?$")
 
 
 def _json_response(body: dict[str, Any], status: int = 200) -> Response:
@@ -34,123 +45,310 @@ def _json_response(body: dict[str, Any], status: int = 200) -> Response:
     )
 
 
-def _extract_model_text(ai_result: Any) -> str:
-    """Handle both OpenAI-style `choices` and Workers AI `response` payloads."""
-    if hasattr(ai_result, "to_py"):
-        ai_result = ai_result.to_py()
+def _get_websockets(ctx: Any) -> list[Any]:
+    getter = getattr(ctx, "getWebSockets", None) or getattr(ctx, "get_websockets", None)
+    if getter is None:
+        return []
+    return list(getter())
 
-    if isinstance(ai_result, str):
-        return ai_result
 
-    if isinstance(ai_result, dict):
-        if isinstance(ai_result.get("response"), str):
-            return ai_result["response"]
-        if isinstance(ai_result.get("response"), dict):
-            return json.dumps(ai_result["response"])
-        choices = ai_result.get("choices")
-        if isinstance(choices, list) and choices:
-            msg = choices[0].get("message", {})
-            content = msg.get("content")
-            if isinstance(content, str):
-                return content
-    return json.dumps(ai_result)
+def _read_attachment(ws: Any) -> dict[str, Any]:
+    raw = ws.deserializeAttachment()
+    if raw is None:
+        return {}
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except Exception:
+            return {}
+    if hasattr(raw, "to_py"):
+        py_val = raw.to_py()
+        if isinstance(py_val, dict):
+            return py_val
+    if isinstance(raw, dict):
+        return raw
+    return {}
+
+
+class MatchRoom(DurableObject):
+    """SQLite-backed Durable Object coordinating a single Live 1v1 Draft Room."""
+
+    def __init__(self, ctx: Any, env: Any) -> None:
+        super().__init__(ctx, env)
+        self.ctx = ctx
+        self.env = env
+        self._state_cache: dict[str, Any] | None = None
+        self.ctx.storage.sql.exec(
+            """
+            CREATE TABLE IF NOT EXISTS room_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                state_json TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """
+        )
+
+    def _load_state(self) -> dict[str, Any] | None:
+        if self._state_cache is not None:
+            return self._state_cache
+        rows = list(
+            self.ctx.storage.sql.exec(
+                "SELECT state_json FROM room_state WHERE id = 1"
+            ).toArray()
+        )
+        if not rows:
+            return None
+        row = rows[0]
+        state_json = row.state_json if hasattr(row, "state_json") else row["state_json"]
+        self._state_cache = json.loads(str(state_json))
+        return self._state_cache
+
+    def _save_state(self, room: dict[str, Any]) -> None:
+        now_ms = int(time.time() * 1000)
+        room["updatedAt"] = now_ms
+        self.ctx.storage.sql.exec(
+            """
+            INSERT INTO room_state (id, state_json, updated_at)
+            VALUES (1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                state_json = excluded.state_json,
+                updated_at = excluded.updated_at
+            """,
+            json.dumps(room),
+            now_ms,
+        )
+        self._state_cache = room
+        self.ctx.storage.setAlarm(now_ms + ROOM_TTL_MS)
+
+    def _presence(self) -> dict[str, Any]:
+        red_online = False
+        blue_online = False
+        spectators = 0
+        for ws in _get_websockets(self.ctx):
+            att = _read_attachment(ws)
+            role = att.get("role")
+            if role == "red":
+                red_online = True
+            elif role == "blue":
+                blue_online = True
+            else:
+                spectators += 1
+        return {
+            "redOnline": red_online,
+            "blueOnline": blue_online,
+            "spectatorCount": spectators,
+        }
+
+    def _broadcast_state(self, room: dict[str, Any]) -> None:
+        presence = self._presence()
+        for ws in _get_websockets(self.ctx):
+            att = _read_attachment(ws)
+            role = str(att.get("role") or "spectator")
+            msg = json.dumps({"type": "state", "room": build_snapshot(room, role, presence)})
+            try:
+                ws.send(msg)
+            except Exception:
+                pass
+
+    def _send_error(self, ws: Any, message: str) -> None:
+        try:
+            ws.send(json.dumps({"type": "error", "message": message}))
+        except Exception:
+            pass
+
+    async def fetch(self, request: Any) -> Response:
+        parsed = urlparse(str(request.url))
+        path = parsed.path
+        method = str(request.method).upper()
+
+        # Internal HTTP endpoints invoked from the Worker entrypoint
+        if path == "/internal/init" and method == "POST":
+            existing = self._load_state()
+            if existing is not None:
+                return _json_response(build_public_info(existing, self._presence()), status=409)
+            body_text = await request.text()
+            body = json.loads(body_text) if body_text else {}
+            code = str(body.get("code") or "")
+            room = create_room_state(
+                code,
+                host_team_name=body.get("hostTeamName"),
+                num_games=body.get("numGames", 100),
+            )
+            self._save_state(room)
+            return _json_response(build_public_info(room, self._presence()), status=201)
+
+        if path == "/internal/info" and method == "GET":
+            room = self._load_state()
+            info = build_public_info(room, self._presence())
+            return _json_response(info, status=200 if info["exists"] else 404)
+
+        # WebSocket upgrade
+        upgrade = str(request.headers.get("Upgrade") or "").lower()
+        if upgrade != "websocket":
+            return _json_response({"error": "Expected WebSocket upgrade"}, status=426)
+
+        room = self._load_state()
+        if room is None:
+            return _json_response({"error": "Room not found or expired"}, status=404)
+
+        qs = parse_qs(parsed.query)
+        raw_token = (qs.get("token", [""])[0] or "").strip()
+        token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
+        team_name = (qs.get("team", [""])[0] or "").strip() or None
+
+        role = assign_seat(room, token, requested_team_name=team_name)
+
+        client, server = WebSocketPair.new().object_values()
+        self.ctx.acceptWebSocket(server)
+        server.serializeAttachment(json.dumps({"token": token, "role": role}))
+
+        self._save_state(room)
+        self._broadcast_state(room)
+
+        return Response(None, status=101, web_socket=client)
+
+    async def webSocketMessage(self, ws: Any, message: Any) -> None:
+        if not isinstance(message, str):
+            return
+        try:
+            payload = json.loads(message)
+        except Exception:
+            self._send_error(ws, "Invalid JSON payload")
+            return
+
+        if not isinstance(payload, dict):
+            return
+
+        if payload.get("type") == "ping":
+            try:
+                ws.send(json.dumps({"type": "pong"}))
+            except Exception:
+                pass
+            return
+
+        room = self._load_state()
+        if room is None:
+            self._send_error(ws, "Room no longer exists")
+            return
+
+        att = _read_attachment(ws)
+        role = str(att.get("role") or "spectator")
+        outcome = apply_action(room, role, payload)
+        kind = outcome.get("kind")
+
+        if kind == "error":
+            self._send_error(ws, str(outcome.get("message") or "Action rejected"))
+        elif kind == "reaction":
+            event_json = json.dumps(outcome["event"])
+            for client in _get_websockets(self.ctx):
+                try:
+                    client.send(event_json)
+                except Exception:
+                    pass
+        elif kind == "broadcast":
+            self._save_state(room)
+            self._broadcast_state(room)
+
+    async def webSocketClose(self, ws: Any, code: int, reason: str, was_clean: bool) -> None:
+        room = self._load_state()
+        if room is not None:
+            self._broadcast_state(room)
+
+    async def webSocketError(self, ws: Any, error: Any) -> None:
+        try:
+            ws.close(1011, "WebSocket error")
+        except Exception:
+            pass
+        room = self._load_state()
+        if room is not None:
+            self._broadcast_state(room)
+
+    async def alarm(self) -> None:
+        for ws in _get_websockets(self.ctx):
+            try:
+                ws.close(1000, "Room expired")
+            except Exception:
+                pass
+        self._state_cache = None
+        await self.ctx.storage.deleteAll()
 
 
 class Default(WorkerEntrypoint):
-    async def fetch(self, request):
-        path = urlparse(str(request.url)).path
+    async def fetch(self, request: Any) -> Response:
+        parsed = urlparse(str(request.url))
+        path = parsed.path
         method = str(request.method).upper()
 
         if path == "/api/health" and method == "GET":
-            team_domain = str(getattr(self.env, "ACCESS_TEAM_DOMAIN", "") or "").strip()
-            aud = str(getattr(self.env, "ACCESS_AUD", "") or "").strip()
-            model = str(getattr(self.env, "VISION_MODEL", DEFAULT_VISION_MODEL) or DEFAULT_VISION_MODEL)
             return _json_response(
                 {
                     "status": "ok",
-                    "stateless": True,
-                    "visionModel": model,
-                    "accessEnforced": bool(team_domain and aud),
+                    "app": "eltashkeela",
+                    "mode": "public-live-1v1",
                 }
             )
 
-        if path == "/api/scan":
-            if method != "POST":
-                return _json_response({"error": "Method not allowed"}, status=405)
-            return await self._handle_scan(request)
+        if path == "/api/rooms" and method == "POST":
+            return await self._create_room(request)
 
-        # Fallback to static assets (index.html, sim.wasm, players.min.json, etc.)
+        match = ROOM_PATH_RE.match(path)
+        if match:
+            code = normalize_room_code(unquote(match.group(1)))
+            if not code:
+                return _json_response({"error": "Invalid room code format"}, status=400)
+            is_ws = bool(match.group(2))
+            stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(code))
+
+            if is_ws:
+                return await stub.fetch(request)
+
+            if method == "GET":
+                return await stub.fetch("https://match-room/internal/info")
+
+            return _json_response({"error": "Method not allowed"}, status=405)
+
+        if path.startswith("/api/"):
+            return _json_response({"error": "Not found"}, status=404)
+
         return await self.env.ASSETS.fetch(request)
 
-    async def _handle_scan(self, request) -> Response:
-        # 1. Defense-in-depth Cloudflare Access JWT verification (when configured)
-        team_domain = str(getattr(self.env, "ACCESS_TEAM_DOMAIN", "") or "").strip()
-        aud = str(getattr(self.env, "ACCESS_AUD", "") or "").strip()
-        if team_domain and aud:
-            token = request.headers.get("Cf-Access-Jwt-Assertion")
-            try:
-                await verify_access_jwt(token, team_domain, aud)
-            except AccessAuthError as exc:
-                return _json_response({"error": f"Unauthorized: {exc}"}, status=401)
-
-        # 2. Parse compressed image data URL from request JSON
+    async def _create_room(self, request: Any) -> Response:
+        body: dict[str, Any] = {}
         try:
-            raw_body = await request.text()
-            if len(raw_body.encode("utf-8")) > MAX_IMAGE_DATA_URL_BYTES:
-                return _json_response(
-                    {"error": "Image too large (max 4 MB after compression)."},
-                    status=413,
-                )
-            body = json.loads(raw_body)
+            raw = await request.text()
+            if raw:
+                body = json.loads(raw)
+                if not isinstance(body, dict):
+                    return _json_response({"error": "Invalid JSON body"}, status=400)
         except Exception:
-            return _json_response({"error": "Invalid JSON body."}, status=400)
+            return _json_response({"error": "Invalid JSON body"}, status=400)
 
-        image_data_url = str(body.get("imageDataUrl") or "").strip()
-        if not image_data_url.startswith("data:image/"):
-            return _json_response(
-                {"error": "Expected imageDataUrl starting with 'data:image/'."},
-                status=400,
+        for _ in range(5):
+            code = generate_room_code()
+            stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(code))
+            init_resp = await stub.fetch(
+                "https://match-room/internal/init",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "code": code,
+                        "hostTeamName": body.get("hostTeamName"),
+                        "numGames": body.get("numGames", 100),
+                    }
+                ),
             )
-
-        # 3. Call Cloudflare Workers AI (vision model) in memory — zero storage
-        model = str(getattr(self.env, "VISION_MODEL", DEFAULT_VISION_MODEL) or DEFAULT_VISION_MODEL)
-        messages = build_vision_messages(image_data_url)
-
-        try:
-            from pyodide.ffi import to_js  # type: ignore[import-not-found]
-
-            ai_input = to_js(
-                {
-                    "messages": messages,
-                    "max_tokens": 1200,
-                    "temperature": 0.1,
-                }
-            )
-            ai_result = await self.env.AI.run(model, ai_input)
-        except Exception as exc:
-            err_msg = str(exc)
-            if "429" in err_msg or "limit" in err_msg.lower() or "neuron" in err_msg.lower():
+            if init_resp.status == 201:
+                info = json.loads(await init_resp.text())
                 return _json_response(
                     {
-                        "error": (
-                            "Daily Cloudflare Workers AI free limit (10,000 Neurons) reached. "
-                            "Resets at 00:00 UTC — you can still edit or build teams manually!"
-                        ),
-                        "code": "QUOTA_EXCEEDED",
+                        "code": code,
+                        "path": f"/room/{code}",
+                        "room": info,
                     },
-                    status=429,
+                    status=201,
                 )
-            return _json_response({"error": f"Vision scan failed: {err_msg}"}, status=502)
 
-        # 4. Parse & validate structured JSON response
-        try:
-            raw_text = _extract_model_text(ai_result)
-            parsed = extract_json_object(raw_text)
-            normalized = normalize_scan_result(parsed)
-        except Exception as exc:
-            return _json_response(
-                {"error": f"Could not read teams from paper: {exc}"},
-                status=422,
-            )
-
-        return _json_response(normalized, status=200)
+        return _json_response(
+            {"error": "Could not allocate room code, please retry."}, status=503
+        )

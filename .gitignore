@@ -4,14 +4,7 @@ __pycache__/
 *.pyc
 .wrangler/
 python_modules/
-
-# Terraform secrets & state (never commit personal emails or state files)
-infra/.terraform/
-infra/.terraform.lock.hcl
-infra/*.tfstate
-infra/*.tfstate.*
-infra/*.tfvars
-!infra/terraform.tfvars.example
+pylock.toml
 
 # OS / Editor
 .DS_Store

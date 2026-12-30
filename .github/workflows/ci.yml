@@ -33,7 +33,7 @@ jobs:
       - name: Run Python Worker unit tests & syntax checks
         run: |
           make test-py
-          python3 -m py_compile src/entry.py src/scanner.py src/access.py
+          python3 -m py_compile src/entry.py src/room_logic.py
           python3 -c "import json, re; txt = re.sub(r'^\s*//.*$', '', open('wrangler.jsonc').read(), flags=re.M); json.loads(txt); players = json.load(open('public/players.min.json')); assert len(players) > 0"
 
       - name: Smoke-test compiled sim.wasm in Node.js
@@ -64,16 +64,3 @@ jobs:
               process.exit(0);
             })();
           '
-
-      - name: Set up Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: "1.10.5"
-          terraform_wrapper: false
-
-      - name: Validate Terraform formatting and syntax
-        working-directory: infra
-        run: |
-          terraform fmt -check -recursive
-          terraform init -backend=false
-          terraform validate

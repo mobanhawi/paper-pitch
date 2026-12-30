@@ -1,10 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Paper Pitch — Draw it. Snap it. Play it!</title>
-  <meta name="description" content="Draw two soccer teams on paper, snap a photo, draft stars onto the pitch, and play a tournament to crown a champion." />
+  <title>El Tashkeela (التشكيلة) — Draft Your XI. Challenge a Friend. Play the Cup.</title>
+  <meta name="description" content="Draft 11v11 dream football squads solo or head-to-head in Live 1v1 Draft Rooms. Pick World Cup legends, Egyptian heroes, and current stars, then simulate up to 10,000 matches." />
+  <link rel="canonical" href="https://eltashkeela.com/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="El Tashkeela" />
+  <meta property="og:title" content="El Tashkeela (التشكيلة) — Live 1v1 Football Draft & Cup Simulator" />
+  <meta property="og:description" content="Draft your dream XI turn-by-turn against a friend live, then simulate 1 final or a 1,000-game tournament!" />
+  <meta property="og:image" content="https://eltashkeela.com/assets/banner.webp" />
+  <meta property="og:url" content="https://eltashkeela.com/" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
   <link rel="preload" as="image" href="/assets/badge-mvp.png" />
@@ -13,103 +21,127 @@
   <link rel="preload" as="image" href="/assets/badge-golden-glove.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
   <header class="topbar no-print">
     <div class="topbar-inner">
-      <div class="brand">
-        <img src="/assets/logo.png" alt="Paper Pitch emblem" class="brand-logo" width="44" height="44" />
+      <a href="/" class="brand brand-link">
+        <img src="/assets/logo.png" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" />
         <div class="brand-text">
-          <h1>Paper Pitch</h1>
-          <p class="subtitle">Draw it. Snap it. Play it!</p>
+          <h1 data-i18n="brandName">El Tashkeela</h1>
+          <p class="subtitle" data-i18n="brandSubtitle">Draft it. Challenge a friend. Play it!</p>
         </div>
-      </div>
+      </a>
 
       <div class="topbar-actions">
         <span id="wasmStatus" class="engine-status is-loading">
           <span class="status-dot" aria-hidden="true"></span>
-          <span class="status-label">Setting up pitch…</span>
+          <span class="status-label" data-i18n="statusLoading">Setting up pitch…</span>
         </span>
-        <button id="btnPrintSheet" class="btn btn-outline btn-sm" type="button">
-          <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M5 7V3h10v4M5 14H3.5A1.5 1.5 0 0 1 2 12.5v-4A1.5 1.5 0 0 1 3.5 7h13A1.5 1.5 0 0 1 18 8.5v4a1.5 1.5 0 0 1-1.5 1.5H15" />
-            <rect x="5" y="11" width="10" height="6" rx="0.8" />
-          </svg>
-          <span>Print Pitch Sheet</span>
+        <nav class="top-nav" aria-label="Primary links">
+          <a href="/about" class="top-nav-link" data-i18n="navAbout">About</a>
+          <a href="/faq" class="top-nav-link" data-i18n="navFaq">FAQ</a>
+        </nav>
+        <button id="btnLangToggle" class="btn btn-outline btn-sm lang-toggle" type="button" aria-label="Switch language">
+          <span data-i18n="langToggle">عربي</span>
         </button>
       </div>
     </div>
   </header>
 
   <main class="container no-print">
-    <!-- STEP 1: DRAW OR START -->
-    <section id="uploadSection" class="entry-section">
+    <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
+    <section id="heroSection" class="entry-section">
       <div class="hero-banner-frame">
-        <img src="/assets/banner.webp" alt="Paper Pitch — Draw it. Snap it. Play it!" class="hero-banner-img" width="1400" height="700" />
+        <img src="/assets/banner.webp" alt="El Tashkeela — Draft it. Challenge a friend. Play it!" class="hero-banner-img" width="1400" height="788" />
       </div>
 
       <div class="entry-grid">
         <div class="entry-copy">
-          <h2>Turn your drawing into a real tournament!</h2>
-          <p class="lead">
-            Sketch two soccer squads on any piece of paper &mdash; World Cup legends, Egyptian heroes, current stars, or your own friends &mdash;
-            snap a photo or draft your 11v11 teams head-to-head.
+          <h2 data-i18n="heroTitle">Draft your dream XI. Challenge a friend live!</h2>
+          <p class="lead" data-i18n="heroLead">
+            Pick World Cup legends, Egyptian icons, current superstars, or your own friends &mdash;
+            draft head-to-head in a Live 1v1 Room or solo, then simulate 1 final or a 1,000-game cup.
           </p>
 
           <div class="entry-actions">
             <button id="btnDraftTeams" class="btn btn-primary" type="button">
-              <span>Draft 11v11 Teams</span>
+              <span data-i18n="btnDraftSolo">Draft 11v11 Solo</span>
               <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
-            <button id="btnDemoMatchup" class="btn btn-outline" type="button">Play Demo Match</button>
-            <button id="btnBlankTeams" class="btn btn-outline" type="button">Build Manually</button>
+            <button id="btnDemoMatchup" class="btn btn-outline" type="button" data-i18n="btnDemoMatch">Play Demo Match</button>
+            <button id="btnBlankTeams" class="btn btn-outline" type="button" data-i18n="btnBuildManual">Build Manually</button>
           </div>
 
           <dl class="process-strip">
             <div>
-              <dt>1. Draw or Draft</dt>
-              <dd>Snap a paper pitch or draft Red vs. Blue turn by turn</dd>
+              <dt data-i18n="step1Title">1. Draft Live or Solo</dt>
+              <dd data-i18n="step1Desc">Open a 1v1 room with a friend or draft both XIs yourself</dd>
             </div>
             <div>
-              <dt>2. Pick Any Star</dt>
-              <dd>Search World Cup legends, top-league stars, or your friends</dd>
+              <dt data-i18n="step2Title">2. Pick Any Star</dt>
+              <dd data-i18n="step2Desc">Search World Cup legends, Egyptian icons, or add custom players</dd>
             </div>
             <div>
-              <dt>3. Play It</dt>
-              <dd>Run 1 big final or a 100-game cup for the trophies</dd>
+              <dt data-i18n="step3Title">3. Play the Cup</dt>
+              <dd data-i18n="step3Desc">Simulate 1 final or 10,000 matches with full Elo &amp; trophy awards</dd>
             </div>
           </dl>
 
           <div id="scanBanner" class="banner hidden" role="status"></div>
         </div>
 
+        <!-- LIVE 1v1 DRAFT ROOM CARD -->
         <div class="entry-sheet-col">
-          <label id="dropZone" class="dropzone" for="photoInput">
-            <input id="photoInput" type="file" accept="image/*" capture="environment" hidden />
+          <div class="live-room-card">
             <span class="tape tape-tl" aria-hidden="true"></span>
             <span class="tape tape-tr" aria-hidden="true"></span>
 
-            <div class="dropzone-mark" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.9">
-                <path d="M5 12.5A2.5 2.5 0 0 1 7.5 10h3.2l1.8-2.6A2 2 0 0 1 14.2 6.5h7.6a2 2 0 0 1 1.7.9L25.3 10h3.2a2.5 2.5 0 0 1 2.5 2.5v14a2.5 2.5 0 0 1-2.5 2.5h-21A2.5 2.5 0 0 1 5 26.5v-14Z" />
-                <circle cx="18" cy="19" r="5" />
-              </svg>
+            <div class="live-card-badge">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span data-i18n="liveCardKicker">LIVE MULTIPLAYER</span>
             </div>
-            <div class="dropzone-title">Snap or drop your drawing</div>
-            <div class="dropzone-hint">Tap on a phone or tablet to open your camera</div>
-            <span class="dropzone-cta">Choose Photo</span>
-          </label>
+            <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (1v1)</h3>
+            <p class="live-card-hint" data-i18n="liveCardHint">
+              Alternating 11v11 draft synced live &mdash; both screens see the exact same match result!
+            </p>
 
-          <div id="photoPreviewWrap" class="photo-preview hidden">
-            <div class="preview-header">
-              <span>Your Drawing</span>
-              <button id="btnRescan" class="btn btn-outline btn-xs" type="button">Scan Again</button>
+            <div class="live-create-group">
+              <input
+                id="hostTeamNameInput"
+                class="live-input"
+                type="text"
+                maxlength="28"
+                data-i18n-placeholder="liveTeamPlaceholder"
+                placeholder="Your team name (e.g. Cairo XI)"
+                aria-label="Your team name"
+              />
+              <button id="btnCreateRoom" class="btn btn-kickoff btn-full" type="button">
+                <span data-i18n="btnCreateRoom">Create Live 1v1 Room</span>
+              </button>
             </div>
-            <img id="photoPreviewImg" alt="Uploaded paper soccer lineup" />
+
+            <div class="live-divider"><span data-i18n="liveDivider">or join a friend's room</span></div>
+
+            <form id="joinRoomForm" class="live-join-row">
+              <input
+                id="joinRoomCodeInput"
+                class="live-input mono live-code-input"
+                type="text"
+                maxlength="10"
+                autocomplete="off"
+                spellcheck="false"
+                data-i18n-placeholder="roomCodePlaceholder"
+                placeholder="Room code (e.g. KORA72)"
+                aria-label="Room code"
+              />
+              <button id="btnJoinRoom" class="btn btn-outline" type="submit" data-i18n="btnJoinRoom">Join</button>
+            </form>
           </div>
         </div>
       </div>
@@ -117,18 +149,66 @@
 
     <!-- STEP 2 & 3: THE PITCH & TOURNAMENT CONTROLS -->
     <section id="pitchSection" class="tactics-section hidden">
+      <!-- LIVE 1v1 ROOM STATUS BAR (shown only when connected to a room) -->
+      <div id="liveRoomBar" class="live-room-bar hidden">
+        <div class="live-bar-top">
+          <div class="live-bar-id">
+            <span class="live-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span data-i18n="roomCodeLabel">LIVE ROOM</span>
+              <strong id="liveRoomCodeText" class="mono">------</strong>
+            </span>
+            <span id="liveSeatBadge" class="seat-role-pill">Red Manager</span>
+            <span id="liveSpectatorBadge" class="spectator-pill hidden"></span>
+          </div>
+          <div class="live-bar-actions">
+            <button id="btnCopyRoomLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyLink">Copy Invite Link</button>
+            <a id="btnShareWhatsApp" class="btn btn-whatsapp btn-xs" href="#" target="_blank" rel="noopener noreferrer" data-i18n="btnWhatsApp">Share on WhatsApp</a>
+            <button id="btnLeaveRoom" class="btn btn-text btn-xs" type="button" data-i18n="btnLeaveRoom">Leave Room</button>
+          </div>
+        </div>
+
+        <div class="live-bar-presence">
+          <div id="liveSeatRedCard" class="presence-chip chip-red">
+            <span class="kit-dot dot-b"></span>
+            <strong id="liveSeatRedName">Red Squad</strong>
+            <span id="liveSeatRedStatus" class="presence-status">Online</span>
+          </div>
+          <span class="presence-vs">VS</span>
+          <div id="liveSeatBlueCard" class="presence-chip chip-blue">
+            <span class="kit-dot dot-a"></span>
+            <strong id="liveSeatBlueName">Blue Squad</strong>
+            <span id="liveSeatBlueStatus" class="presence-status">Waiting…</span>
+          </div>
+          <div class="reaction-strip" aria-label="Send quick reaction">
+            <button class="reaction-btn" data-emoji="⚽" type="button">⚽</button>
+            <button class="reaction-btn" data-emoji="🔥" type="button">🔥</button>
+            <button class="reaction-btn" data-emoji="🏆" type="button">🏆</button>
+            <button class="reaction-btn" data-emoji="😱" type="button">😱</button>
+            <button class="reaction-btn" data-emoji="👏" type="button">👏</button>
+            <button class="reaction-btn" data-emoji="🇪🇬" type="button">🇪🇬</button>
+          </div>
+        </div>
+
+        <div id="liveLobbyNotice" class="live-lobby-notice hidden" data-i18n="lobbyHint">
+          Share the invite link or room code with your friend. The live 11v11 draft starts automatically as soon as they join!
+        </div>
+        <div id="liveReactionToast" class="live-reaction-toast hidden" aria-live="polite"></div>
+      </div>
+
       <div class="section-bar">
         <div>
-          <p class="kicker">Starting Lineups</p>
-          <h2>Your Matchup</h2>
+          <p class="kicker" data-i18n="kickerLineups">Starting Lineups</p>
+          <h2 data-i18n="headingMatchup">Your Matchup</h2>
         </div>
         <div class="section-bar-right">
-          <p class="section-note">Drag players on the pitch &middot; Tap anyone to edit</p>
-          <button id="btnStartDraft" class="btn btn-outline btn-xs" type="button">Start 11v11 Draft</button>
+          <p id="pitchSectionNote" class="section-note" data-i18n="sectionNote">Drag players on the pitch &middot; Tap anyone to edit</p>
+          <button id="btnShareMatchup" class="btn btn-outline btn-xs" type="button" data-i18n="btnShareMatchup">Share Squad Link</button>
+          <button id="btnStartDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnStartDraft">Start 11v11 Draft</button>
         </div>
       </div>
 
-      <!-- Alternating Turn-by-Turn 11v11 Draft Bar (Red GK -> Blue GK -> ... -> ST) -->
+      <!-- Alternating Turn-by-Turn 11v11 Draft Bar -->
       <div id="draftBar" class="draft-bar hidden" aria-live="polite">
         <div class="draft-head">
           <div class="draft-turn-info">
@@ -136,9 +216,10 @@
             <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn &mdash; Pick a Goalkeeper (GK)</div>
           </div>
           <div class="draft-controls">
-            <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled>Undo</button>
-            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button">Auto-Fill Rest</button>
-            <button id="btnDraftClose" class="btn btn-text btn-xs" type="button">Done</button>
+            <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
+            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Auto-Fill Rest</button>
+            <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
+            <button id="btnDraftClose" class="btn btn-text btn-xs" type="button" data-i18n="btnDraftClose">Done</button>
           </div>
         </div>
 
@@ -158,7 +239,8 @@
               type="text"
               autocomplete="off"
               spellcheck="false"
-              placeholder="Type any player (e.g. Oliver Kahn, Salah, Aboutrika) or a friend's name…"
+              data-i18n-placeholder="searchDraftPlaceholder"
+              placeholder="Type any player (e.g. Salah, Aboutrika, Messi, Zidane) or a friend's name…"
               aria-label="Search player to draft"
               aria-autocomplete="list"
               aria-expanded="false"
@@ -172,9 +254,14 @@
           </div>
         </div>
 
+        <div id="draftWaitingOpponent" class="draft-waiting hidden">
+          <span class="waiting-spinner" aria-hidden="true"></span>
+          <span id="draftWaitingText">Waiting for opponent's pick…</span>
+        </div>
+
         <div id="draftCompleteBanner" class="draft-complete hidden">
-          <span>All 22 players drafted &mdash; both squads are ready!</span>
-          <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button">Go to Kick Off</button>
+          <span data-i18n="draftCompleteMsg">All 22 players drafted &mdash; both squads are locked and ready!</span>
+          <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button" data-i18n="btnDraftKickoff">Go to Kick Off</button>
         </div>
       </div>
 
@@ -183,11 +270,11 @@
         <div class="club-block club-a">
           <div class="club-tag">
             <span class="kit-swatch swatch-a" aria-hidden="true"></span>
-            <input id="teamANameInput" class="team-name-input" type="text" value="Blue Team" aria-label="Team A Name" />
+            <input id="teamANameInput" class="team-name-input" type="text" value="Blue Squad" aria-label="Team A Name" />
           </div>
           <div class="elo-readout">
             <span id="teamAElo" class="elo-value">1000</span>
-            <span class="elo-unit">TEAM RATING</span>
+            <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
           </div>
           <div id="teamAMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
         </div>
@@ -195,7 +282,7 @@
         <div class="expectancy-block">
           <div class="expectancy-labels">
             <span id="winProbALabel" class="prob-num prob-a-text">50%</span>
-            <span class="expectancy-title">Win Chance</span>
+            <span class="expectancy-title" data-i18n="winChance">Win Chance</span>
             <span id="winProbBLabel" class="prob-num prob-b-text">50%</span>
           </div>
           <div class="winprob-bar" title="Estimated win chance before kickoff">
@@ -206,12 +293,12 @@
 
         <div class="club-block club-b">
           <div class="club-tag">
-            <input id="teamBNameInput" class="team-name-input" type="text" value="Red Team" aria-label="Team B Name" />
+            <input id="teamBNameInput" class="team-name-input" type="text" value="Red Squad" aria-label="Team B Name" />
             <span class="kit-swatch swatch-b" aria-hidden="true"></span>
           </div>
           <div class="elo-readout">
             <span id="teamBElo" class="elo-value">1000</span>
-            <span class="elo-unit">TEAM RATING</span>
+            <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
           </div>
           <div id="teamBMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
         </div>
@@ -241,8 +328,8 @@
                 <path d="M 378 488 A 10 10 0 0 1 388 478" fill="none" stroke="rgba(255,255,255,0.84)" stroke-width="1.6" />
               </svg>
 
-              <div id="pitchLabelA" class="pitch-half-label top-label">TEAM A</div>
-              <div id="pitchLabelB" class="pitch-half-label bottom-label">TEAM B</div>
+              <div id="pitchLabelA" class="pitch-half-label top-label">BLUE SQUAD</div>
+              <div id="pitchLabelB" class="pitch-half-label bottom-label">RED SQUAD</div>
               <div id="pitchGhostLayer" class="pitch-ghost-layer"></div>
               <div id="pitchPlayersLayer" class="pitch-players-layer"></div>
             </div>
@@ -254,16 +341,16 @@
           <div class="squad-tabs" role="tablist" aria-label="Squad selector">
             <button id="tabSquadA" class="squad-tab active" data-squad="0" type="button" role="tab" aria-selected="true">
               <span class="kit-dot dot-a" aria-hidden="true"></span>
-              <span id="rosterHeadingA">Blue Team (0)</span>
+              <span id="rosterHeadingA">Blue Squad (0)</span>
             </button>
             <button id="tabSquadB" class="squad-tab" data-squad="1" type="button" role="tab" aria-selected="false">
               <span class="kit-dot dot-b" aria-hidden="true"></span>
-              <span id="rosterHeadingB">Red Team (0)</span>
+              <span id="rosterHeadingB">Red Squad (0)</span>
             </button>
           </div>
 
           <div id="squadPaneA" class="squad-pane active" role="tabpanel">
-            <div class="squad-quick-add">
+            <div id="quickAddWrapA" class="squad-quick-add">
               <div class="ac-wrap">
                 <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="9" cy="9" r="5.5" />
@@ -275,18 +362,19 @@
                   type="text"
                   autocomplete="off"
                   spellcheck="false"
+                  data-i18n-placeholder="quickAddBlue"
                   placeholder="Quick-add any player to Blue…"
                   aria-label="Quick add player to Team A"
                 />
                 <div id="quickAddMenuA" class="ac-menu hidden" role="listbox"></div>
               </div>
-              <button id="btnAddTeamA" class="btn btn-text btn-xs text-a" type="button">+ Custom</button>
+              <button id="btnAddTeamA" class="btn btn-text btn-xs text-a" type="button" data-i18n="btnAddCustom">+ Custom</button>
             </div>
             <div id="rosterListA" class="roster-list"></div>
           </div>
 
           <div id="squadPaneB" class="squad-pane" role="tabpanel">
-            <div class="squad-quick-add">
+            <div id="quickAddWrapB" class="squad-quick-add">
               <div class="ac-wrap">
                 <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="9" cy="9" r="5.5" />
@@ -298,12 +386,13 @@
                   type="text"
                   autocomplete="off"
                   spellcheck="false"
+                  data-i18n-placeholder="quickAddRed"
                   placeholder="Quick-add any player to Red…"
                   aria-label="Quick add player to Team B"
                 />
                 <div id="quickAddMenuB" class="ac-menu hidden" role="listbox"></div>
               </div>
-              <button id="btnAddTeamB" class="btn btn-text btn-xs text-b" type="button">+ Custom</button>
+              <button id="btnAddTeamB" class="btn btn-text btn-xs text-b" type="button" data-i18n="btnAddCustom">+ Custom</button>
             </div>
             <div id="rosterListB" class="roster-list"></div>
           </div>
@@ -313,7 +402,7 @@
       <!-- STEP 3: SERIES KICKOFF BAR -->
       <div class="sim-controls">
         <div class="sim-controls-left">
-          <span class="kicker">How Many Games?</span>
+          <span class="kicker" data-i18n="kickerGames">How Many Games?</span>
           <div class="preset-group" role="group" aria-label="Number of games presets">
             <button class="btn-chip" data-n="1" type="button">1</button>
             <button class="btn-chip" data-n="5" type="button">5</button>
@@ -325,22 +414,25 @@
 
         <div class="sim-controls-right">
           <label class="inline-field">
-            <span>Matches</span>
+            <span data-i18n="labelMatches">Matches</span>
             <input id="numGamesInput" type="number" min="1" max="10000" value="100" />
           </label>
           <label class="inline-check">
             <input id="dynamicEloCheck" type="checkbox" checked />
-            <span>Team form shifts</span>
+            <span data-i18n="labelFormShifts">Team form shifts</span>
           </label>
           <button id="btnSimulate" class="btn btn-kickoff" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M6 4.5l10 5.5-10 5.5v-11Z" />
             </svg>
-            <span>Kick Off!</span>
+            <span id="btnSimulateLabel" data-i18n="btnKickoff">Kick Off!</span>
           </button>
         </div>
       </div>
     </section>
+
+    <!-- Non-intrusive AdSense container (auto-hidden until data-ad-enabled="true") -->
+    <aside class="ad-slot" data-ad-slot="mid-banner" aria-label="Sponsored"></aside>
 
     <!-- STEP 4: TOURNAMENT RESULTS -->
     <section id="resultsSection" class="results-section hidden">
@@ -349,17 +441,18 @@
           <img src="/assets/badge-champion.png" alt="Champion Trophy" class="champion-trophy-img" width="84" height="84" />
           <div class="champion-main">
             <div id="championSubtitle" class="champion-sub">100-GAME TOURNAMENT CHAMPION</div>
-            <h2 id="championName">Blue Strikers</h2>
+            <h2 id="championName">Blue Squad</h2>
             <p id="championHeadline" class="champion-headline"></p>
           </div>
         </div>
         <div class="champion-actions">
           <span id="simTimingBadge" class="timing-note"></span>
+          <button id="btnLiveRematch" class="btn btn-primary hidden" type="button" data-i18n="btnRematch">Rematch (Swap First Pick)</button>
           <button id="btnExportCard" class="btn btn-sun" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5M3.5 14.5v1.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-1.5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span>Save Trophy Card</span>
+            <span data-i18n="btnSaveCard">Save Trophy Card</span>
           </button>
         </div>
       </div>
@@ -369,7 +462,7 @@
 
       <!-- Individual Awards -->
       <div class="subsection-head">
-        <h3>Tournament Awards</h3>
+        <h3 data-i18n="headingAwards">Tournament Awards</h3>
       </div>
       <div class="awards-grid" id="awardsGrid"></div>
 
@@ -378,8 +471,8 @@
         <div class="panel">
           <div class="panel-head">
             <div>
-              <h3>Series Momentum</h3>
-              <p class="panel-sub">How each team's strength rose and fell across the tournament</p>
+              <h3 data-i18n="headingMomentum">Series Momentum</h3>
+              <p class="panel-sub" data-i18n="subMomentum">How each team's strength rose and fell across the tournament</p>
             </div>
             <div id="eloChartLegend" class="chart-legend"></div>
           </div>
@@ -388,8 +481,8 @@
         <div class="panel">
           <div class="panel-head">
             <div>
-              <h3>Top Scorers</h3>
-              <p class="panel-sub">Most goals scored in the series</p>
+              <h3 data-i18n="headingScorers">Top Scorers</h3>
+              <p class="panel-sub" data-i18n="subScorers">Most goals scored in the series</p>
             </div>
           </div>
           <div id="topScorersTable"></div>
@@ -400,21 +493,66 @@
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h3>Match Highlights</h3>
-            <p class="panel-sub">Key scorelines, goal scorers, and Players of the Match</p>
+            <h3 data-i18n="headingHighlights">Match Highlights</h3>
+            <p class="panel-sub" data-i18n="subHighlights">Key scorelines, goal scorers, and Players of the Match</p>
           </div>
           <span id="biggestWinBadge" class="biggest-win-note"></span>
         </div>
         <div id="matchLogList" class="match-log-list"></div>
       </div>
     </section>
+
+    <!-- INDEXABLE EDITORIAL OVERVIEW (SEO & AdSense context) -->
+    <section class="info-overview" aria-labelledby="infoOverviewTitle">
+      <div class="info-overview-head">
+        <p class="kicker" data-i18n="infoSectionKicker">ABOUT THE ENGINE</p>
+        <h2 id="infoOverviewTitle" data-i18n="infoSectionTitle">How El Tashkeela Works</h2>
+      </div>
+      <div class="info-cards-grid">
+        <article class="info-card">
+          <h3 data-i18n="infoCard1Title">Live 1v1 Snake Draft</h3>
+          <p data-i18n="infoCard1Body">
+            Create a private 6-character room and send the link on WhatsApp. Red and Blue alternate picks across all 11 positions so no player can be drafted twice, with real-time pitch sync.
+          </p>
+        </article>
+        <article class="info-card">
+          <h3 data-i18n="infoCard2Title">Position-Aware Elo &amp; Poisson Engine</h3>
+          <p data-i18n="infoCard2Body">
+            Our Go-WebAssembly match engine evaluates Attack, Midfield, Defense, Goalkeeping, formation balance, and out-of-position penalties&mdash;simulating up to 10,000 matches in milliseconds right in your browser.
+          </p>
+        </article>
+        <article class="info-card">
+          <h3 data-i18n="infoCard3Title">Fair Deterministic Seeds</h3>
+          <p data-i18n="infoCard3Body">
+            In Live 1v1 Rooms, the server issues one cryptographic seed at kickoff so both friends see the exact same scores, goalscorers, momentum graph, Golden Boot, and MVP.
+          </p>
+        </article>
+      </div>
+    </section>
   </main>
+
+  <footer class="site-footer no-print">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Free Football Draft &amp; Match Simulator</strong>
+        <p class="footer-credit" data-i18n="footerCredit">
+          Player portraits are loaded via Wikipedia / Wikimedia Commons under their respective Creative Commons licenses.
+        </p>
+      </div>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="/" data-i18n="navHome">Home</a>
+        <a href="/about" data-i18n="navAbout">About</a>
+        <a href="/faq" data-i18n="navFaq">FAQ</a>
+        <a href="/privacy" data-i18n="navPrivacy">Privacy</a>
+      </nav>
+    </div>
+  </footer>
 
   <!-- Player Edit Modal -->
   <dialog id="playerModal" class="modal">
     <form id="playerEditForm" method="dialog" class="modal-box">
       <div class="modal-head">
-        <h3>Edit Player</h3>
+        <h3 data-i18n="modalEditTitle">Edit Player</h3>
         <button id="btnCloseModal" type="button" class="icon-btn" aria-label="Close">
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 5l10 10M15 5L5 15" stroke-linecap="round" />
@@ -423,7 +561,7 @@
       </div>
       <div class="modal-body">
         <div class="field">
-          <label for="editNameInput">Player Name (search any star or type a custom name)</label>
+          <label for="editNameInput" data-i18n="modalNameLabel">Player Name (search any star or type a custom name)</label>
           <div class="ac-wrap">
             <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="9" cy="9" r="5.5" />
@@ -436,7 +574,7 @@
               required
               autocomplete="off"
               spellcheck="false"
-              placeholder="e.g. Oliver Kahn, Aboutrika, Salah, or your name"
+              placeholder="e.g. Mohamed Salah, Aboutrika, Messi, or your name"
               aria-autocomplete="list"
             />
             <div id="editAcMenu" class="ac-menu hidden" role="listbox"></div>
@@ -444,7 +582,7 @@
         </div>
         <div class="field-row">
           <label class="field">
-            <span>Position</span>
+            <span data-i18n="modalPosLabel">Position</span>
             <select id="editPosSelect">
               <option value="GK">GK &mdash; Goalkeeper</option>
               <option value="LB">LB &mdash; Left Back</option>
@@ -461,34 +599,22 @@
             </select>
           </label>
           <label class="field">
-            <span>Player Rating: <strong id="editOvrValue" class="mono">85</strong></span>
+            <span><span data-i18n="modalOvrLabel">Player Rating:</span> <strong id="editOvrValue" class="mono">85</strong></span>
             <input id="editOvrSlider" type="range" min="50" max="99" value="85" />
           </label>
         </div>
         <p id="editMatchHint" class="modal-hint"></p>
       </div>
       <div class="modal-foot">
-        <button id="btnDeletePlayer" type="button" class="btn btn-danger-outline">Remove</button>
+        <button id="btnDeletePlayer" type="button" class="btn btn-danger-outline" data-i18n="btnRemove">Remove</button>
         <div class="spacer"></div>
-        <button id="btnCancelModal" type="button" class="btn btn-outline">Cancel</button>
-        <button type="submit" class="btn btn-primary">Save</button>
+        <button id="btnCancelModal" type="button" class="btn btn-outline" data-i18n="btnCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" data-i18n="btnSave">Save</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Printable Pitch Sheet (Print Only) -->
-  <section class="print-only print-sheet">
-    <h1>PAPER PITCH &mdash; DRAW YOUR TWO TEAMS!</h1>
-    <p>Write each player's name where you want them to play on the field, then snap a photo in Paper Pitch.</p>
-    <div class="print-team-header">TEAM A NAME: _______________________________________________</div>
-    <div class="print-pitch">
-      <div class="print-goal-top">GOAL A (Team A Goalkeeper)</div>
-      <div class="print-halfway">HALFWAY LINE</div>
-      <div class="print-goal-bottom">GOAL B (Team B Goalkeeper)</div>
-    </div>
-    <div class="print-team-header">TEAM B NAME: _______________________________________________</div>
-  </section>
-
+  <script src="/i18n.js"></script>
   <script src="/wasm_exec.js"></script>
   <script src="/app.js"></script>
 </body>

@@ -15,6 +15,7 @@ const state = {
     active: false,
     step: 0,
     history: [], // [{ teamIdx, playerIdx }]
+    theme: "all",
     timerSeconds: 0,
     timerRemaining: 0,
     timerId: null,
@@ -301,14 +302,83 @@ function findFreeSpotOnPitch(teamIdx, pos) {
   };
 }
 
+// --- Themed Draft Pools ---
+const PL_CLUBS = new Set([
+  "arsenal", "arsenal legends", "aston villa", "brighton", "chelsea", "chelsea legends",
+  "everton", "liverpool", "liverpool legends", "manchester city", "manchester city legends",
+  "manchester united", "manchester united legends", "newcastle united", "newcastle legends",
+  "tottenham", "west ham", "crystal palace", "fulham", "brentford", "wolves", "leicester city",
+]);
+
+const LA_LIGA_CLUBS = new Set([
+  "real madrid", "real madrid legends", "barcelona", "barcelona legends",
+  "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
+  "sevilla", "villarreal", "valencia", "real betis",
+]);
+
+const UCL_EXTRA_CLUBS = new Set([
+  "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
+  "psg", "inter milan", "inter milan legends", "ac milan", "ac milan legends",
+  "juventus", "juventus legends", "napoli", "as roma", "as roma legends",
+  "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
+]);
+
+const DRAFT_THEMES = {
+  all: {
+    label: "All Stars",
+    placeholder: "Type any player (e.g. Oliver Kahn, Salah, Aboutrika) or a friend's name…",
+    match: () => true,
+  },
+  premier_league: {
+    label: "Premier League",
+    placeholder: "Search Premier League stars & icons (e.g. Salah, Haaland, Henry, Gerrard)…",
+    match: (p) => PL_CLUBS.has((p.club || "").toLowerCase()),
+  },
+  champions_league: {
+    label: "Champions League",
+    placeholder: "Search Champions League stars & legends (e.g. Mbappé, Kahn, Zidane, Modrić)…",
+    match: (p) => {
+      const c = (p.club || "").toLowerCase();
+      return PL_CLUBS.has(c) || LA_LIGA_CLUBS.has(c) || UCL_EXTRA_CLUBS.has(c);
+    },
+  },
+  legends: {
+    label: "Legends",
+    placeholder: "Search All-Time Legends (e.g. Pelé, Maradona, Zidane, Kahn, Aboutrika)…",
+    match: (p) => /legend/i.test(p.club || ""),
+  },
+  egypt: {
+    label: "Egyptian Players",
+    placeholder: "Search Egyptian stars & legends (e.g. Salah, Aboutrika, El-Hadary, Marmoush)…",
+    match: (p) => (p.nation || "").toLowerCase() === "egypt",
+  },
+  la_liga: {
+    label: "La Liga",
+    placeholder: "Search La Liga stars & legends (e.g. Bellingham, Yamal, Zidane, Ronaldinho)…",
+    match: (p) => LA_LIGA_CLUBS.has((p.club || "").toLowerCase()),
+  },
+  modern: {
+    label: "Current Stars",
+    placeholder: "Search active modern stars (e.g. Mbappé, Haaland, Salah, Yamal, Rodri)…",
+    match: (p) => !/legend/i.test(p.club || ""),
+  },
+};
+
+function getDraftThemePool(themeKey) {
+  const def = DRAFT_THEMES[themeKey] || DRAFT_THEMES.all;
+  if (!themeKey || themeKey === "all") return state.catalog;
+  return state.catalog.filter(def.match);
+}
+
 // --- Local Catalog Fuzzy Search ---
 function searchLocalCatalog(query, opts = {}) {
   const q = normalizeKey(query);
-  const { preferredPos = "", preferredRole = "", limit = 8 } = opts;
+  const { preferredPos = "", preferredRole = "", limit = 8, theme = "all" } = opts;
+  const pool = getDraftThemePool(theme);
 
   if (!q) {
     // When empty, return top stars matching preferred position/role first
-    return [...state.catalog]
+    return [...pool]
       .sort((a, b) => {
         const aExactPos = preferredPos && a.pos === preferredPos ? 1 : 0;
         const bExactPos = preferredPos && b.pos === preferredPos ? 1 : 0;
@@ -322,7 +392,7 @@ function searchLocalCatalog(query, opts = {}) {
   }
 
   const scored = [];
-  for (const p of state.catalog) {
+  for (const p of pool) {
     const nameNorm = normalizeKey(p.name);
     const clubNorm = normalizeKey(p.club);
     const nationNorm = normalizeKey(p.nation);
@@ -593,7 +663,13 @@ function attachPlayerAutocomplete({
     };
 
     if (localItems.length) {
-      html += `<div class="ac-section-label">${query.trim() ? "Featured Stars & Legends" : "Suggested Players"}</div>`;
+      const themeDef = opts.theme && opts.theme !== "all" ? DRAFT_THEMES[opts.theme] : null;
+      const heading = themeDef
+        ? `${themeDef.label} ${query.trim() ? "Matches" : "Suggestions"}`
+        : query.trim()
+        ? "Featured Stars & Legends"
+        : "Suggested Players";
+      html += `<div class="ac-section-label">${escapeHtml(heading)}</div>`;
       for (const p of localItems) {
         seenNames.add(normalizeKey(p.name));
         html += renderPlayerRow(p);
@@ -669,14 +745,16 @@ function attachPlayerAutocomplete({
   const triggerSearch = () => {
     const query = inputEl.value;
     const opts = getOptions();
+    const activeTheme = opts.theme || "all";
     const local = searchLocalCatalog(query, {
       preferredPos: opts.preferredPos || "",
       preferredRole: opts.preferredRole || "",
+      theme: activeTheme,
       limit: 7,
     });
 
     const trimmed = query.trim();
-    const shouldSearchGlobal = trimmed.length >= 3 && local.length < 5;
+    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= 3 && local.length < 5;
 
     renderMenu(query, local, [], shouldSearchGlobal);
 
@@ -781,6 +859,7 @@ function startDraftMode() {
     active: true,
     step: 0,
     history: [],
+    theme: state.draft.theme || "all",
     timerSeconds: selectedSec,
     timerRemaining: selectedSec,
     timerId: null,
@@ -847,7 +926,8 @@ function autoPickCurrentDraftSlot() {
   const candidates = searchLocalCatalog("", {
     preferredPos: slot.pos,
     preferredRole: slot.role,
-    limit: 80,
+    theme: state.draft.theme || "all",
+    limit: 300,
   });
   const chosen = candidates.find((p) => !findPlayerClash(p.name, p.wiki));
   if (!chosen) {
@@ -945,12 +1025,14 @@ function undoDraftPick() {
 function autoFillRemainingDraft() {
   if (!state.draft.active || !state.matchup) return;
   stopDraftPickTimer();
+  const activeTheme = state.draft.theme || "all";
   while (state.draft.step < DRAFT_SLOTS.length) {
     const slot = DRAFT_SLOTS[state.draft.step];
     const candidates = searchLocalCatalog("", {
       preferredPos: slot.pos,
       preferredRole: slot.role,
-      limit: 60,
+      theme: activeTheme,
+      limit: 300,
     });
     const chosen = candidates.find((p) => !findPlayerClash(p.name, p.wiki));
     if (!chosen) break;
@@ -1001,11 +1083,25 @@ function renderDraftBar() {
   bar.classList.remove("hidden");
   const total = DRAFT_SLOTS.length;
   const done = state.draft.step;
+  const activeTheme = state.draft.theme || "all";
+  const themeDef = DRAFT_THEMES[activeTheme] || DRAFT_THEMES.all;
+  const themePool = getDraftThemePool(activeTheme);
+
   $("draftProgressFill").style.width = `${Math.round((done / total) * 100)}%`;
   $("btnDraftUndo").disabled = state.draft.history.length === 0;
   const timerSelect = $("draftTimerSelect");
   if (timerSelect) {
     timerSelect.value = String(state.draft.timerSeconds || 0);
+  }
+  if ($("draftPoolCount")) {
+    $("draftPoolCount").textContent = `${themePool.length} players`;
+  }
+  document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.theme === activeTheme);
+  });
+  const searchInput = $("draftSearchInput");
+  if (searchInput) {
+    searchInput.placeholder = themeDef.placeholder;
   }
 
   const slot = getCurrentDraftSlot();
@@ -1030,15 +1126,17 @@ function renderDraftBar() {
   $("btnDraftAutoFill").classList.remove("hidden");
   updateDraftTimerUI();
 
-  // Render instant one-tap top undrafted quick picks for this exact position
+  // Render instant one-tap top undrafted quick picks for this exact position & active theme
   const quickLabel = $("draftQuickLabel");
   const quickWrap = $("draftQuickPicks");
-  quickLabel.textContent = `Top ${slot.label}s:`;
+  quickLabel.textContent =
+    activeTheme === "all" ? `Top ${slot.label}s:` : `Top ${themeDef.label} ${slot.label}s:`;
 
   const topPicks = searchLocalCatalog("", {
     preferredPos: slot.pos,
     preferredRole: slot.role,
-    limit: 30,
+    theme: activeTheme,
+    limit: 60,
   })
     .filter((p) => !findPlayerClash(p.name, p.wiki))
     .slice(0, 8);
@@ -2307,6 +2405,16 @@ function wireEvents() {
   });
 
   // Draft controls
+  document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextTheme = btn.dataset.theme || "all";
+      state.draft.theme = nextTheme;
+      const input = $("draftSearchInput");
+      if (input) input.value = "";
+      $("draftAcMenu")?.classList.add("hidden");
+      renderDraftBar();
+    });
+  });
   $("draftTimerSelect")?.addEventListener("change", (e) => {
     const sec = parseInt(e.target.value, 10) || 0;
     state.draft.timerSeconds = sec;
@@ -2336,6 +2444,7 @@ function wireEvents() {
       return {
         preferredPos: slot?.pos || "",
         preferredRole: slot?.role || "",
+        theme: state.draft.theme || "all",
       };
     },
     customLabel: (q) => {

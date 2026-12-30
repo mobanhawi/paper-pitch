@@ -1,8 +1,20 @@
-# ⚽ Paper Pitch — Stateless Soccer Paper-to-Tournament Simulator
+<p align="center">
+  <img src="public/assets/readme-banner.png" alt="Paper Pitch — Stateless Soccer Paper-to-Tournament Simulator" width="100%" />
+</p>
+
+# Paper Pitch — Stateless Soccer Paper-to-Tournament Simulator
 
 Draw two soccer teams on a piece of paper, snap a photo, see each player's photo & Elo rating on a 2D pitch, and simulate **N games** (1 to 10,000) to crown the Tournament Champion, Golden Boot, Playmaker, Golden Glove, and MVP.
 
 Built to run **100% stateless** on the **Cloudflare Free Tier (\$0/month)** — zero databases, zero object storage, zero server sessions.
+
+<p align="center">
+  <img src="public/assets/badge-champion.png" alt="Champion" width="84" />&nbsp;&nbsp;
+  <img src="public/assets/badge-golden-boot.png" alt="Golden Boot" width="84" />&nbsp;&nbsp;
+  <img src="public/assets/badge-playmaker.png" alt="Playmaker" width="84" />&nbsp;&nbsp;
+  <img src="public/assets/badge-golden-glove.png" alt="Golden Glove" width="84" />&nbsp;&nbsp;
+  <img src="public/assets/badge-mvp.png" alt="MVP" width="84" />
+</p>
 
 ---
 

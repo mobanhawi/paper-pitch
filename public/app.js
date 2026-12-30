@@ -984,7 +984,9 @@ function startDraftMode() {
   startDraftPickTimer();
 
   $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
-  setTimeout(() => $("draftSearchInput")?.focus(), 200);
+  if (window.innerWidth > 768) {
+    setTimeout(() => $("draftSearchInput")?.focus(), 200);
+  }
 }
 
 function formatDraftTime(sec) {

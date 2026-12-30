@@ -489,7 +489,7 @@ class LeagueRoom(DurableObject):
         qs = parse_qs(parsed.query)
         raw_token = (qs.get("token", [""])[0] or "").strip()
         token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
-        team_name = (qs.get("team", [""])[0] or "").strip() or None
+        team_name = (qs.get("team", [""])[0] or qs.get("teamName", [""])[0] or "").strip() or None
         lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
 
         before_claimed = sum(1 for s in league["seats"] if s is not None)
@@ -739,7 +739,7 @@ class Default(WorkerEntrypoint):
                 body=json.dumps(
                     {
                         "code": code,
-                        "hostTeamName": body.get("hostTeamName"),
+                        "hostTeamName": body.get("hostTeamName") or body.get("teamName"),
                         "format": fmt,
                     }
                 ),

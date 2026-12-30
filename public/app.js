@@ -15,7 +15,14 @@ const state = {
     active: false,
     step: 0,
     history: [], // [{ teamIdx, playerIdx }]
+    theme: "all",
+    timerSeconds: 0,
+    timerRemaining: 0,
+    timerId: null,
   },
+  heatmapMode: "both",
+  simAnimRaf: null,
+  simAnimFinish: null,
 };
 
 const POS_DEFAULTS = {
@@ -295,14 +302,83 @@ function findFreeSpotOnPitch(teamIdx, pos) {
   };
 }
 
+// --- Themed Draft Pools ---
+const PL_CLUBS = new Set([
+  "arsenal", "arsenal legends", "aston villa", "brighton", "chelsea", "chelsea legends",
+  "everton", "liverpool", "liverpool legends", "manchester city", "manchester city legends",
+  "manchester united", "manchester united legends", "newcastle united", "newcastle legends",
+  "tottenham", "west ham", "crystal palace", "fulham", "brentford", "wolves", "leicester city",
+]);
+
+const LA_LIGA_CLUBS = new Set([
+  "real madrid", "real madrid legends", "barcelona", "barcelona legends",
+  "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
+  "sevilla", "villarreal", "valencia", "real betis",
+]);
+
+const UCL_EXTRA_CLUBS = new Set([
+  "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
+  "psg", "inter milan", "inter milan legends", "ac milan", "ac milan legends",
+  "juventus", "juventus legends", "napoli", "as roma", "as roma legends",
+  "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
+]);
+
+const DRAFT_THEMES = {
+  all: {
+    label: "All Stars",
+    placeholder: "Type any player (e.g. Oliver Kahn, Salah, Aboutrika) or a friend's name…",
+    match: () => true,
+  },
+  premier_league: {
+    label: "Premier League",
+    placeholder: "Search Premier League stars & icons (e.g. Salah, Haaland, Henry, Gerrard)…",
+    match: (p) => PL_CLUBS.has((p.club || "").toLowerCase()),
+  },
+  champions_league: {
+    label: "Champions League",
+    placeholder: "Search Champions League stars & legends (e.g. Mbappé, Kahn, Zidane, Modrić)…",
+    match: (p) => {
+      const c = (p.club || "").toLowerCase();
+      return PL_CLUBS.has(c) || LA_LIGA_CLUBS.has(c) || UCL_EXTRA_CLUBS.has(c);
+    },
+  },
+  legends: {
+    label: "Legends",
+    placeholder: "Search All-Time Legends (e.g. Pelé, Maradona, Zidane, Kahn, Aboutrika)…",
+    match: (p) => /legend/i.test(p.club || ""),
+  },
+  egypt: {
+    label: "Egyptian Players",
+    placeholder: "Search Egyptian stars & legends (e.g. Salah, Aboutrika, El-Hadary, Marmoush)…",
+    match: (p) => (p.nation || "").toLowerCase() === "egypt",
+  },
+  la_liga: {
+    label: "La Liga",
+    placeholder: "Search La Liga stars & legends (e.g. Bellingham, Yamal, Zidane, Ronaldinho)…",
+    match: (p) => LA_LIGA_CLUBS.has((p.club || "").toLowerCase()),
+  },
+  modern: {
+    label: "Current Stars",
+    placeholder: "Search active modern stars (e.g. Mbappé, Haaland, Salah, Yamal, Rodri)…",
+    match: (p) => !/legend/i.test(p.club || ""),
+  },
+};
+
+function getDraftThemePool(themeKey) {
+  const def = DRAFT_THEMES[themeKey] || DRAFT_THEMES.all;
+  if (!themeKey || themeKey === "all") return state.catalog;
+  return state.catalog.filter(def.match);
+}
+
 // --- Local Catalog Fuzzy Search ---
 function searchLocalCatalog(query, opts = {}) {
   const q = normalizeKey(query);
-  const { preferredPos = "", preferredRole = "", limit = 8 } = opts;
+  const { preferredPos = "", preferredRole = "", limit = 8, theme = "all" } = opts;
+  const pool = getDraftThemePool(theme);
 
   if (!q) {
     // When empty, return top stars matching preferred position/role first
-    return [...state.catalog]
+    return [...pool]
       .sort((a, b) => {
         const aExactPos = preferredPos && a.pos === preferredPos ? 1 : 0;
         const bExactPos = preferredPos && b.pos === preferredPos ? 1 : 0;
@@ -316,7 +392,7 @@ function searchLocalCatalog(query, opts = {}) {
   }
 
   const scored = [];
-  for (const p of state.catalog) {
+  for (const p of pool) {
     const nameNorm = normalizeKey(p.name);
     const clubNorm = normalizeKey(p.club);
     const nationNorm = normalizeKey(p.nation);
@@ -587,7 +663,13 @@ function attachPlayerAutocomplete({
     };
 
     if (localItems.length) {
-      html += `<div class="ac-section-label">${query.trim() ? "Featured Stars & Legends" : "Suggested Players"}</div>`;
+      const themeDef = opts.theme && opts.theme !== "all" ? DRAFT_THEMES[opts.theme] : null;
+      const heading = themeDef
+        ? `${themeDef.label} ${query.trim() ? "Matches" : "Suggestions"}`
+        : query.trim()
+        ? "Featured Stars & Legends"
+        : "Suggested Players";
+      html += `<div class="ac-section-label">${escapeHtml(heading)}</div>`;
       for (const p of localItems) {
         seenNames.add(normalizeKey(p.name));
         html += renderPlayerRow(p);
@@ -663,14 +745,16 @@ function attachPlayerAutocomplete({
   const triggerSearch = () => {
     const query = inputEl.value;
     const opts = getOptions();
+    const activeTheme = opts.theme || "all";
     const local = searchLocalCatalog(query, {
       preferredPos: opts.preferredPos || "",
       preferredRole: opts.preferredRole || "",
+      theme: activeTheme,
       limit: 7,
     });
 
     const trimmed = query.trim();
-    const shouldSearchGlobal = trimmed.length >= 3 && local.length < 5;
+    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= 3 && local.length < 5;
 
     renderMenu(query, local, [], shouldSearchGlobal);
 
@@ -768,16 +852,112 @@ function startDraftMode() {
   );
   state.matchup = resolved;
   state.lastResult = null;
-  state.draft = { active: true, step: 0, history: [] };
+  stopDraftPickTimer();
+  const timerSelect = $("draftTimerSelect");
+  const selectedSec = timerSelect ? parseInt(timerSelect.value, 10) || 0 : state.draft.timerSeconds || 0;
+  state.draft = {
+    active: true,
+    step: 0,
+    history: [],
+    theme: state.draft.theme || "all",
+    timerSeconds: selectedSec,
+    timerRemaining: selectedSec,
+    timerId: null,
+  };
 
+  cancelSimAnimation();
   $("pitchSection").classList.remove("hidden");
+  $("simTheater")?.classList.add("hidden");
   $("resultsSection").classList.add("hidden");
   selectSquadTab(1); // Red picks first!
   renderPitchAndRosters();
   renderDraftBar();
+  startDraftPickTimer();
 
   $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
   setTimeout(() => $("draftSearchInput")?.focus(), 200);
+}
+
+function formatDraftTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, "0")}`;
+}
+
+function stopDraftPickTimer() {
+  if (state.draft.timerId) {
+    clearInterval(state.draft.timerId);
+    state.draft.timerId = null;
+  }
+  const badge = $("draftTimerBadge");
+  if (badge) {
+    badge.classList.add("hidden");
+    badge.classList.remove("is-warn", "is-urgent");
+  }
+}
+
+function updateDraftTimerUI() {
+  const badge = $("draftTimerBadge");
+  if (!badge) return;
+  const slot = getCurrentDraftSlot();
+  if (!state.draft.active || !slot || !state.draft.timerSeconds) {
+    badge.classList.add("hidden");
+    badge.classList.remove("is-warn", "is-urgent");
+    return;
+  }
+  const rem = Math.max(0, state.draft.timerRemaining);
+  badge.textContent = formatDraftTime(rem);
+  badge.classList.remove("hidden", "is-warn", "is-urgent");
+  if (rem <= 5) {
+    badge.classList.add("is-urgent");
+  } else if (rem <= 10) {
+    badge.classList.add("is-warn");
+  }
+}
+
+function autoPickCurrentDraftSlot() {
+  const slot = getCurrentDraftSlot();
+  if (!slot || !state.matchup) {
+    stopDraftPickTimer();
+    return;
+  }
+  const teamName = state.matchup.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Team" : "Blue Team");
+  const candidates = searchLocalCatalog("", {
+    preferredPos: slot.pos,
+    preferredRole: slot.role,
+    theme: state.draft.theme || "all",
+    limit: 300,
+  });
+  const chosen = candidates.find((p) => !findPlayerClash(p.name, p.wiki));
+  if (!chosen) {
+    stopDraftPickTimer();
+    return;
+  }
+  draftPickPlayer(chosen, { autoPicked: true });
+  showBanner(`Time's up! Auto-picked ${chosen.name} (${slot.pos}) for ${teamName}.`, "info");
+}
+
+function startDraftPickTimer() {
+  stopDraftPickTimer();
+  const slot = getCurrentDraftSlot();
+  if (!state.draft.active || !slot || !state.draft.timerSeconds) {
+    return;
+  }
+  state.draft.timerRemaining = state.draft.timerSeconds;
+  updateDraftTimerUI();
+  state.draft.timerId = setInterval(() => {
+    if (!state.draft.active || !getCurrentDraftSlot() || !state.draft.timerSeconds) {
+      stopDraftPickTimer();
+      return;
+    }
+    state.draft.timerRemaining -= 1;
+    updateDraftTimerUI();
+    if (state.draft.timerRemaining <= 0) {
+      stopDraftPickTimer();
+      autoPickCurrentDraftSlot();
+    }
+  }, 1000);
 }
 
 function getCurrentDraftSlot() {
@@ -785,7 +965,7 @@ function getCurrentDraftSlot() {
   return DRAFT_SLOTS[state.draft.step];
 }
 
-function draftPickPlayer(pick) {
+function draftPickPlayer(pick, opts = {}) {
   const slot = getCurrentDraftSlot();
   if (!slot || !state.matchup) return;
 
@@ -794,7 +974,9 @@ function draftPickPlayer(pick) {
     showBanner(`${pick.name} is already on ${clash.teamName} — pick someone else!`, "error");
     return;
   }
-  hideBanner();
+  if (!opts.autoPicked) {
+    hideBanner();
+  }
 
   const fresh = buildResolvedFromSelection(pick, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
   if (!fresh) return;
@@ -812,11 +994,16 @@ function draftPickPlayer(pick) {
 
   recalculateAndRender();
   renderDraftBar();
+  if (nextSlot) {
+    startDraftPickTimer();
+  } else {
+    stopDraftPickTimer();
+  }
 
   const input = $("draftSearchInput");
   if (input) {
     input.value = "";
-    if (nextSlot) input.focus();
+    if (nextSlot && !opts.autoPicked) input.focus();
   }
 }
 
@@ -831,17 +1018,21 @@ function undoDraftPick() {
 
   recalculateAndRender();
   renderDraftBar();
+  startDraftPickTimer();
   $("draftSearchInput")?.focus();
 }
 
 function autoFillRemainingDraft() {
   if (!state.draft.active || !state.matchup) return;
+  stopDraftPickTimer();
+  const activeTheme = state.draft.theme || "all";
   while (state.draft.step < DRAFT_SLOTS.length) {
     const slot = DRAFT_SLOTS[state.draft.step];
     const candidates = searchLocalCatalog("", {
       preferredPos: slot.pos,
       preferredRole: slot.role,
-      limit: 60,
+      theme: activeTheme,
+      limit: 300,
     });
     const chosen = candidates.find((p) => !findPlayerClash(p.name, p.wiki));
     if (!chosen) break;
@@ -857,6 +1048,7 @@ function autoFillRemainingDraft() {
 }
 
 function closeDraftMode() {
+  stopDraftPickTimer();
   state.draft.active = false;
   $("draftBar").classList.add("hidden");
   renderPitchGhostSlot();
@@ -882,6 +1074,7 @@ function renderDraftBar() {
   const bar = $("draftBar");
   if (!bar) return;
   if (!state.draft.active) {
+    stopDraftPickTimer();
     bar.classList.add("hidden");
     renderPitchGhostSlot();
     return;
@@ -890,11 +1083,30 @@ function renderDraftBar() {
   bar.classList.remove("hidden");
   const total = DRAFT_SLOTS.length;
   const done = state.draft.step;
+  const activeTheme = state.draft.theme || "all";
+  const themeDef = DRAFT_THEMES[activeTheme] || DRAFT_THEMES.all;
+  const themePool = getDraftThemePool(activeTheme);
+
   $("draftProgressFill").style.width = `${Math.round((done / total) * 100)}%`;
   $("btnDraftUndo").disabled = state.draft.history.length === 0;
+  const timerSelect = $("draftTimerSelect");
+  if (timerSelect) {
+    timerSelect.value = String(state.draft.timerSeconds || 0);
+  }
+  if ($("draftPoolCount")) {
+    $("draftPoolCount").textContent = `${themePool.length} players`;
+  }
+  document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.theme === activeTheme);
+  });
+  const searchInput = $("draftSearchInput");
+  if (searchInput) {
+    searchInput.placeholder = themeDef.placeholder;
+  }
 
   const slot = getCurrentDraftSlot();
   if (!slot) {
+    stopDraftPickTimer();
     bar.className = "draft-bar turn-done";
     $("draftStepBadge").textContent = `${total} / ${total} Drafted`;
     $("draftTurnTitle").textContent = "Draft Complete!";
@@ -912,16 +1124,19 @@ function renderDraftBar() {
   $("draftPickerBody").classList.remove("hidden");
   $("draftCompleteBanner").classList.add("hidden");
   $("btnDraftAutoFill").classList.remove("hidden");
+  updateDraftTimerUI();
 
-  // Render instant one-tap top undrafted quick picks for this exact position
+  // Render instant one-tap top undrafted quick picks for this exact position & active theme
   const quickLabel = $("draftQuickLabel");
   const quickWrap = $("draftQuickPicks");
-  quickLabel.textContent = `Top ${slot.label}s:`;
+  quickLabel.textContent =
+    activeTheme === "all" ? `Top ${slot.label}s:` : `Top ${themeDef.label} ${slot.label}s:`;
 
   const topPicks = searchLocalCatalog("", {
     preferredPos: slot.pos,
     preferredRole: slot.role,
-    limit: 30,
+    theme: activeTheme,
+    limit: 60,
   })
     .filter((p) => !findPlayerClash(p.name, p.wiki))
     .slice(0, 8);
@@ -1061,7 +1276,9 @@ function loadScanIntoPitch(scanPayload) {
   }
   state.matchup = out;
   state.lastResult = null;
+  cancelSimAnimation();
   $("pitchSection").classList.remove("hidden");
+  $("simTheater")?.classList.add("hidden");
   $("resultsSection").classList.add("hidden");
   renderPitchAndRosters();
   hydrateAllPhotos();
@@ -1078,6 +1295,46 @@ function recalculateAndRender() {
   hydrateAllPhotos();
 }
 
+function chemTierClass(chem) {
+  if (chem >= 78) return "chem-high";
+  if (chem >= 52) return "chem-mid";
+  return "chem-low";
+}
+
+function renderPitchChemLinks() {
+  const svg = $("pitchChemLayer");
+  const legend = $("pitchChemLegend");
+  if (!svg || !state.matchup) return;
+  const lines = [];
+  state.matchup.teams.forEach((team) => {
+    const links = team.chemLinks || [];
+    links.forEach((lk) => {
+      const p1 = team.players[lk.fromIndex];
+      const p2 = team.players[lk.toIndex];
+      if (!p1 || !p2) return;
+      let stroke = "rgba(255,255,255,0.72)";
+      let dash = 'stroke-dasharray="1.8 1.3"';
+      let width = "0.52";
+      if (lk.kind === "perfect") {
+        stroke = "#ffd41a";
+        dash = "";
+        width = "0.82";
+      } else if (lk.kind === "club") {
+        stroke = "#42f587";
+        dash = "";
+        width = "0.66";
+      }
+      lines.push(
+        `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" ${dash} opacity="0.88" />`
+      );
+    });
+  });
+  svg.innerHTML = lines.join("");
+  if (legend) {
+    legend.classList.toggle("hidden", lines.length === 0);
+  }
+}
+
 function renderPitchAndRosters() {
   const [teamA, teamB] = state.matchup.teams;
 
@@ -1088,17 +1345,33 @@ function renderPitchAndRosters() {
   $("teamAMeta").textContent = `${teamA.formation} · ATT ${teamA.ratings.attack} · MID ${teamA.ratings.midfield} · DEF ${teamA.ratings.defense} · GK ${teamA.ratings.keeper}`;
   $("teamBMeta").textContent = `${teamB.formation} · ATT ${teamB.ratings.attack} · MID ${teamB.ratings.midfield} · DEF ${teamB.ratings.defense} · GK ${teamB.ratings.keeper}`;
 
-  const probA = Math.round((teamA.ratings.winProb || 0.5) * 100);
-  const probB = 100 - probA;
-  $("winProbA").style.width = `${Math.max(8, Math.min(92, probA))}%`;
-  $("winProbB").style.width = `${Math.max(8, Math.min(92, probB))}%`;
-  if ($("winProbALabel")) $("winProbALabel").textContent = `${probA}%`;
-  if ($("winProbBLabel")) $("winProbBLabel").textContent = `${probB}%`;
+  const chemA = Math.round(teamA.ratings.chemistry || 0);
+  const chemB = Math.round(teamB.ratings.chemistry || 0);
+  const pillA = $("teamAChemPill");
+  const pillB = $("teamBChemPill");
+  if (pillA) {
+    pillA.textContent = `CHEM ${chemA}`;
+    pillA.className = `chem-pill ${chemTierClass(chemA)}`;
+    pillA.title = `Team Chemistry ${chemA}/100 (Position ${teamA.ratings.chemPosition || 0} + Country ${teamA.ratings.chemCountry || 0} + Club ${teamA.ratings.chemClub || 0})`;
+  }
+  if (pillB) {
+    pillB.textContent = `CHEM ${chemB}`;
+    pillB.className = `chem-pill ${chemTierClass(chemB)}`;
+    pillB.title = `Team Chemistry ${chemB}/100 (Position ${teamB.ratings.chemPosition || 0} + Country ${teamB.ratings.chemCountry || 0} + Club ${teamB.ratings.chemClub || 0})`;
+  }
+  if ($("teamAChemBreakdown")) {
+    $("teamAChemBreakdown").textContent = `Chemistry: Pos ${teamA.ratings.chemPosition || 0} · Country ${teamA.ratings.chemCountry || 0} · Club ${teamA.ratings.chemClub || 0}`;
+  }
+  if ($("teamBChemBreakdown")) {
+    $("teamBChemBreakdown").textContent = `Chemistry: Pos ${teamB.ratings.chemPosition || 0} · Country ${teamB.ratings.chemCountry || 0} · Club ${teamB.ratings.chemClub || 0}`;
+  }
 
   $("pitchLabelA").textContent = teamA.name;
   $("pitchLabelB").textContent = teamB.name;
   $("rosterHeadingA").textContent = `${teamA.name} (${teamA.players.length})`;
   $("rosterHeadingB").textContent = `${teamB.name} (${teamB.players.length})`;
+
+  renderPitchChemLinks();
 
   const layer = $("pitchPlayersLayer");
   layer.innerHTML = "";
@@ -1325,6 +1598,239 @@ function addNewPlayer(teamIdx) {
   openEditModal(teamIdx, state.matchup.teams[teamIdx].players.length - 1);
 }
 
+// --- Live Simulation Progress Theater ---
+function cancelSimAnimation() {
+  if (state.simAnimRaf) {
+    cancelAnimationFrame(state.simAnimRaf);
+    state.simAnimRaf = null;
+  }
+  state.simAnimFinish = null;
+}
+
+function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
+  const cols = res.heatmapCols || 6;
+  const rows = res.heatmapRows || 8;
+  const hA = res.heatmapA || [];
+  const hB = res.heatmapB || [];
+  const w = 240;
+  const h = 320;
+  const pad = 10;
+  const pw = w - pad * 2;
+  const ph = h - pad * 2;
+  const cellW = pw / cols;
+  const cellH = ph / rows;
+
+  const heatCircles = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const idx = r * cols + c;
+      const vA = mode === "1" ? 0 : (hA[idx] || 0);
+      const vB = mode === "0" ? 0 : (hB[idx] || 0);
+      const cx = pad + (c + 0.5) * cellW;
+      const cy = pad + (r + 0.5) * cellH;
+      const wave = progress < 1
+        ? 0.55 + 0.45 * Math.sin(pulsePhase * 4.2 + r * 0.9 + c * 1.3)
+        : 1.0;
+
+      if (vA > 0.08) {
+        const val = Math.min(1, vA * (0.35 + 0.65 * progress) * wave);
+        const rad = 16 + val * 18;
+        const color = val > 0.72 ? "#ffd41a" : val > 0.42 ? "#38b6ff" : "#1246a0";
+        heatCircles.push(
+          `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${color}" fill-opacity="${(val * 0.44).toFixed(2)}" />`
+        );
+      }
+      if (vB > 0.08) {
+        const val = Math.min(1, vB * (0.35 + 0.65 * progress) * wave);
+        const rad = 16 + val * 18;
+        const color = val > 0.72 ? "#ffd41a" : val > 0.42 ? "#ff6b35" : "#d43232";
+        heatCircles.push(
+          `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${color}" fill-opacity="${(val * 0.44).toFixed(2)}" />`
+        );
+      }
+    }
+  }
+
+  const allShots = (res.shotMap || []).filter((s) => mode === "both" || String(s.teamIndex) === mode);
+  const visibleCount = Math.max(1, Math.floor(allShots.length * progress));
+  const shotsSvg = allShots
+    .slice(0, visibleCount)
+    .map((s) => {
+      const sx = pad + (s.x / 100) * pw;
+      const sy = pad + (s.y / 100) * ph;
+      const strokeCol = s.teamIndex === 0 ? "#1246a0" : "#d43232";
+      if (s.isGoal) {
+        return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="4.8" fill="#ffd41a" stroke="${strokeCol}" stroke-width="2" />`;
+      }
+      if (s.onTarget) {
+        return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.4" fill="#ffffff" stroke="${strokeCol}" stroke-width="1.6" opacity="0.92" />`;
+      }
+      return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.6" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.2" />`;
+    })
+    .join("");
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Pitch activity heat map and shot map">
+      <defs>
+        <filter id="hmBlur" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="8" />
+        </filter>
+        <clipPath id="pitchClip">
+          <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" rx="10" />
+        </clipPath>
+      </defs>
+      <rect x="0" y="0" width="${w}" height="${h}" rx="14" fill="#147e39" />
+      <g clip-path="url(#pitchClip)">
+        ${Array.from({ length: 8 }, (_, i) =>
+          i % 2 === 0
+            ? `<rect x="${pad}" y="${pad + (i * ph) / 8}" width="${pw}" height="${ph / 8}" fill="rgba(255,255,255,0.06)" />`
+            : ""
+        ).join("")}
+        <g filter="url(#hmBlur)">${heatCircles.join("")}</g>
+      </g>
+      <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" rx="10" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="1.6" />
+      <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
+      <circle cx="${w / 2}" cy="${h / 2}" r="26" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
+      <rect x="${w / 2 - 58}" y="${pad}" width="116" height="44" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
+      <rect x="${w / 2 - 58}" y="${h - pad - 44}" width="116" height="44" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
+      ${shotsSvg}
+    </svg>
+  `;
+}
+
+function renderLiveSparklineSvg(res, progress) {
+  const pts = res.eloHistory || [];
+  const w = 260;
+  const h = 190;
+  const pad = { top: 16, right: 12, bottom: 24, left: 12 };
+  if (pts.length < 2) {
+    return `<svg viewBox="0 0 ${w} ${h}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="12" fill="#5e6b85" font-weight="700">Live Match Pace</text></svg>`;
+  }
+  const count = Math.max(2, Math.ceil(pts.length * progress));
+  const slice = pts.slice(0, count);
+  const allVals = pts.flatMap((p) => [p.eloA, p.eloB]);
+  const minV = Math.min(...allVals) - 12;
+  const maxV = Math.max(...allVals) + 12;
+  const span = Math.max(30, maxV - minV);
+  const maxGame = Math.max(1, pts[pts.length - 1].game);
+
+  const sx = (game) => pad.left + (game / maxGame) * (w - pad.left - pad.right);
+  const sy = (val) => h - pad.bottom - ((val - minV) / span) * (h - pad.top - pad.bottom);
+
+  const lineA = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloA).toFixed(1)}`).join(" ");
+  const lineB = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloB).toFixed(1)}`).join(" ");
+  const last = slice[slice.length - 1];
+
+  return `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live momentum progress graph">
+      <line x1="${pad.left}" y1="${h / 2}" x2="${w - pad.right}" y2="${h / 2}" stroke="#dfd6c3" stroke-dasharray="4 4" />
+      <path d="${lineA}" fill="none" stroke="#1246a0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${lineB}" fill="none" stroke="#d43232" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloA).toFixed(1)}" r="4.2" fill="#1246a0" stroke="#ffffff" stroke-width="1.5" />
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloB).toFixed(1)}" r="4.2" fill="#d43232" stroke="#ffffff" stroke-width="1.5" />
+      <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#5e6b85" font-weight="700">Kickoff</text>
+      <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#5e6b85" font-weight="700">Game ${last.game}</text>
+    </svg>
+  `;
+}
+
+function playSimulationTheater(res) {
+  cancelSimAnimation();
+  const [tA, tB] = res.teams;
+  const theater = $("simTheater");
+  const results = $("resultsSection");
+
+  // Build real play-by-play ticker lines from simulated sample matches
+  const tickerEvents = [];
+  (res.sampleMatches || []).forEach((m) => {
+    (m.goals || []).forEach((g) => {
+      const teamLabel = g.teamIndex === 0 ? tA.name : tB.name;
+      const tag = g.goalType ? ` (${g.goalType})` : "";
+      tickerEvents.push(`Match #${m.gameNumber} · ${g.minute}' ${g.scorerName} scores for ${teamLabel}${tag}!`);
+    });
+    if (!m.goals || !m.goals.length) {
+      tickerEvents.push(`Match #${m.gameNumber} · Goalless thriller — keepers on fire!`);
+    }
+  });
+  if (!tickerEvents.length) {
+    tickerEvents.push(`Tight midfield battle between ${tA.name} and ${tB.name}!`);
+  }
+
+  $("theaterNameA").textContent = tA.name;
+  $("theaterNameB").textContent = tB.name;
+  $("theaterStamLabelA").textContent = tA.name;
+  $("theaterStamLabelB").textContent = tB.name;
+
+  results.classList.add("hidden");
+  theater.classList.remove("hidden");
+  theater.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  const durationMs = res.numGames === 1 ? 2100 : res.numGames <= 10 ? 2500 : 3000;
+  const startTs = performance.now();
+  const totalGoals = (tA.goalsFor || 0) + (tB.goalsFor || 0);
+  const endStamA = Math.round(tA.avgEndStamina || 68);
+  const endStamB = Math.round(tB.avgEndStamina || 68);
+
+  const finish = () => {
+    cancelSimAnimation();
+    theater.classList.add("hidden");
+    renderResults(res);
+    results.classList.remove("hidden");
+    results.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  state.simAnimFinish = finish;
+
+  let lastSparkDraw = 0;
+  const step = (now) => {
+    const raw = Math.min(1, (now - startTs) / durationMs);
+    // Smooth ease-out curve so final matches feel dramatic
+    const eased = 1 - Math.pow(1 - raw, 2.2);
+    const pct = Math.round(eased * 100);
+    const curGame = Math.max(1, Math.round(eased * res.numGames));
+    const curMin = Math.min(90, Math.max(1, Math.round((raw * 90 * (res.numGames === 1 ? 1 : 3)) % 91) || 90));
+
+    $("theaterTitle").textContent =
+      res.numGames === 1
+        ? `Playing Match — Minute ${Math.min(90, Math.round(eased * 90))}'`
+        : `Simulating Match ${curGame.toLocaleString()} of ${res.numGames.toLocaleString()}...`;
+    $("theaterProgressFill").style.width = `${pct}%`;
+    $("theaterProgressPct").textContent = `${pct}%`;
+    $("theaterMatchCounter").textContent = `Match ${curGame.toLocaleString()} / ${res.numGames.toLocaleString()}`;
+    $("theaterClockBadge").textContent = `${res.numGames === 1 ? Math.min(90, Math.round(eased * 90)) : curMin}'`;
+
+    $("theaterWinsA").textContent = String(Math.round(tA.wins * eased));
+    $("theaterWinsB").textContent = String(Math.round(tB.wins * eased));
+    $("theaterDraws").textContent = String(Math.round(tA.draws * eased));
+    $("theaterGoalsBadge").textContent = `${Math.round(totalGoals * eased)} Goals`;
+
+    const curStamA = Math.round(100 - (100 - endStamA) * eased);
+    const curStamB = Math.round(100 - (100 - endStamB) * eased);
+    $("theaterStamBarA").style.width = `${curStamA}%`;
+    $("theaterStamBarB").style.width = `${curStamB}%`;
+    $("theaterStamValA").textContent = `${curStamA}%`;
+    $("theaterStamValB").textContent = `${curStamB}%`;
+
+    const tickIdx = Math.min(tickerEvents.length - 1, Math.floor(eased * tickerEvents.length));
+    $("theaterTicker").textContent = tickerEvents[tickIdx];
+
+    if (now - lastSparkDraw > 95 || raw >= 1) {
+      lastSparkDraw = now;
+      $("simLiveHeatmap").innerHTML = renderPitchHeatmapSvg(res, "both", Math.max(0.15, eased), now / 1000);
+      $("simLiveSparkline").innerHTML = renderLiveSparklineSvg(res, Math.max(0.08, eased));
+    }
+
+    if (raw < 1) {
+      state.simAnimRaf = requestAnimationFrame(step);
+    } else {
+      setTimeout(() => {
+        if (state.simAnimFinish === finish) finish();
+      }, 260);
+    }
+  };
+
+  state.simAnimRaf = requestAnimationFrame(step);
+}
+
 // --- Run Tournament ---
 function runTournament() {
   if (!state.wasmReady || !state.matchup) return;
@@ -1349,9 +1855,172 @@ function runTournament() {
     return;
   }
   state.lastResult = res;
-  renderResults(res);
-  $("resultsSection").classList.remove("hidden");
-  $("resultsSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  playSimulationTheater(res);
+}
+
+function renderResultHeatmap(res, mode) {
+  const container = $("resultHeatmapContainer");
+  if (!container || !res) return;
+  const [tA, tB] = res.teams;
+  if ($("hmTabA")) $("hmTabA").textContent = tA.name.split(" ")[0] || "Blue";
+  if ($("hmTabB")) $("hmTabB").textContent = tB.name.split(" ")[0] || "Red";
+  if ($("hmDirectionNote")) {
+    $("hmDirectionNote").textContent = `${tA.name} attacks ↓ · ${tB.name} attacks ↑`;
+  }
+  container.innerHTML = renderPitchHeatmapSvg(res, mode || "both", 1.0, 0);
+}
+
+function renderStaminaChart(res) {
+  const [tA, tB] = res.teams;
+  const legend = $("staminaChartLegend");
+  if (legend) {
+    legend.innerHTML = `
+      <span class="legend-item"><span class="kit-dot dot-a"></span>${escapeHtml(tA.name)}</span>
+      <span class="legend-item"><span class="kit-dot dot-b"></span>${escapeHtml(tB.name)}</span>
+    `;
+  }
+  const curve = res.staminaCurve || [];
+  if (curve.length < 2) return;
+
+  const w = 480;
+  const h = 215;
+  const pad = { top: 18, right: 18, bottom: 30, left: 42 };
+  const minS = 35;
+  const maxS = 102;
+  const sx = (min) => pad.left + (min / 90) * (w - pad.left - pad.right);
+  const sy = (val) => h - pad.bottom - ((val - minS) / (maxS - minS)) * (h - pad.top - pad.bottom);
+
+  const pathA = curve.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.minute).toFixed(1)},${sy(p.staminaA).toFixed(1)}`).join(" ");
+  const pathB = curve.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.minute).toFixed(1)},${sy(p.staminaB).toFixed(1)}`).join(" ");
+  const areaA = `${pathA} L${sx(90).toFixed(1)},${sy(minS).toFixed(1)} L${sx(0).toFixed(1)},${sy(minS).toFixed(1)} Z`;
+
+  const yTicks = [100, 80, 60, 40];
+  const gridSvg = yTicks
+    .map(
+      (v) => `
+      <line x1="${pad.left}" y1="${sy(v).toFixed(1)}" x2="${w - pad.right}" y2="${sy(v).toFixed(1)}" stroke="#e3dac6" stroke-dasharray="3 3" />
+      <text x="${pad.left - 6}" y="${(sy(v) + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#5e6b85" font-weight="700">${v}%</text>
+    `
+    )
+    .join("");
+
+  const xTicks = curve
+    .map(
+      (p) =>
+        `<text x="${sx(p.minute).toFixed(1)}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#5e6b85" font-weight="700">${p.minute}'</text>`
+    )
+    .join("");
+
+  const dotsSvg = curve
+    .map(
+      (p) => `
+      <circle cx="${sx(p.minute).toFixed(1)}" cy="${sy(p.staminaA).toFixed(1)}" r="3.4" fill="#1246a0" stroke="#ffffff" stroke-width="1.4" />
+      <circle cx="${sx(p.minute).toFixed(1)}" cy="${sy(p.staminaB).toFixed(1)}" r="3.4" fill="#d43232" stroke="#ffffff" stroke-width="1.4" />
+    `
+    )
+    .join("");
+
+  $("staminaChartContainer").innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Team stamina and energy curve from 0 to 90 minutes">
+      ${gridSvg}
+      <path d="${areaA}" fill="rgba(18, 70, 160, 0.08)" />
+      <path d="${pathA}" fill="none" stroke="#1246a0" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${pathB}" fill="none" stroke="#d43232" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+      ${dotsSvg}
+      ${xTicks}
+    </svg>
+  `;
+
+  const endA = Math.round(tA.avgEndStamina || 0);
+  const endB = Math.round(tB.avgEndStamina || 0);
+  const fresher =
+    Math.abs(endA - endB) <= 2
+      ? `Both squads matched each other's stamina (${endA}% vs ${endB}% left at 90').`
+      : endA > endB
+      ? `${tA.name} finished fresher (${endA}% vs ${endB}% energy left at full time).`
+      : `${tB.name} finished fresher (${endB}% vs ${endA}% energy left at full time).`;
+  if ($("staminaSummaryNote")) $("staminaSummaryNote").textContent = fresher;
+}
+
+function renderGoalsByPeriodChart(res) {
+  const [tA, tB] = res.teams;
+  const legend = $("periodChartLegend");
+  if (legend) {
+    legend.innerHTML = `
+      <span class="legend-item"><span class="kit-dot dot-a"></span>${escapeHtml(tA.name)}</span>
+      <span class="legend-item"><span class="kit-dot dot-b"></span>${escapeHtml(tB.name)}</span>
+    `;
+  }
+  const buckets = res.goalsByPeriod || [];
+  if (!buckets.length) return;
+
+  const w = 480;
+  const h = 210;
+  const pad = { top: 20, right: 14, bottom: 32, left: 32 };
+  const maxG = Math.max(1, ...buckets.flatMap((b) => [b.goalsA, b.goalsB]));
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
+  const groupW = plotW / buckets.length;
+  const barW = Math.min(20, groupW * 0.34);
+
+  const barsSvg = buckets
+    .map((b, i) => {
+      const gx = pad.left + i * groupW + groupW / 2;
+      const hA = (b.goalsA / maxG) * plotH;
+      const hB = (b.goalsB / maxG) * plotH;
+      const yA = pad.top + plotH - hA;
+      const yB = pad.top + plotH - hB;
+      return `
+        <rect x="${(gx - barW - 2).toFixed(1)}" y="${yA.toFixed(1)}" width="${barW}" height="${Math.max(2, hA).toFixed(1)}" rx="4" fill="#1246a0" />
+        ${b.goalsA > 0 ? `<text x="${(gx - barW / 2 - 2).toFixed(1)}" y="${(yA - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="#1246a0" font-weight="800">${b.goalsA}</text>` : ""}
+        <rect x="${(gx + 2).toFixed(1)}" y="${yB.toFixed(1)}" width="${barW}" height="${Math.max(2, hB).toFixed(1)}" rx="4" fill="#d43232" />
+        ${b.goalsB > 0 ? `<text x="${(gx + barW / 2 + 2).toFixed(1)}" y="${(yB - 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="#d43232" font-weight="800">${b.goalsB}</text>` : ""}
+        <text x="${gx.toFixed(1)}" y="${h - 10}" text-anchor="middle" font-size="10" fill="#5e6b85" font-weight="700">${escapeHtml(b.label)}</text>
+      `;
+    })
+    .join("");
+
+  $("periodChartContainer").innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Goals scored by 15-minute period">
+      <line x1="${pad.left}" y1="${pad.top + plotH}" x2="${w - pad.right}" y2="${pad.top + plotH}" stroke="#d5cab2" stroke-width="1.5" />
+      ${barsSvg}
+    </svg>
+  `;
+}
+
+function renderAttackStyles(res) {
+  const container = $("attackStyleContainer");
+  if (!container) return;
+  const [tA, tB] = res.teams;
+  const sA = tA.goalStyles || {};
+  const sB = tB.goalStyles || {};
+  const rows = [
+    { label: "Open Play Build-Up", a: sA.openPlay || 0, b: sB.openPlay || 0 },
+    { label: "Fast Counter-Attacks", a: sA.counter || 0, b: sB.counter || 0 },
+    { label: "Crosses & Headers", a: sA.header || 0, b: sB.header || 0 },
+    { label: "Free Kicks", a: sA.freeKick || 0, b: sB.freeKick || 0 },
+    { label: "Penalties", a: sA.penalty || 0, b: sB.penalty || 0 },
+  ];
+  const maxVal = Math.max(1, ...rows.flatMap((r) => [r.a, r.b]));
+  container.innerHTML = rows
+    .map((r) => {
+      const pctA = Math.round((r.a / maxVal) * 100);
+      const pctB = Math.round((r.b / maxVal) * 100);
+      return `
+        <div class="style-row">
+          <div class="style-row-head">
+            <span class="style-counts blue-text">${r.a}</span>
+            <span>${r.label}</span>
+            <span class="style-counts red-text">${r.b}</span>
+          </div>
+          <div class="style-bar-split">
+            <div class="style-track track-a"><div class="style-fill-a" style="width:${pctA}%"></div></div>
+            <div class="style-track"><div class="style-fill-b" style="width:${pctB}%"></div></div>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
 }
 
 function renderResults(res) {
@@ -1370,6 +2039,15 @@ function renderResults(res) {
       const gdSign = gd >= 0 ? `+${gd}` : `${gd}`;
       const eloDelta = Math.round(t.endElo - t.startElo);
       const eloSign = eloDelta >= 0 ? `+${eloDelta}` : `${eloDelta}`;
+      const avgPoss = Math.round(t.avgPossession || 50);
+      const games = Math.max(1, res.numGames || 1);
+      const shotsPerGame = ((t.shotsFor || 0) / games).toFixed(1);
+      const onTargetPerGame = ((t.shotsOnTarget || 0) / games).toFixed(1);
+      const shotsLabel = games === 1 ? "Shots" : "Shots/game";
+      const shotsVal = games === 1 ? `${t.shotsFor || 0}` : shotsPerGame;
+      const onTargetVal = games === 1 ? `${t.shotsOnTarget || 0}` : onTargetPerGame;
+      const chem = Math.round(t.chemistry || 0);
+      const endStam = Math.round(t.avgEndStamina || 0);
       return `
         <div class="h2h-card team-${i}">
           <h3 class="${i === 0 ? "blue-text" : "red-text"}">${escapeHtml(t.name)}</h3>
@@ -1378,6 +2056,12 @@ function renderResults(res) {
             <div class="stat-col"><div class="stat-val">${t.winRate}%</div><div class="stat-lbl">Win Rate</div></div>
             <div class="stat-col"><div class="stat-val">${t.goalsFor} (${gdSign})</div><div class="stat-lbl">Goals (GD)</div></div>
             <div class="stat-col"><div class="stat-val">${t.endElo}</div><div class="stat-lbl">Rating (${eloSign})</div></div>
+          </div>
+          <div class="h2h-substats">
+            <span>Possession <strong>${avgPoss}%</strong></span>
+            <span>${shotsLabel} <strong>${shotsVal}</strong> (${onTargetVal} on target)</span>
+            <span>Chemistry <strong>${chem}/100</strong></span>
+            <span>End Energy <strong>${endStam}%</strong></span>
           </div>
         </div>
       `;
@@ -1415,6 +2099,10 @@ function renderResults(res) {
     })
     .join("");
 
+  renderResultHeatmap(res, state.heatmapMode || "both");
+  renderStaminaChart(res);
+  renderGoalsByPeriodChart(res);
+  renderAttackStyles(res);
   renderEloChart(res);
 
   if (res.topScorers && res.topScorers.length) {
@@ -1459,16 +2147,22 @@ function renderResults(res) {
             .map((g) => {
               const dotCls = g.teamIndex === 0 ? "dot-a" : "dot-b";
               const ast = g.assistName ? ` (${escapeHtml(g.assistName)})` : "";
-              return `<span class="goal-entry"><span class="kit-dot ${dotCls}"></span>${g.minute}' ${escapeHtml(g.scorerName)}${ast}</span>`;
+              const typeTag = g.goalType ? ` <span class="goal-type-tag">${escapeHtml(g.goalType)}</span>` : "";
+              return `<span class="goal-entry"><span class="kit-dot ${dotCls}"></span>${g.minute}' ${escapeHtml(g.scorerName)}${ast}${typeTag}</span>`;
             })
             .join("")
         : "Goalless draw";
+      const statsHtml =
+        typeof m.possessionA === "number"
+          ? `<div class="match-stats-line">${m.possessionA}%–${m.possessionB}% poss &middot; ${m.shotsA}–${m.shotsB} shots (${m.shotsOnTargetA}–${m.shotsOnTargetB} on target)</div>`
+          : "";
       return `
         <div class="match-item">
           <div class="match-scoreline">
             <span class="match-num">MATCH #${m.gameNumber}</span>
             <span class="match-score-text">${escapeHtml(tA.name)} ${m.scoreA} – ${m.scoreB} ${escapeHtml(tB.name)}</span>
           </div>
+          ${statsHtml}
           <div class="match-goals">${goalsHtml}</div>
           <div class="match-motm">Player of the Match: <strong>${escapeHtml(m.mvpName)}</strong> (${formatRating(m.mvpRating)})</div>
         </div>
@@ -1711,6 +2405,27 @@ function wireEvents() {
   });
 
   // Draft controls
+  document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextTheme = btn.dataset.theme || "all";
+      state.draft.theme = nextTheme;
+      const input = $("draftSearchInput");
+      if (input) input.value = "";
+      $("draftAcMenu")?.classList.add("hidden");
+      renderDraftBar();
+    });
+  });
+  $("draftTimerSelect")?.addEventListener("change", (e) => {
+    const sec = parseInt(e.target.value, 10) || 0;
+    state.draft.timerSeconds = sec;
+    if (state.draft.active && getCurrentDraftSlot()) {
+      if (sec > 0) {
+        startDraftPickTimer();
+      } else {
+        stopDraftPickTimer();
+      }
+    }
+  });
   $("btnDraftUndo").addEventListener("click", undoDraftPick);
   $("btnDraftAutoFill").addEventListener("click", autoFillRemainingDraft);
   $("btnDraftClose").addEventListener("click", closeDraftMode);
@@ -1729,6 +2444,7 @@ function wireEvents() {
       return {
         preferredPos: slot?.pos || "",
         preferredRole: slot?.role || "",
+        theme: state.draft.theme || "all",
       };
     },
     customLabel: (q) => {
@@ -1846,6 +2562,21 @@ function wireEvents() {
   });
 
   $("btnSimulate").addEventListener("click", runTournament);
+  $("btnSkipSim")?.addEventListener("click", () => {
+    if (typeof state.simAnimFinish === "function") {
+      state.simAnimFinish();
+    }
+  });
+  document.querySelectorAll(".hm-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".hm-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.heatmapMode = btn.dataset.hm || "both";
+      if (state.lastResult) {
+        renderResultHeatmap(state.lastResult, state.heatmapMode);
+      }
+    });
+  });
   $("btnExportCard").addEventListener("click", exportResultCardPng);
 }
 

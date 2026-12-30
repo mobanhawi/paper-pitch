@@ -99,7 +99,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          teamName: teamName || undefined,
+          hostTeamName: teamName || undefined,
           format: leagueState.formatPref,
         }),
       });
@@ -148,7 +148,7 @@
     if (!leagueState.active || leagueState.code !== code) return;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const params = new URLSearchParams({ token: leagueState.token });
-    if (requestedTeamName) params.set("teamName", requestedTeamName);
+    if (requestedTeamName) params.set("team", requestedTeamName);
     const url = `${proto}//${window.location.host}/api/leagues/${code}/ws?${params.toString()}`;
 
     const ws = new WebSocket(url);

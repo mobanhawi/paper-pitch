@@ -1,0 +1,117 @@
+"""Unit tests for the 5-Player Mini-League (`LeagueRoom`) state machine."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from league_logic import (  # noqa: E402
+    BLITZ_TURN_DURATION_MS,
+    LEAGUE_SIZE,
+    apply_league_action,
+    apply_league_timeout,
+    assign_league_seat,
+    build_league_snapshot,
+    create_league_state,
+    get_league_slot,
+)
+
+
+class LeagueLogicTests(unittest.TestCase):
+    def test_5_player_blitz_snake_draft_queue_force_pick_and_season2_reverse_order(self) -> None:
+        now = 1_700_000_000_000
+        league = create_league_state("LEAG55", host_team_name="Cairo Host", draft_format="5v5", now_ms=now)
+        self.assertEqual(league["phase"], "lobby")
+        self.assertEqual(league["turnDurationMs"], BLITZ_TURN_DURATION_MS)
+
+        for i in range(LEAGUE_SIZE):
+            seat = assign_league_seat(league, f"tok-mgr-{i:04d}", requested_team_name=f"Club {i + 1}", now_ms=now + i)
+            self.assertEqual(seat, i)
+
+        # Auto-starts drafting once 5th player joins
+        self.assertEqual(league["phase"], "drafting")
+        self.assertEqual(league["turnDeadline"], now + 4 + BLITZ_TURN_DURATION_MS)
+
+        # Verify snake order: Round 1 is [0,1,2,3,4], Round 2 is [4,3,2,1,0]
+        round1_seats = [get_league_slot(league, s)["seatIdx"] for s in range(5)]
+        round2_seats = [get_league_slot(league, s)["seatIdx"] for s in range(5, 10)]
+        self.assertEqual(round1_seats, [0, 1, 2, 3, 4])
+        self.assertEqual(round2_seats, [4, 3, 2, 1, 0])
+
+        # Seat 1 queues Mohamed Salah before their turn
+        q_res = apply_league_action(
+            league,
+            1,
+            {"type": "set_queue", "queue": [{"id": "salah", "name": "Mohamed Salah", "pos": "RW", "ovr": 91}]},
+        )
+        self.assertEqual(q_res["kind"], "broadcast")
+
+        # Seat 0 picks manually
+        p0 = apply_league_action(
+            league,
+            0,
+            {"type": "draft_pick", "player": {"name": "Essam El-Hadary", "pos": "GK", "ovr": 88}},
+            now_ms=now + 1000,
+        )
+        self.assertEqual(p0["kind"], "broadcast")
+        self.assertEqual(league["draftStep"], 1)
+
+        # Seat 1 times out -> auto-picks from Pre-Draft Queue (Mohamed Salah)!
+        self.assertTrue(apply_league_timeout(league, now_ms=league["turnDeadline"] + 1))
+        self.assertEqual(league["draftStep"], 2)
+        self.assertEqual(league["teams"][1]["players"][0]["name"], "Mohamed Salah")
+
+        # Non-host cannot force-pick
+        bad_fp = apply_league_action(league, 2, {"type": "force_pick"})
+        self.assertEqual(bad_fp["kind"], "error")
+
+        # Host force-picks Seat 2 (and remaining picks to complete all 25 picks!)
+        for _ in range(23):
+            fp = apply_league_action(league, 0, {"type": "force_pick"}, now_ms=now + 50_000)
+            self.assertEqual(fp["kind"], "broadcast")
+
+        self.assertEqual(league["phase"], "finished")
+        self.assertIsInstance(league["leagueSeed"], int)
+        self.assertGreater(league["leagueSeed"], 0)
+        for i in range(LEAGUE_SIZE):
+            self.assertEqual(len(league["teams"][i]["players"]), 5)
+
+        # Run It Back (Season 2) reverses standings so 5th place picks 1st!
+        standings = [2, 0, 4, 1, 3]  # 1st=Seat 2, ..., 5th=Seat 3
+        s2 = apply_league_action(league, 0, {"type": "run_it_back", "standingsOrder": standings}, now_ms=now + 90_000)
+        self.assertEqual(s2["kind"], "broadcast")
+        self.assertEqual(league["seasonNumber"], 2)
+        self.assertEqual(league["phase"], "drafting")
+        self.assertEqual(league["draftOrder"], [3, 1, 4, 0, 2])
+        self.assertEqual(get_league_slot(league, 0)["seatIdx"], 3)  # 5th place picks 1st!
+
+        snap = build_league_snapshot(league, 0, {0, 1, 2}, spectator_count=1)
+        self.assertNotIn("tok-mgr-", str(snap))
+        self.assertEqual(snap["seasonNumber"], 2)
+        self.assertEqual(snap["totalPicks"], 25)
+
+    def test_host_start_early_fills_bots_and_11v11_mode(self) -> None:
+        now = 1_700_000_000_000
+        league = create_league_state("FULL11", draft_format="11v11", now_ms=now)
+        assign_league_seat(league, "tok-host-0001", requested_team_name="Host FC", now_ms=now)
+        res = apply_league_action(league, 0, {"type": "start_draft"}, now_ms=now + 100)
+        self.assertEqual(res["kind"], "broadcast")
+        self.assertEqual(league["phase"], "drafting")
+        self.assertEqual(get_league_slot(league)["seatIdx"], 0)
+        # Host picks 1 -> bots 1..4 auto-advance immediately and snake back to bot 4..1 until host's turn (step 9)!
+        p = apply_league_action(
+            league,
+            0,
+            {"type": "draft_pick", "player": {"name": "Mohamed Aboutrika", "pos": "GK", "ovr": 90}},
+            now_ms=now + 200,
+        )
+        self.assertEqual(p["kind"], "broadcast")
+        self.assertEqual(get_league_slot(league)["seatIdx"], 0)
+        self.assertEqual(league["draftStep"], 9)
+
+
+if __name__ == "__main__":
+    unittest.main()

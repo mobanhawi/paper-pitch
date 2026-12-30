@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /room/
+Disallow: /league/
 
 Sitemap: https://eltashkeela.com/sitemap.xml

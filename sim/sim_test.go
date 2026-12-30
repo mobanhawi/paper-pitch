@@ -548,3 +548,99 @@ func TestBilingualFuzzyMatcherAndClubDisambiguation(t *testing.T) {
 		t.Errorf("SearchPlayers('Ahly Emam') top = %+v, want emam_ashour", ahlyEmam)
 	}
 }
+
+func TestSimulateLeagueDoubleRoundRobinAndTiebreakers(t *testing.T) {
+	teams := []ResolvedTeam{
+		makeUniformXI("Cairo Reds", 86, 84, 84, 84, 84, 84, 84, 86),
+		makeUniformXI("Alex Blues", 85, 83, 83, 83, 83, 83, 83, 85),
+		makeUniformXI("Nile Greens", 84, 82, 82, 82, 82, 82, 82, 84),
+		makeUniformXI("Giza Gold", 83, 81, 81, 81, 81, 81, 81, 83),
+		makeUniformXI("Delta Royals", 81, 79, 79, 79, 79, 79, 79, 81),
+	}
+	// Trim to 5-a-side Blitz squads (GK, CB, CM, LW, ST) to verify 5v5 Blitz works smoothly.
+	blitzSlots := []int{0, 2, 5, 8, 10}
+	for i := range teams {
+		subset := make([]ResolvedPlayer, 0, 5)
+		for _, idx := range blitzSlots {
+			subset = append(subset, teams[i].Players[idx])
+		}
+		teams[i].Players = subset
+	}
+
+	res1 := SimulateLeague(LeagueConfig{Teams: teams, Seed: 202605})
+	res2 := SimulateLeague(LeagueConfig{Teams: teams, Seed: 202605})
+
+	b1, _ := json.Marshal(res1)
+	b2, _ := json.Marshal(res2)
+	if string(b1) != string(b2) {
+		t.Fatalf("SimulateLeague is not byte-for-byte deterministic for the same seed")
+	}
+
+	if res1.TotalMatchdays != 10 {
+		t.Fatalf("expected 10 matchdays for 5-team double round-robin, got %d", res1.TotalMatchdays)
+	}
+	if len(res1.Fixtures) != 20 {
+		t.Fatalf("expected 20 Home & Away fixtures, got %d", len(res1.Fixtures))
+	}
+	if len(res1.Matchdays) != 10 {
+		t.Fatalf("expected 10 matchday snapshots, got %d", len(res1.Matchdays))
+	}
+
+	// Verify every ordered pair (Home, Away) occurs exactly once and every team plays 4H + 4A = 8 matches.
+	pairSeen := make(map[[2]int]int)
+	homeCnt := make(map[int]int)
+	awayCnt := make(map[int]int)
+	for _, fx := range res1.Fixtures {
+		if fx.HomeIdx == fx.AwayIdx {
+			t.Fatalf("team %d scheduled against itself", fx.HomeIdx)
+		}
+		pairSeen[[2]int{fx.HomeIdx, fx.AwayIdx}]++
+		homeCnt[fx.HomeIdx]++
+		awayCnt[fx.AwayIdx]++
+	}
+	for i := 0; i < 5; i++ {
+		if homeCnt[i] != 4 || awayCnt[i] != 4 {
+			t.Errorf("team %d played %dH/%dA, want 4H/4A", i, homeCnt[i], awayCnt[i])
+		}
+		for j := 0; j < 5; j++ {
+			if i == j {
+				continue
+			}
+			if pairSeen[[2]int{i, j}] != 1 {
+				t.Errorf("ordered fixture (%d vs %d) occurred %d times, want 1", i, j, pairSeen[[2]int{i, j}])
+			}
+		}
+	}
+
+	if len(res1.Standings) != 5 || len(res1.StandingsOrder) != 5 {
+		t.Fatalf("expected 5 standings rows, got %d", len(res1.Standings))
+	}
+	for _, row := range res1.Standings {
+		if row.Played != 8 {
+			t.Errorf("team %s played %d matches, want 8", row.TeamName, row.Played)
+		}
+		if row.Points != row.Wins*3+row.Draws {
+			t.Errorf("team %s points mismatch: %d != 3*%d + %d", row.TeamName, row.Points, row.Wins, row.Draws)
+		}
+	}
+	if res1.WildestMatch == nil {
+		t.Errorf("expected non-nil WildestMatch")
+	}
+
+	// Explicitly verify Points -> GoalDiff -> Head-to-Head tiebreaker sorting.
+	tiedRows := []LeagueStandingRow{
+		{TeamIndex: 0, TeamName: "Alpha", Points: 12, GoalDiff: 4, GoalsFor: 10},
+		{TeamIndex: 1, TeamName: "Beta", Points: 12, GoalDiff: 4, GoalsFor: 11}, // Higher GF, but lost H2H to Alpha
+		{TeamIndex: 2, TeamName: "Gamma", Points: 12, GoalDiff: 6, GoalsFor: 9}, // Higher GD -> should be #1
+	}
+	tiedFixtures := []LeagueFixture{
+		{HomeIdx: 0, AwayIdx: 1, HomeGoals: 2, AwayGoals: 0}, // Alpha beat Beta 2-0
+		{HomeIdx: 1, AwayIdx: 0, HomeGoals: 1, AwayGoals: 1}, // Draw 1-1 -> Alpha leads H2H 4pts vs 1pt
+	}
+	sorted := sortLeagueStandings(tiedRows, tiedFixtures)
+	if sorted[0].TeamIndex != 2 || sorted[1].TeamIndex != 0 || sorted[2].TeamIndex != 1 {
+		t.Fatalf("unexpected tie-breaker order: got [%d, %d, %d], want [2 (GD), 0 (H2H), 1]",
+			sorted[0].TeamIndex, sorted[1].TeamIndex, sorted[2].TeamIndex)
+	}
+}
+

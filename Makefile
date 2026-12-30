@@ -1,4 +1,4 @@
-.PHONY: build-wasm test test-go test-py dev deploy infra-init infra-plan infra-apply
+.PHONY: build-wasm test test-go test-py dev deploy
 
 GOROOT := $(shell go env GOROOT)
 WASM_EXEC := $(if $(wildcard $(GOROOT)/lib/wasm/wasm_exec.js),$(GOROOT)/lib/wasm/wasm_exec.js,$(GOROOT)/misc/wasm/wasm_exec.js)
@@ -20,12 +20,3 @@ dev: build-wasm
 
 deploy: build-wasm
 	uv run pywrangler deploy
-
-infra-init:
-	cd infra && terraform init
-
-infra-plan:
-	cd infra && terraform plan
-
-infra-apply:
-	cd infra && terraform apply

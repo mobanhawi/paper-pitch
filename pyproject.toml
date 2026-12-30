@@ -1,7 +1,7 @@
 [project]
-name = "paper-pitch"
-version = "0.1.0"
-description = "Stateless paper-to-pitch soccer tournament simulator (Cloudflare Python Worker + Go-Wasm)"
+name = "eltashkeela"
+version = "1.0.0"
+description = "El Tashkeela — Football 11v11 Draft & Live 1v1 Tournament Simulator (Cloudflare Python Worker + Durable Objects + Go-Wasm)"
 requires-python = ">=3.12"
 dependencies = []
 

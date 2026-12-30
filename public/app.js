@@ -1,11 +1,28 @@
-/* Paper Pitch — Interactive Soccer Tournament UI, Autocomplete & 11v11 Draft */
+/* El Tashkeela (التشكيلة) — Interactive Football Draft, Live 1v1 Rooms & Tournament Simulator */
+
+const i18n = () => window.ElTashkeelaI18n;
+const t = (key, vars) => (i18n() ? i18n().t(key, vars) : key);
+const posLabelLocalized = (pos, fallback) => (i18n() ? i18n().posLabel(pos, fallback) : fallback || pos);
+
+function getOrCreateClientToken() {
+  const key = "eltashkeela_client_token";
+  try {
+    let tok = sessionStorage.getItem(key);
+    if (tok && tok.length >= 8) return tok;
+    tok = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
+    sessionStorage.setItem(key, tok);
+    return tok;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
 
 const state = {
   wasmReady: false,
+  catalogCount: 0,
   catalog: [],
   matchup: null,
   lastResult: null,
-  lastCompressedDataUrl: null,
   photoCache: new Map(),
   globalSearchCache: new Map(),
   editing: null,
@@ -19,6 +36,18 @@ const state = {
     timerSeconds: 0,
     timerRemaining: 0,
     timerId: null,
+  },
+  live: {
+    active: false,
+    code: "",
+    ws: null,
+    room: null,
+    reconnectTimer: null,
+    pingTimer: null,
+    reactionTimer: null,
+    renameTimer: null,
+    lastSimKey: "",
+    token: getOrCreateClientToken(),
   },
   heatmapMode: "both",
   simAnimRaf: null,
@@ -832,11 +861,14 @@ function attachPlayerAutocomplete({
   return { closeMenu, triggerSearch };
 }
 
-// --- Alternating 11v11 Draft Mode (Red GK -> Blue GK -> ... -> ST) ---
+// --- Alternating 11v11 Draft Mode (Solo + Live 1v1 Room) ---
 function startDraftMode() {
   if (!state.wasmReady) {
-    showBanner("Getting the pitch ready — please wait a second…", "info");
+    showBanner(t("statusLoading"), "info");
     return;
+  }
+  if (state.live.active) {
+    leaveLiveRoom();
   }
   hideBanner();
 
@@ -844,8 +876,8 @@ function startDraftMode() {
     window.PaperSoccerSim.resolveTeams(
       JSON.stringify({
         teams: [
-          { name: "Blue Team", color: "#1246a0", players: [] },
-          { name: "Red Team", color: "#d43232", players: [] },
+          { name: "Blue Squad", color: "#1246a0", players: [] },
+          { name: "Red Squad", color: "#d43232", players: [] },
         ],
       })
     )
@@ -961,13 +993,30 @@ function startDraftPickTimer() {
 }
 
 function getCurrentDraftSlot() {
+  if (state.live.active) {
+    const room = state.live.room;
+    if (!room || room.phase !== "drafting") return null;
+    return room.currentSlot || null;
+  }
   if (!state.draft.active || state.draft.step >= DRAFT_SLOTS.length) return null;
   return DRAFT_SLOTS[state.draft.step];
+}
+
+function isMyLiveTurn() {
+  if (!state.live.active) return true;
+  const room = state.live.room;
+  if (!room || room.phase !== "drafting" || !room.currentSlot) return false;
+  return room.currentSlot.seat === room.you?.role;
 }
 
 function draftPickPlayer(pick, opts = {}) {
   const slot = getCurrentDraftSlot();
   if (!slot || !state.matchup) return;
+
+  if (state.live.active && !isMyLiveTurn()) {
+    showBanner("Hold on — it is your opponent's turn to pick!", "info");
+    return;
+  }
 
   const clash = findPlayerClash(pick.name, pick.wiki);
   if (clash) {
@@ -980,6 +1029,13 @@ function draftPickPlayer(pick, opts = {}) {
 
   const fresh = buildResolvedFromSelection(pick, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
   if (!fresh) return;
+
+  if (state.live.active) {
+    sendLiveAction({ type: "draft_pick", player: fresh });
+    const input = $("draftSearchInput");
+    if (input) input.value = "";
+    return;
+  }
 
   const team = state.matchup.teams[slot.teamIdx];
   team.players.push(fresh);
@@ -1008,6 +1064,10 @@ function draftPickPlayer(pick, opts = {}) {
 }
 
 function undoDraftPick() {
+  if (state.live.active) {
+    sendLiveAction({ type: "undo_pick" });
+    return;
+  }
   if (!state.draft.active || !state.draft.history.length || !state.matchup) return;
   const last = state.draft.history.pop();
   state.matchup.teams[last.teamIdx].players.splice(last.playerIdx, 1);
@@ -1023,7 +1083,7 @@ function undoDraftPick() {
 }
 
 function autoFillRemainingDraft() {
-  if (!state.draft.active || !state.matchup) return;
+  if (state.live.active || !state.draft.active || !state.matchup) return;
   stopDraftPickTimer();
   const activeTheme = state.draft.theme || "all";
   while (state.draft.step < DRAFT_SLOTS.length) {
@@ -1048,6 +1108,7 @@ function autoFillRemainingDraft() {
 }
 
 function closeDraftMode() {
+  if (state.live.active) return;
   stopDraftPickTimer();
   state.draft.active = false;
   $("draftBar").classList.add("hidden");
@@ -1073,6 +1134,101 @@ function renderPitchGhostSlot() {
 function renderDraftBar() {
   const bar = $("draftBar");
   if (!bar) return;
+
+  // Live 1v1 Room Draft Bar
+  if (state.live.active) {
+    stopDraftPickTimer();
+    const room = state.live.room;
+    if (!room || room.phase === "lobby" || room.phase === "finished") {
+      bar.classList.add("hidden");
+      renderPitchGhostSlot();
+      return;
+    }
+
+    bar.classList.remove("hidden");
+    const total = room.totalPicks || DRAFT_SLOTS.length;
+    const done = room.draftStep || 0;
+    const activeTheme = state.draft.theme || "all";
+    const themeDef = DRAFT_THEMES[activeTheme] || DRAFT_THEMES.all;
+    const themePool = getDraftThemePool(activeTheme);
+
+    $("draftProgressFill").style.width = `${Math.round((done / total) * 100)}%`;
+    $("btnDraftUndo").disabled = !room.canUndo;
+    $("btnDraftUndo").classList.toggle("hidden", room.you?.role === "spectator");
+    $("btnDraftAutoFill").classList.add("hidden");
+    $("btnDraftClose").classList.add("hidden");
+    $("draftTimerSelect")?.classList.add("hidden");
+    if ($("draftPoolCount")) {
+      $("draftPoolCount").textContent = `${themePool.length} players`;
+    }
+    document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.theme === activeTheme);
+    });
+
+    const canReadyEarly =
+      room.you?.role !== "spectator" &&
+      room.phase === "drafting" &&
+      room.teams[0].players.length > 0 &&
+      room.teams[1].players.length > 0;
+    const readyBtn = $("btnLiveReadyEarly");
+    if (readyBtn) {
+      readyBtn.classList.toggle("hidden", !canReadyEarly);
+      const mySeat = room.you?.role === "red" ? room.seats.red : room.seats.blue;
+      readyBtn.textContent = mySeat?.ready ? t("btnUnready") : t("btnReadyEarly");
+    }
+
+    const slot = room.currentSlot;
+    if (!slot || room.phase === "ready") {
+      bar.className = "draft-bar turn-done";
+      $("draftStepBadge").textContent = t("draftDoneBadge", { total });
+      $("draftTurnTitle").textContent = t("draftCompleteTitle");
+      $("draftPickerBody").classList.add("hidden");
+      $("draftWaitingOpponent").classList.add("hidden");
+      $("draftCompleteBanner").classList.remove("hidden");
+      const kickBtn = $("btnDraftKickoff");
+      if (kickBtn) {
+        kickBtn.textContent = t("btnKickoffLive");
+        kickBtn.classList.toggle("hidden", room.you?.role === "spectator");
+      }
+      renderPitchGhostSlot();
+      return;
+    }
+
+    const teamName = room.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Squad" : "Blue Squad");
+    const locPosLabel = posLabelLocalized(slot.pos, slot.label);
+    const mine = slot.seat === room.you?.role;
+
+    bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
+    $("draftStepBadge").textContent = t("draftPickCount", { current: done + 1, total });
+    $("draftCompleteBanner").classList.add("hidden");
+
+    if (mine) {
+      $("draftTurnTitle").textContent = t("turnYourTurn", { label: locPosLabel, pos: slot.pos });
+      $("draftPickerBody").classList.remove("hidden");
+      $("draftWaitingOpponent").classList.add("hidden");
+      renderQuickPicksForSlot(slot, locPosLabel, activeTheme, themeDef);
+    } else {
+      const waitMsg =
+        room.you?.role === "spectator"
+          ? t("turnSpectator", { team: teamName, label: locPosLabel, pos: slot.pos })
+          : t("turnOpponentTurn", { team: teamName, label: locPosLabel, pos: slot.pos });
+      $("draftTurnTitle").textContent = waitMsg;
+      $("draftPickerBody").classList.add("hidden");
+      $("draftWaitingOpponent").classList.remove("hidden");
+      $("draftWaitingText").textContent = waitMsg;
+    }
+
+    renderPitchGhostSlot();
+    return;
+  }
+
+  // Solo Draft Bar
+  $("btnLiveReadyEarly")?.classList.add("hidden");
+  $("draftWaitingOpponent")?.classList.add("hidden");
+  $("btnDraftUndo").classList.remove("hidden");
+  $("btnDraftClose").classList.remove("hidden");
+  $("draftTimerSelect")?.classList.remove("hidden");
+
   if (!state.draft.active) {
     stopDraftPickTimer();
     bar.classList.add("hidden");
@@ -1108,29 +1264,41 @@ function renderDraftBar() {
   if (!slot) {
     stopDraftPickTimer();
     bar.className = "draft-bar turn-done";
-    $("draftStepBadge").textContent = `${total} / ${total} Drafted`;
-    $("draftTurnTitle").textContent = "Draft Complete!";
+    $("draftStepBadge").textContent = t("draftDoneBadge", { total });
+    $("draftTurnTitle").textContent = t("draftCompleteTitle");
     $("draftPickerBody").classList.add("hidden");
     $("draftCompleteBanner").classList.remove("hidden");
     $("btnDraftAutoFill").classList.add("hidden");
+    const kickBtn = $("btnDraftKickoff");
+    if (kickBtn) {
+      kickBtn.textContent = t("btnDraftKickoff");
+      kickBtn.classList.remove("hidden");
+    }
     renderPitchGhostSlot();
     return;
   }
 
-  const teamName = state.matchup?.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Team" : "Blue Team");
+  const teamName = state.matchup?.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Squad" : "Blue Squad");
+  const locPosLabel = posLabelLocalized(slot.pos, slot.label);
   bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
-  $("draftStepBadge").textContent = `Pick ${done + 1} of ${total}`;
-  $("draftTurnTitle").textContent = `${teamName}'s Turn — Pick a ${slot.label} (${slot.pos})`;
+  $("draftStepBadge").textContent = t("draftPickCount", { current: done + 1, total });
+  $("draftTurnTitle").textContent = `${teamName} — ${locPosLabel} (${slot.pos})`;
   $("draftPickerBody").classList.remove("hidden");
   $("draftCompleteBanner").classList.add("hidden");
   $("btnDraftAutoFill").classList.remove("hidden");
   updateDraftTimerUI();
 
-  // Render instant one-tap top undrafted quick picks for this exact position & active theme
+  renderQuickPicksForSlot(slot, locPosLabel, activeTheme, themeDef);
+  renderPitchGhostSlot();
+}
+
+function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDef = DRAFT_THEMES.all) {
   const quickLabel = $("draftQuickLabel");
   const quickWrap = $("draftQuickPicks");
   quickLabel.textContent =
-    activeTheme === "all" ? `Top ${slot.label}s:` : `Top ${themeDef.label} ${slot.label}s:`;
+    activeTheme === "all"
+      ? t("quickLabel", { label: locPosLabel })
+      : `Top ${themeDef.label} ${locPosLabel}:`;
 
   const topPicks = searchLocalCatalog("", {
     preferredPos: slot.pos,
@@ -1150,8 +1318,409 @@ function renderDraftBar() {
     chip.addEventListener("click", () => draftPickPlayer(p));
     quickWrap.appendChild(chip);
   });
+}
 
-  renderPitchGhostSlot();
+// --- Live 1v1 Draft Room (Durable Object + WebSocket Client) ---
+function sendLiveAction(msg) {
+  const ws = state.live.ws;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    showBanner("Reconnecting to live room — please wait a second…", "info");
+    return false;
+  }
+  ws.send(JSON.stringify(msg));
+  return true;
+}
+
+async function createLiveRoom() {
+  if (!state.wasmReady) {
+    showBanner(t("statusLoading"), "info");
+    return;
+  }
+  const hostTeamName = ($("hostTeamNameInput")?.value || "").trim();
+  const btn = $("btnCreateRoom");
+  if (btn) btn.disabled = true;
+  hideBanner();
+
+  try {
+    const resp = await fetch("/api/rooms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        hostTeamName: hostTeamName || undefined,
+        numGames: Number($("numGamesInput")?.value) || 100,
+      }),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.code) {
+      throw new Error(data.error || "Could not create live room");
+    }
+    await joinLiveRoom(data.code, hostTeamName);
+  } catch (err) {
+    showBanner(`Could not create live room: ${err.message}`, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function joinLiveRoom(rawCode, teamName = "") {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!/^[A-Z2-9]{4,10}$/.test(code)) {
+    showBanner("Enter a valid room code (e.g. KORA72).", "error");
+    return;
+  }
+  if (!state.wasmReady) {
+    showBanner(t("statusLoading"), "info");
+    return;
+  }
+
+  hideBanner();
+  cleanupLiveSocket(false);
+
+  // Verify room exists before upgrading WebSocket
+  try {
+    const checkResp = await fetch(`/api/rooms/${encodeURIComponent(code)}`);
+    if (!checkResp.ok) {
+      const errData = await checkResp.json().catch(() => ({}));
+      showBanner(errData.error || `Room ${code} was not found or has expired.`, "error");
+      return;
+    }
+  } catch (err) {
+    showBanner(`Could not check room ${code}: ${err.message}`, "error");
+    return;
+  }
+
+  state.live.active = true;
+  state.live.code = code;
+  state.live.lastSimKey = "";
+  state.draft.active = false;
+
+  const targetPath = `/room/${code}`;
+  if (window.location.pathname !== targetPath) {
+    window.history.pushState({ roomCode: code }, "", targetPath);
+  }
+
+  connectLiveSocket(code, teamName);
+}
+
+function connectLiveSocket(code, teamName = "") {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const qs = new URLSearchParams({ token: state.live.token });
+  if (teamName) qs.set("team", teamName);
+  const wsUrl = `${proto}//${window.location.host}/api/rooms/${encodeURIComponent(code)}/ws?${qs.toString()}`;
+
+  const ws = new WebSocket(wsUrl);
+  state.live.ws = ws;
+
+  ws.addEventListener("open", () => {
+    hideBanner();
+    clearInterval(state.live.pingTimer);
+    state.live.pingTimer = setInterval(() => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "ping" }));
+      }
+    }, 25000);
+  });
+
+  ws.addEventListener("message", (ev) => {
+    let msg;
+    try {
+      msg = JSON.parse(ev.data);
+    } catch {
+      return;
+    }
+    if (msg.type === "pong") return;
+    if (msg.type === "error") {
+      showBanner(msg.message || "Action rejected", "error");
+      return;
+    }
+    if (msg.type === "reaction") {
+      showReactionToast(msg);
+      return;
+    }
+    if (msg.type === "state" && msg.room) {
+      applyLiveRoomSnapshot(msg.room);
+    }
+  });
+
+  ws.addEventListener("close", () => {
+    clearInterval(state.live.pingTimer);
+    if (state.live.active && state.live.code === code) {
+      clearTimeout(state.live.reconnectTimer);
+      state.live.reconnectTimer = setTimeout(() => {
+        if (state.live.active && state.live.code === code) {
+          connectLiveSocket(code);
+        }
+      }, 2000);
+    }
+  });
+}
+
+function cleanupLiveSocket(resetActive = true) {
+  clearTimeout(state.live.reconnectTimer);
+  clearInterval(state.live.pingTimer);
+  if (state.live.ws) {
+    try {
+      state.live.ws.onclose = null;
+      state.live.ws.close(1000, "Leaving room");
+    } catch {
+      // Ignore
+    }
+    state.live.ws = null;
+  }
+  if (resetActive) {
+    state.live.active = false;
+    state.live.code = "";
+    state.live.room = null;
+    state.live.lastSimKey = "";
+  }
+}
+
+function leaveLiveRoom() {
+  cleanupLiveSocket(true);
+  $("liveRoomBar")?.classList.add("hidden");
+  $("btnLiveRematch")?.classList.add("hidden");
+  $("btnStartDraft")?.classList.remove("hidden");
+  $("btnShareMatchup")?.classList.remove("hidden");
+  $("quickAddWrapA")?.classList.remove("hidden");
+  $("quickAddWrapB")?.classList.remove("hidden");
+  $("teamANameInput").disabled = false;
+  $("teamBNameInput").disabled = false;
+  $("pitchSectionNote").textContent = t("sectionNote");
+  $("btnSimulateLabel").textContent = t("btnKickoff");
+  $("draftBar")?.classList.add("hidden");
+  if (window.location.pathname.startsWith("/room/")) {
+    window.history.pushState({}, "", "/");
+  }
+}
+
+function applyLiveRoomSnapshot(room) {
+  const prevPhase = state.live.room?.phase;
+  state.live.room = room;
+
+  // Resolve teams through Go-Wasm so Elo ratings, formation, and win probabilities stay exact
+  const payload = {
+    teams: room.teams.map((tm) => ({
+      name: tm.name,
+      color: tm.color,
+      players: tm.players.map((p) => ({
+        ...p,
+        rawName: p.rawName || p.name,
+        pos: p.assignedPos,
+      })),
+    })),
+  };
+
+  const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(payload)));
+  if (!resolved.error) {
+    // Preserve exact player IDs, custom ratings, and photos from server room state
+    resolved.teams.forEach((rt, tIdx) => {
+      rt.players.forEach((rp, pIdx) => {
+        const src = room.teams[tIdx].players[pIdx];
+        if (!src) return;
+        rp.id = src.id;
+        rp.name = src.name;
+        rp.assignedPos = src.assignedPos;
+        rp.ovr = src.ovr;
+        rp.x = src.x;
+        rp.y = src.y;
+        if (src.img) rp.img = src.img;
+      });
+    });
+    const recalc = JSON.parse(window.PaperSoccerSim.recalculateMatchup(JSON.stringify(resolved)));
+    state.matchup = recalc.error ? resolved : recalc;
+  }
+
+  // Sync series config inputs
+  if ($("numGamesInput")) $("numGamesInput").value = String(room.numGames);
+  if ($("dynamicEloCheck")) $("dynamicEloCheck").checked = Boolean(room.dynamicElo);
+  document.querySelectorAll(".btn-chip").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.n) === Number(room.numGames));
+  });
+
+  // Lock inputs according to seat ownership
+  const myTeamIdx = room.you?.teamIdx;
+  const isSpec = room.you?.role === "spectator";
+  $("teamANameInput").disabled = isSpec || myTeamIdx !== 0 || room.phase === "finished";
+  $("teamBNameInput").disabled = isSpec || myTeamIdx !== 1 || room.phase === "finished";
+  $("btnStartDraft")?.classList.add("hidden");
+  $("btnShareMatchup")?.classList.add("hidden");
+  $("quickAddWrapA")?.classList.add("hidden");
+  $("quickAddWrapB")?.classList.add("hidden");
+  $("pitchSectionNote").textContent = t("sectionNoteLive");
+  $("btnSimulateLabel").textContent = t("btnKickoffLive");
+  $("btnSimulate").disabled = isSpec || room.phase === "lobby";
+  $("btnLiveRematch")?.classList.toggle("hidden", isSpec || room.phase !== "finished");
+
+  $("pitchSection").classList.remove("hidden");
+  if (room.phase !== "finished") {
+    $("resultsSection").classList.add("hidden");
+  }
+
+  if (room.currentSlot && room.phase === "drafting") {
+    selectSquadTab(room.currentSlot.teamIdx);
+  } else if (myTeamIdx !== null && myTeamIdx !== undefined) {
+    selectSquadTab(myTeamIdx);
+  }
+
+  renderLiveRoomBar(room);
+  renderPitchAndRosters();
+  hydrateAllPhotos();
+  renderDraftBar();
+
+  if (!prevPhase) {
+    $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  // Deterministic synchronized simulation on kickoff!
+  if (room.phase === "finished" && room.seed) {
+    const simKey = `${room.code}:${room.matchNumber}:${room.seed}`;
+    if (state.live.lastSimKey !== simKey) {
+      state.live.lastSimKey = simKey;
+      runTournament({
+        seed: room.seed,
+        numGames: room.numGames,
+        dynamicElo: room.dynamicElo,
+        scroll: true,
+      });
+    }
+  }
+}
+
+function renderLiveRoomBar(room) {
+  const bar = $("liveRoomBar");
+  if (!bar) return;
+  bar.classList.remove("hidden");
+  $("liveRoomCodeText").textContent = room.code;
+
+  const role = room.you?.role || "spectator";
+  const seatBadge = $("liveSeatBadge");
+  if (seatBadge) {
+    seatBadge.textContent =
+      role === "red"
+        ? `Red (${t("seatYou")})`
+        : role === "blue"
+          ? `Blue (${t("seatYou")})`
+          : "Spectator";
+  }
+
+  const specBadge = $("liveSpectatorBadge");
+  if (specBadge) {
+    specBadge.classList.toggle("hidden", !room.spectatorCount);
+    specBadge.textContent = t("spectatorsLabel", { count: room.spectatorCount });
+  }
+
+  const inviteUrl = `${window.location.origin}/room/${room.code}`;
+  const waText = encodeURIComponent(
+    `Join my Live 1v1 Draft on El Tashkeela! Room code: ${room.code}\n${inviteUrl}`
+  );
+  const waLink = $("btnShareWhatsApp");
+  if (waLink) waLink.href = `https://wa.me/?text=${waText}`;
+
+  const redCard = $("liveSeatRedCard");
+  const blueCard = $("liveSeatBlueCard");
+  redCard.classList.toggle("is-you", role === "red");
+  blueCard.classList.toggle("is-you", role === "blue");
+
+  $("liveSeatRedName").textContent = room.teams[1].name;
+  $("liveSeatBlueName").textContent = room.teams[0].name;
+
+  const formatSeatStatus = (seat) => {
+    if (!seat.claimed) return { text: t("seatWaiting"), online: false };
+    if (seat.ready) return { text: t("seatReady"), online: true };
+    return seat.online
+      ? { text: t("seatOnline"), online: true }
+      : { text: t("seatOffline"), online: false };
+  };
+
+  const redStatus = formatSeatStatus(room.seats.red);
+  const blueStatus = formatSeatStatus(room.seats.blue);
+  const redStatusEl = $("liveSeatRedStatus");
+  const blueStatusEl = $("liveSeatBlueStatus");
+  redStatusEl.textContent = redStatus.text;
+  redStatusEl.classList.toggle("is-online", redStatus.online);
+  blueStatusEl.textContent = blueStatus.text;
+  blueStatusEl.classList.toggle("is-online", blueStatus.online);
+
+  $("liveLobbyNotice").classList.toggle("hidden", room.phase !== "lobby");
+}
+
+function showReactionToast(evt) {
+  const toast = $("liveReactionToast");
+  if (!toast) return;
+  toast.textContent = `${evt.emoji}  ${evt.senderName}`;
+  toast.classList.remove("hidden");
+  clearTimeout(state.live.reactionTimer);
+  state.live.reactionTimer = setTimeout(() => {
+    toast.classList.add("hidden");
+  }, 2600);
+}
+
+// --- Async Shareable Matchup Links (Solo Mode) ---
+function encodeMatchupForUrl(matchup) {
+  const compact = {
+    t: matchup.teams.map((tm) => ({
+      n: tm.name,
+      p: tm.players.map((p) => [p.name, p.assignedPos, p.ovr, p.x, p.y, p.wiki || ""]),
+    })),
+    g: Number($("numGamesInput")?.value) || 100,
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(compact));
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeMatchupFromUrl(hashStr) {
+  const b64 = hashStr.replace(/-/g, "+").replace(/_/g, "/");
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  const data = JSON.parse(new TextDecoder().decode(bytes));
+  if (!data?.t || data.t.length !== 2) return null;
+  return {
+    numGames: data.g || 100,
+    teams: data.t.map((tm, idx) => ({
+      name: tm.n || (idx === 0 ? "Blue Squad" : "Red Squad"),
+      color: idx === 0 ? "#1246a0" : "#d43232",
+      players: (tm.p || []).map(([name, pos, ovr, x, y]) => ({
+        rawName: name,
+        pos: pos || "CM",
+        ovr: Number(ovr) || 80,
+        x: Number(x) || 50,
+        y: Number(y) || (idx === 0 ? 25 : 75),
+      })),
+    })),
+  };
+}
+
+async function shareSoloMatchupLink() {
+  if (!state.matchup) return;
+  try {
+    const encoded = encodeMatchupForUrl(state.matchup);
+    const shareUrl = `${window.location.origin}/#m=${encoded}`;
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(shareUrl);
+      showBanner("Squad link copied! Send it to a friend on WhatsApp or X.", "success");
+    } else {
+      window.location.hash = `m=${encoded}`;
+      showBanner("Squad link updated in your address bar — copy and share it!", "success");
+    }
+  } catch (err) {
+    showBanner(`Could not create share link: ${err.message}`, "error");
+  }
+}
+
+function tryLoadSharedMatchupFromHash() {
+  if (!window.location.hash.startsWith("#m=")) return false;
+  try {
+    const decoded = decodeMatchupFromUrl(window.location.hash.slice(3));
+    if (!decoded) return false;
+    if ($("numGamesInput")) $("numGamesInput").value = String(decoded.numGames);
+    loadScanIntoPitch({ teams: decoded.teams });
+    showBanner("Loaded shared squad matchup! Edit players or hit Kick Off!", "success");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // --- Bootstrapping Simulator & Player Catalog ---
@@ -1171,61 +1740,20 @@ async function boot() {
     if (initOut.error) throw new Error(initOut.error);
 
     state.wasmReady = true;
-    setStatusBadge(`${initOut.count}+ stars ready`, "is-ready");
+    state.catalogCount = initOut.count;
+    setStatusBadge(t("statusReady", { count: initOut.count }), "is-ready");
+
+    // Auto-join if user opened a /room/<CODE> invite link
+    const roomMatch = window.location.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})\/?$/);
+    if (roomMatch) {
+      joinLiveRoom(roomMatch[1]);
+    } else {
+      tryLoadSharedMatchupFromHash();
+    }
   } catch (err) {
     console.error("Failed to initialize game:", err);
-    setStatusBadge("Unable to load", "is-error");
+    setStatusBadge(t("statusError"), "is-error");
     showBanner("The pitch is still waking up — try refreshing the page.", "error");
-  }
-}
-
-// --- Image Compression before Scan ---
-async function compressImageFile(file, maxSide = 1400, quality = 0.82) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, w, h);
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  bitmap.close();
-
-  return canvas.toDataURL("image/jpeg", quality);
-}
-
-async function scanPaperDataUrl(dataUrl) {
-  if (!state.wasmReady) {
-    showBanner("Getting the pitch ready — please wait a second…", "info");
-    return;
-  }
-  showBanner("Reading your drawing and spotting the players…", "info");
-  try {
-    const resp = await fetch("/api/scan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageDataUrl: dataUrl }),
-    });
-    const data = await resp.json();
-    if (!resp.ok) {
-      throw new Error(data.error || "Could not read that drawing");
-    }
-    closeDraftMode();
-    loadScanIntoPitch(data);
-    const total = data.teams.reduce((sum, t) => sum + t.players.length, 0);
-    showBanner(
-      `Spotted ${total} players across 2 teams! Tap any player on the pitch to fix a spelling or swap positions.`,
-      "success"
-    );
-  } catch (err) {
-    showBanner(
-      `${err.message} — Try another photo, or tap "Draft 11v11 Teams" or "Play Demo Match" to jump right in.`,
-      "error"
-    );
   }
 }
 
@@ -1451,8 +1979,20 @@ function renderRosterList(container, team, teamIdx) {
   });
 }
 
+function canEditTeam(teamIdx) {
+  if (!state.live.active) return true;
+  const room = state.live.room;
+  if (!room || room.phase === "finished") return false;
+  return room.you?.teamIdx === teamIdx;
+}
+
 // --- Drag-on-Pitch or Click-to-Edit ---
 function attachDragOrClick(token, teamIdx, playerIdx) {
+  if (!canEditTeam(teamIdx)) {
+    token.classList.add("is-locked");
+    return;
+  }
+
   let startX = 0;
   let startY = 0;
   let moved = false;
@@ -1487,6 +2027,9 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
       token.removeEventListener("pointerup", onUp);
       if (!moved) {
         openEditModal(teamIdx, playerIdx);
+      } else if (state.live.active) {
+        const p = state.matchup.teams[teamIdx].players[playerIdx];
+        sendLiveAction({ type: "move_player", playerIdx, x: p.x, y: p.y });
       }
     };
 
@@ -1497,6 +2040,7 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
 
 // --- Player Edit Modal ---
 function openEditModal(teamIdx, playerIdx) {
+  if (!canEditTeam(teamIdx)) return;
   state.editing = { teamIdx, playerIdx };
   state.editingPickedCandidate = null;
   const p = state.matchup.teams[teamIdx].players[playerIdx];
@@ -1505,6 +2049,7 @@ function openEditModal(teamIdx, playerIdx) {
   $("editPosSelect").value = p.assignedPos;
   $("editOvrSlider").value = String(p.ovr);
   $("editOvrValue").textContent = String(p.ovr);
+  $("btnDeletePlayer")?.classList.toggle("hidden", state.live.active);
   const hint = $("editMatchHint");
   hint.className = "modal-hint";
   hint.textContent = p.isCustom
@@ -1518,6 +2063,10 @@ function saveModalEdit(e) {
   e.preventDefault();
   if (!state.editing) return;
   const { teamIdx, playerIdx } = state.editing;
+  if (!canEditTeam(teamIdx)) {
+    $("playerModal").close();
+    return;
+  }
   const p = state.matchup.teams[teamIdx].players[playerIdx];
 
   const newName = $("editNameInput").value.trim();
@@ -1534,10 +2083,12 @@ function saveModalEdit(e) {
     return;
   }
 
+  let updatedPlayer = p;
   if (picked && normalizeKey(picked.name) === normalizeKey(newName)) {
     const fresh = buildResolvedFromSelection(picked, teamIdx, newPos, { x: p.x, y: p.y });
     if (fresh) {
       fresh.ovr = newOvr;
+      updatedPlayer = fresh;
       state.matchup.teams[teamIdx].players[playerIdx] = fresh;
     }
   } else if (newName && newName.toLowerCase() !== p.name.toLowerCase()) {
@@ -1551,20 +2102,28 @@ function saveModalEdit(e) {
       if (fresh.isCustom && newOvr !== p.ovr) {
         fresh.ovr = newOvr;
       }
+      updatedPlayer = fresh;
       state.matchup.teams[teamIdx].players[playerIdx] = fresh;
     }
   } else {
     p.assignedPos = newPos;
     p.ovr = newOvr;
+    updatedPlayer = p;
   }
 
   $("playerModal").close();
+
+  if (state.live.active) {
+    sendLiveAction({ type: "edit_player", playerIdx, player: updatedPlayer });
+    return;
+  }
+
   recalculateAndRender();
   if (state.draft.active) renderDraftBar();
 }
 
 function quickAddPlayerToTeam(teamIdx, pick) {
-  if (!state.matchup) return;
+  if (state.live.active || !state.matchup) return;
   const clash = findPlayerClash(pick.name, pick.wiki);
   if (clash) {
     showBanner(`${pick.name} is already on ${clash.teamName} — pick someone else!`, "error");
@@ -1582,7 +2141,7 @@ function quickAddPlayerToTeam(teamIdx, pick) {
 }
 
 function addNewPlayer(teamIdx) {
-  if (!state.matchup) return;
+  if (state.live.active || !state.matchup) return;
   const pos = "CM";
   const coords = findFreeSpotOnPitch(teamIdx, pos);
   const fresh = buildResolvedFromSelection(
@@ -1832,7 +2391,7 @@ function playSimulationTheater(res) {
 }
 
 // --- Run Tournament ---
-function runTournament() {
+function runTournament(overrideCfg = null) {
   if (!state.wasmReady || !state.matchup) return;
   const [teamA, teamB] = state.matchup.teams;
   if (!teamA.players.length || !teamB.players.length) {
@@ -1840,14 +2399,26 @@ function runTournament() {
     return;
   }
 
-  const numGames = Math.max(1, Math.min(10000, Number($("numGamesInput").value) || 100));
+  // In Live 1v1 Room mode, manual clicks send kickoff to the server so both players share one seed
+  if (state.live.active && !overrideCfg) {
+    sendLiveAction({ type: "kickoff" });
+    return;
+  }
+
+  const numGames = Math.max(
+    1,
+    Math.min(10000, Number(overrideCfg?.numGames ?? $("numGamesInput").value) || 100)
+  );
   $("numGamesInput").value = String(numGames);
 
   const cfg = {
     teams: state.matchup.teams,
     numGames,
-    dynamicElo: $("dynamicEloCheck").checked,
+    dynamicElo: overrideCfg?.dynamicElo ?? $("dynamicEloCheck").checked,
   };
+  if (overrideCfg?.seed) {
+    cfg.seed = Number(overrideCfg.seed);
+  }
 
   const res = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(cfg)));
   if (res.error) {
@@ -2270,7 +2841,7 @@ async function exportResultCardPng() {
   const textX = trophyImg ? 204 : 56;
   ctx.fillStyle = "#ffd41a";
   ctx.font = "700 20px 'Nunito', system-ui, sans-serif";
-  const seriesLabel = res.numGames === 1 ? "PAPER PITCH  ·  FINAL MATCH WINNER" : `PAPER PITCH  ·  ${res.numGames.toLocaleString()}-GAME CHAMPION`;
+  const seriesLabel = res.numGames === 1 ? "EL TASHKEELA  ·  FINAL MATCH WINNER" : `EL TASHKEELA  ·  ${res.numGames.toLocaleString()}-GAME CHAMPION`;
   ctx.fillText(seriesLabel, textX, 82);
 
   ctx.fillStyle = "#ffffff";
@@ -2321,69 +2892,103 @@ async function exportResultCardPng() {
     ctx.fillText(val, x, y + 30);
   });
 
+  ctx.fillStyle = "#64748b";
+  ctx.font = "700 15px 'Nunito', system-ui, sans-serif";
+  ctx.fillText("eltashkeela.com", 900, 606);
+
   const link = document.createElement("a");
-  link.download = `paper-pitch-${res.numGames}-games.png`;
+  link.download = `eltashkeela-${res.numGames}-games.png`;
   link.href = canvas.toDataURL("image/png");
   link.click();
 }
 
 // --- Event Wiring ---
 function wireEvents() {
-  const handleFile = async (file) => {
-    if (!file || !file.type.startsWith("image/")) {
-      showBanner("Please pick a photo of your drawing.", "error");
-      return;
+  // Language Toggle (EN <-> Arabic RTL)
+  $("btnLangToggle")?.addEventListener("click", () => {
+    i18n()?.toggleLang();
+  });
+
+  window.addEventListener("eltashkeela:langchange", () => {
+    if (state.wasmReady) {
+      setStatusBadge(t("statusReady", { count: state.catalogCount }), "is-ready");
     }
+    if (state.live.active && state.live.room) {
+      renderLiveRoomBar(state.live.room);
+      $("pitchSectionNote").textContent = t("sectionNoteLive");
+      $("btnSimulateLabel").textContent = t("btnKickoffLive");
+    } else {
+      $("pitchSectionNote").textContent = t("sectionNote");
+      $("btnSimulateLabel").textContent = t("btnKickoff");
+    }
+    renderDraftBar();
+  });
+
+  // Live 1v1 Draft Room controls
+  $("btnCreateRoom")?.addEventListener("click", createLiveRoom);
+  $("joinRoomForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const code = $("joinRoomCodeInput")?.value || "";
+    const teamName = ($("hostTeamNameInput")?.value || "").trim();
+    joinLiveRoom(code, teamName);
+  });
+
+  $("btnCopyRoomLink")?.addEventListener("click", async () => {
+    if (!state.live.code) return;
+    const url = `${window.location.origin}/room/${state.live.code}`;
     try {
-      const dataUrl = await compressImageFile(file);
-      state.lastCompressedDataUrl = dataUrl;
-      $("photoPreviewImg").src = dataUrl;
-      $("photoPreviewWrap").classList.remove("hidden");
-      await scanPaperDataUrl(dataUrl);
-    } catch (err) {
-      showBanner(`Could not open that photo: ${err.message}`, "error");
+      await navigator.clipboard.writeText(url);
+      const btn = $("btnCopyRoomLink");
+      const prev = btn.textContent;
+      btn.textContent = t("btnCopied");
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1800);
+    } catch {
+      showBanner(`Invite link: ${url}`, "info");
     }
-  };
-
-  $("photoInput").addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if (file) handleFile(file);
   });
 
-  const dz = $("dropZone");
-  dz.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dz.classList.add("dragover");
-  });
-  dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-  dz.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dz.classList.remove("dragover");
-    const file = e.dataTransfer?.files?.[0];
-    if (file) handleFile(file);
+  $("btnLeaveRoom")?.addEventListener("click", leaveLiveRoom);
+  $("btnLiveRematch")?.addEventListener("click", () => {
+    if (state.live.active) sendLiveAction({ type: "rematch" });
   });
 
-  $("btnRescan").addEventListener("click", () => {
-    if (state.lastCompressedDataUrl) scanPaperDataUrl(state.lastCompressedDataUrl);
+  $("btnLiveReadyEarly")?.addEventListener("click", () => {
+    if (!state.live.active || !state.live.room) return;
+    const role = state.live.room.you?.role;
+    const seat = role === "red" ? state.live.room.seats.red : state.live.room.seats.blue;
+    sendLiveAction({ type: "set_ready", ready: !seat?.ready });
   });
 
-  // 3 Separate Start Modes: Draft 11v11 | Play Demo Match | Build Manually
-  $("btnDraftTeams").addEventListener("click", startDraftMode);
-  $("btnStartDraft").addEventListener("click", startDraftMode);
+  document.querySelectorAll(".reaction-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.live.active && btn.dataset.emoji) {
+        sendLiveAction({ type: "reaction", emoji: btn.dataset.emoji });
+      }
+    });
+  });
 
-  $("btnDemoMatchup").addEventListener("click", () => {
+  // Solo Start Modes: Draft 11v11 | Play Demo Match | Build Manually
+  $("btnDraftTeams")?.addEventListener("click", startDraftMode);
+  $("btnStartDraft")?.addEventListener("click", startDraftMode);
+  $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
+
+  $("btnDemoMatchup")?.addEventListener("click", () => {
+    if (state.live.active) leaveLiveRoom();
     hideBanner();
     closeDraftMode();
     loadScanIntoPitch(DEMO_SCAN);
   });
 
-  $("btnBlankTeams").addEventListener("click", () => {
+  $("btnBlankTeams")?.addEventListener("click", () => {
+    if (state.live.active) leaveLiveRoom();
     hideBanner();
     closeDraftMode();
     loadScanIntoPitch({
       teams: [
         {
-          name: "Blue Team",
+          name: "Blue Squad",
           players: [
             { rawName: "Blue Keeper", pos: "GK", x: 50, y: 10 },
             { rawName: "Blue Defender", pos: "CB", x: 50, y: 24 },
@@ -2392,7 +2997,7 @@ function wireEvents() {
           ],
         },
         {
-          name: "Red Team",
+          name: "Red Squad",
           players: [
             { rawName: "Red Keeper", pos: "GK", x: 50, y: 90 },
             { rawName: "Red Defender", pos: "CB", x: 50, y: 76 },
@@ -2418,7 +3023,7 @@ function wireEvents() {
   $("draftTimerSelect")?.addEventListener("change", (e) => {
     const sec = parseInt(e.target.value, 10) || 0;
     state.draft.timerSeconds = sec;
-    if (state.draft.active && getCurrentDraftSlot()) {
+    if (state.draft.active && !state.live.active && getCurrentDraftSlot()) {
       if (sec > 0) {
         startDraftPickTimer();
       } else {
@@ -2426,10 +3031,14 @@ function wireEvents() {
       }
     }
   });
-  $("btnDraftUndo").addEventListener("click", undoDraftPick);
-  $("btnDraftAutoFill").addEventListener("click", autoFillRemainingDraft);
-  $("btnDraftClose").addEventListener("click", closeDraftMode);
-  $("btnDraftKickoff").addEventListener("click", () => {
+  $("btnDraftUndo")?.addEventListener("click", undoDraftPick);
+  $("btnDraftAutoFill")?.addEventListener("click", autoFillRemainingDraft);
+  $("btnDraftClose")?.addEventListener("click", closeDraftMode);
+  $("btnDraftKickoff")?.addEventListener("click", () => {
+    if (state.live.active) {
+      sendLiveAction({ type: "kickoff" });
+      return;
+    }
     closeDraftMode();
     $("btnSimulate").scrollIntoView({ behavior: "smooth", block: "center" });
   });
@@ -2458,7 +3067,7 @@ function wireEvents() {
   attachPlayerAutocomplete({
     inputEl: $("quickAddInputA"),
     menuEl: $("quickAddMenuA"),
-    customLabel: (q) => `Add "${q}" to Blue Team`,
+    customLabel: (q) => `Add "${q}" to Blue Squad`,
     onSelect: (player) => {
       quickAddPlayerToTeam(0, player);
       $("quickAddInputA").value = "";
@@ -2469,7 +3078,7 @@ function wireEvents() {
   attachPlayerAutocomplete({
     inputEl: $("quickAddInputB"),
     menuEl: $("quickAddMenuB"),
-    customLabel: (q) => `Add "${q}" to Red Team`,
+    customLabel: (q) => `Add "${q}" to Red Squad`,
     onSelect: (player) => {
       quickAddPlayerToTeam(1, player);
       $("quickAddInputB").value = "";
@@ -2504,7 +3113,7 @@ function wireEvents() {
     },
   });
 
-  $("editNameInput").addEventListener("input", () => {
+  $("editNameInput")?.addEventListener("input", () => {
     if (
       state.editingPickedCandidate &&
       normalizeKey($("editNameInput").value) !== normalizeKey(state.editingPickedCandidate.name)
@@ -2513,39 +3122,47 @@ function wireEvents() {
     }
   });
 
-  $("btnPrintSheet").addEventListener("click", () => window.print());
-
   $("tabSquadA")?.addEventListener("click", () => selectSquadTab(0));
   $("tabSquadB")?.addEventListener("click", () => selectSquadTab(1));
 
-  $("teamANameInput").addEventListener("input", (e) => {
+  const syncTeamRename = (teamIdx, value) => {
+    if (!state.live.active || state.live.room?.you?.teamIdx !== teamIdx) return;
+    clearTimeout(state.live.renameTimer);
+    state.live.renameTimer = setTimeout(() => {
+      sendLiveAction({ type: "rename_team", name: value });
+    }, 350);
+  };
+
+  $("teamANameInput")?.addEventListener("input", (e) => {
     if (state.matchup) {
       state.matchup.teams[0].name = e.target.value;
-      $("pitchLabelA").textContent = e.target.value || "Team A";
-      $("rosterHeadingA").textContent = `${e.target.value || "Team A"} (${state.matchup.teams[0].players.length})`;
+      $("pitchLabelA").textContent = e.target.value || "Blue Squad";
+      $("rosterHeadingA").textContent = `${e.target.value || "Blue Squad"} (${state.matchup.teams[0].players.length})`;
       if (state.draft.active) renderDraftBar();
+      syncTeamRename(0, e.target.value);
     }
   });
-  $("teamBNameInput").addEventListener("input", (e) => {
+  $("teamBNameInput")?.addEventListener("input", (e) => {
     if (state.matchup) {
       state.matchup.teams[1].name = e.target.value;
-      $("pitchLabelB").textContent = e.target.value || "Team B";
-      $("rosterHeadingB").textContent = `${e.target.value || "Team B"} (${state.matchup.teams[1].players.length})`;
+      $("pitchLabelB").textContent = e.target.value || "Red Squad";
+      $("rosterHeadingB").textContent = `${e.target.value || "Red Squad"} (${state.matchup.teams[1].players.length})`;
       if (state.draft.active) renderDraftBar();
+      syncTeamRename(1, e.target.value);
     }
   });
 
-  $("btnAddTeamA").addEventListener("click", () => addNewPlayer(0));
-  $("btnAddTeamB").addEventListener("click", () => addNewPlayer(1));
+  $("btnAddTeamA")?.addEventListener("click", () => addNewPlayer(0));
+  $("btnAddTeamB")?.addEventListener("click", () => addNewPlayer(1));
 
-  $("editOvrSlider").addEventListener("input", (e) => {
+  $("editOvrSlider")?.addEventListener("input", (e) => {
     $("editOvrValue").textContent = e.target.value;
   });
-  $("playerEditForm").addEventListener("submit", saveModalEdit);
-  $("btnCloseModal").addEventListener("click", () => $("playerModal").close());
-  $("btnCancelModal").addEventListener("click", () => $("playerModal").close());
-  $("btnDeletePlayer").addEventListener("click", () => {
-    if (!state.editing) return;
+  $("playerEditForm")?.addEventListener("submit", saveModalEdit);
+  $("btnCloseModal")?.addEventListener("click", () => $("playerModal").close());
+  $("btnCancelModal")?.addEventListener("click", () => $("playerModal").close());
+  $("btnDeletePlayer")?.addEventListener("click", () => {
+    if (state.live.active || !state.editing) return;
     const { teamIdx, playerIdx } = state.editing;
     state.matchup.teams[teamIdx].players.splice(playerIdx, 1);
     $("playerModal").close();
@@ -2553,15 +3170,28 @@ function wireEvents() {
     if (state.draft.active) renderDraftBar();
   });
 
+  const syncConfigIfLive = () => {
+    if (!state.live.active || state.live.room?.you?.role === "spectator") return;
+    sendLiveAction({
+      type: "set_config",
+      numGames: Number($("numGamesInput").value) || 100,
+      dynamicElo: $("dynamicEloCheck").checked,
+    });
+  };
+
   document.querySelectorAll(".btn-chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".btn-chip").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       $("numGamesInput").value = btn.dataset.n;
+      syncConfigIfLive();
     });
   });
 
-  $("btnSimulate").addEventListener("click", runTournament);
+  $("numGamesInput")?.addEventListener("change", syncConfigIfLive);
+  $("dynamicEloCheck")?.addEventListener("change", syncConfigIfLive);
+
+  $("btnSimulate")?.addEventListener("click", () => runTournament());
   $("btnSkipSim")?.addEventListener("click", () => {
     if (typeof state.simAnimFinish === "function") {
       state.simAnimFinish();
@@ -2577,7 +3207,7 @@ function wireEvents() {
       }
     });
   });
-  $("btnExportCard").addEventListener("click", exportResultCardPng);
+  $("btnExportCard")?.addEventListener("click", exportResultCardPng);
 }
 
 wireEvents();

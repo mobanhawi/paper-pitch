@@ -2524,9 +2524,22 @@ async function boot() {
     state.catalogCount = initOut.count;
     setStatusBadge(t("statusReady", { count: initOut.count }), "is-ready");
 
-    // Auto-join if user opened a /room/<CODE> invite link
+    window.ElTashkeelaApp = {
+      getCatalog: () => state.catalog,
+      isWasmReady: () => state.wasmReady,
+      trackTelemetry,
+      showBanner,
+      escapeHtml,
+      drawRoundRect,
+    };
+    window.dispatchEvent(new CustomEvent("eltashkeela:ready"));
+
+    // Auto-join if user opened a /league/<CODE> or /room/<CODE> invite link
+    const leagueMatch = window.location.pathname.match(/^\/league\/([A-Za-z0-9]{4,10})\/?$/);
     const roomMatch = window.location.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})\/?$/);
-    if (roomMatch) {
+    if (leagueMatch && window.ElTashkeelaLeague) {
+      window.ElTashkeelaLeague.joinLeague(leagueMatch[1]);
+    } else if (roomMatch) {
       joinLiveRoom(roomMatch[1]);
     } else {
       tryLoadSharedMatchupFromHash();

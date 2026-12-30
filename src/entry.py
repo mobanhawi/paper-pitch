@@ -24,6 +24,14 @@ from urllib.parse import parse_qs, unquote, urlparse
 from js import WebSocketPair
 from workers import DurableObject, Response, WorkerEntrypoint
 
+from league_logic import (
+    apply_league_action,
+    apply_league_timeout,
+    assign_league_seat,
+    build_league_public_info,
+    build_league_snapshot,
+    create_league_state,
+)
 from room_logic import (
     apply_action,
     apply_timeout,
@@ -39,6 +47,7 @@ from room_logic import (
 
 ROOM_TTL_MS = 24 * 60 * 60 * 1000
 ROOM_PATH_RE = re.compile(r"^/api/rooms/([^/]+)(/ws)?$")
+LEAGUE_PATH_RE = re.compile(r"^/api/leagues/([^/]+)(/ws)?$")
 
 
 def _json_response(body: dict[str, Any], status: int = 200) -> Response:
@@ -342,6 +351,238 @@ class MatchRoom(DurableObject):
             self._schedule_next_alarm(room, now_ms)
 
 
+class LeagueRoom(DurableObject):
+    """SQLite-backed Durable Object coordinating a 5-Player Mini-League Room."""
+
+    def __init__(self, ctx: Any, env: Any) -> None:
+        super().__init__(ctx, env)
+        self.ctx = ctx
+        self.env = env
+        self._state_cache: dict[str, Any] | None = None
+        self.ctx.storage.sql.exec(
+            """
+            CREATE TABLE IF NOT EXISTS league_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                state_json TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """
+        )
+
+    def _load_state(self) -> dict[str, Any] | None:
+        if self._state_cache is not None:
+            return self._state_cache
+        rows = list(
+            self.ctx.storage.sql.exec(
+                "SELECT state_json FROM league_state WHERE id = 1"
+            ).toArray()
+        )
+        if not rows:
+            return None
+        row = rows[0]
+        state_json = row.state_json if hasattr(row, "state_json") else row["state_json"]
+        self._state_cache = json.loads(str(state_json))
+        return self._state_cache
+
+    def _schedule_next_alarm(self, league: dict[str, Any], now_ms: int) -> None:
+        ttl_at = int(league.get("updatedAt") or now_ms) + ROOM_TTL_MS
+        deadline = league.get("turnDeadline")
+        next_at = ttl_at
+        if deadline is not None and league.get("phase") == "drafting" and int(deadline) < ttl_at:
+            next_at = max(now_ms + 250, int(deadline) + 150)
+        self.ctx.storage.setAlarm(next_at)
+
+    def _save_state(self, league: dict[str, Any], *, touch_updated: bool = True) -> None:
+        now_ms = int(time.time() * 1000)
+        if touch_updated:
+            league["updatedAt"] = now_ms
+        self.ctx.storage.sql.exec(
+            """
+            INSERT INTO league_state (id, state_json, updated_at)
+            VALUES (1, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                state_json = excluded.state_json,
+                updated_at = excluded.updated_at
+            """,
+            json.dumps(league),
+            int(league.get("updatedAt") or now_ms),
+        )
+        self._state_cache = league
+        self._schedule_next_alarm(league, now_ms)
+
+    def _presence(self) -> tuple[set[int], int]:
+        online: set[int] = set()
+        spectators = 0
+        for ws in _get_websockets(self.ctx):
+            att = _read_attachment(ws)
+            seat = att.get("seatIdx")
+            if isinstance(seat, int):
+                online.add(seat)
+            else:
+                spectators += 1
+        return online, spectators
+
+    def _broadcast_state(self, league: dict[str, Any]) -> None:
+        online, spectators = self._presence()
+        now_ms = int(time.time() * 1000)
+        for ws in _get_websockets(self.ctx):
+            att = _read_attachment(ws)
+            seat = att.get("seatIdx")
+            seat_idx = seat if isinstance(seat, int) else None
+            msg = json.dumps(
+                {
+                    "type": "league_state",
+                    "league": build_league_snapshot(
+                        league, seat_idx, online, spectators, now_ms=now_ms
+                    ),
+                }
+            )
+            try:
+                ws.send(msg)
+            except Exception:
+                pass
+
+    def _send_error(self, ws: Any, message: str) -> None:
+        try:
+            ws.send(json.dumps({"type": "error", "message": message}))
+        except Exception:
+            pass
+
+    async def fetch(self, request: Any) -> Response:
+        parsed = urlparse(str(request.url))
+        path = parsed.path
+        method = str(request.method).upper()
+
+        if path == "/internal/init" and method == "POST":
+            existing = self._load_state()
+            if existing is not None:
+                online, _ = self._presence()
+                return _json_response(build_league_public_info(existing, online), status=409)
+            body_text = await request.text()
+            body = json.loads(body_text) if body_text else {}
+            code = str(body.get("code") or "")
+            league = create_league_state(
+                code,
+                host_team_name=body.get("hostTeamName"),
+                draft_format=str(body.get("format") or "5v5"),
+            )
+            self._save_state(league)
+            online, _ = self._presence()
+            return _json_response(build_league_public_info(league, online), status=201)
+
+        if path == "/internal/info" and method == "GET":
+            league = self._load_state()
+            if league is not None and apply_league_timeout(league):
+                self._save_state(league, touch_updated=False)
+            online, _ = self._presence()
+            info = build_league_public_info(league, online)
+            return _json_response(info, status=200 if info["exists"] else 404)
+
+        upgrade = str(request.headers.get("Upgrade") or "").lower()
+        if upgrade != "websocket":
+            return _json_response({"error": "Expected WebSocket upgrade"}, status=426)
+
+        league = self._load_state()
+        if league is None:
+            return _json_response({"error": "League room not found or expired"}, status=404)
+
+        qs = parse_qs(parsed.query)
+        raw_token = (qs.get("token", [""])[0] or "").strip()
+        token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
+        team_name = (qs.get("team", [""])[0] or "").strip() or None
+        lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
+
+        before_claimed = sum(1 for s in league["seats"] if s is not None)
+        seat_idx = assign_league_seat(league, token, requested_team_name=team_name)
+        apply_league_timeout(league)
+        after_claimed = sum(1 for s in league["seats"] if s is not None)
+        if after_claimed > before_claimed:
+            _log_telemetry("room_joined", mode="league", lang=lang)
+
+        client, server = WebSocketPair.new().object_values()
+        self.ctx.acceptWebSocket(server)
+        server.serializeAttachment(json.dumps({"token": token, "seatIdx": seat_idx}))
+
+        self._save_state(league)
+        self._broadcast_state(league)
+
+        return Response(None, status=101, web_socket=client)
+
+    async def webSocketMessage(self, ws: Any, message: Any) -> None:
+        if not isinstance(message, str):
+            return
+        try:
+            payload = json.loads(message)
+        except Exception:
+            self._send_error(ws, "Invalid JSON payload")
+            return
+        if not isinstance(payload, dict):
+            return
+        if payload.get("type") == "ping":
+            try:
+                ws.send(json.dumps({"type": "pong"}))
+            except Exception:
+                pass
+            return
+
+        league = self._load_state()
+        if league is None:
+            self._send_error(ws, "League room no longer exists")
+            return
+
+        att = _read_attachment(ws)
+        seat = att.get("seatIdx")
+        seat_idx = seat if isinstance(seat, int) else None
+        prev_phase = league.get("phase")
+        outcome = apply_league_action(league, seat_idx, payload)
+        kind = outcome.get("kind")
+        if kind == "error":
+            self._send_error(ws, str(outcome.get("message") or "Action rejected"))
+        elif kind == "broadcast":
+            if prev_phase == "drafting" and league.get("phase") == "finished":
+                _log_telemetry("draft_completed", mode="league", matchNumber=league.get("seasonNumber", 1))
+            self._save_state(league)
+            self._broadcast_state(league)
+
+    async def webSocketClose(self, ws: Any, code: int, reason: str, was_clean: bool) -> None:
+        league = self._load_state()
+        if league is not None:
+            self._broadcast_state(league)
+
+    async def webSocketError(self, ws: Any, error: Any) -> None:
+        try:
+            ws.close(1011, "WebSocket error")
+        except Exception:
+            pass
+        league = self._load_state()
+        if league is not None:
+            self._broadcast_state(league)
+
+    async def alarm(self) -> None:
+        now_ms = int(time.time() * 1000)
+        league = self._load_state()
+        if league is None:
+            return
+        updated_at = int(league.get("updatedAt") or now_ms)
+        if now_ms >= updated_at + ROOM_TTL_MS:
+            for ws in _get_websockets(self.ctx):
+                try:
+                    ws.close(1000, "League expired")
+                except Exception:
+                    pass
+            self._state_cache = None
+            await self.ctx.storage.deleteAll()
+            return
+        prev_phase = league.get("phase")
+        if apply_league_timeout(league, now_ms=now_ms):
+            if prev_phase == "drafting" and league.get("phase") == "finished":
+                _log_telemetry("draft_completed", mode="league", matchNumber=league.get("seasonNumber", 1))
+            self._save_state(league, touch_updated=False)
+            self._broadcast_state(league)
+        else:
+            self._schedule_next_alarm(league, now_ms)
+
+
 class Default(WorkerEntrypoint):
     async def fetch(self, request: Any) -> Response:
         url_str = str(request.url)
@@ -368,7 +609,7 @@ class Default(WorkerEntrypoint):
                     "status": "ok",
                     "app": "eltashkeela",
                     "domain": "eltashkeela.com",
-                    "mode": "public-live-1v1",
+                    "mode": "public-live-1v1-and-league",
                 }
             )
 
@@ -377,6 +618,9 @@ class Default(WorkerEntrypoint):
 
         if path == "/api/rooms" and method == "POST":
             return await self._create_room(request)
+
+        if path == "/api/leagues" and method == "POST":
+            return await self._create_league(request)
 
         match = ROOM_PATH_RE.match(path)
         if match:
@@ -391,6 +635,22 @@ class Default(WorkerEntrypoint):
 
             if method == "GET":
                 return await stub.fetch("https://match-room/internal/info")
+
+            return _json_response({"error": "Method not allowed"}, status=405)
+
+        lmatch = LEAGUE_PATH_RE.match(path)
+        if lmatch:
+            code = normalize_room_code(unquote(lmatch.group(1)))
+            if not code:
+                return _json_response({"error": "Invalid league code format"}, status=400)
+            is_ws = bool(lmatch.group(2))
+            stub = self.env.LEAGUE_ROOM.get(self.env.LEAGUE_ROOM.idFromName(code))
+
+            if is_ws:
+                return await stub.fetch(request)
+
+            if method == "GET":
+                return await stub.fetch("https://league-room/internal/info")
 
             return _json_response({"error": "Method not allowed"}, status=405)
 
@@ -454,4 +714,48 @@ class Default(WorkerEntrypoint):
 
         return _json_response(
             {"error": "Could not allocate room code, please retry."}, status=503
+        )
+
+    async def _create_league(self, request: Any) -> Response:
+        body: dict[str, Any] = {}
+        try:
+            raw = await request.text()
+            if raw:
+                body = json.loads(raw)
+                if not isinstance(body, dict):
+                    return _json_response({"error": "Invalid JSON body"}, status=400)
+        except Exception:
+            return _json_response({"error": "Invalid JSON body"}, status=400)
+
+        lang = str(body.get("lang") or "en").strip().lower()
+        fmt = "11v11" if str(body.get("format") or "5v5").lower() == "11v11" else "5v5"
+        for _ in range(5):
+            code = generate_room_code()
+            stub = self.env.LEAGUE_ROOM.get(self.env.LEAGUE_ROOM.idFromName(code))
+            init_resp = await stub.fetch(
+                "https://league-room/internal/init",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "code": code,
+                        "hostTeamName": body.get("hostTeamName"),
+                        "format": fmt,
+                    }
+                ),
+            )
+            if init_resp.status == 201:
+                info = json.loads(await init_resp.text())
+                _log_telemetry("room_created", mode="league", lang=lang)
+                return _json_response(
+                    {
+                        "code": code,
+                        "path": f"/league/{code}",
+                        "league": info,
+                    },
+                    status=201,
+                )
+
+        return _json_response(
+            {"error": "Could not allocate league code, please retry."}, status=503
         )

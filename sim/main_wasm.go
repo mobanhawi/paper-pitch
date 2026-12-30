@@ -92,12 +92,29 @@ func jsSearchPlayers(_ js.Value, args []js.Value) any {
 	return string(out)
 }
 
+func jsSimulateLeague(_ js.Value, args []js.Value) any {
+	if len(args) < 1 {
+		return jsonError("missing league config JSON argument")
+	}
+	var cfg LeagueConfig
+	if err := json.Unmarshal([]byte(args[0].String()), &cfg); err != nil {
+		return jsonError(fmt.Sprintf("invalid league config: %v", err))
+	}
+	res := SimulateLeague(cfg)
+	out, err := json.Marshal(res)
+	if err != nil {
+		return jsonError(fmt.Sprintf("marshal error: %v", err))
+	}
+	return string(out)
+}
+
 func main() {
 	api := js.Global().Get("Object").New()
 	api.Set("initPlayerDB", js.FuncOf(jsInitPlayerDB))
 	api.Set("resolveTeams", js.FuncOf(jsResolveTeams))
 	api.Set("recalculateMatchup", js.FuncOf(jsRecalculateMatchup))
 	api.Set("simulateTournament", js.FuncOf(jsSimulateTournament))
+	api.Set("simulateLeague", js.FuncOf(jsSimulateLeague))
 	api.Set("searchPlayers", js.FuncOf(jsSearchPlayers))
 	js.Global().Set("PaperSoccerSim", api)
 

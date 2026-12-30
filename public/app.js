@@ -556,9 +556,9 @@ function renderResults(res) {
   // Awards podium using the Canva Paper-Cut Trophy Badges
   const awards = [
     { badge: "/assets/badge-mvp.png", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${formatRating(p.avgRating)} avg rating · ${p.motmAwards} MOTM` },
-    { badge: "/assets/badge-boot.png", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
+    { badge: "/assets/badge-golden-boot.png", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
     { badge: "/assets/badge-playmaker.png", title: "Top Playmaker", p: res.playmaker, stat: (p) => `${p.assists} assists · ${p.goals} goals` },
-    { badge: "/assets/badge-glove.png", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
+    { badge: "/assets/badge-golden-glove.png", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
   ];
 
   $("awardsGrid").innerHTML = awards
@@ -721,7 +721,7 @@ async function exportResultCardPng() {
   const ctx = canvas.getContext("2d");
 
   const [trophyImg, logoImg] = await Promise.all([
-    loadImage("/assets/badge-trophy.png"),
+    loadImage("/assets/badge-champion.png"),
     loadImage("/assets/logo.png"),
   ]);
 

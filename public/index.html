@@ -4,12 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Paper Pitch — Soccer Paper-to-Tournament Simulator</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon.png" />
+  <link rel="icon" href="/assets/favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="/assets/favicon.png" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta property="og:title" content="Paper Pitch — Soccer Paper-to-Tournament Simulator" />
+  <meta property="og:description" content="Draw two soccer teams on paper, snap a photo, and simulate N games with Elo in Go-Wasm." />
+  <meta property="og:image" content="/assets/readme-banner.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="/assets/readme-banner.png" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar no-print">
     <div class="brand">
-      <span class="brand-ball" aria-hidden="true">⚽</span>
+      <img class="brand-crest" src="/assets/logo.png" alt="Paper Pitch crest" width="46" height="46" />
       <div>
         <h1>Paper Pitch</h1>
         <p class="subtitle">Draw two teams on paper · Scan · Simulate N games with Elo</p>
@@ -159,7 +168,7 @@
     <!-- STEP 4: TOURNAMENT RESULTS -->
     <section id="resultsSection" class="hidden">
       <div class="card champion-banner">
-        <div class="trophy-icon">🏆</div>
+        <img class="trophy-badge-lg" src="/assets/badge-champion.png" alt="Tournament Champion trophy badge" width="76" height="76" />
         <div>
           <div id="championSubtitle" class="champion-sub">100-GAME TOURNAMENT CHAMPION</div>
           <h2 id="championName">Blue Strikers</h2>
@@ -175,7 +184,14 @@
       <div id="h2hGrid" class="h2h-grid"></div>
 
       <!-- Tournament Awards Podium -->
-      <div class="awards-grid" id="awardsGrid"></div>
+      <div
+        class="awards-grid"
+        id="awardsGrid"
+        data-badge-mvp="/assets/badge-mvp.png"
+        data-badge-golden-boot="/assets/badge-golden-boot.png"
+        data-badge-playmaker="/assets/badge-playmaker.png"
+        data-badge-golden-glove="/assets/badge-golden-glove.png"
+      ></div>
 
       <!-- Elo Momentum Chart + Top Scorers -->
       <div class="analytics-grid">
@@ -250,7 +266,10 @@
 
   <!-- Printable Pitch Sheet (Only Visible When Printing!) -->
   <section class="print-only print-sheet">
-    <h1>⚽ Paper Pitch — Draw Your Two Soccer Teams!</h1>
+    <h1 class="print-title">
+      <img class="print-crest" src="/assets/logo.png" alt="Paper Pitch crest" width="36" height="36" />
+      <span>Paper Pitch — Draw Your Two Soccer Teams!</span>
+    </h1>
     <p>Write each player's name where you want them to play on the field, then snap a photo with Paper Pitch.</p>
     <div class="print-team-header">TEAM A NAME: _______________________________________</div>
     <div class="print-pitch">

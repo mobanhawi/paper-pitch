@@ -508,14 +508,35 @@ function renderResults(res, elapsedMs) {
     .join("");
 
   // Awards podium
+  const awardsGrid = $("awardsGrid");
   const awards = [
-    { icon: "⭐", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${p.avgRating} avg rating · ${p.motmAwards} MOTM` },
-    { icon: "⚽", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
-    { icon: "🎯", title: "Top Playmaker", p: res.playmaker, stat: (p) => `${p.assists} assists · ${p.goals} goals` },
-    { icon: "🧤", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
+    {
+      badge: awardsGrid.dataset.badgeMvp || "/assets/badge-mvp.png",
+      title: "Player of the Tournament",
+      p: res.tournamentMvp,
+      stat: (p) => `${p.avgRating} avg rating · ${p.motmAwards} MOTM`,
+    },
+    {
+      badge: awardsGrid.dataset.badgeGoldenBoot || "/assets/badge-golden-boot.png",
+      title: "Golden Boot",
+      p: res.goldenBoot,
+      stat: (p) => `${p.goals} goals · ${p.assists} assists`,
+    },
+    {
+      badge: awardsGrid.dataset.badgePlaymaker || "/assets/badge-playmaker.png",
+      title: "Top Playmaker",
+      p: res.playmaker,
+      stat: (p) => `${p.assists} assists · ${p.goals} goals`,
+    },
+    {
+      badge: awardsGrid.dataset.badgeGoldenGlove || "/assets/badge-golden-glove.png",
+      title: "Golden Glove",
+      p: res.goldenGlove,
+      stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves`,
+    },
   ];
 
-  $("awardsGrid").innerHTML = awards
+  awardsGrid.innerHTML = awards
     .filter((a) => a.p)
     .map((a) => {
       const img = a.p.img || (a.p.wiki && state.photoCache.get(a.p.wiki));
@@ -525,12 +546,13 @@ function renderResults(res, elapsedMs) {
       return `
         <div class="award-card">
           <div class="award-avatar" data-photo-id="${escapeHtml(a.p.playerId)}">${av}</div>
-          <div>
-            <div class="award-title">${a.icon} ${a.title}</div>
+          <div class="award-copy">
+            <div class="award-title">${a.title}</div>
             <div class="award-player">${escapeHtml(a.p.name)}</div>
             <div class="award-stat">${escapeHtml(a.p.teamName)} (${escapeHtml(a.p.assignedPos)})</div>
             <div class="award-stat"><strong>${escapeHtml(a.stat(a.p))}</strong></div>
           </div>
+          <img class="award-badge" src="${escapeHtml(a.badge)}" alt="${escapeHtml(a.title)} trophy badge" width="52" height="52" />
         </div>
       `;
     })
@@ -629,7 +651,16 @@ function renderEloChart(res) {
 }
 
 // --- Client-Side PNG Trophy Card Export (Stateless Keepsake!) ---
-function exportResultCardPng() {
+function loadAssetImage(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function exportResultCardPng() {
   const res = state.lastResult;
   if (!res) return;
   const [tA, tB] = res.teams;
@@ -637,6 +668,15 @@ function exportResultCardPng() {
   canvas.width = 1000;
   canvas.height = 600;
   const ctx = canvas.getContext("2d");
+
+  const [logoImg, champImg, mvpImg, bootImg, playImg, gloveImg] = await Promise.all([
+    loadAssetImage("/assets/logo.png"),
+    loadAssetImage("/assets/badge-champion.png"),
+    loadAssetImage("/assets/badge-mvp.png"),
+    loadAssetImage("/assets/badge-golden-boot.png"),
+    loadAssetImage("/assets/badge-playmaker.png"),
+    loadAssetImage("/assets/badge-golden-glove.png"),
+  ]);
 
   const grad = ctx.createLinearGradient(0, 0, 1000, 600);
   grad.addColorStop(0, "#0f172a");
@@ -648,29 +688,42 @@ function exportResultCardPng() {
   ctx.lineWidth = 6;
   ctx.strokeRect(18, 18, 964, 564);
 
+  if (logoImg) {
+    ctx.drawImage(logoImg, 845, 42, 108, 108);
+  }
+
   ctx.fillStyle = "#fde68a";
   ctx.font = "bold 24px system-ui, sans-serif";
-  ctx.fillText(`⚽ PAPER PITCH · ${res.numGames.toLocaleString()}-GAME TOURNAMENT`, 55, 78);
+  ctx.fillText(`PAPER PITCH · ${res.numGames.toLocaleString()}-GAME TOURNAMENT`, 55, 78);
 
+  if (champImg) {
+    ctx.drawImage(champImg, 50, 102, 64, 64);
+  }
   ctx.fillStyle = "#ffffff";
-  ctx.font = "900 50px system-ui, sans-serif";
-  ctx.fillText(`🏆 ${res.winnerName}`, 55, 148);
+  ctx.font = "900 48px system-ui, sans-serif";
+  ctx.fillText(res.winnerName, champImg ? 126 : 55, 150);
 
   ctx.fillStyle = "#cbd5e1";
   ctx.font = "bold 26px system-ui, sans-serif";
-  ctx.fillText(`${tA.name}: ${tA.wins}W-${tA.draws}D-${tA.losses}L (${tA.goalsFor} GF · Elo ${tA.endElo})`, 55, 220);
-  ctx.fillText(`${tB.name}: ${tB.wins}W-${tB.draws}D-${tB.losses}L (${tB.goalsFor} GF · Elo ${tB.endElo})`, 55, 264);
+  ctx.fillText(`${tA.name}: ${tA.wins}W-${tA.draws}D-${tA.losses}L (${tA.goalsFor} GF · Elo ${tA.endElo})`, 55, 224);
+  ctx.fillText(`${tB.name}: ${tB.wins}W-${tB.draws}D-${tB.losses}L (${tB.goalsFor} GF · Elo ${tB.endElo})`, 55, 268);
 
-  const lines = [
-    res.tournamentMvp && `⭐ MVP: ${res.tournamentMvp.name} (${res.tournamentMvp.avgRating} avg rating)`,
-    res.goldenBoot && `⚽ Golden Boot: ${res.goldenBoot.name} (${res.goldenBoot.goals} goals)`,
-    res.playmaker && `🎯 Playmaker: ${res.playmaker.name} (${res.playmaker.assists} assists)`,
-    res.goldenGlove && `🧤 Golden Glove: ${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} CS, ${res.goldenGlove.saves} saves)`,
+  const awardRows = [
+    res.tournamentMvp && { img: mvpImg, text: `MVP: ${res.tournamentMvp.name} (${res.tournamentMvp.avgRating} avg rating)` },
+    res.goldenBoot && { img: bootImg, text: `Golden Boot: ${res.goldenBoot.name} (${res.goldenBoot.goals} goals)` },
+    res.playmaker && { img: playImg, text: `Playmaker: ${res.playmaker.name} (${res.playmaker.assists} assists)` },
+    res.goldenGlove && { img: gloveImg, text: `Golden Glove: ${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} CS, ${res.goldenGlove.saves} saves)` },
   ].filter(Boolean);
 
   ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 26px system-ui, sans-serif";
-  lines.forEach((line, i) => ctx.fillText(line, 55, 345 + i * 50));
+  ctx.font = "bold 25px system-ui, sans-serif";
+  awardRows.forEach((row, i) => {
+    const y = 352 + i * 54;
+    if (row.img) {
+      ctx.drawImage(row.img, 55, y - 34, 42, 42);
+    }
+    ctx.fillText(row.text, row.img ? 110 : 55, y);
+  });
 
   const link = document.createElement("a");
   link.download = `paper-pitch-${res.numGames}-games.png`;

@@ -568,50 +568,58 @@ function estimateOvrFromBio(text) {
 function isMensFootballerPage(page) {
   const desc = String(page.description || "").toLowerCase();
   const extract = String(page.extract || "").toLowerCase();
-  const combined = `${desc} ${extract}`;
 
-  // Exclude non-soccer sports, clubs, leagues, disambiguation, and women's football
-  if (
-    /american football|australian rules|gaelic football|rugby|football club|football league|football season|stadium|disambiguation|topics referred to|list of|women's|womens|female|women footballer/.test(
-      combined
-    )
-  ) {
+  // Description is a short label like "Egyptian footballer (born 1992)", so judge clubs/other sports by it alone.
+  // (A real player's bio mentions "Football Club" all the time.)
+  if (/american football|australian rules|gaelic football|rugby|football club|football league|football season|football team|stadium|disambiguation|topics referred to|list of|women's|womens|female|women footballer/.test(desc)) {
     return false;
   }
+  if (/\bdisambiguation\b|may refer to|topics referred to/.test(extract)) return false;
+  if (/^(?:list of|\d{4}|.*\b(?:season|christmas|golden boot|ea sports|fifa \d)\b)/i.test(String(page.title || ""))) return false;
+  // Women's players: description above, or the bio talking about "she/her".
+  if (/\b(?:she|her)\b/.test(extract) || /women's|female/.test(extract.slice(0, 160))) return false;
+  // Arabic: "لاعب كرة قدم" is a (male) footballer; "لاعبة" is female.
+  if (/لاعبة/.test(desc + extract)) return false;
+  if (/لاعب كرة قدم|لاعب كرة القدم/.test(desc + extract)) return true;
 
-  // Must be a footballer / soccer player (or football manager who played professionally)
   if (/\bfootballer\b|\bsoccer player\b/.test(desc)) return true;
-  if (/\bfootball manager\b/.test(desc) && /\bformer (?:professional )?footballer\b|\bplayed as a\b/.test(extract)) {
+  if (/\bfootball manager\b|\bcoach\b/.test(desc) && /\bformer (?:professional )?footballer\b|\bplayed as a\b|\bformer (?:\w+ )?international\b/.test(extract)) {
     return true;
   }
-  return /\bprofessional footballer\b|\bformer footballer\b|\bplayed as a (?:goalkeeper|defender|midfielder|forward|striker|winger)\b/.test(
+  return /\bprofessional footballer\b|\bformer footballer\b|\bassociation football\b|\bplayed as a (?:goalkeeper|defender|midfielder|forward|striker|winger)\b/.test(
     extract
   );
 }
 
 async function searchGlobalFootballers(query, signal) {
-  const norm = normalizeKey(query);
-  if (norm.length < 3) return [];
+  const trimmedQ = String(query || "").trim();
+  const isArabic = ARABIC_RE.test(trimmedQ);
+  const norm = isArabic ? trimmedQ : normalizeKey(query);
+  if (norm.length < (isArabic ? 2 : 3)) return [];
   if (state.globalSearchCache.has(norm)) {
     return state.globalSearchCache.get(norm);
   }
 
   try {
+    const lang = isArabic ? "ar" : "en";
     const params = new URLSearchParams({
       action: "query",
       generator: "search",
-      gsrsearch: `${query.trim()} footballer`,
-      gsrlimit: "8",
-      prop: "pageimages|description|extracts",
+      gsrsearch: isArabic ? `${trimmedQ} لاعب كرة قدم` : `${trimmedQ} footballer`,
+      gsrlimit: "14",
+      prop: "pageimages|description|extracts|langlinks",
+      lllang: "en",
+      lllimit: "50",
       exintro: "1",
       explaintext: "1",
       exsentences: "2",
+      exlimit: "max",
       piprop: "thumbnail",
       pithumbsize: "120",
       format: "json",
       origin: "*",
     });
-    const resp = await fetch(`https://en.wikipedia.org/w/api.php?${params.toString()}`, { signal });
+    const resp = await fetch(`https://${lang}.wikipedia.org/w/api.php?${params.toString()}`, { signal });
     if (!resp.ok) return [];
     const data = await resp.json();
     const pages = Object.values(data?.query?.pages || {}).sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
@@ -619,28 +627,33 @@ async function searchGlobalFootballers(query, signal) {
     const results = [];
     for (const page of pages) {
       if (!isMensFootballerPage(page)) continue;
-      const cleanName = String(page.title || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
+      // Arabic pages: use the English page (when there is one) so the player gets a Latin name and photo lookup.
+      const enTitle = isArabic ? page.langlinks?.[0]?.["*"] || page.langlinks?.[0]?.title || "" : page.title;
+      if (isArabic && !enTitle) continue;
+      const cleanName = String(enTitle || "").replace(/\s*\([^)]*\)\s*$/, "").trim();
       const bio = `${page.description || ""} ${page.extract || ""}`;
       const { pos, role } = inferPositionFromBio(bio);
       const ovr = estimateOvrFromBio(bio);
-      const subtitle = String(page.description || "World Football Star")
-        .replace(/\(born[^)]*\)/gi, "")
-        .replace(/\(\d{4}[-–]\d{4}\)/g, "")
-        .trim();
+      const subtitle = isArabic
+        ? "World Football"
+        : String(page.description || "World Football Star")
+            .replace(/\(born[^)]*\)/gi, "")
+            .replace(/\(\d{4}[-–]\d{4}\)/g, "")
+            .trim();
 
       results.push({
-        id: `global-${page.pageid}`,
+        id: `global-${lang}-${page.pageid}`,
         name: cleanName,
         club: subtitle || "World Football",
         nation: "",
         pos,
         role,
         ovr,
-        wiki: String(page.title || "").replace(/\s+/g, "_"),
+        wiki: String(enTitle || "").replace(/\s+/g, "_"),
         img: page.thumbnail?.source || "",
         isGlobal: true,
       });
-      if (results.length >= 5) break;
+      if (results.length >= 6) break;
     }
 
     state.globalSearchCache.set(norm, results);
@@ -854,7 +867,7 @@ function attachPlayerAutocomplete({
     });
 
     const trimmed = query.trim();
-    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= 3 && local.length < 5;
+    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= (ARABIC_RE.test(trimmed) ? 2 : 3);
 
     renderMenu(query, local, [], shouldSearchGlobal);
 

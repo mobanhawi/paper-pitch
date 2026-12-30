@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: sim/go.mod
+
+      - name: Run Go unit tests
+        working-directory: sim
+        run: go test -v ./...
+
+      - name: Build Go-Wasm binary
+        run: make build-wasm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Python Worker unit tests & syntax checks
+        run: |
+          make test-py
+          python3 -m py_compile src/entry.py src/scanner.py src/access.py
+          python3 -c "import json, re; txt = re.sub(r'^\s*//.*$', '', open('wrangler.jsonc').read(), flags=re.M); json.loads(txt); players = json.load(open('public/players.min.json')); assert len(players) > 0"
+
+      - name: Smoke-test compiled sim.wasm in Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Go-Wasm smoke test
+        run: |
+          node -e '
+            const fs = require("fs");
+            require("./public/wasm_exec.js");
+            (async () => {
+              const go = new Go();
+              const { instance } = await WebAssembly.instantiate(fs.readFileSync("./public/sim.wasm"), go.importObject);
+              go.run(instance);
+              const init = JSON.parse(globalThis.PaperSoccerSim.initPlayerDB(fs.readFileSync("./public/players.min.json", "utf8")));
+              if (!init.ok) throw new Error("initPlayerDB failed");
+              const res = JSON.parse(globalThis.PaperSoccerSim.resolveTeams(JSON.stringify({
+                teams: [
+                  { name: "A", players: [{ rawName: "Mesi", pos: "RW", x: 80, y: 44 }, { rawName: "Buffon", pos: "GK", x: 50, y: 8 }] },
+                  { name: "B", players: [{ rawName: "Halnd", pos: "ST", x: 50, y: 54 }, { rawName: "Alisson", pos: "GK", x: 50, y: 92 }] }
+                ]
+              })));
+              const sim = JSON.parse(globalThis.PaperSoccerSim.simulateTournament(JSON.stringify({ teams: res.teams, numGames: 50, dynamicElo: true, seed: 7 })));
+              if (sim.numGames !== 50 || !sim.tournamentMvp) throw new Error("sim failed");
+              console.log("Wasm CI smoke test passed:", sim.winnerName);
+              process.exit(0);
+            })();
+          '
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.10.5"
+          terraform_wrapper: false
+
+      - name: Validate Terraform formatting and syntax
+        working-directory: infra
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate

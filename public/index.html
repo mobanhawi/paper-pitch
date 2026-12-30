@@ -159,6 +159,8 @@
               <strong id="liveRoomCodeText" class="mono">------</strong>
             </span>
             <span id="liveSeatBadge" class="seat-role-pill">Red Manager</span>
+            <span id="liveSeriesLabelPill" class="series-label-pill">First Leg</span>
+            <span id="liveSeriesRecordPill" class="series-record-pill hidden">0-0-0</span>
             <span id="liveSpectatorBadge" class="spectator-pill hidden"></span>
           </div>
           <div class="live-bar-actions">
@@ -172,7 +174,7 @@
           <div id="liveSeatRedCard" class="presence-chip chip-red">
             <span class="kit-dot dot-b"></span>
             <strong id="liveSeatRedName">Red Squad</strong>
-            <span id="liveSeatRedStatus" class="presence-status">Online</span>
+            <span id="liveSeatRedStatus" class="presence-status">Live</span>
           </div>
           <span class="presence-vs">VS</span>
           <div id="liveSeatBlueCard" class="presence-chip chip-blue">
@@ -213,7 +215,7 @@
         <div class="draft-head">
           <div class="draft-turn-info">
             <span id="draftStepBadge" class="draft-step-pill">Pick 1 of 22</span>
-            <span id="draftTimerBadge" class="draft-timer-pill hidden" aria-label="Pick timer">0:30</span>
+            <span id="draftTimerBadge" class="draft-timer-pill hidden" aria-label="Pick timer">0:25</span>
             <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn &mdash; Pick a Goalkeeper (GK)</div>
           </div>
           <div class="draft-controls">
@@ -230,7 +232,48 @@
           </div>
         </div>
 
-        <div class="draft-theme-row">
+        <div id="draftBannedStrip" class="draft-banned-strip hidden"></div>
+
+        <!-- 1-Ban Round Panel (before Turn 1 in Live 1v1) -->
+        <div id="draftBanPanel" class="draft-ban-panel hidden">
+          <p id="draftBanHint" class="draft-phase-hint" data-i18n="banRoundHint">
+            Secretly ban 1 star from the pool — neither team can draft them!
+          </p>
+          <div id="draftBanInputRow" class="draft-ban-input-row">
+            <div class="ac-wrap draft-ac-wrap">
+              <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5" />
+                <path d="M13.2 13.2L17 17" stroke-linecap="round" />
+              </svg>
+              <input
+                id="draftBanSearchInput"
+                class="ac-input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                data-i18n-placeholder="banSearchPlaceholder"
+                placeholder="Search a star to ban (e.g. Salah, Messi, Mbappé)…"
+                aria-label="Search player to ban"
+                aria-autocomplete="list"
+              />
+              <div id="draftBanAcMenu" class="ac-menu hidden" role="listbox"></div>
+            </div>
+            <button id="btnSkipBan" class="btn btn-outline btn-xs" type="button" data-i18n="btnSkipBan">Skip Ban</button>
+          </div>
+          <div id="draftBanQuickPicks" class="draft-quick-picks"></div>
+          <div id="draftBanLockedNote" class="draft-waiting hidden"></div>
+        </div>
+
+        <!-- Captain's Armband (C) Panel (right before kickoff) -->
+        <div id="draftCaptainPanel" class="draft-captain-panel hidden">
+          <p id="draftCaptainHint" class="draft-phase-hint" data-i18n="captainHint">
+            Tap your squad captain to award the (C) armband before kickoff!
+          </p>
+          <div id="draftCaptainPicks" class="draft-captain-picks"></div>
+          <div id="draftCaptainStatus" class="draft-waiting hidden"></div>
+        </div>
+
+        <div id="draftThemeRow" class="draft-theme-row">
           <span class="draft-theme-label">Draft Pool:</span>
           <div id="draftThemePills" class="draft-theme-pills" role="group" aria-label="Draft theme pool">
             <button class="theme-pill active" data-theme="all" type="button">All Stars</button>
@@ -454,9 +497,6 @@
       </div>
     </section>
 
-    <!-- Non-intrusive AdSense container (auto-hidden until data-ad-enabled="true") -->
-    <aside class="ad-slot" data-ad-slot="mid-banner" aria-label="Sponsored"></aside>
-
     <!-- LIVE SIMULATION PROGRESS THEATER -->
     <section id="simTheater" class="sim-theater hidden" aria-live="polite">
       <div class="theater-head">
@@ -665,6 +705,9 @@
         <div id="matchLogList" class="match-log-list"></div>
       </div>
     </section>
+
+    <!-- Non-intrusive AdSense container strictly below the fold (auto-hidden until data-ad-enabled="true") -->
+    <aside class="ad-slot" data-ad-slot="below-fold-banner" aria-label="Sponsored"></aside>
 
     <!-- INDEXABLE EDITORIAL OVERVIEW (SEO & AdSense context) -->
     <section class="info-overview" aria-labelledby="infoOverviewTitle">

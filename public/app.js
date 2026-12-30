@@ -2843,6 +2843,8 @@ function runTournament(overrideCfg = null) {
     teams: state.matchup.teams,
     numGames,
     dynamicElo: overrideCfg?.dynamicElo ?? $("dynamicEloCheck").checked,
+    mode: overrideCfg?.mode || (state.live.active ? "1v1" : "solo"),
+    matchNumber: overrideCfg?.matchNumber || (state.live.active ? state.live.room?.matchNumber || 1 : 1),
   };
   if (overrideCfg?.seed) {
     cfg.seed = Number(overrideCfg.seed);

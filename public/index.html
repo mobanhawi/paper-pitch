@@ -213,6 +213,33 @@
 
       <div id="opponentPickToast" class="opponent-pick-toast hidden" aria-live="polite"></div>
 
+      <!-- Ghost Challenge (#m=) Landing Banner -->
+      <div id="ghostChallengeCard" class="ghost-challenge-card hidden">
+        <div class="ghost-challenge-copy">
+          <span class="live-pill"><span class="live-dot" aria-hidden="true"></span><span data-i18n="ghostKicker">GHOST CHALLENGE</span></span>
+          <h3 id="ghostChallengeTitle" data-i18n="ghostTitle">Beat This XI?</h3>
+          <p id="ghostChallengeMeta" class="ghost-challenge-meta"></p>
+        </div>
+        <div class="ghost-challenge-actions">
+          <button id="btnStartGhostChallenge" class="btn btn-kickoff btn-sm" type="button" data-i18n="btnBeatThisXi">
+            Beat This XI — Draft Now!
+          </button>
+        </div>
+      </div>
+
+      <!-- 1-Second Pre-Kickoff Odds Flash Bar -->
+      <div id="preKickoffOddsBar" class="prekickoff-odds-bar hidden" aria-live="polite">
+        <div class="odds-head">
+          <span id="oddsLabelA" class="blue-text">Blue 50%</span>
+          <span class="odds-title" data-i18n="preKickoffOdds">PRE-KICKOFF ODDS</span>
+          <span id="oddsLabelB" class="red-text">Red 50%</span>
+        </div>
+        <div class="odds-track">
+          <div id="oddsFillA" class="odds-fill-a" style="width:50%"></div>
+          <div id="oddsFillB" class="odds-fill-b" style="width:50%"></div>
+        </div>
+      </div>
+
       <!-- Alternating Turn-by-Turn 11v11 Draft Bar -->
       <div id="draftBar" class="draft-bar hidden" aria-live="polite">
         <div class="draft-head">
@@ -601,17 +628,35 @@
             <div id="championSubtitle" class="champion-sub">100-GAME TOURNAMENT CHAMPION</div>
             <h2 id="championName">Blue Squad</h2>
             <p id="championHeadline" class="champion-headline"></p>
+            <div id="verdictRoastPill" class="verdict-roast-pill hidden"></div>
           </div>
         </div>
         <div class="champion-actions">
           <span id="simTimingBadge" class="timing-note"></span>
+          <button id="btnSkipReveal" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnSkipReveal">Skip Reveal</button>
           <button id="btnLiveRematch" class="btn btn-primary hidden" type="button" data-i18n="btnRematch">Rematch (Swap First Pick)</button>
           <button id="btnExportCard" class="btn btn-sun" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5M3.5 14.5v1.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-1.5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span data-i18n="btnSaveCard">Save Trophy Card</span>
+            <span data-i18n="btnShareReceipt">Share 9:16 Receipt</span>
           </button>
+        </div>
+      </div>
+
+      <div id="shareReceiptToast" class="share-receipt-toast hidden" aria-live="polite"></div>
+
+      <!-- Staged Reveal: 3-Bullet Recap & Series Sim Highlights (shown before raw tables) -->
+      <div id="simHighlightsPanel" class="highlights-panel">
+        <div class="highlights-grid">
+          <div class="recap-card">
+            <h3 data-i18n="headingRecap">3-Bullet Match Recap</h3>
+            <ul id="recapBulletsList" class="recap-bullets"></ul>
+          </div>
+          <div class="series-highlights-card">
+            <h3 data-i18n="headingSimHighlights">Sim Highlights</h3>
+            <div id="seriesHighlightsGrid" class="series-highlights-grid"></div>
+          </div>
         </div>
       </div>
 
@@ -623,6 +668,9 @@
         <h3 data-i18n="headingAwards">Tournament Awards</h3>
       </div>
       <div class="awards-grid" id="awardsGrid"></div>
+
+      <!-- Detailed Analytics & Raw Tables (revealed at end of 3s staged reveal or instant Skip) -->
+      <div id="resultsRawTables" class="results-raw-tables">
 
       <!-- Pitch Heat Map & Team Stamina Curve -->
       <div class="analytics-grid analytics-even">
@@ -717,6 +765,7 @@
           <span id="biggestWinBadge" class="biggest-win-note"></span>
         </div>
         <div id="matchLogList" class="match-log-list"></div>
+      </div>
       </div>
     </section>
 

@@ -4057,3 +4057,198 @@ html[dir="rtl"] .entry-actions .icon {
     box-shadow: 0 -8px 20px rgba(15, 23, 42, 0.1);
   }
 }
+
+/* =========================================================
+   Milestone 4: Pre-Kickoff Odds, Ghost Challenge & Staged Reveal
+   ========================================================= */
+.ghost-challenge-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+  padding: 0.85rem 1.05rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0b2a6b 0%, #14532d 100%);
+  color: #ffffff;
+  border: 2px solid #ffd41a;
+  box-shadow: 0 10px 24px rgba(11, 42, 107, 0.22);
+}
+
+.ghost-challenge-card h3 {
+  margin: 0.3rem 0 0.15rem;
+  font-size: 1.15rem;
+  color: #ffd41a;
+}
+
+.ghost-challenge-meta {
+  margin: 0;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 600;
+}
+
+.prekickoff-odds-bar {
+  margin-bottom: 0.8rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  background: #0f172a;
+  color: #ffffff;
+  border: 1.5px solid #ffd41a;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+  animation: fadeInScale 0.22s ease-out;
+}
+
+@keyframes fadeInScale {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.odds-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  margin-bottom: 0.42rem;
+}
+
+.odds-title {
+  color: #ffd41a;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+}
+
+.odds-track {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.odds-fill-a {
+  background: #3b82f6;
+  transition: width 0.35s ease;
+}
+
+.odds-fill-b {
+  background: #ef4444;
+  transition: width 0.35s ease;
+}
+
+.verdict-roast-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.45rem;
+  padding: 0.28rem 0.78rem;
+  border-radius: 999px;
+  background: rgba(255, 212, 26, 0.2);
+  border: 1.5px solid #ffd41a;
+  color: #fef08a;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.share-receipt-toast {
+  margin: 0.65rem 0;
+  padding: 0.55rem 0.9rem;
+  border-radius: 12px;
+  background: #14532d;
+  color: #dcfce7;
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.highlights-panel {
+  margin-top: 0.9rem;
+  margin-bottom: 0.95rem;
+}
+
+.highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+@media (max-width: 768px) {
+  .highlights-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recap-card,
+.series-highlights-card {
+  background: #ffffff;
+  border: 1.5px solid #e3dac6;
+  border-radius: 16px;
+  padding: 0.95rem 1.05rem;
+  box-shadow: 0 4px 12px rgba(11, 42, 107, 0.05);
+}
+
+.recap-card h3,
+.series-highlights-card h3 {
+  margin: 0 0 0.55rem;
+  font-size: 0.98rem;
+  color: #0b2a6b;
+}
+
+.recap-bullets {
+  margin: 0;
+  padding-inline-start: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  font-size: 0.88rem;
+  color: #1e293b;
+  font-weight: 600;
+}
+
+.series-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.sim-hl-chip {
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  background: #faf6ec;
+  border: 1px solid #e3dac6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+}
+
+.sim-hl-lbl {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.sim-hl-val {
+  font-size: 0.82rem;
+  color: #0b2a6b;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  max-height: 0;
+  overflow: hidden;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}

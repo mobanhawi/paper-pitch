@@ -45,6 +45,12 @@ const state = {
     active: false,
     first: null, // { teamIdx, playerIdx }
   },
+  ghost: {
+    active: false,
+    frozenTeam: null,
+  },
+  revealTimers: [],
+  oddsTimer: null,
   opponentToastTimer: null,
   live: {
     active: false,
@@ -1063,14 +1069,62 @@ function startDraftPickTimer() {
   }, 1000);
 }
 
+function flashPreKickoffOdds(onDone = null) {
+  const bar = $("preKickoffOddsBar");
+  if (!bar || !state.matchup || state.matchup.teams.length < 2) {
+    if (typeof onDone === "function") onDone();
+    return;
+  }
+  const [tA, tB] = state.matchup.teams;
+  const probA = Math.max(5, Math.min(95, Math.round((tA.ratings?.winProb ?? 0.5) * 100)));
+  const probB = 100 - probA;
+  if ($("oddsLabelA")) $("oddsLabelA").textContent = `${tA.name} ${probA}%`;
+  if ($("oddsLabelB")) $("oddsLabelB").textContent = `${probB}% ${tB.name}`;
+  if ($("oddsFillA")) $("oddsFillA").style.width = `${probA}%`;
+  if ($("oddsFillB")) $("oddsFillB").style.width = `${probB}%`;
+
+  bar.classList.remove("hidden");
+  clearTimeout(state.oddsTimer);
+  state.oddsTimer = setTimeout(() => {
+    bar.classList.add("hidden");
+    if (typeof onDone === "function") onDone();
+  }, 1000);
+}
+
+function getRemainingSoloSlots() {
+  if (!state.matchup) return [];
+  const pickedKeys = new Set();
+  for (const h of state.draft.history) {
+    if (h.slotIdx !== undefined) pickedKeys.add(h.slotIdx);
+  }
+  return DRAFT_SLOTS.map((s, idx) => ({ ...s, slotIdx: idx })).filter((s) => {
+    if (pickedKeys.has(s.slotIdx)) return false;
+    if (state.ghost.active && s.teamIdx !== 1) return false;
+    return true;
+  });
+}
+
 function getCurrentDraftSlot() {
   if (state.live.active) {
     const room = state.live.room;
     if (!room || room.phase !== "drafting") return null;
     return room.currentSlot || null;
   }
-  if (!state.draft.active || state.draft.step >= DRAFT_SLOTS.length) return null;
-  return DRAFT_SLOTS[state.draft.step];
+  if (!state.draft.active) return null;
+  const remaining = getRemainingSoloSlots();
+  if (!remaining.length) return null;
+  if (state.draft.focusedSlotIdx !== null) {
+    const focused = remaining.find((s) => s.slotIdx === state.draft.focusedSlotIdx);
+    if (focused) return focused;
+  }
+  return remaining[0];
+}
+
+function clearDraftPreview() {
+  state.draft.previewCandidate = null;
+  state.draft.previewLinks = [];
+  $("btnDraftConfirmPick")?.classList.add("hidden");
+  renderPitchChemLinks();
 }
 
 function isMyLiveTurn() {
@@ -1107,6 +1161,13 @@ function draftPickPlayer(pick, opts = {}) {
   const fresh = buildResolvedFromSelection(pick, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
   if (!fresh) return;
 
+  state.draft.firstPickDone = true;
+  try {
+    localStorage.setItem("eltashkeela_first_pick_done", "1");
+  } catch {}
+  clearDraftPreview();
+  closePlayerStatDrawer();
+
   if (state.live.active) {
     sendLiveAction({ type: "draft_pick", player: fresh });
     const input = $("draftSearchInput");
@@ -1116,33 +1177,41 @@ function draftPickPlayer(pick, opts = {}) {
 
   const team = state.matchup.teams[slot.teamIdx];
   team.players.push(fresh);
-  state.draft.history.push({ teamIdx: slot.teamIdx, playerIdx: team.players.length - 1 });
+  state.draft.history.push({
+    teamIdx: slot.teamIdx,
+    playerIdx: team.players.length - 1,
+    slotIdx: slot.slotIdx ?? state.draft.step,
+  });
   state.draft.step += 1;
+  state.draft.focusedSlotIdx = null;
 
-  // Switch squad tab to the team that's up next
   const nextSlot = getCurrentDraftSlot();
-  if (nextSlot) {
-    selectSquadTab(nextSlot.teamIdx);
-  } else {
-    trackTelemetry("draft_completed", { mode: "solo", numGames: Number($("numGamesInput")?.value) || 100 });
-  }
-
   recalculateAndRender();
   renderDraftBar();
+
   if (nextSlot) {
+    selectSquadTab(nextSlot.teamIdx);
     startDraftPickTimer();
   } else {
     stopDraftPickTimer();
+    const mode = state.ghost.active ? "ghost" : "solo";
+    trackTelemetry("draft_completed", { mode, numGames: Number($("numGamesInput")?.value) || 100 });
+    flashPreKickoffOdds(() => {
+      if (state.ghost.active) {
+        closeDraftMode();
+        runTournament();
+      }
+    });
   }
 
   const input = $("draftSearchInput");
   if (input) {
     input.value = "";
-    if (nextSlot && !opts.autoPicked) input.focus();
   }
 }
 
 function undoDraftPick() {
+  clearDraftPreview();
   if (state.live.active) {
     sendLiveAction({ type: "undo_pick" });
     return;
@@ -1151,6 +1220,7 @@ function undoDraftPick() {
   const last = state.draft.history.pop();
   state.matchup.teams[last.teamIdx].players.splice(last.playerIdx, 1);
   state.draft.step = Math.max(0, state.draft.step - 1);
+  state.draft.focusedSlotIdx = last.slotIdx ?? null;
 
   const slot = getCurrentDraftSlot();
   if (slot) selectSquadTab(slot.teamIdx);
@@ -1158,15 +1228,18 @@ function undoDraftPick() {
   recalculateAndRender();
   renderDraftBar();
   startDraftPickTimer();
-  $("draftSearchInput")?.focus();
 }
 
 function autoFillRemainingDraft() {
   if (state.live.active || !state.draft.active || !state.matchup) return;
   stopDraftPickTimer();
+  clearDraftPreview();
   const activeTheme = state.draft.theme || "all";
-  while (state.draft.step < DRAFT_SLOTS.length) {
-    const slot = DRAFT_SLOTS[state.draft.step];
+  let guard = 0;
+  while (guard < 30) {
+    guard++;
+    const slot = getCurrentDraftSlot();
+    if (!slot) break;
     const candidates = searchLocalCatalog("", {
       preferredPos: slot.pos,
       preferredRole: slot.role,
@@ -1179,33 +1252,102 @@ function autoFillRemainingDraft() {
     if (!fresh) break;
     const team = state.matchup.teams[slot.teamIdx];
     team.players.push(fresh);
-    state.draft.history.push({ teamIdx: slot.teamIdx, playerIdx: team.players.length - 1 });
+    state.draft.history.push({
+      teamIdx: slot.teamIdx,
+      playerIdx: team.players.length - 1,
+      slotIdx: slot.slotIdx ?? state.draft.step,
+    });
     state.draft.step += 1;
+    state.draft.focusedSlotIdx = null;
   }
+  state.draft.firstPickDone = true;
+  const mode = state.ghost.active ? "ghost" : "solo";
+  trackTelemetry("draft_completed", { mode, numGames: Number($("numGamesInput")?.value) || 100 });
   recalculateAndRender();
   renderDraftBar();
+  flashPreKickoffOdds(() => {
+    if (state.ghost.active) {
+      closeDraftMode();
+      runTournament();
+    }
+  });
 }
 
 function closeDraftMode() {
   if (state.live.active) return;
   stopDraftPickTimer();
+  clearDraftPreview();
   state.draft.active = false;
+  state.draft.focusedSlotIdx = null;
+  document.body.classList.remove("mobile-drafting");
   $("draftBar").classList.add("hidden");
   renderPitchGhostSlot();
+}
+
+function shouldShowFirstVisitHint() {
+  if (state.draft.firstPickDone) return false;
+  if (state.live.active) {
+    return (state.live.room?.draftStep || 0) === 0;
+  }
+  if (state.draft.step > 0) return false;
+  try {
+    if (localStorage.getItem("eltashkeela_first_pick_done") === "1") return false;
+  } catch {}
+  return true;
 }
 
 function renderPitchGhostSlot() {
   const ghostLayer = $("pitchGhostLayer");
   if (!ghostLayer) return;
-  const slot = getCurrentDraftSlot();
-  if (!slot) {
+  const activeSlot = getCurrentDraftSlot();
+  if (!activeSlot) {
     ghostLayer.innerHTML = "";
     return;
   }
-  const colorCls = slot.teamIdx === 1 ? "ghost-red" : "ghost-blue";
+
+  const showHint = shouldShowFirstVisitHint();
+  const hintBadge = showHint
+    ? `<span class="ghost-first-hint">${escapeHtml(t("tapToPick"))}</span>`
+    : "";
+
+  if (!state.live.active) {
+    const remaining = getRemainingSoloSlots().filter((s) => s.teamIdx === activeSlot.teamIdx);
+    ghostLayer.innerHTML = remaining
+      .map((s) => {
+        const isActive = s.slotIdx === activeSlot.slotIdx;
+        const colorCls = s.teamIdx === 1 ? "ghost-red" : "ghost-blue";
+        return `
+          <button
+            type="button"
+            class="pitch-ghost-slot ${colorCls} ${isActive ? "is-focused" : "is-open-slot"}"
+            data-slot-idx="${s.slotIdx}"
+            style="left:${s.x}%;top:${s.y}%;"
+            title="${escapeHtml(s.label)} (${escapeHtml(s.pos)})"
+          >
+            ${escapeHtml(s.pos)}
+            ${isActive ? hintBadge : ""}
+          </button>
+        `;
+      })
+      .join("");
+    ghostLayer.querySelectorAll(".pitch-ghost-slot").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.slotIdx);
+        if (!Number.isNaN(idx)) {
+          state.draft.focusedSlotIdx = idx;
+          clearDraftPreview();
+          renderDraftBar();
+        }
+      });
+    });
+    return;
+  }
+
+  const colorCls = activeSlot.teamIdx === 1 ? "ghost-red" : "ghost-blue";
   ghostLayer.innerHTML = `
-    <div class="pitch-ghost-slot ${colorCls}" style="left:${slot.x}%;top:${slot.y}%;">
-      ${escapeHtml(slot.pos)}
+    <div class="pitch-ghost-slot ${colorCls} is-focused" style="left:${activeSlot.x}%;top:${activeSlot.y}%;">
+      ${escapeHtml(activeSlot.pos)}
+      ${hintBadge}
     </div>
   `;
 }
@@ -2107,6 +2249,10 @@ function applyLiveRoomSnapshot(room) {
   hydrateAllPhotos();
   renderDraftBar();
 
+  if (prevPhase === "drafting" && (room.phase === "captain" || room.phase === "ready")) {
+    flashPreKickoffOdds();
+  }
+
   if (!prevPhase) {
     $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -2268,6 +2414,76 @@ async function shareSoloMatchupLink() {
   }
 }
 
+function showGhostChallengeBanner(frozenTeam) {
+  const card = $("ghostChallengeCard");
+  if (!card || !frozenTeam) return;
+  const attChem = Math.round(frozenTeam.ratings?.attChem ?? frozenTeam.ratings?.chemistry ?? 0);
+  const defChem = Math.round(frozenTeam.ratings?.defChem ?? frozenTeam.ratings?.chemistry ?? 0);
+  const stars = (frozenTeam.players || [])
+    .slice()
+    .sort((a, b) => (b.ovr || 0) - (a.ovr || 0))
+    .slice(0, 3)
+    .map((p) => p.name)
+    .join(", ");
+  const lang = i18n()?.getLang() || "en";
+  $("ghostChallengeTitle").textContent =
+    lang === "ar"
+      ? `تقدر تكسب "${frozenTeam.name}"؟`
+      : `Beat "${frozenTeam.name}"?`;
+  $("ghostChallengeMeta").textContent = `${frozenTeam.formation || "4-3-3"} · ${t("attDefChem", { att: attChem, def: defChem })}${stars ? ` · ${stars}` : ""}`;
+  card.classList.remove("hidden");
+}
+
+function startGhostChallengeDraft() {
+  if (!state.wasmReady || !state.matchup || !state.ghost.frozenTeam) return;
+  if (state.live.active) leaveLiveRoom();
+  hideBanner();
+
+  const frozen = state.ghost.frozenTeam;
+  state.ghost.active = true;
+  state.matchup = JSON.parse(
+    window.PaperSoccerSim.resolveTeams(
+      JSON.stringify({
+        teams: [
+          {
+            name: frozen.name || "Challenger XI",
+            color: frozen.color || "#1246a0",
+            players: (frozen.players || []).map((p) => ({
+              rawName: p.rawName || p.name,
+              pos: p.assignedPos || p.pos || "CM",
+              x: p.x,
+              y: p.y,
+            })),
+          },
+          { name: "Your Challenger XI", color: "#d43232", players: [] },
+        ],
+      })
+    )
+  );
+  state.lastResult = null;
+  stopDraftPickTimer();
+  state.draft = {
+    active: true,
+    step: 0,
+    history: [],
+    theme: state.draft.theme || "all",
+    timerSeconds: 0,
+    timerRemaining: 0,
+    timerId: null,
+    previewCandidate: null,
+    previewLinks: [],
+    focusedSlotIdx: null,
+    firstPickDone: state.draft.firstPickDone,
+  };
+  $("ghostChallengeCard")?.classList.add("hidden");
+  $("pitchSection").classList.remove("hidden");
+  $("resultsSection").classList.add("hidden");
+  selectSquadTab(1);
+  recalculateAndRender();
+  renderDraftBar();
+  showBanner(t("ghostLockedHint"), "info");
+}
+
 function tryLoadSharedMatchupFromHash() {
   if (!window.location.hash.startsWith("#m=")) return false;
   try {
@@ -2275,7 +2491,13 @@ function tryLoadSharedMatchupFromHash() {
     if (!decoded) return false;
     if ($("numGamesInput")) $("numGamesInput").value = String(decoded.numGames);
     loadScanIntoPitch({ teams: decoded.teams });
-    showBanner("Loaded shared squad matchup! Edit players or hit Kick Off!", "success");
+    // Store frozen challenger squad (Team 0) and surface "Beat This XI" Ghost Challenge CTA
+    const frozen = state.matchup?.teams?.[0];
+    if (frozen && frozen.players?.length) {
+      state.ghost.frozenTeam = JSON.parse(JSON.stringify(frozen));
+      state.ghost.active = false;
+      showGhostChallengeBanner(frozen);
+    }
     return true;
   } catch {
     return false;
@@ -2530,6 +2752,7 @@ function renderRosterList(container, team, teamIdx) {
 }
 
 function canEditTeam(teamIdx) {
+  if (state.ghost.active && teamIdx === 0) return false;
   if (!state.live.active) return true;
   const room = state.live.room;
   if (!room || room.phase === "finished") return false;
@@ -3207,8 +3430,100 @@ function renderAttackStyles(res) {
     .join("");
 }
 
+function generateVerdictRoast(res) {
+  const [tA, tB] = res.teams || [];
+  if (!tA || !tB) {
+    return { en: "Instant Classic!", ar: "ماتش للتاريخ!" };
+  }
+  const winner = res.winnerIndex === 0 ? tA : res.winnerIndex === 1 ? tB : null;
+  const loser = res.winnerIndex === 0 ? tB : res.winnerIndex === 1 ? tA : null;
+  const avgGoals = (tA.goalsFor + tB.goalsFor) / Math.max(1, res.numGames || 1);
+  const chaosRate = res.highlights?.late_or_chaos_rate || 0;
+
+  if (winner && (winner.attChem || 0) - (winner.defChem || 0) >= 16) {
+    return { en: "All Gas, No Brakes", ar: "هجوم نار ودفاع شوارع!" };
+  }
+  if (loser && (loser.attChem || 0) - (loser.defChem || 0) >= 18) {
+    return { en: "All Gas, No Brakes — Defense Left the Chat", ar: "هجوم نار ودفاع شوارع!" };
+  }
+  if (avgGoals <= 1.75) {
+    return { en: "Parked the Bus & Stole the Keys", ar: "أتوبيس مقفول بالمفتاح!" };
+  }
+  if (winner && winner.winRate >= 72) {
+    return { en: "Total Demolition — Call the Ref!", ar: "سيطرة كاملة — مفيش منافسة!" };
+  }
+  if (Math.abs((tA.winRate || 0) - (tB.winRate || 0)) <= 6) {
+    return { en: "Razor-Close Classic — Run It Back!", ar: "ماتش أعصاب — لازم ماتش تاني!" };
+  }
+  if (chaosRate >= 62) {
+    return { en: "Pure Cairo Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
+  }
+  if (winner && loser && (winner.chemistry || 0) >= (loser.chemistry || 0) + 12) {
+    return { en: "Chemistry Beats Superstars", ar: "التناغم كسب الأسماء!" };
+  }
+  return { en: "Clinical & Ruthless XI", ar: "تشكيلة حاسمة ومفيش هزار!" };
+}
+
+function clearStagedRevealTimers() {
+  (state.revealTimers || []).forEach((id) => clearTimeout(id));
+  state.revealTimers = [];
+}
+
+function finishStagedReveal() {
+  clearStagedRevealTimers();
+  $("btnSkipReveal")?.classList.add("hidden");
+  ["simHighlightsPanel", "h2hGrid", "awardsGrid", "resultsRawTables"].forEach((id) => {
+    const el = $(id);
+    if (el) {
+      el.classList.remove("reveal-hidden");
+      el.classList.add("reveal-visible");
+    }
+  });
+}
+
+function startStagedReveal() {
+  clearStagedRevealTimers();
+  const skipBtn = $("btnSkipReveal");
+  if (skipBtn) skipBtn.classList.remove("hidden");
+
+  const stage1 = $("simHighlightsPanel");
+  const stage2 = $("h2hGrid");
+  const stage3 = $("awardsGrid");
+  const stage4 = $("resultsRawTables");
+
+  [stage2, stage3, stage4].forEach((el) => {
+    if (el) {
+      el.classList.add("reveal-hidden");
+      el.classList.remove("reveal-visible");
+    }
+  });
+  if (stage1) {
+    stage1.classList.remove("reveal-hidden");
+    stage1.classList.add("reveal-visible");
+  }
+
+  state.revealTimers.push(
+    setTimeout(() => {
+      if (stage2) {
+        stage2.classList.remove("reveal-hidden");
+        stage2.classList.add("reveal-visible");
+      }
+    }, 950),
+    setTimeout(() => {
+      if (stage3) {
+        stage3.classList.remove("reveal-hidden");
+        stage3.classList.add("reveal-visible");
+      }
+    }, 1900),
+    setTimeout(() => {
+      finishStagedReveal();
+    }, 3000)
+  );
+}
+
 function renderResults(res) {
   const [tA, tB] = res.teams;
+  const lang = i18n()?.getLang() || "en";
   const seriesLabel = res.numGames === 1 ? "FINAL MATCH WINNER" : `${res.numGames.toLocaleString()}-GAME TOURNAMENT CHAMPION`;
   $("championSubtitle").textContent = seriesLabel;
   $("championName").textContent = res.winnerName;
@@ -3216,6 +3531,57 @@ function renderResults(res) {
     `${tA.name} (${tA.wins}W–${tA.draws}D–${tA.losses}L, ${tA.goalsFor} goals) vs. ` +
     `${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L, ${tB.goalsFor} goals)`;
   $("simTimingBadge").textContent = `${res.numGames.toLocaleString()} ${res.numGames === 1 ? "match" : "matches"} played`;
+
+  // Auto-generated bilingual Verdict roast line
+  const roast = generateVerdictRoast(res);
+  const roastEl = $("verdictRoastPill");
+  if (roastEl) {
+    roastEl.textContent = lang === "ar" ? `🔥 ${roast.ar}` : `🔥 "${roast.en}"`;
+    roastEl.classList.remove("hidden");
+  }
+
+  // 3-Bullet Recap & Series Sim Highlights
+  const hl = res.highlights || {};
+  const beatsEl = $("recapBulletsList");
+  if (beatsEl) {
+    const beats = hl.singleMatchBeats || [];
+    beatsEl.innerHTML = beats
+      .map((b) => `<li>${escapeHtml(lang === "ar" ? b.ar || b.en : b.en)}</li>`)
+      .join("");
+  }
+  const hlGrid = $("seriesHighlightsGrid");
+  if (hlGrid) {
+    const items = [
+      {
+        label: lang === "ar" ? "أكثر ماتش جنوناً" : "Wildest Match",
+        val: lang === "ar" ? hl.wildest_match_ar || hl.wildest_match : hl.wildest_match,
+      },
+      {
+        label: lang === "ar" ? "أكبر فارق" : "Biggest Margin",
+        val: lang === "ar" ? hl.biggest_margin_ar || hl.biggest_margin : hl.biggest_margin,
+      },
+      {
+        label: lang === "ar" ? "تفوّق التناغم" : "Chemistry Edge",
+        val: lang === "ar" ? hl.chemistry_edge_ar || hl.chemistry_edge : hl.chemistry_edge,
+      },
+      {
+        label: lang === "ar" ? "نسبة الدراما / +75'" : "Late / Chaos Rate",
+        val: `${Math.round(hl.late_or_chaos_rate || 0)}%`,
+      },
+    ];
+    hlGrid.innerHTML = items
+      .map(
+        (it) => `
+          <div class="sim-hl-chip">
+            <span class="sim-hl-lbl">${escapeHtml(it.label)}</span>
+            <strong class="sim-hl-val">${escapeHtml(it.val || "—")}</strong>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  startStagedReveal();
 
   $("h2hGrid").innerHTML = res.teams
     .map((t, i) => {
@@ -3416,14 +3782,38 @@ function loadImage(src) {
   });
 }
 
-// --- Printable / Shareable Matchday Trophy Card PNG ---
+function drawRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function showShareReceiptToast(msg) {
+  const el = $("shareReceiptToast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  setTimeout(() => el.classList.add("hidden"), 3600);
+}
+
+// --- 9:16 Viral Story Receipt (1080x1920 Canvas PNG + Web Share + Clipboard Link) ---
 async function exportResultCardPng() {
   const res = state.lastResult;
   if (!res) return;
   const [tA, tB] = res.teams;
+  const mA = state.matchup?.teams?.[0];
+  const mB = state.matchup?.teams?.[1];
+  const lang = i18n()?.getLang() || "en";
+  const roast = generateVerdictRoast(res);
+  const hl = res.highlights || {};
+
   const canvas = document.createElement("canvas");
   canvas.width = 1080;
-  canvas.height = 640;
+  canvas.height = 1920;
   const ctx = canvas.getContext("2d");
 
   const [trophyImg, logoImg] = await Promise.all([
@@ -3431,90 +3821,221 @@ async function exportResultCardPng() {
     loadImage("/assets/logo.png"),
   ]);
 
-  ctx.fillStyle = "#faf6ec";
-  ctx.fillRect(0, 0, 1080, 640);
+  // Rich stadium-night gradient background (zero ads on canvas)
+  const bg = ctx.createLinearGradient(0, 0, 0, 1920);
+  bg.addColorStop(0, "#071a42");
+  bg.addColorStop(0.45, "#0d3b26");
+  bg.addColorStop(1, "#07152e");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1080, 1920);
 
-  ctx.fillStyle = "#0b2a6b";
-  ctx.fillRect(0, 0, 1080, 224);
-
+  // Gold top accent stripe & subtle pitch frame
   ctx.fillStyle = "#ffd41a";
-  ctx.fillRect(0, 0, 1080, 10);
+  ctx.fillRect(0, 0, 1080, 16);
+  ctx.strokeStyle = "rgba(255,255,255,0.16)";
+  ctx.lineWidth = 4;
+  drawRoundRect(ctx, 44, 52, 992, 1816, 36);
+  ctx.stroke();
 
-  ctx.strokeStyle = "#e3dac6";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(20, 20, 1040, 600);
-
-  if (trophyImg) {
-    ctx.drawImage(trophyImg, 48, 48, 134, 134);
-  }
-  if (logoImg) {
-    ctx.drawImage(logoImg, 948, 52, 80, 80);
-  }
-
-  const textX = trophyImg ? 204 : 56;
+  // Brand Header
+  if (logoImg) ctx.drawImage(logoImg, 84, 92, 96, 96);
   ctx.fillStyle = "#ffd41a";
-  ctx.font = "700 20px 'Nunito', system-ui, sans-serif";
-  const seriesLabel = res.numGames === 1 ? "EL TASHKEELA  ·  FINAL MATCH WINNER" : `EL TASHKEELA  ·  ${res.numGames.toLocaleString()}-GAME CHAMPION`;
-  ctx.fillText(seriesLabel, textX, 82);
+  ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
+  ctx.fillText("EL TASHKEELA · التشكيلة", 204, 134);
+  ctx.fillStyle = "rgba(255,255,255,0.78)";
+  ctx.font = "700 24px 'Nunito', 'Cairo', system-ui, sans-serif";
+  const seriesLabel = res.numGames === 1 ? "FINAL MATCH RECEIPT" : `${res.numGames.toLocaleString()}-GAME SERIES RECEIPT`;
+  ctx.fillText(seriesLabel, 204, 174);
 
+  // Champion Hero Block
+  if (trophyImg) ctx.drawImage(trophyImg, 446, 232, 188, 188);
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffd41a";
+  ctx.font = "800 24px 'Nunito', system-ui, sans-serif";
+  ctx.fillText("CHAMPION", 540, 464);
   ctx.fillStyle = "#ffffff";
-  ctx.font = "700 54px 'Fredoka', system-ui, sans-serif";
-  ctx.fillText(res.winnerName, textX, 146);
+  ctx.font = "700 66px 'Fredoka', 'Cairo', system-ui, sans-serif";
+  ctx.fillText(res.winnerName.slice(0, 24), 540, 536);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
-  ctx.font = "600 21px 'Nunito', system-ui, sans-serif";
+  // Bilingual Verdict Roast Pill
+  drawRoundRect(ctx, 110, 572, 860, 110, 24);
+  ctx.fillStyle = "rgba(255, 212, 26, 0.16)";
+  ctx.fill();
+  ctx.strokeStyle = "#ffd41a";
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = "#fef08a";
+  ctx.font = "800 30px 'Fredoka', 'Cairo', system-ui, sans-serif";
+  ctx.fillText(`🔥 "${roast.en}"`, 540, 618);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 26px 'Cairo', 'Nunito', system-ui, sans-serif";
+  ctx.fillText(roast.ar, 540, 662);
+
+  // Win-Rate Bar
+  const totalDecided = Math.max(1, tA.wins + tB.wins + tA.draws);
+  const wPctA = Math.round((tA.wins / totalDecided) * 100);
+  const wPctB = Math.round((tB.wins / totalDecided) * 100);
+  const barX = 92;
+  const barY = 740;
+  const barW = 896;
+  const barH = 44;
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#93c5fd";
+  ctx.font = "800 26px 'Nunito', system-ui, sans-serif";
+  ctx.fillText(`${tA.name} · ${tA.winRate}%`, barX, barY - 16);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#fca5a5";
+  ctx.fillText(`${tB.winRate}% · ${tB.name}`, barX + barW, barY - 16);
+
+  drawRoundRect(ctx, barX, barY, barW, barH, 22);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.fill();
+  const fillAW = Math.max(24, Math.round((wPctA / 100) * barW));
+  const fillBW = Math.max(24, Math.round((wPctB / 100) * barW));
+  ctx.fillStyle = "#2563eb";
+  ctx.fillRect(barX, barY, Math.min(barW, fillAW), barH);
+  ctx.fillStyle = "#dc2626";
+  ctx.fillRect(barX + barW - Math.min(barW - fillAW, fillBW), barY, Math.min(barW - fillAW, fillBW), barH);
+
+  // Two Squad Cards with Formations & ATT/DEF Chemistry Pills
+  const drawTeamCard = (x, y, team, matchTeam, accent) => {
+    drawRoundRect(ctx, x, y, 428, 300, 24);
+    ctx.fillStyle = "rgba(255,255,255,0.09)";
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 30px 'Fredoka', 'Cairo', system-ui, sans-serif";
+    ctx.fillText(team.name.slice(0, 18), x + 26, y + 52);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "700 22px 'JetBrains Mono', monospace";
+    ctx.fillText(`${matchTeam?.formation || "4-3-3"}  ·  ${team.wins}W-${team.draws}D-${team.losses}L`, x + 26, y + 96);
+    ctx.fillText(`${team.goalsFor} Goals  ·  Elo ${team.endElo}`, x + 26, y + 132);
+
+    // ATT / DEF Chem Pill
+    drawRoundRect(ctx, x + 26, y + 162, 376, 56, 14);
+    ctx.fillStyle = "rgba(34,197,94,0.22)";
+    ctx.fill();
+    ctx.fillStyle = "#86efac";
+    ctx.font = "800 24px 'JetBrains Mono', monospace";
+    ctx.fillText(`ATT ${team.attChem ?? team.chemistry}  ·  DEF ${team.defChem ?? team.chemistry}`, x + 48, y + 198);
+
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.font = "600 20px 'Nunito', system-ui, sans-serif";
+    ctx.fillText(`Possession ${Math.round(team.avgPossession || 50)}%  ·  Energy ${Math.round(team.avgEndStamina || 68)}%`, x + 26, y + 260);
+  };
+  drawTeamCard(92, 830, tA, mA, "#3b82f6");
+  drawTeamCard(560, 830, tB, mB, "#ef4444");
+
+  // Top Sim Highlight Box
+  drawRoundRect(ctx, 92, 1172, 896, 184, 24);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.2)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#ffd41a";
+  ctx.font = "800 22px 'Nunito', system-ui, sans-serif";
+  ctx.fillText("TOP SIM HIGHLIGHT", 124, 1218);
+
+  const topBeat = (hl.singleMatchBeats && hl.singleMatchBeats[1]) || (hl.singleMatchBeats && hl.singleMatchBeats[0]);
+  const highlightText = topBeat
+    ? (lang === "ar" ? topBeat.ar || topBeat.en : topBeat.en)
+    : (hl.wildest_match || res.biggestWin || `${tA.name} vs ${tB.name}`);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 26px 'Nunito', 'Cairo', system-ui, sans-serif";
+  ctx.fillText(highlightText.slice(0, 56), 124, 1266);
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "600 22px 'Nunito', system-ui, sans-serif";
   ctx.fillText(
-    `${tA.name} (${tA.wins}W–${tA.draws}D–${tA.losses}L)  vs.  ${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L)`,
-    textX,
-    188
+    `Wildest: ${(hl.wildest_match || "—").slice(0, 42)}  ·  Chaos ${Math.round(hl.late_or_chaos_rate || 0)}%`,
+    124,
+    1318
   );
 
-  ctx.fillStyle = "#1246a0";
-  ctx.fillRect(56, 266, 9, 36);
-  ctx.fillStyle = "#0b2a6b";
-  ctx.font = "700 25px 'Nunito', system-ui, sans-serif";
-  ctx.fillText(`${tA.name}: ${tA.wins}W-${tA.draws}D-${tA.losses}L  ·  ${tA.goalsFor} Goals  ·  Rating ${tA.endElo}`, 80, 293);
-
-  ctx.fillStyle = "#d43232";
-  ctx.fillRect(56, 318, 9, 36);
-  ctx.fillStyle = "#0b2a6b";
-  ctx.fillText(`${tB.name}: ${tB.wins}W-${tB.draws}D-${tB.losses}L  ·  ${tB.goalsFor} Goals  ·  Rating ${tB.endElo}`, 80, 345);
-
-  ctx.fillStyle = "#e3dac6";
-  ctx.fillRect(56, 386, 968, 2);
-
+  // Awards Section
   const awards = [
-    res.tournamentMvp && ["PLAYER OF THE TOURNAMENT", `${res.tournamentMvp.name} (${formatRating(res.tournamentMvp.avgRating)} avg)`],
-    res.goldenBoot && ["GOLDEN BOOT", `${res.goldenBoot.name} (${res.goldenBoot.goals} goals)`],
-    res.playmaker && ["TOP PLAYMAKER", `${res.playmaker.name} (${res.playmaker.assists} assists)`],
-    res.goldenGlove && ["GOLDEN GLOVE", `${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} clean sheets)`],
+    res.tournamentMvp && ["MVP", `${res.tournamentMvp.name} (${formatRating(res.tournamentMvp.avgRating)})`],
+    res.goldenBoot && ["GOLDEN BOOT", `${res.goldenBoot.name} (${res.goldenBoot.goals}G)`],
+    res.playmaker && ["PLAYMAKER", `${res.playmaker.name} (${res.playmaker.assists}A)`],
+    res.goldenGlove && ["GOLDEN GLOVE", `${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} CS)`],
   ].filter(Boolean);
 
   awards.forEach(([label, val], idx) => {
     const col = idx % 2;
     const row = Math.floor(idx / 2);
-    const x = 56 + col * 490;
-    const y = 434 + row * 82;
-
-    ctx.fillStyle = "#107a35";
-    ctx.font = "800 14px 'Nunito', system-ui, sans-serif";
-    ctx.fillText(label, x, y);
-
-    ctx.fillStyle = "#0b2a6b";
-    ctx.font = "700 24px 'Fredoka', system-ui, sans-serif";
-    ctx.fillText(val, x, y + 30);
+    const x = 92 + col * 462;
+    const y = 1400 + row * 140;
+    drawRoundRect(ctx, x, y, 434, 114, 18);
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fill();
+    ctx.fillStyle = "#86efac";
+    ctx.font = "800 18px 'Nunito', system-ui, sans-serif";
+    ctx.fillText(label, x + 22, y + 38);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 26px 'Fredoka', system-ui, sans-serif";
+    ctx.fillText(val.slice(0, 26), x + 22, y + 82);
   });
 
-  ctx.fillStyle = "#64748b";
-  ctx.font = "700 15px 'Nunito', system-ui, sans-serif";
-  ctx.fillText("eltashkeela.com", 900, 606);
+  // Footer Challenge CTA
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffd41a";
+  ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
+  ctx.fillText("BEAT THIS XI · تقدر تكسب التشكيلة دي؟", 540, 1748);
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.font = "700 26px 'JetBrains Mono', monospace";
+  ctx.fillText("eltashkeela.com", 540, 1804);
 
-  const link = document.createElement("a");
-  link.download = `eltashkeela-${res.numGames}-games.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
+  // Copy challenge link to clipboard with IG Link Sticker toast
+  let shareUrl = "https://eltashkeela.com/";
+  if (state.matchup) {
+    try {
+      const encoded = encodeMatchupForUrl(state.matchup);
+      shareUrl = `${window.location.origin}/#m=${encoded}`;
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showShareReceiptToast(t("receiptCopiedToast"));
+      }
+    } catch {
+      // Clipboard optional
+    }
+  }
+
+  // Trigger Web Share API with PNG file on mobile, fallback to download on desktop
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  const filename = `eltashkeela-receipt-${res.numGames}.png`;
+  let sharedNatively = false;
+  if (blob && navigator.share && navigator.canShare) {
+    try {
+      const file = new File([blob], filename, { type: "image/png" });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: "El Tashkeela (التشكيلة) — Beat This XI!",
+          text: `${res.winnerName} — ${roast.en} | ${roast.ar}\n${shareUrl}`,
+        });
+        sharedNatively = true;
+      }
+    } catch {
+      // User canceled or browser fell back
+    }
+  }
+
+  if (!sharedNatively) {
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
   trackTelemetry("sim_shared", {
-    mode: state.live.active ? "1v1" : "solo",
+    mode: state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo",
     numGames: res.numGames,
     matchNumber: state.live.room?.matchNumber,
   });
@@ -3852,6 +4373,8 @@ function wireEvents() {
       }
     });
   });
+  $("btnSkipReveal")?.addEventListener("click", finishStagedReveal);
+  $("btnStartGhostChallenge")?.addEventListener("click", startGhostChallengeDraft);
   $("btnExportCard")?.addEventListener("click", exportResultCardPng);
 }
 

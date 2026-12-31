@@ -265,27 +265,273 @@
     syncControlButtons();
   }
 
-  const CARD_ART_MAP = {
-    momentum_switch: { src: "/assets/cards/card-momentum.webp", stampEn: "MOMENTUM FLIP", stampAr: "انقلاب الماتش" },
-    comeback: { src: "/assets/cards/card-momentum.webp", stampEn: "REMONTADA!", stampAr: "ريمونتادا!" },
-    upset: { src: "/assets/cards/card-momentum.webp", stampEn: "GIANT KILLER", stampAr: "مفاجأة مدوية" },
-    chem_clash: { src: "/assets/cards/card-momentum.webp", stampEn: "CHEM CLASH", stampAr: "صراع التناغم" },
-    penalty_goal: { src: "/assets/cards/card-penalty.webp", stampEn: "PENALTY GOAL!", stampAr: "هدف جزاء!" },
-    penalty_saved: { src: "/assets/cards/card-penalty.webp", stampEn: "PENALTY SAVED!", stampAr: "صد جزاء!" },
-    penalty_missed: { src: "/assets/cards/card-penalty.webp", stampEn: "PENALTY MISSED!", stampAr: "ضاعت الجزاء!" },
-    red_card: { src: "/assets/cards/card-red-card.webp", stampEn: "RED CARD!", stampAr: "طرد مباشر!" },
-    hat_trick: { src: "/assets/cards/card-hattrick.webp", stampEn: "HAT-TRICK!", stampAr: "هاتريك!" },
-    win_streak: { src: "/assets/cards/card-streak.webp", stampEn: "ON FIRE!", stampAr: "مولع نار!" },
-    streak_snapped: { src: "/assets/cards/card-streak.webp", stampEn: "STREAK SNAPPED", stampAr: "انتهت السلسلة" },
-    gk_masterclass: { src: "/assets/cards/card-gk-wall.webp", stampEn: "BRICK WALL", stampAr: "السد العالي" },
-    clean_sheet_run: { src: "/assets/cards/card-gk-wall.webp", stampEn: "CLEAN SHEET", stampAr: "شباك نظيفة" },
-    injury: { src: "/assets/cards/card-injury.webp", stampEn: "FORCED SUB", stampAr: "إصابة وتبديل" },
-    late_winner: { src: "/assets/cards/card-drama.webp", stampEn: "90'+ STUNNER!", stampAr: "هدف قاتل +٩٠!" },
-    chaos_thriller: { src: "/assets/cards/card-drama.webp", stampEn: "CHAOS THRILLER", stampAr: "ماتش مجنون!" },
+  const CARD_VARIANTS = {
+    red_card: [
+      {
+        src: "/assets/cards/card-red-card.webp",
+        stampEn: "RED CARD!",
+        stampAr: "طرد مباشر!",
+        memeEn: "Ya Nahar Abyad! Straight off!",
+        memeAr: "يا نهار أبيض! طرد من غير تفاهم!",
+      },
+      {
+        src: "/assets/cards/card-red-card-2.webp",
+        stampEn: "RECKLESS TACKLE!",
+        stampAr: "دخل على رجله!",
+        memeEn: "That tackle belonged in 1998!",
+        memeAr: "دي دخلة حجز مش ماتش رسمي!",
+      },
+      {
+        src: "/assets/cards/card-red-card-3.webp",
+        stampEn: "VAR RED CARD!",
+        stampAr: "الفار طرده!",
+        memeEn: "The ref checked the screen — pack your bags!",
+        memeAr: "الحكم رجع للفار وقاله اتفضل برا!",
+      },
+      {
+        src: "/assets/cards/card-red-card-4.webp",
+        stampEn: "EARLY SHOWER!",
+        stampAr: "روح خدلك دش!",
+        memeEn: "Long walk down the tunnel — the ahwa is roaring!",
+        memeAr: "مشوار طويل لغرفة اللبس والمدرج مولع!",
+      },
+    ],
+    momentum_switch: [
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "MOMENTUM FLIP!",
+        stampAr: "انقلاب الماتش!",
+        memeEn: "The whole terrace just woke up!",
+        memeAr: "المدرج اتقلب والماتش ولّع!",
+      },
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "AHWA EXPLOSION!",
+        stampAr: "القهوة اتقلبت!",
+        memeEn: "Tea glasses wobbling — total takeover!",
+        memeAr: "كوبايات الشاي طارت في القهوة!",
+      },
+    ],
+    comeback: [
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "REMONTADA!",
+        stampAr: "ريمونتادا تاريخية!",
+        memeEn: "Never leave the ahwa before the 90th minute!",
+        memeAr: "اللي مشي بدري فاته التاريخ!",
+      },
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "COMEBACK KINGS!",
+        stampAr: "رجعوا من الموت!",
+        memeEn: "Ya Salam! What a turnaround!",
+        memeAr: "يا سلام يا سلام يا سلام!",
+      },
+    ],
+    upset: [
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "GIANT KILLER!",
+        stampAr: "مفاجأة مدوية!",
+        memeEn: "Football doesn't care about ratings!",
+        memeAr: "الكورة مبتعترفش بالأسماء يا كابتن!",
+      },
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "SHOCK UPSET!",
+        stampAr: "وقعوا الكبار!",
+        memeEn: "Mafish El Kalam Da! Pure shock!",
+        memeAr: "مفيش الكلام ده! القهوة مصدومة!",
+      },
+    ],
+    chem_clash: [
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "CHEM CLASH!",
+        stampAr: "صراع التناغم!",
+        memeEn: "Golden Generation links taking over!",
+        memeAr: "الجيل الذهبي بيلعب بعيونه مقفولة!",
+      },
+    ],
+    penalty_goal: [
+      {
+        src: "/assets/cards/card-penalty.webp",
+        stampEn: "PENALTY GOAL!",
+        stampAr: "هدف جزاء!",
+        memeEn: "Ice cold from the spot — 3alamy!",
+        memeAr: "أعصاب من حديد! عالمي يا ابني والله!",
+      },
+      {
+        src: "/assets/cards/card-top-bins.webp",
+        stampEn: "TOP BINS PEN!",
+        stampAr: "حطها في المقص!",
+        memeEn: "Shattered the cobwebs from 12 yards!",
+        memeAr: "شال العنكبوت من المقص!",
+      },
+    ],
+    penalty_saved: [
+      {
+        src: "/assets/cards/card-penalty-saved.webp",
+        stampEn: "PENALTY SAVED!",
+        stampAr: "صد ضربة جزاء!",
+        memeEn: "El Sadd El Aali! Impossible fingertip save!",
+        memeAr: "السد العالي شالها! مفيش الكلام ده!",
+      },
+      {
+        src: "/assets/cards/card-gk-wall.webp",
+        stampEn: "KEEPER HERO!",
+        stampAr: "الحارس شالها!",
+        memeEn: "Read it like an open newspaper!",
+        memeAr: "قراها قبل ما يشوطها!",
+      },
+    ],
+    penalty_missed: [
+      {
+        src: "/assets/cards/card-penalty.webp",
+        stampEn: "PENALTY SKYED!",
+        stampAr: "ضاعت الجزاء!",
+        memeEn: "El Kora Bet3aned! Sent it to the Nile!",
+        memeAr: "الكورة بتعاند! شاطها فوق الاستاد!",
+      },
+      {
+        src: "/assets/cards/card-penalty-saved.webp",
+        stampEn: "OFF THE BAR!",
+        stampAr: "في العارضة!",
+        memeEn: "Ya Nahar Abyad — rattled the woodwork!",
+        memeAr: "يا نهار أبيض! العارضة لسه بتتهز!",
+      },
+    ],
+    hat_trick: [
+      {
+        src: "/assets/cards/card-hattrick.webp",
+        stampEn: "HAT-TRICK!",
+        stampAr: "هاتريك عالمي!",
+        memeEn: "Take the match ball home — PlayStation mode!",
+        memeAr: "يا عم انت بتلعب بلايستيشن؟ خد الكورة معاك!",
+      },
+      {
+        src: "/assets/cards/card-top-bins.webp",
+        stampEn: "3x SCREAMER!",
+        stampAr: "ثلاثية في المقص!",
+        memeEn: "Ya Salam! Unstoppable finishing!",
+        memeAr: "يا سلام يا سلام! حطها في المقص ٣ مرات!",
+      },
+    ],
+    win_streak: [
+      {
+        src: "/assets/cards/card-streak.webp",
+        stampEn: "ON FIRE!",
+        stampAr: "مولع نار!",
+        memeEn: "Ehna Elly Benel3ab Kora! Unstoppable run!",
+        memeAr: "احنا اللي بنلعب كورة! محدش قادر يقف قدامه!",
+      },
+    ],
+    streak_snapped: [
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "STREAK SNAPPED!",
+        stampAr: "السلسلة اتكسرت!",
+        memeEn: "All good runs end in Cairo!",
+        memeAr: "وقّف القطر في المحطة!",
+      },
+      {
+        src: "/assets/cards/card-streak.webp",
+        stampEn: "RUN ENDED!",
+        stampAr: "كسروا السلسلة!",
+        memeEn: "Finally someone slammed the brakes!",
+        memeAr: "أخيراً حد فرملهم!",
+      },
+    ],
+    gk_masterclass: [
+      {
+        src: "/assets/cards/card-gk-wall.webp",
+        stampEn: "BRICK WALL!",
+        stampAr: "السد العالي!",
+        memeEn: "Nothing gets past this keeper tonight!",
+        memeAr: "حارس من حديد — قفل الجون بالضبة والمفتاح!",
+      },
+      {
+        src: "/assets/cards/card-penalty-saved.webp",
+        stampEn: "SPIDER HANDS!",
+        stampAr: "تألق خيالي!",
+        memeEn: "Fingertip magic — give him the Golden Glove!",
+        memeAr: "بيطير في الهوا! اديله القفاز الذهبي دلوقتي!",
+      },
+    ],
+    clean_sheet_run: [
+      {
+        src: "/assets/cards/card-gk-wall.webp",
+        stampEn: "CLEAN SHEET!",
+        stampAr: "شباك نظيفة!",
+        memeEn: "Zero goals conceded — total lockdown!",
+        memeAr: "الدفاع مقفلها خالص — مفيش كورة بتعدي!",
+      },
+    ],
+    injury: [
+      {
+        src: "/assets/cards/card-injury.webp",
+        stampEn: "FORCED SUB!",
+        stampAr: "إصابة وتبديل!",
+        memeEn: "Enzel ya ebny sakhan! Bench called up!",
+        memeAr: "انزل يا ابني سخّن بسرعة — تبديل اضطراري!",
+      },
+    ],
+    late_winner: [
+      {
+        src: "/assets/cards/card-drama.webp",
+        stampEn: "90'+ STUNNER!",
+        stampAr: "هدف قاتل +٩٠!",
+        memeEn: "Ya Nahar Abyad! Right at the death!",
+        memeAr: "يا نهار أبيض! في الوقت القاتل!",
+      },
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "LAST-GASP GOAL!",
+        stampAr: "القاضية ممكن!",
+        memeEn: "El Qadeya Momken! The ahwa erupts!",
+        memeAr: "القاضية ممكن! القهوة كلها بتتنطط!",
+      },
+      {
+        src: "/assets/cards/card-top-bins.webp",
+        stampEn: "90'+ TOP BINS!",
+        stampAr: "صاروخ في +٩٠!",
+        memeEn: "Absolute rocket in stoppage time!",
+        memeAr: "حطها في المقص في الدقيقة الأخيرة!",
+      },
+    ],
+    chaos_thriller: [
+      {
+        src: "/assets/cards/card-drama.webp",
+        stampEn: "CHAOS THRILLER!",
+        stampAr: "ماتش مجنون!",
+        memeEn: "El Defa3 Shaware3 — pure Cairo derby chaos!",
+        memeAr: "الدفاع شوارع! ماتش مجنون من الآخر!",
+      },
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "DERBY MADNESS!",
+        stampAr: "مهرجان أهداف!",
+        memeEn: "No defense, just pure vibes!",
+        memeAr: "مفيش دفاع خالص — كورة مفتوحة على البحري!",
+      },
+    ],
   };
 
-  function getCardArtInfo(kind) {
-    return CARD_ART_MAP[kind] || CARD_ART_MAP.chaos_thriller;
+  function hashCardSeed(card) {
+    const str = `${card?.id || ""}:${card?.gameNumber || 0}:${card?.minute || 0}:${card?.scoreA || 0}-${card?.scoreB || 0}`;
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function getCardArtInfo(cardOrKind) {
+    const kind = typeof cardOrKind === "string" ? cardOrKind : cardOrKind?.kind;
+    const list = CARD_VARIANTS[kind] || CARD_VARIANTS.chaos_thriller;
+    if (list.length === 1 || typeof cardOrKind === "string") return list[0];
+    return list[hashCardSeed(cardOrKind) % list.length];
   }
 
   let popupHideTimerId = null;
@@ -305,10 +551,11 @@
   function showDramaPopup(card, lang, holdMs) {
     const el = $("theaterDramaPopup");
     if (!el || !card) return;
-    const art = getCardArtInfo(card.kind);
+    const art = getCardArtInfo(card);
     const title = lang === "ar" ? card.titleAr || card.titleEn : card.titleEn || card.titleAr;
     const detail = lang === "ar" ? card.detailAr || card.detailEn : card.detailEn || card.detailAr;
     const stamp = lang === "ar" ? art.stampAr : art.stampEn;
+    const meme = lang === "ar" ? art.memeAr : art.memeEn;
     const safeKind = String(card.kind || "event").replace(/[^a-z0-9_]/gi, "");
     const metaLabel = card.minute > 0
       ? `${card.minute}'`
@@ -329,6 +576,7 @@
             <span class="drama-popup-score">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
           </div>
           <p class="drama-popup-detail">${escapeHtml(detail)}</p>
+          ${meme ? `<div class="drama-popup-meme">“${escapeHtml(meme)}”</div>` : ""}
         </div>
       </div>
     `;
@@ -340,7 +588,7 @@
     el.onclick = () => hideDramaPopup();
 
     if (popupHideTimerId !== null) clearTimeout(popupHideTimerId);
-    const dur = Math.max(950, Math.min(2200, Math.round((holdMs || 1100) + 450)));
+    const dur = Math.max(1050, Math.min(2300, Math.round((holdMs || 1150) + 500)));
     popupHideTimerId = setTimeout(() => {
       if (!runtime.paused) hideDramaPopup();
     }, dur);
@@ -354,7 +602,7 @@
     const sevCls = card.severity >= 3 ? "sev-3" : "sev-2";
     const ageCls = ageIdx >= 1 ? `is-aged-${Math.min(3, ageIdx)}` : "";
     const enterCls = isEntering ? "is-entering" : "";
-    const art = getCardArtInfo(card.kind);
+    const art = getCardArtInfo(card);
 
     const metaParts = [];
     if (card.gameNumber) {

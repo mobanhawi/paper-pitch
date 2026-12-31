@@ -1093,6 +1093,18 @@ html[dir="rtl"] .drama-popup-meta {
   color: var(--ink-secondary, #3b4048);
 }
 
+.drama-popup-meme {
+  margin-top: 0.25rem;
+  padding: 0.26rem 0.5rem;
+  background: var(--gold-soft, #fef3c7);
+  border-inline-start: 3px solid var(--team-b, #c81d25);
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-style: italic;
+  color: var(--ink-primary, #121417);
+}
+
 @keyframes dramaPopupSlam {
   0% {
     opacity: 0;

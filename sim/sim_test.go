@@ -641,3 +641,143 @@ func TestSimulateLeagueDoubleRoundRobinAndTiebreakers(t *testing.T) {
 			sorted[0].TeamIndex, sorted[1].TeamIndex, sorted[2].TeamIndex)
 	}
 }
+
+func TestTacticalStancesInferenceAndRockPaperScissors(t *testing.T) {
+	// 1. Auto-inference across all 5 stances
+	busTeam := makeUniformXI("BusFC", 84, 78, 78, 78, 78, 86, 84, 86)
+	busTeam.Players[5].AssignedPos = "CB"
+	busTeam.Players[5].AssignedRole = RoleDEF
+	busTeam.Players[5].NaturalPos = "CB"
+	busTeam.Players[5].NaturalRole = RoleDEF
+	busRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{busTeam}}).Teams[0]
+	if busRecalc.InferredTactic != TacticParkTheBus {
+		t.Errorf("5-DEF squad inferred %q, want %q", busRecalc.InferredTactic, TacticParkTheBus)
+	}
+
+	attackTeam := makeUniformXI("AllOutFC", 84, 84, 86, 80, 84, 76, 80, 84)
+	attackTeam.Players[7].AssignedPos = "ST"
+	attackTeam.Players[7].AssignedRole = RoleFWD
+	attackTeam.Players[7].NaturalPos = "ST"
+	attackTeam.Players[7].NaturalRole = RoleFWD
+	attackRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{attackTeam}}).Teams[0]
+	if attackRecalc.InferredTactic != TacticAllOutAttack {
+		t.Errorf("4-FWD squad inferred %q, want %q", attackRecalc.InferredTactic, TacticAllOutAttack)
+	}
+
+	counterTeam := makeUniformXI("CounterFC", 84, 91, 83, 76, 84, 84, 82, 85)
+	counterRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{counterTeam}}).Teams[0]
+	if counterRecalc.InferredTactic != TacticCounter {
+		t.Errorf("fast-FWD + solid-DEF squad inferred %q, want %q", counterRecalc.InferredTactic, TacticCounter)
+	}
+
+	pressTeam := makeUniformXI("PressFC", 87, 81, 82, 88, 86, 82, 85, 85)
+	for i := range pressTeam.Players {
+		pressTeam.Players[i].Club = "Al Ahly"
+		pressTeam.Players[i].Nation = "Egypt"
+		pressTeam.Players[i].Era = "modern"
+	}
+	pressRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{pressTeam}}).Teams[0]
+	if pressRecalc.InferredTactic != TacticHighPress {
+		t.Errorf("high-MID + high-ATT_CHEM squad inferred %q, want %q (mid=%.0f attChem=%d)",
+			pressRecalc.InferredTactic, TacticHighPress, pressRecalc.Ratings.Midfield, pressRecalc.Ratings.AttChem)
+	}
+
+	balTeam := makeUniformXI("BalancedFC", 85, 82, 82, 82, 82, 82, 82, 85)
+	balRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{balTeam}}).Teams[0]
+	if balRecalc.InferredTactic != TacticBalanced {
+		t.Errorf("uniform balanced 4-3-3 inferred %q, want %q", balRecalc.InferredTactic, TacticBalanced)
+	}
+
+	// 2. Rock-Paper-Scissors matchup physics & realistic win-rate guardrail (2,000 games each)
+	runDuel := func(tacA, tacB string, seed int64) TournamentResult {
+		a := makeUniformXI("Alpha", 85, 82, 82, 82, 82, 82, 82, 85)
+		b := makeUniformXI("Beta", 85, 82, 82, 82, 82, 82, 82, 85)
+		a.Tactic = tacA
+		b.Tactic = tacB
+		return SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{a, b},
+			NumGames:   2000,
+			DynamicElo: false,
+			Seed:       seed,
+		})
+	}
+
+	scoreShare := func(r TournamentResult) float64 {
+		// Win + 0.5*Draw percentage for Team A
+		return (float64(r.Teams[0].Wins) + 0.5*float64(r.Teams[0].Draws)) / float64(r.NumGames) * 100.0
+	}
+
+	busVsCounter := runDuel(TacticParkTheBus, TacticCounter, 9001)
+	allOutVsBus := runDuel(TacticAllOutAttack, TacticParkTheBus, 9002)
+	counterVsPress := runDuel(TacticCounter, TacticHighPress, 9003)
+	counterVsAllOut := runDuel(TacticCounter, TacticAllOutAttack, 9004)
+	pressVsBal := runDuel(TacticHighPress, TacticBalanced, 9005)
+	balVsBal := runDuel(TacticBalanced, TacticBalanced, 9006)
+
+	t.Logf("RPS ParkTheBus vs Counter:      scoreShareA=%.2f%% (W:%d D:%d L:%d) goals/g=%.2f",
+		scoreShare(busVsCounter), busVsCounter.Teams[0].Wins, busVsCounter.Teams[0].Draws, busVsCounter.Teams[0].Losses,
+		float64(busVsCounter.Teams[0].GoalsFor+busVsCounter.Teams[1].GoalsFor)/2000.0)
+	t.Logf("RPS AllOut vs ParkTheBus:       scoreShareA=%.2f%% (W:%d D:%d L:%d) shotsA=%.1f",
+		scoreShare(allOutVsBus), allOutVsBus.Teams[0].Wins, allOutVsBus.Teams[0].Draws, allOutVsBus.Teams[0].Losses,
+		float64(allOutVsBus.Teams[0].ShotsFor)/2000.0)
+	t.Logf("RPS Counter vs HighPress:       scoreShareA=%.2f%% (W:%d D:%d L:%d) counterGoalsA=%d",
+		scoreShare(counterVsPress), counterVsPress.Teams[0].Wins, counterVsPress.Teams[0].Draws, counterVsPress.Teams[0].Losses,
+		counterVsPress.Teams[0].GoalStyles.Counter)
+	t.Logf("RPS Counter vs AllOutAttack:    scoreShareA=%.2f%% (W:%d D:%d L:%d) redRate=%.2f%%",
+		scoreShare(counterVsAllOut), counterVsAllOut.Teams[0].Wins, counterVsAllOut.Teams[0].Draws, counterVsAllOut.Teams[0].Losses,
+		float64(counterVsAllOut.Highlights.RedCards)/20.0)
+	t.Logf("RPS HighPress vs Balanced:      scoreShareA=%.2f%% (W:%d D:%d L:%d) possA=%.1f%% stamA=%.1f%% vs %.1f%%",
+		scoreShare(pressVsBal), pressVsBal.Teams[0].Wins, pressVsBal.Teams[0].Draws, pressVsBal.Teams[0].Losses,
+		pressVsBal.Teams[0].AvgPossession, pressVsBal.Teams[0].AvgEndStamina, pressVsBal.Teams[1].AvgEndStamina)
+	t.Logf("Baseline Balanced vs Balanced:  scoreShareA=%.2f%% goals/g=%.2f redRate=%.2f%%",
+		scoreShare(balVsBal), float64(balVsBal.Teams[0].GoalsFor+balVsBal.Teams[1].GoalsFor)/2000.0,
+		float64(balVsBal.Highlights.RedCards)/20.0)
+
+	// Verify RPS direction & realistic magnitude (no crazy >65% auto-wins on equal squads)
+	if s := scoreShare(busVsCounter); s <= 51.5 || s >= 62.0 {
+		t.Errorf("ParkTheBus vs Counter scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(allOutVsBus); s <= 51.5 || s >= 62.0 {
+		t.Errorf("AllOutAttack vs ParkTheBus scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(counterVsPress); s <= 51.5 || s >= 62.0 {
+		t.Errorf("Counter vs HighPress scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(counterVsAllOut); s <= 51.5 || s >= 62.0 {
+		t.Errorf("Counter vs AllOutAttack scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(pressVsBal); s <= 50.8 || s >= 58.0 {
+		t.Errorf("HighPress vs Balanced scoreShareA=%.2f%% outside realistic soft-counter range (50.8..58.0%%)", s)
+	}
+
+	// Verify stance-specific tactical signatures
+	busGPG := float64(busVsCounter.Teams[0].GoalsFor+busVsCounter.Teams[1].GoalsFor) / 2000.0
+	balGPG := float64(balVsBal.Teams[0].GoalsFor+balVsBal.Teams[1].GoalsFor) / 2000.0
+	if busGPG >= balGPG {
+		t.Errorf("expected ParkTheBus to lower match tempo/goals (%.2f vs %.2f)", busGPG, balGPG)
+	}
+	if pressVsBal.Teams[0].AvgPossession <= 53.0 {
+		t.Errorf("expected HighPress to boost possession vs Balanced, got %.1f%%", pressVsBal.Teams[0].AvgPossession)
+	}
+	if pressVsBal.Teams[0].AvgEndStamina >= pressVsBal.Teams[1].AvgEndStamina-4.0 {
+		t.Errorf("expected HighPress to drain stamina faster after 65' (%.1f%% vs %.1f%%)",
+			pressVsBal.Teams[0].AvgEndStamina, pressVsBal.Teams[1].AvgEndStamina)
+	}
+	if counterVsAllOut.Highlights.RedCards <= balVsBal.Highlights.RedCards {
+		t.Errorf("expected AllOutAttack to draw more red cards (%d vs %d)",
+			counterVsAllOut.Highlights.RedCards, balVsBal.Highlights.RedCards)
+	}
+
+	// 3. Guardrail: 75-OVR squad with hard counter MUST still lose decisively to 94-OVR squad
+	underdog := makeUniformXI("Underdog75", 75, 74, 74, 74, 74, 74, 74, 75)
+	giant := makeUniformXI("Giant94", 94, 92, 92, 92, 92, 92, 92, 94)
+	underdog.Tactic = TacticCounter
+	giant.Tactic = TacticAllOutAttack
+	guardRes := SimulateTournament(SimConfig{Teams: []ResolvedTeam{underdog, giant}, NumGames: 400, DynamicElo: false, Seed: 9099})
+	t.Logf("Guardrail 75-OVR(Counter) vs 94-OVR(AllOut): %dW - %dD - %dL",
+		guardRes.Teams[0].Wins, guardRes.Teams[0].Draws, guardRes.Teams[0].Losses)
+	if guardRes.Teams[1].Wins <= guardRes.Teams[0].Wins*2 {
+		t.Errorf("expected 94-OVR giant to still dominate 75-OVR underdog even into hard counter (%dW vs %dW)",
+			guardRes.Teams[1].Wins, guardRes.Teams[0].Wins)
+	}
+}

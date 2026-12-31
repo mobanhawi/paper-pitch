@@ -10,6 +10,16 @@ const (
 	RoleFWD Role = "FWD"
 )
 
+// Managerial tactical stances (explicit or auto-inferred from squad shape & ratings).
+const (
+	TacticAuto         = "auto"
+	TacticBalanced     = "balanced"
+	TacticParkTheBus   = "park_the_bus"
+	TacticCounter      = "counter_attack"
+	TacticHighPress    = "high_press"
+	TacticAllOutAttack = "all_out_attack"
+)
+
 // PlayerHeadlineStats holds optional real-world headline stats shown in the stat drawer.
 type PlayerHeadlineStats struct {
 	Goals   int `json:"g"`
@@ -57,6 +67,7 @@ type ScannedPlayer struct {
 type ScannedTeam struct {
 	Name    string          `json:"name"`
 	Color   string          `json:"color,omitempty"`
+	Tactic  string          `json:"tactic,omitempty"`
 	Players []ScannedPlayer `json:"players"`
 }
 
@@ -129,13 +140,15 @@ type LineElos struct {
 
 // ResolvedTeam holds resolved players and team Elo summary.
 type ResolvedTeam struct {
-	Name      string           `json:"name"`
-	Color     string           `json:"color"`
-	Formation string           `json:"formation"`
-	CaptainID string           `json:"captainId,omitempty"`
-	Players   []ResolvedPlayer `json:"players"`
-	Ratings   LineElos         `json:"ratings"`
-	ChemLinks []ChemistryLink  `json:"chemLinks,omitempty"`
+	Name           string           `json:"name"`
+	Color          string           `json:"color"`
+	Formation      string           `json:"formation"`
+	Tactic         string           `json:"tactic,omitempty"`
+	InferredTactic string           `json:"inferredTactic,omitempty"`
+	CaptainID      string           `json:"captainId,omitempty"`
+	Players        []ResolvedPlayer `json:"players"`
+	Ratings        LineElos         `json:"ratings"`
+	ChemLinks      []ChemistryLink  `json:"chemLinks,omitempty"`
 }
 
 // MatchupPayload is both the output of ResolveTeams and the input to SimulateTournament.
@@ -234,9 +247,11 @@ type AttackBreakdown struct {
 
 // TeamTournamentSummary aggregates a team's record over N games.
 type TeamTournamentSummary struct {
-	Name          string          `json:"name"`
-	Color         string          `json:"color"`
-	Wins          int             `json:"wins"`
+	Name           string          `json:"name"`
+	Color          string          `json:"color"`
+	Tactic         string          `json:"tactic,omitempty"`
+	InferredTactic string          `json:"inferredTactic,omitempty"`
+	Wins           int             `json:"wins"`
 	Draws         int             `json:"draws"`
 	Losses        int             `json:"losses"`
 	GoalsFor      int             `json:"goalsFor"`

@@ -15,6 +15,8 @@ type matchEventContext struct {
 	DynamicElo      bool
 	TeamA           ResolvedTeam
 	TeamB           ResolvedTeam
+	TacticA         string
+	TacticB         string
 	ScoreA          int
 	ScoreB          int
 	EloABefore      float64
@@ -726,6 +728,31 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 				fmt.Sprintf("%s ATT Chem (%d) carved up %s DEF Chem (%d) for %d goals (%s)", tB.Name, tB.Ratings.AttChem, tA.Name, tA.Ratings.DefChem, ctx.ScoreB, scoreStr),
 				fmt.Sprintf("تناغم هجوم %s (%d) فتح شوارع في دفاع %s (%d) وسجّلوا %d أهداف (%s)", tB.Name, tB.Ratings.AttChem, tA.Name, tA.Ratings.DefChem, ctx.ScoreB, scoreStr),
 				"CHEM EDGE", "تناغم هجومي",
+			)
+		}
+	}
+
+	// 13. tactical_masterclass: managerial stance decisively wins its RPS counter matchup.
+	if ctx.TacticA != "" && ctx.TacticB != "" && ctx.TacticA != ctx.TacticB {
+		modA := computeTacticalModifiers(ctx.TacticA, ctx.TacticB)
+		modB := computeTacticalModifiers(ctx.TacticB, ctx.TacticA)
+		if modA.matchupEdge >= 1.5 && ctx.ScoreA > ctx.ScoreB && (ctx.ScoreA-ctx.ScoreB >= 2 || (ctx.TacticA == TacticParkTheBus && ctx.ScoreB == 0)) {
+			add(
+				"tactical_masterclass", "momentum", 2, 0, 0,
+				fmt.Sprintf("Tactical Masterclass! %s", tA.Name),
+				fmt.Sprintf("درس تكتيكي! %s", tA.Name),
+				fmt.Sprintf("%s's %s outsmarted %s's %s (%s)", tA.Name, tacticalLabelEn(ctx.TacticA), tB.Name, tacticalLabelEn(ctx.TacticB), scoreStr),
+				fmt.Sprintf("خطة %s (%s) تفوّقت على %s (%s) بنتيجة %s", tA.Name, tacticalLabelAr(ctx.TacticA), tB.Name, tacticalLabelAr(ctx.TacticB), scoreStr),
+				"TACTICS", "تكتيك",
+			)
+		} else if modB.matchupEdge >= 1.5 && ctx.ScoreB > ctx.ScoreA && (ctx.ScoreB-ctx.ScoreA >= 2 || (ctx.TacticB == TacticParkTheBus && ctx.ScoreA == 0)) {
+			add(
+				"tactical_masterclass", "momentum", 2, 1, 0,
+				fmt.Sprintf("Tactical Masterclass! %s", tB.Name),
+				fmt.Sprintf("درس تكتيكي! %s", tB.Name),
+				fmt.Sprintf("%s's %s outsmarted %s's %s (%s)", tB.Name, tacticalLabelEn(ctx.TacticB), tA.Name, tacticalLabelEn(ctx.TacticA), scoreStr),
+				fmt.Sprintf("خطة %s (%s) تفوّقت على %s (%s) بنتيجة %s", tB.Name, tacticalLabelAr(ctx.TacticB), tA.Name, tacticalLabelAr(ctx.TacticA), scoreStr),
+				"TACTICS", "تكتيك",
 			)
 		}
 	}

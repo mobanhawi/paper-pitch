@@ -21,8 +21,9 @@
   <link rel="preload" as="image" href="/assets/badge-golden-glove.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/theme-print.css" />
   <link rel="stylesheet" href="/chemistry.css" />
   <link rel="stylesheet" href="/theater.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
@@ -57,27 +58,40 @@
   <main class="container no-print">
     <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
-      <div class="hero-banner-frame">
-        <img src="/assets/banner.webp" alt="El Tashkeela — Draft it. Challenge a friend. Play it!" class="hero-banner-img" width="1400" height="788" />
+      <div class="masthead-strip">
+        <div class="masthead-meta-row">
+          <span class="masthead-issue" data-i18n="mastheadIssue">MATCHDAY EXTRA · ISSUE</span>
+          <span class="masthead-rule-dots" aria-hidden="true"></span>
+          <span class="masthead-edition" data-i18n="mastheadDate">FREE EDITION · NO LOGIN</span>
+        </div>
+        <div class="masthead-title-row">
+          <span class="masthead-wordmark-main" data-i18n="mastheadBrand">EL TASHKEELA</span>
+          <span class="masthead-sep" aria-hidden="true">·</span>
+          <span class="masthead-wordmark-alt" data-i18n="mastheadSubBrand">التشكيلة</span>
+        </div>
+        <div class="masthead-tagline-row">
+          <span class="masthead-tagline" data-i18n="mastheadTagline">Cairo Football Draft &amp; Cup Desk</span>
+        </div>
       </div>
 
       <div class="entry-grid">
         <div class="entry-copy">
-          <h2 data-i18n="heroTitle">Draft your dream XI. Challenge a friend live!</h2>
+          <h2 data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
           <p class="lead" data-i18n="heroLead">
-            Pick World Cup legends, Egyptian icons, current superstars, or your own friends &mdash;
-            draft head-to-head in a Live 1v1 Room or solo, then simulate 1 final or a 1,000-game cup.
+            Draft Egyptian icons &amp; world legends solo or live 1v1, then simulate one final or a 1,000-game cup.
           </p>
 
           <div class="entry-actions">
             <button id="btnDraftTeams" class="btn btn-primary" type="button">
-              <span data-i18n="btnDraftSolo">Draft 11v11 Solo</span>
+              <span data-i18n="btnDraftSolo">Play Now — Draft XI</span>
               <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
-            <button id="btnDemoMatchup" class="btn btn-outline" type="button" data-i18n="btnDemoMatch">Play Demo Match</button>
-            <button id="btnBlankTeams" class="btn btn-outline" type="button" data-i18n="btnBuildManual">Build Manually</button>
+            <div class="entry-actions-secondary">
+              <button id="btnDemoMatchup" class="btn btn-outline btn-sm" type="button" data-i18n="btnDemoMatch">Demo Match</button>
+              <button id="btnBlankTeams" class="btn btn-outline btn-sm" type="button" data-i18n="btnBuildManual">Build Manually</button>
+            </div>
           </div>
 
           <dl class="process-strip">
@@ -101,15 +115,12 @@
         <!-- LIVE 1v1 & 5-PLAYER MINI-LEAGUE CARD -->
         <div class="entry-sheet-col">
           <div class="live-room-card">
-            <span class="tape tape-tl" aria-hidden="true"></span>
-            <span class="tape tape-tr" aria-hidden="true"></span>
-
             <div class="live-mode-tabs" role="tablist" aria-label="Multiplayer mode">
               <button id="tabMode1v1" class="live-mode-tab active" type="button" role="tab" aria-selected="true" data-i18n="tab1v1Mode">
                 1v1 Draft
               </button>
               <button id="tabModeLeague" class="live-mode-tab" type="button" role="tab" aria-selected="false" data-i18n="tabLeagueMode">
-                5-Player League 🏆
+                5-Player League
               </button>
             </div>
 
@@ -130,7 +141,7 @@
                   type="text"
                   maxlength="28"
                   data-i18n-placeholder="liveTeamPlaceholder"
-                  placeholder="Your team name (e.g. Cairo XI)"
+                  placeholder="Your team name…"
                   aria-label="Your team name"
                 />
                 <button id="btnCreateRoom" class="btn btn-kickoff btn-full" type="button">
@@ -145,11 +156,12 @@
                   id="joinRoomCodeInput"
                   class="live-input mono live-code-input"
                   type="text"
+                  dir="ltr"
                   maxlength="10"
                   autocomplete="off"
                   spellcheck="false"
                   data-i18n-placeholder="roomCodePlaceholder"
-                  placeholder="Room code (e.g. KORA72)"
+                  placeholder="Code (e.g. KORA72)"
                   aria-label="Room code"
                 />
                 <button id="btnJoinRoom" class="btn btn-outline" type="submit" data-i18n="btnJoinRoom">Join</button>
@@ -178,7 +190,7 @@
                   type="text"
                   maxlength="28"
                   data-i18n-placeholder="liveTeamPlaceholder"
-                  placeholder="Your team name (e.g. Cairo Reds)"
+                  placeholder="Your team name…"
                   aria-label="Your league team name"
                 />
                 <button id="btnCreateLeague" class="btn btn-kickoff btn-full" type="button">
@@ -193,11 +205,12 @@
                   id="joinLeagueCodeInput"
                   class="live-input mono live-code-input"
                   type="text"
+                  dir="ltr"
                   maxlength="10"
                   autocomplete="off"
                   spellcheck="false"
                   data-i18n-placeholder="leagueCodePlaceholder"
-                  placeholder="League code (e.g. KORA55)"
+                  placeholder="Code (e.g. KORA55)"
                   aria-label="League code"
                 />
                 <button id="btnJoinLeague" class="btn btn-outline" type="submit" data-i18n="btnJoinRoom">Join</button>
@@ -225,7 +238,7 @@
           <div class="live-bar-actions">
             <button id="btnCopyLeagueLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyLink">Copy Invite Link</button>
             <a id="btnLeagueWhatsAppNudge" class="btn btn-whatsapp btn-xs" href="#" target="_blank" rel="noopener noreferrer" data-i18n="btnLeagueNudge">WhatsApp Nudge</a>
-            <button id="btnLeaveLeague" class="btn btn-text btn-xs" type="button" data-i18n="btnLeagueLeave">Leave League</button>
+            <button id="btnLeaveLeague" class="btn btn-outline btn-xs" type="button" data-i18n="btnLeagueLeave">Leave League</button>
           </div>
         </div>
 
@@ -276,7 +289,7 @@
                 autocomplete="off"
                 spellcheck="false"
                 data-i18n-placeholder="searchDraftPlaceholder"
-                placeholder="Search EN / عربي / Franco (Salah, تريكة, 7adary, Zizo)…"
+                placeholder="Search EN / عربي / Franco…"
                 aria-label="Search league draft player"
               />
             </div>
@@ -328,7 +341,7 @@
           <div class="panel-head">
             <h3 data-i18n="leagueStandingsTitle">Final Mini-League Table (20 Matches)</h3>
             <div class="league-result-actions">
-              <button id="btnShareLeagueReceipt" class="btn btn-kickoff btn-xs" type="button" data-i18n="btnLeagueReceipt">Share 9:16 League Receipt</button>
+              <button id="btnShareLeagueReceipt" class="btn btn-kickoff btn-xs" type="button" data-i18n="btnLeagueReceipt">Share League Card</button>
               <button id="btnLeagueRunItBack" class="btn btn-sun btn-xs hidden" type="button">Run It Back · Season 2 (5th Picks 1st)</button>
             </div>
           </div>
@@ -498,7 +511,7 @@
                 autocomplete="off"
                 spellcheck="false"
                 data-i18n-placeholder="banSearchPlaceholder"
-                placeholder="Search a star to ban (e.g. Salah, Messi, Mbappé)…"
+                placeholder="Search star to ban…"
                 aria-label="Search player to ban"
                 aria-autocomplete="list"
               />
@@ -550,7 +563,7 @@
               autocomplete="off"
               spellcheck="false"
               data-i18n-placeholder="searchDraftPlaceholder"
-              placeholder="Search EN / عربي / Franco (e.g. Salah, Trika, 7adary, زيزو)…"
+              placeholder="Search EN / عربي / Franco…"
               aria-label="Search player to draft"
               aria-autocomplete="list"
               aria-expanded="false"
@@ -567,9 +580,6 @@
             <div id="draftTrayConfirmRow" class="draft-tray-confirm-row">
               <button id="btnDraftConfirmPick" class="btn btn-primary btn-sm draft-confirm-btn hidden" type="button">
                 Lock in
-              </button>
-              <button id="btnTrayQuickFill" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnDraftAutoFill">
-                Quick Fill Rest
               </button>
             </div>
           </div>
@@ -690,7 +700,7 @@
                   autocomplete="off"
                   spellcheck="false"
                   data-i18n-placeholder="quickAddBlue"
-                  placeholder="Quick-add any player to Blue…"
+                  placeholder="Add to Blue…"
                   aria-label="Quick add player to Team A"
                 />
                 <div id="quickAddMenuA" class="ac-menu hidden" role="listbox"></div>
@@ -714,7 +724,7 @@
                   autocomplete="off"
                   spellcheck="false"
                   data-i18n-placeholder="quickAddRed"
-                  placeholder="Quick-add any player to Red…"
+                  placeholder="Add to Red…"
                   aria-label="Quick add player to Team B"
                 />
                 <div id="quickAddMenuB" class="ac-menu hidden" role="listbox"></div>
@@ -731,11 +741,10 @@
         <div class="sim-controls-left">
           <span class="kicker" data-i18n="kickerGames">How Many Games?</span>
           <div class="preset-group" role="group" aria-label="Number of games presets">
-            <button class="btn-chip" data-n="1" type="button">1</button>
-            <button class="btn-chip" data-n="5" type="button">5</button>
-            <button class="btn-chip" data-n="10" type="button">10</button>
-            <button class="btn-chip active" data-n="100" type="button">100</button>
-            <button class="btn-chip" data-n="1000" type="button">1,000</button>
+            <button class="btn-chip" data-n="1" type="button" data-i18n="preset1">1 Final</button>
+            <button class="btn-chip" data-n="10" type="button" data-i18n="preset10">10 Cup</button>
+            <button class="btn-chip active" data-n="100" type="button" data-i18n="preset100">100 Series</button>
+            <button class="btn-chip" data-n="1000" type="button" data-i18n="preset1000">1,000</button>
           </div>
         </div>
 
@@ -744,10 +753,7 @@
             <span data-i18n="labelMatches">Matches</span>
             <input id="numGamesInput" type="number" min="1" max="10000" value="100" />
           </label>
-          <label class="inline-check">
-            <input id="dynamicEloCheck" type="checkbox" checked />
-            <span data-i18n="labelFormShifts">Team form shifts</span>
-          </label>
+          <input id="dynamicEloCheck" type="checkbox" checked hidden aria-hidden="true" />
           <button id="btnSimulate" class="btn btn-kickoff" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M6 4.5l10 5.5-10 5.5v-11Z" />
@@ -881,22 +887,22 @@
             <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5M3.5 14.5v1.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-1.5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-            <span data-i18n="btnShareReceipt">Share 9:16 Receipt</span>
+            <span data-i18n="btnShareReceipt">Share Story Card</span>
           </button>
         </div>
       </div>
 
       <div id="shareReceiptToast" class="share-receipt-toast hidden" aria-live="polite"></div>
 
-      <!-- Staged Reveal: 3-Bullet Recap & Series Sim Highlights (shown before raw tables) -->
+      <!-- Staged Reveal: Match Report & Series Highlights -->
       <div id="simHighlightsPanel" class="highlights-panel">
         <div class="highlights-grid">
           <div class="recap-card">
-            <h3 data-i18n="headingRecap">3-Bullet Match Recap</h3>
+            <h3 data-i18n="headingRecap">Match Report</h3>
             <ul id="recapBulletsList" class="recap-bullets"></ul>
           </div>
           <div class="series-highlights-card">
-            <h3 data-i18n="headingSimHighlights">Sim Highlights</h3>
+            <h3 data-i18n="headingSimHighlights">Series Highlights</h3>
             <div id="seriesHighlightsGrid" class="series-highlights-grid"></div>
           </div>
         </div>
@@ -1022,26 +1028,26 @@
     <!-- INDEXABLE EDITORIAL OVERVIEW (SEO & AdSense context) -->
     <section class="info-overview" aria-labelledby="infoOverviewTitle">
       <div class="info-overview-head">
-        <p class="kicker" data-i18n="infoSectionKicker">ABOUT THE ENGINE</p>
-        <h2 id="infoOverviewTitle" data-i18n="infoSectionTitle">How El Tashkeela Works</h2>
+        <p class="kicker" data-i18n="infoSectionKicker">MATCHDAY DESK</p>
+        <h2 id="infoOverviewTitle" data-i18n="infoSectionTitle">Inside El Tashkeela</h2>
       </div>
       <div class="info-cards-grid">
         <article class="info-card">
-          <h3 data-i18n="infoCard1Title">Live 1v1 Snake Draft</h3>
+          <h3 data-i18n="infoCard1Title">Live 1v1 Draft</h3>
           <p data-i18n="infoCard1Body">
-            Create a private 6-character room and send the link on WhatsApp. Red and Blue alternate picks across all 11 positions so no player can be drafted twice, with real-time pitch sync.
+            Open a private 6-character room and send the link on WhatsApp. Both managers alternate picks across all 11 positions with real-time pitch sync.
           </p>
         </article>
         <article class="info-card">
-          <h3 data-i18n="infoCard2Title">Position-Aware Elo &amp; Poisson Engine</h3>
+          <h3 data-i18n="infoCard2Title">Tactics &amp; Chemistry</h3>
           <p data-i18n="infoCard2Body">
-            Our Go-WebAssembly match engine evaluates Attack, Midfield, Defense, Goalkeeping, formation balance, and out-of-position penalties&mdash;simulating up to 10,000 matches in milliseconds right in your browser.
+            Attack, Midfield, Defense, Goalkeeping, out-of-position fits, and club or country links decide every match &mdash; from a single final to a 10,000-game series.
           </p>
         </article>
         <article class="info-card">
-          <h3 data-i18n="infoCard3Title">Fair Deterministic Seeds</h3>
+          <h3 data-i18n="infoCard3Title">Fair Shared Finals</h3>
           <p data-i18n="infoCard3Body">
-            In Live 1v1 Rooms, the server issues one cryptographic seed at kickoff so both friends see the exact same scores, goalscorers, momentum graph, Golden Boot, and MVP.
+            In Live Rooms, kickoff locks one shared match seed so both screens see the exact same scores, goalscorers, momentum, and trophy winners.
           </p>
         </article>
       </div>
@@ -1051,9 +1057,9 @@
   <footer class="site-footer no-print">
     <div class="footer-inner">
       <div class="footer-brand">
-        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Free Football Draft &amp; Match Simulator</strong>
+        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Free Football Draft</strong>
         <p class="footer-credit" data-i18n="footerCredit">
-          100% offline-first player database and deterministic Go-Wasm match engine — zero external runtime APIs, zero login required.
+          Built for Cairo matchdays &mdash; offline-first squad builder, no account needed.
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer navigation">
@@ -1153,9 +1159,11 @@
   </dialog>
 
   <script src="/i18n.js"></script>
-  <script src="/theater.js"></script>
   <script src="/wasm_exec.js"></script>
+  <script src="/kit-avatars.js"></script>
   <script src="/chemistry.js"></script>
+  <script src="/theater.js"></script>
+  <script src="/receipt.js"></script>
   <script src="/app.js"></script>
   <script src="/league.js"></script>
 </body>

@@ -275,6 +275,14 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function renderKitOrInitials(club, nation, teamIdx, name) {
+  const initials = getInitials(name);
+  if (window.ElTashkeelaKits?.renderKitSvg) {
+    return window.ElTashkeelaKits.renderKitSvg(club, nation, teamIdx, initials);
+  }
+  return `<span>${escapeHtml(initials)}</span>`;
+}
+
 function getPitchShortName(name) {
   const clean = String(name || "").trim();
   if (clean.length <= 12) return clean;
@@ -749,7 +757,7 @@ function attachPlayerAutocomplete({
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
       const thumb = cachedImg
         ? `<img src="${escapeHtml(cachedImg)}" alt="" />`
-        : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+        : renderKitOrInitials(p.club, p.nation, undefined, p.name);
       const meta = [p.club, p.nation].filter(Boolean).join(" · ");
       const rightSlot = isTaken
         ? `<span class="ac-taken-tag">On ${escapeHtml(clash.teamName)}</span>`
@@ -1684,7 +1692,8 @@ function renderDraftBar() {
   });
   const searchInput = $("draftSearchInput");
   if (searchInput) {
-    searchInput.placeholder = themeDef.placeholder;
+    const lang = i18n()?.getLang() || "en";
+    searchInput.placeholder = lang === "ar" || activeTheme === "all" ? t("searchDraftPlaceholder") : themeDef.placeholder;
   }
 
   const slot = getCurrentDraftSlot();
@@ -2248,7 +2257,8 @@ function applyLiveRoomSnapshot(room) {
   // Sync series config inputs
   if ($("numGamesInput")) $("numGamesInput").value = String(room.numGames);
   if ($("dynamicEloCheck")) $("dynamicEloCheck").checked = Boolean(room.dynamicElo);
-  document.querySelectorAll(".btn-chip").forEach((b) => {
+  document.querySelectorAll(".preset-group .btn-chip").forEach((b) => {
+    if (!b.dataset.n) return;
     b.classList.toggle("active", Number(b.dataset.n) === Number(room.numGames));
   });
 
@@ -2697,7 +2707,7 @@ function renderPitchAndRosters() {
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
       const avatarInner = cachedImg
         ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
-        : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+        : renderKitOrInitials(p.club, p.nation, tIdx, p.name);
 
       const oopBadge = p.positionFit < 0.85
         ? `<span class="token-oop" title="Out of position (${Math.round(p.positionFit * 100)}% fit)">OOP</span>`
@@ -2742,7 +2752,7 @@ function renderRosterList(container, team, teamIdx) {
     const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
     const thumbHtml = cachedImg
       ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
-      : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+      : renderKitOrInitials(p.club, p.nation, teamIdx, p.name);
 
     const subHtml = p.positionFit < 0.85
       ? `<span class="oop-flag">Out of position (plays ${escapeHtml(p.naturalPos)})</span>`
@@ -3722,9 +3732,12 @@ function renderResults(res) {
     .filter((a) => a.p)
     .map((a) => {
       const img = a.p.img || (a.p.wiki && state.photoCache.get(a.p.wiki));
+      const matchedPlayer =
+        state.matchup?.teams?.[a.p.teamIndex]?.players?.find((pl) => pl.id === a.p.playerId || pl.name === a.p.name) ||
+        state.catalog?.find((pl) => pl.id === a.p.playerId || pl.name === a.p.name);
       const av = img
         ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(a.p.name)}" />`
-        : `<span>${escapeHtml(getInitials(a.p.name))}</span>`;
+        : renderKitOrInitials(a.p.club || matchedPlayer?.club, a.p.nation || matchedPlayer?.nation, a.p.teamIndex, a.p.name);
       return `
         <div class="award-card">
           <div class="award-visual">
@@ -3897,244 +3910,19 @@ function showShareReceiptToast(msg) {
   setTimeout(() => el.classList.add("hidden"), 3600);
 }
 
-// --- 9:16 Viral Story Receipt (1080x1920 Canvas PNG + Web Share + Clipboard Link) ---
+// --- 9:16 Viral Story Card (delegated to Cairo Matchday Print receipt module) ---
 async function exportResultCardPng() {
-  const res = state.lastResult;
-  if (!res) return;
-  const [tA, tB] = res.teams;
-  const mA = state.matchup?.teams?.[0];
-  const mB = state.matchup?.teams?.[1];
-  const lang = i18n()?.getLang() || "en";
-  const roast = generateVerdictRoast(res);
-  const hl = res.highlights || {};
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1920;
-  const ctx = canvas.getContext("2d");
-
-  const [trophyImg, logoImg] = await Promise.all([
-    loadImage("/assets/badge-champion.png"),
-    loadImage("/assets/logo.png"),
-  ]);
-
-  // Rich stadium-night gradient background (zero ads on canvas)
-  const bg = ctx.createLinearGradient(0, 0, 0, 1920);
-  bg.addColorStop(0, "#071a42");
-  bg.addColorStop(0.45, "#0d3b26");
-  bg.addColorStop(1, "#07152e");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1080, 1920);
-
-  // Gold top accent stripe & subtle pitch frame
-  ctx.fillStyle = "#ffd41a";
-  ctx.fillRect(0, 0, 1080, 16);
-  ctx.strokeStyle = "rgba(255,255,255,0.16)";
-  ctx.lineWidth = 4;
-  drawRoundRect(ctx, 44, 52, 992, 1816, 36);
-  ctx.stroke();
-
-  // Brand Header
-  if (logoImg) ctx.drawImage(logoImg, 84, 92, 96, 96);
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText("EL TASHKEELA · التشكيلة", 204, 134);
-  ctx.fillStyle = "rgba(255,255,255,0.78)";
-  ctx.font = "700 24px 'Nunito', 'Cairo', system-ui, sans-serif";
-  const seriesLabel = res.numGames === 1 ? "FINAL MATCH RECEIPT" : `${res.numGames.toLocaleString()}-GAME SERIES RECEIPT`;
-  ctx.fillText(seriesLabel, 204, 174);
-
-  // Champion Hero Block
-  if (trophyImg) ctx.drawImage(trophyImg, 446, 232, 188, 188);
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 24px 'Nunito', system-ui, sans-serif";
-  ctx.fillText("CHAMPION", 540, 464);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 66px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText(res.winnerName.slice(0, 24), 540, 536);
-
-  // Bilingual Verdict Roast Pill
-  drawRoundRect(ctx, 110, 572, 860, 110, 24);
-  ctx.fillStyle = "rgba(255, 212, 26, 0.16)";
-  ctx.fill();
-  ctx.strokeStyle = "#ffd41a";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.fillStyle = "#fef08a";
-  ctx.font = "800 30px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText(`🔥 "${roast.en}"`, 540, 618);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 26px 'Cairo', 'Nunito', system-ui, sans-serif";
-  ctx.fillText(roast.ar, 540, 662);
-
-  // Win-Rate Bar
-  const totalDecided = Math.max(1, tA.wins + tB.wins + tA.draws);
-  const wPctA = Math.round((tA.wins / totalDecided) * 100);
-  const wPctB = Math.round((tB.wins / totalDecided) * 100);
-  const barX = 92;
-  const barY = 740;
-  const barW = 896;
-  const barH = 44;
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#93c5fd";
-  ctx.font = "800 26px 'Nunito', system-ui, sans-serif";
-  ctx.fillText(`${tA.name} · ${tA.winRate}%`, barX, barY - 16);
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#fca5a5";
-  ctx.fillText(`${tB.winRate}% · ${tB.name}`, barX + barW, barY - 16);
-
-  drawRoundRect(ctx, barX, barY, barW, barH, 22);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.fill();
-  const fillAW = Math.max(24, Math.round((wPctA / 100) * barW));
-  const fillBW = Math.max(24, Math.round((wPctB / 100) * barW));
-  ctx.fillStyle = "#2563eb";
-  ctx.fillRect(barX, barY, Math.min(barW, fillAW), barH);
-  ctx.fillStyle = "#dc2626";
-  ctx.fillRect(barX + barW - Math.min(barW - fillAW, fillBW), barY, Math.min(barW - fillAW, fillBW), barH);
-
-  // Two Squad Cards with Formations & ATT/DEF Chemistry Pills
-  const drawTeamCard = (x, y, team, matchTeam, accent) => {
-    drawRoundRect(ctx, x, y, 428, 300, 24);
-    ctx.fillStyle = "rgba(255,255,255,0.09)";
-    ctx.fill();
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 30px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText(team.name.slice(0, 18), x + 26, y + 52);
-
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "700 22px 'JetBrains Mono', monospace";
-    ctx.fillText(`${matchTeam?.formation || "4-3-3"}  ·  ${team.wins}W-${team.draws}D-${team.losses}L`, x + 26, y + 96);
-    ctx.fillText(`${team.goalsFor} Goals  ·  Elo ${team.endElo}`, x + 26, y + 132);
-
-    // ATT / DEF Chem Pill
-    drawRoundRect(ctx, x + 26, y + 162, 376, 56, 14);
-    ctx.fillStyle = "rgba(34,197,94,0.22)";
-    ctx.fill();
-    ctx.fillStyle = "#86efac";
-    ctx.font = "800 24px 'JetBrains Mono', monospace";
-    ctx.fillText(`ATT ${team.attChem ?? team.chemistry}  ·  DEF ${team.defChem ?? team.chemistry}`, x + 48, y + 198);
-
-    ctx.fillStyle = "rgba(255,255,255,0.72)";
-    ctx.font = "600 20px 'Nunito', system-ui, sans-serif";
-    ctx.fillText(`Possession ${Math.round(team.avgPossession || 50)}%  ·  Energy ${Math.round(team.avgEndStamina || 68)}%`, x + 26, y + 260);
-  };
-  drawTeamCard(92, 830, tA, mA, "#3b82f6");
-  drawTeamCard(560, 830, tB, mB, "#ef4444");
-
-  // Top Sim Highlight Box
-  drawRoundRect(ctx, 92, 1172, 896, 184, 24);
-  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.2)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 22px 'Nunito', system-ui, sans-serif";
-  ctx.fillText("TOP SIM HIGHLIGHT", 124, 1218);
-
-  const topBeat = (hl.singleMatchBeats && hl.singleMatchBeats[1]) || (hl.singleMatchBeats && hl.singleMatchBeats[0]);
-  const highlightText = topBeat
-    ? (lang === "ar" ? topBeat.ar || topBeat.en : topBeat.en)
-    : (hl.wildest_match || res.biggestWin || `${tA.name} vs ${tB.name}`);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 26px 'Nunito', 'Cairo', system-ui, sans-serif";
-  ctx.fillText(highlightText.slice(0, 56), 124, 1266);
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "600 22px 'Nunito', system-ui, sans-serif";
-  ctx.fillText(
-    `Wildest: ${(hl.wildest_match || "—").slice(0, 42)}  ·  Chaos ${Math.round(hl.late_or_chaos_rate || 0)}%`,
-    124,
-    1318
-  );
-
-  // Awards Section
-  const awards = [
-    res.tournamentMvp && ["MVP", `${res.tournamentMvp.name} (${formatRating(res.tournamentMvp.avgRating)})`],
-    res.goldenBoot && ["GOLDEN BOOT", `${res.goldenBoot.name} (${res.goldenBoot.goals}G)`],
-    res.playmaker && ["PLAYMAKER", `${res.playmaker.name} (${res.playmaker.assists}A)`],
-    res.goldenGlove && ["GOLDEN GLOVE", `${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} CS)`],
-  ].filter(Boolean);
-
-  awards.forEach(([label, val], idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const x = 92 + col * 462;
-    const y = 1400 + row * 140;
-    drawRoundRect(ctx, x, y, 434, 114, 18);
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.fill();
-    ctx.fillStyle = "#86efac";
-    ctx.font = "800 18px 'Nunito', system-ui, sans-serif";
-    ctx.fillText(label, x + 22, y + 38);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 26px 'Fredoka', system-ui, sans-serif";
-    ctx.fillText(val.slice(0, 26), x + 22, y + 82);
-  });
-
-  // Footer Challenge CTA
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText("BEAT THIS XI · تقدر تكسب التشكيلة دي؟", 540, 1748);
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = "700 26px 'JetBrains Mono', monospace";
-  ctx.fillText("eltashkeela.com", 540, 1804);
-
-  // Copy challenge link to clipboard with IG Link Sticker toast
-  let shareUrl = "https://eltashkeela.com/";
-  if (state.matchup) {
-    try {
-      const encoded = encodeMatchupForUrl(state.matchup);
-      shareUrl = `${window.location.origin}/#m=${encoded}`;
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        showShareReceiptToast(t("receiptCopiedToast"));
-      }
-    } catch {
-      // Clipboard optional
-    }
-  }
-
-  // Trigger Web Share API with PNG file on mobile, fallback to download on desktop
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  const filename = `eltashkeela-receipt-${res.numGames}.png`;
-  let sharedNatively = false;
-  if (blob && navigator.share && navigator.canShare) {
-    try {
-      const file = new File([blob], filename, { type: "image/png" });
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: "El Tashkeela (التشكيلة) — Beat This XI!",
-          text: `${res.winnerName} — ${roast.en} | ${roast.ar}\n${shareUrl}`,
-        });
-        sharedNatively = true;
-      }
-    } catch {
-      // User canceled or browser fell back
-    }
-  }
-
-  if (!sharedNatively) {
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  }
-
-  trackTelemetry("sim_shared", {
-    mode: state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo",
-    numGames: res.numGames,
+  if (!state.lastResult || !window.ElTashkeelaReceipt?.exportResultCardPng) return;
+  await window.ElTashkeelaReceipt.exportResultCardPng(state.lastResult, state.matchup, {
+    lang: i18n()?.getLang() || "en",
+    roast: generateVerdictRoast(state.lastResult),
+    ghostActive: state.ghost.active,
+    liveActive: state.live.active,
     matchNumber: state.live.room?.matchNumber,
+    encodeMatchupForUrl,
+    showShareReceiptToast,
+    trackTelemetry,
+    t,
   });
 }
 
@@ -4448,9 +4236,10 @@ function wireEvents() {
     });
   };
 
-  document.querySelectorAll(".btn-chip").forEach((btn) => {
+  document.querySelectorAll(".preset-group .btn-chip").forEach((btn) => {
+    if (!btn.dataset.n) return;
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".btn-chip").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".preset-group .btn-chip").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       $("numGamesInput").value = btn.dataset.n;
       syncConfigIfLive();

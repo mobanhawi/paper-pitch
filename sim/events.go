@@ -9,56 +9,56 @@ import (
 
 // matchEventContext captures post-match facts purely deterministically without touching any RNG stream.
 type matchEventContext struct {
-	Seed            int64
-	GameNumber      int
-	NumGames        int
-	DynamicElo      bool
-	TeamA           ResolvedTeam
-	TeamB           ResolvedTeam
-	TacticA         string
-	TacticB         string
-	ScoreA          int
-	ScoreB          int
-	EloABefore      float64
-	EloBBefore      float64
-	EloAAfter       float64
-	EloBAfter       float64
-	EloWindowDeltaA float64 // liveEloA(g) - liveEloA(max(0, g-6))
-	HasEloWindow    bool
-	SavesA          int
-	SavesB          int
-	BigSavesA       int
-	BigSavesB       int
-	GKNameA         string
-	GKNameB         string
-	CaptainImpactA  int // +1 inspired, -1 buried, 0 steady
-	CaptainImpactB  int
-	CaptainNameA    string
-	CaptainNameB    string
-	GKSwingHotHand  bool
-	GKSwingTeam     int // -1 if none
-	PrevLeadTeam    int // -1 tied, 0 A, 1 B
-	NewLeadTeam     int
-	PrevStreakTeam  int
-	PrevStreakCount int
-	NewStreakTeam   int
-	NewStreakCount  int
-	CSStreakA            int // consecutive clean sheets for A including this game
-	CSStreakB            int // consecutive clean sheets for B including this game
-	EndStaminaA          float64
-	EndStaminaB          float64
-	ConcededLateGassedA  int
-	ConcededLateGassedB  int
-	ScoredLateFreshA     int
-	ScoredLateFreshB     int
-	DuelWinnerTeam       int // -1 if none, 0 = A, 1 = B
-	DuelAttacker         string
-	DuelDefender         string
-	DuelLaneEn           string
-	DuelLaneAr           string
-	DuelEdge             int
-	Goals                []GoalEvent
-	Incidents            []MatchIncident
+	Seed                int64
+	GameNumber          int
+	NumGames            int
+	DynamicElo          bool
+	TeamA               ResolvedTeam
+	TeamB               ResolvedTeam
+	TacticA             string
+	TacticB             string
+	ScoreA              int
+	ScoreB              int
+	EloABefore          float64
+	EloBBefore          float64
+	EloAAfter           float64
+	EloBAfter           float64
+	EloWindowDeltaA     float64 // liveEloA(g) - liveEloA(max(0, g-6))
+	HasEloWindow        bool
+	SavesA              int
+	SavesB              int
+	BigSavesA           int
+	BigSavesB           int
+	GKNameA             string
+	GKNameB             string
+	CaptainImpactA      int // +1 inspired, -1 buried, 0 steady
+	CaptainImpactB      int
+	CaptainNameA        string
+	CaptainNameB        string
+	GKSwingHotHand      bool
+	GKSwingTeam         int // -1 if none
+	PrevLeadTeam        int // -1 tied, 0 A, 1 B
+	NewLeadTeam         int
+	PrevStreakTeam      int
+	PrevStreakCount     int
+	NewStreakTeam       int
+	NewStreakCount      int
+	CSStreakA           int // consecutive clean sheets for A including this game
+	CSStreakB           int // consecutive clean sheets for B including this game
+	EndStaminaA         float64
+	EndStaminaB         float64
+	ConcededLateGassedA int
+	ConcededLateGassedB int
+	ScoredLateFreshA    int
+	ScoredLateFreshB    int
+	DuelWinnerTeam      int // -1 if none, 0 = A, 1 = B
+	DuelAttacker        string
+	DuelDefender        string
+	DuelLaneEn          string
+	DuelLaneAr          string
+	DuelEdge            int
+	Goals               []GoalEvent
+	Incidents           []MatchIncident
 }
 
 // matchDramaAnalysis summarizes chronological goal/lead progression for a single match.

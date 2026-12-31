@@ -29,24 +29,24 @@ type PlayerHeadlineStats struct {
 
 // CatalogPlayer is a known pro/legend soccer player loaded from players.min.json.
 type CatalogPlayer struct {
-	ID         string               `json:"id"`
-	Name       string               `json:"name"`
-	NameAr     string               `json:"nameAr,omitempty"`
-	Aliases    []string             `json:"aliases,omitempty"`
-	Club       string               `json:"club"`
-	Nation     string               `json:"nation"`
-	Era        string               `json:"era,omitempty"`   // "classic", "90s", "2000s", "2010s", "modern"
-	Scope      string               `json:"scope,omitempty"` // e.g. "2026/27 EPL", "2000s Legend", "Abroad"
-	PrimaryPos string               `json:"pos"`             // e.g. "ST", "LW", "CM", "CB", "GK"
-	Role       Role                 `json:"role"`            // "GK", "DEF", "MID", "FWD"
-	OVR        int                  `json:"ovr"`             // 1-99 overall rating
-	ATT        int                  `json:"att,omitempty"`   // Attacking split rating
-	PAC        int                  `json:"pac"`             // Pace
-	SHO        int                  `json:"sho"`             // Shooting
-	PAS        int                  `json:"pas"`             // Passing
-	DRI        int                  `json:"dri"`             // Dribbling
-	DEF        int                  `json:"def"`             // Defending
-	PHY        int                  `json:"phy"`             // Physical
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	NameAr         string               `json:"nameAr,omitempty"`
+	Aliases        []string             `json:"aliases,omitempty"`
+	Club           string               `json:"club"`
+	Nation         string               `json:"nation"`
+	Era            string               `json:"era,omitempty"`            // "classic", "90s", "2000s", "2010s", "modern"
+	Scope          string               `json:"scope,omitempty"`          // e.g. "2026/27 EPL", "2000s Legend", "Abroad"
+	PrimaryPos     string               `json:"pos"`                      // e.g. "ST", "LW", "CM", "CB", "GK"
+	Role           Role                 `json:"role"`                     // "GK", "DEF", "MID", "FWD"
+	OVR            int                  `json:"ovr"`                      // 1-99 overall rating
+	ATT            int                  `json:"att,omitempty"`            // Attacking split rating
+	PAC            int                  `json:"pac"`                      // Pace
+	SHO            int                  `json:"sho"`                      // Shooting
+	PAS            int                  `json:"pas"`                      // Passing
+	DRI            int                  `json:"dri"`                      // Dribbling
+	DEF            int                  `json:"def"`                      // Defending
+	PHY            int                  `json:"phy"`                      // Physical
 	GK             int                  `json:"gk"`                       // Goalkeeping
 	PreferredStyle string               `json:"preferredStyle,omitempty"` // "high_press", "counter_attack", "all_out_attack", "park_the_bus", "balanced"
 	Stats          *PlayerHeadlineStats `json:"stats,omitempty"`
@@ -168,14 +168,14 @@ type MatchupPayload struct {
 // SimConfig configures an N-game tournament simulation.
 // Entropy is fixed and non-tunable by design.
 type SimConfig struct {
-	Teams       []ResolvedTeam `json:"teams"`
-	NumGames    int            `json:"numGames"`
-	DynamicElo  bool           `json:"dynamicElo"`
-	Seed        int64          `json:"seed,omitempty"`
-	Mode        string         `json:"mode,omitempty"`        // "solo", "1v1", "league"
-	MatchNumber int            `json:"matchNumber,omitempty"` // Used for auto-alternating Home/Away/Derby in 1v1
-	Venue             string `json:"venue,omitempty"`             // Optional explicit override: "neutral", "homeA", "homeB", "derby"
-	ForceNeutralVenue bool   `json:"forceNeutralVenue,omitempty"` // Neutral Ground trump card wipes home venue & crowd edge
+	Teams             []ResolvedTeam `json:"teams"`
+	NumGames          int            `json:"numGames"`
+	DynamicElo        bool           `json:"dynamicElo"`
+	Seed              int64          `json:"seed,omitempty"`
+	Mode              string         `json:"mode,omitempty"`              // "solo", "1v1", "league"
+	MatchNumber       int            `json:"matchNumber,omitempty"`       // Used for auto-alternating Home/Away/Derby in 1v1
+	Venue             string         `json:"venue,omitempty"`             // Optional explicit override: "neutral", "homeA", "homeB", "derby"
+	ForceNeutralVenue bool           `json:"forceNeutralVenue,omitempty"` // Neutral Ground trump card wipes home venue & crowd edge
 }
 
 // GoalEvent records an individual goal inside a simulated match.
@@ -262,22 +262,22 @@ type TeamTournamentSummary struct {
 	Tactic         string          `json:"tactic,omitempty"`
 	InferredTactic string          `json:"inferredTactic,omitempty"`
 	Wins           int             `json:"wins"`
-	Draws         int             `json:"draws"`
-	Losses        int             `json:"losses"`
-	GoalsFor      int             `json:"goalsFor"`
-	GoalsAgainst  int             `json:"goalsAgainst"`
-	StartElo      float64         `json:"startElo"`
-	EndElo        float64         `json:"endElo"`
-	WinRate       float64         `json:"winRate"`
-	AvgPossession float64         `json:"avgPossession"`
-	ShotsFor      int             `json:"shotsFor"`
-	ShotsOnTarget int             `json:"shotsOnTarget"`
-	TotalXG       float64         `json:"totalXG"`
-	AvgEndStamina float64         `json:"avgEndStamina"`
-	Chemistry     int             `json:"chemistry"`
-	AttChem       int             `json:"attChem"`
-	DefChem       int             `json:"defChem"`
-	GoalStyles    AttackBreakdown `json:"goalStyles"`
+	Draws          int             `json:"draws"`
+	Losses         int             `json:"losses"`
+	GoalsFor       int             `json:"goalsFor"`
+	GoalsAgainst   int             `json:"goalsAgainst"`
+	StartElo       float64         `json:"startElo"`
+	EndElo         float64         `json:"endElo"`
+	WinRate        float64         `json:"winRate"`
+	AvgPossession  float64         `json:"avgPossession"`
+	ShotsFor       int             `json:"shotsFor"`
+	ShotsOnTarget  int             `json:"shotsOnTarget"`
+	TotalXG        float64         `json:"totalXG"`
+	AvgEndStamina  float64         `json:"avgEndStamina"`
+	Chemistry      int             `json:"chemistry"`
+	AttChem        int             `json:"attChem"`
+	DefChem        int             `json:"defChem"`
+	GoalStyles     AttackBreakdown `json:"goalStyles"`
 }
 
 // EloPoint stores a point on the Elo-over-time series chart.

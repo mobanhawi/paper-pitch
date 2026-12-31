@@ -228,4 +228,3 @@ func TestEqualClubOrNationAndStrongerWhenBothMatch(t *testing.T) {
 		t.Errorf("expected perfect kind for same Club+Nation, got %q", both.ChemLinks[0].Kind)
 	}
 }
-

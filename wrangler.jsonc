@@ -38,6 +38,12 @@
       "new_sqlite_classes": ["LeagueRoom"]
     }
   ],
+  "analytics_engine_datasets": [
+    {
+      "binding": "ANALYTICS",
+      "dataset": "eltashkeela_events"
+    }
+  ],
   "routes": [
     { "pattern": "eltashkeela.com", "custom_domain": true },
     { "pattern": "www.eltashkeela.com", "custom_domain": true },

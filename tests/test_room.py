@@ -18,6 +18,7 @@ from room_logic import (  # noqa: E402
     apply_action,
     apply_timeout,
     assign_seat,
+    build_analytics_datapoint,
     build_public_info,
     build_snapshot,
     create_room_state,
@@ -25,7 +26,9 @@ from room_logic import (  # noqa: E402
     get_canonical_redirect_url,
     get_draft_slot,
     get_series_label,
+    normalize_referrer_source,
     normalize_room_code,
+    normalize_telemetry_path,
     sanitize_telemetry_event,
 )
 
@@ -67,6 +70,9 @@ class RoomLogicTests(unittest.TestCase):
                 "mode": "1v1",
                 "lang": "ar",
                 "numGames": 100,
+                "format": "5v5",
+                "shareChannel": "whatsapp",
+                "seasonNumber": 3,
                 "ip": "1.2.3.4",
                 "token": "secret-token",
                 "teamName": "Private Name",
@@ -75,13 +81,92 @@ class RoomLogicTests(unittest.TestCase):
         assert ev is not None
         self.assertEqual(ev["event"], "room_created")
         self.assertEqual(ev["lang"], "ar")
+        self.assertEqual(ev["format"], "5v5")
+        self.assertEqual(ev["shareChannel"], "whatsapp")
+        self.assertEqual(ev["matchNumber"], 3)
         self.assertNotIn("ip", ev)
         self.assertNotIn("token", ev)
         self.assertNotIn("teamName", ev)
 
+        # Invalid format / shareChannel are stripped; matchNumber takes precedence over seasonNumber
+        ev_invalid_opt = sanitize_telemetry_event(
+            {
+                "event": "sim_shared",
+                "mode": "invalid",
+                "format": "7v7",
+                "shareChannel": "email",
+                "matchNumber": 2,
+                "seasonNumber": 9,
+            }
+        )
+        assert ev_invalid_opt is not None
+        self.assertEqual(ev_invalid_opt["mode"], "1v1")
+        self.assertEqual(ev_invalid_opt["matchNumber"], 2)
+        self.assertNotIn("format", ev_invalid_opt)
+        self.assertNotIn("shareChannel", ev_invalid_opt)
+
         self.assertIsNone(sanitize_telemetry_event({"event": "unknown_event"}))
-        for allowed in ("room_created", "room_joined", "draft_completed", "sim_shared"):
+        for allowed in (
+            "room_created",
+            "room_joined",
+            "draft_started",
+            "draft_completed",
+            "demo_started",
+            "manual_started",
+            "sim_run",
+            "sim_shared",
+            "rematch_clicked",
+            "lang_switched",
+        ):
             self.assertIsNotNone(sanitize_telemetry_event({"event": allowed}))
+
+        for mode in ("1v1", "solo", "league", "ghost", "demo", "manual"):
+            res = sanitize_telemetry_event({"event": "sim_run", "mode": mode})
+            assert res is not None
+            self.assertEqual(res["mode"], mode)
+
+        # Low-cardinality path normalization strips room codes and query params
+        self.assertEqual(normalize_telemetry_path("/"), "/")
+        self.assertEqual(normalize_telemetry_path("/about/"), "/about")
+        self.assertEqual(normalize_telemetry_path("/room/KORA72?foo=bar"), "/room")
+        self.assertEqual(normalize_telemetry_path("/league/ABC123"), "/league")
+        self.assertEqual(normalize_telemetry_path("/api/telemetry"), "/api")
+        self.assertEqual(normalize_telemetry_path("/random-missing-page"), "")
+
+        # Referrer normalization keeps only external hostname
+        self.assertEqual(normalize_referrer_source(""), "direct")
+        self.assertEqual(normalize_referrer_source("https://eltashkeela.com/room/KORA72"), "direct")
+        self.assertEqual(normalize_referrer_source("https://www.eltashkeela.com/about"), "direct")
+        self.assertEqual(normalize_referrer_source("https://www.t.co/xyz123?a=1"), "t.co")
+
+        # Analytics Engine datapoint formatting
+        dp = build_analytics_datapoint(
+            ev,
+            country="eg",
+            path="/room/KORA72",
+        )
+        self.assertEqual(
+            dp,
+            {
+                "blobs": ["room_created", "1v1", "ar", "EG", "/room", "5v5"],
+                "doubles": [100.0, 3.0],
+                "indexes": ["room_created:1v1"],
+            },
+        )
+        dp_bad_country = build_analytics_datapoint(
+            {"event": "page_view", "mode": "home", "lang": "en"},
+            country="EGY",
+            path="/",
+            detail="t.co",
+        )
+        self.assertEqual(
+            dp_bad_country,
+            {
+                "blobs": ["page_view", "home", "en", "", "/", "t.co"],
+                "doubles": [0.0, 0.0],
+                "indexes": ["page_view:home"],
+            },
+        )
 
     def test_room_code_generation_and_validation(self) -> None:
         code = generate_room_code()

@@ -1140,6 +1140,8 @@ class Default(WorkerEntrypoint):
                                 headers={
                                     "Content-Type": "text/html; charset=utf-8",
                                     "Cache-Control": "public, max-age=300",
+                                    "Strict-Transport-Security": "max-age=15552000; includeSubDomains",
+                                    "X-Content-Type-Options": "nosniff",
                                 },
                             )
                     except Exception:

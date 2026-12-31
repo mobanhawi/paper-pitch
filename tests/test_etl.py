@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import re
 import sys
@@ -15,7 +16,14 @@ from build_players import (  # noqa: E402
     MIN_MINUTES_FLOOR,
     build_players,
     calibrate_epl_csv_row,
+    pack_catalog_v2,
+    unpack_catalog_json,
 )
+
+
+def load_disk_catalog() -> list[dict]:
+    raw = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
+    return unpack_catalog_json(raw)
 
 
 class PlayerETLTests(unittest.TestCase):
@@ -59,7 +67,7 @@ class PlayerETLTests(unittest.TestCase):
 
     def test_built_catalog_has_all_eras_abroad_and_calibrated_fields(self) -> None:
         players = build_players()
-        self.assertGreaterEqual(len(players), 520)
+        self.assertGreaterEqual(len(players), 2000)
 
         # Low-minute prospect from CSV must be excluded
         ids = {p["id"] for p in players}
@@ -70,24 +78,30 @@ class PlayerETLTests(unittest.TestCase):
         for required_era in ("classic", "90s", "2000s", "2010s", "modern"):
             self.assertIn(required_era, eras)
 
-        # Every player carries calibrated ovr, att, def, scope, stats, aliases
+        # Every player carries calibrated ovr, att, def, scope, preferredStyle, stats, aliases
+        valid_styles = {"high_press", "counter_attack", "all_out_attack", "park_the_bus", "balanced"}
         for p in players:
             self.assertIn("ovr", p)
             self.assertIn("att", p)
             self.assertIn("def", p)
             self.assertIn("scope", p)
+            self.assertIn(p.get("preferredStyle"), valid_styles)
             self.assertIn("stats", p)
             self.assertEqual(set(p["stats"].keys()), {"g", "a", "apps"})
             self.assertIsInstance(p["aliases"], list)
 
-        # Built artifact on disk matches valid JSON and is byte-for-byte idempotent
+        # Built artifact on disk matches valid packed v2 JSON and is byte-for-byte idempotent
         catalog_path = ROOT / "public" / "players.min.json"
         raw_bytes = catalog_path.read_bytes()
-        self.assertLess(len(raw_bytes), 300 * 1024, f"players.min.json too large: {len(raw_bytes)} bytes")
-        expected_compact = json.dumps(players, ensure_ascii=False, separators=(",", ":"))
+        gz_bytes = gzip.compress(raw_bytes, compresslevel=9)
+        self.assertLess(len(raw_bytes), 450 * 1024, f"packed players.min.json too large: {len(raw_bytes)} bytes")
+        self.assertLess(len(gz_bytes), 160 * 1024, f"gzipped players.min.json too large: {len(gz_bytes)} bytes")
+        expected_compact = json.dumps(pack_catalog_v2(players), ensure_ascii=False, separators=(",", ":"))
         self.assertEqual(raw_bytes.decode("utf-8"), expected_compact)
 
-        disk_players = json.loads(raw_bytes.decode("utf-8"))
+        disk_raw = json.loads(raw_bytes.decode("utf-8"))
+        self.assertEqual(disk_raw.get("v"), 2)
+        disk_players = unpack_catalog_json(disk_raw)
         self.assertEqual(len(disk_players), len(players))
         by_name = {p["name"]: p for p in disk_players}
         for star in ("Mohamed Salah", "Mohamed Aboutrika", "Ahmed Sayed Zizo", "Emam Ashour", "Mahmoud El-Khatib"):
@@ -123,6 +137,9 @@ class PlayerETLTests(unittest.TestCase):
             "Ali Abou Greisha",
             "Ibrahim Youssef",
             "Taher Abouzeid",
+            "Pelé",
+            "Diego Maradona",
+            "Johan Cruyff",
         ):
             self.assertEqual(by_name[classic_legend]["era"], "classic", f"{classic_legend} should be classic")
 
@@ -144,7 +161,7 @@ class PlayerETLTests(unittest.TestCase):
             stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
             return re.sub(r"[^a-z0-9]+", " ", stripped.lower()).strip()
 
-        disk_players = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
+        disk_players = load_disk_catalog()
 
         id_counts = Counter(p["id"] for p in disk_players)
         dup_ids = [k for k, v in id_counts.items() if v > 1]
@@ -170,8 +187,8 @@ class PlayerETLTests(unittest.TestCase):
 
     def test_all_players_have_arabic_name_ar(self) -> None:
         ar_re = re.compile(r"[\u0600-\u06ff]")
-        disk_players = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
-        self.assertGreaterEqual(len(disk_players), 520)
+        disk_players = load_disk_catalog()
+        self.assertGreaterEqual(len(disk_players), 2000)
         missing = [p["id"] for p in disk_players if not str(p.get("nameAr") or "").strip()]
         self.assertEqual(missing, [], f"Players missing nameAr: {missing}")
         non_arabic = [p["id"] for p in disk_players if not ar_re.search(str(p.get("nameAr") or ""))]
@@ -188,9 +205,9 @@ class PlayerETLTests(unittest.TestCase):
 
         catalog_path = ROOT / "public" / "players.min.json"
         raw_bytes = catalog_path.read_bytes()
-        self.assertLess(len(raw_bytes), 300 * 1024, f"players.min.json too large: {len(raw_bytes)} bytes")
+        self.assertLess(len(raw_bytes), 450 * 1024, f"players.min.json too large: {len(raw_bytes)} bytes")
 
-        disk_players = json.loads(raw_bytes.decode("utf-8"))
+        disk_players = unpack_catalog_json(json.loads(raw_bytes.decode("utf-8")))
         id_counts = Counter(p["id"] for p in disk_players)
         dup_ids = [k for k, v in id_counts.items() if v > 1]
         self.assertEqual(dup_ids, [], f"Duplicate player IDs found: {dup_ids}")

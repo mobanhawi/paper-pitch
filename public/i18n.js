@@ -255,6 +255,20 @@
       budgetRemaining: "{rem}M left",
       budgetMaxNow: "max {max}M now",
       budgetTooExpensive: "{name} ({price}M) exceeds spendable budget ({max}M — {reserve}M reserved for open slots)!",
+      tipJarBtn: "☕ Buy me coffee",
+      tipJarResultsText: "Enjoyed the match? Support the dev if you'd like!",
+      tipJarModalKicker: "FREE FOREVER",
+      tipJarModalTitle: "☕ Buy me coffee",
+      tipJarModalBody:
+        "El Tashkeela is 100% free forever — zero login, zero paywalls. If a match made your ahwa night, your support keeps the pitch rolling!",
+      tipJarOptionKofi: "Ko-fi",
+      tipJarOptionBmc: "Buy Me a Coffee",
+      tipJarOptionInstapay: "InstaPay",
+      tipJarComingSoon: "Coming soon",
+      tipJarPendingNote:
+        "Tip links aren't switched on yet — just playing and sharing matches is huge support! (Owner: set data-tip-url to enable.)",
+      tipJarClose: "Close",
+      tipJarAriaLabel: "Buy me coffee",
     },
     ar: {
       brandName: "التشكيلة",
@@ -507,6 +521,20 @@
       budgetRemaining: "متبقي {rem}م",
       budgetMaxNow: "أقصى سعر {max}م",
       budgetTooExpensive: "{name} ({price}م) فوق ميزانيتك المتاحة ({max}م — محجوز {reserve}م لباقي المراكز)!",
+      tipJarBtn: "☕ Buy me coffee",
+      tipJarResultsText: "الماتش عجبك؟ ادعم المطور لو حبيت",
+      tipJarModalKicker: "ببلاش للأبد",
+      tipJarModalTitle: "☕ Buy me coffee",
+      tipJarModalBody:
+        "اللعبة ببلاش للأبد ومن غير تسجيل دخول ولا اشتراكات. لو الماتش عجبك وسخّن القعدة مع الشلة، دعمك بيفرق وبيخلينا نكمّل!",
+      tipJarOptionKofi: "Ko-fi",
+      tipJarOptionBmc: "Buy Me a Coffee",
+      tipJarOptionInstapay: "InstaPay",
+      tipJarComingSoon: "قريب أوي",
+      tipJarPendingNote:
+        "لينكات الدعم لسه متظبطتش دلوقتي — إنك بتلعب وتشارك الماتش مع صحابك ده لوحده أكبر دعم! (لصاحب الموقع: فعّل اللينك من data-tip-url.)",
+      tipJarClose: "تمام، اقفل",
+      tipJarAriaLabel: "Buy me coffee",
     },
   };
 

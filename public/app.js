@@ -5795,13 +5795,50 @@ function decodeReportFromUrl(hashStr) {
     return null;
   }
 }
+async function shortenReportUrl(token) {
+  if (!token) return "";
+  if (!state.shortReportCache) state.shortReportCache = {};
+  if (state.shortReportCache[token]) return state.shortReportCache[token];
+  if (!state.shortReportPending) state.shortReportPending = {};
+  if (state.shortReportPending[token]) return state.shortReportPending[token];
+  if (typeof fetch !== "function") return "";
+  const req = (async () => {
+    const hasAbort = typeof AbortController === "function";
+    const ctrl = hasAbort ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+    try {
+      const resp = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+        signal: ctrl ? ctrl.signal : void 0
+      });
+      if (!resp.ok) return "";
+      const data = await resp.json();
+      if (data && typeof data.path === "string" && /^\/r\/[a-z0-9]{6,12}$/i.test(data.path)) {
+        const shortUrl = `${window.location.origin}${data.path}`;
+        state.shortReportCache[token] = shortUrl;
+        return shortUrl;
+      }
+    } catch (e) {
+      return "";
+    } finally {
+      if (timer) clearTimeout(timer);
+      delete state.shortReportPending[token];
+    }
+    return "";
+  })();
+  state.shortReportPending[token] = req;
+  return req;
+}
 async function shareReportLink() {
   var _a, _b;
   if (!state.lastResult || !state.matchup) return;
   try {
     const token = encodeReportForUrl(state.lastResult, state.matchup);
     if (!token) throw new Error("Empty report payload");
-    const shareUrl = `${window.location.origin}/#r=${token}`;
+    const shortUrl = await shortenReportUrl(token);
+    const shareUrl = shortUrl || `${window.location.origin}/#r=${token}`;
     state.lastSharedReportUrl = shareUrl;
     const btnMain = $("btnShareReportLink");
     if (btnMain) btnMain.dataset.shareUrl = shareUrl;
@@ -5831,9 +5868,14 @@ async function shareReportLink() {
     }
     if (!copied) {
       try {
-        window.history.replaceState(null, "", `#r=${token}`);
+        if (shortUrl) {
+          const shortPath = new URL(shortUrl).pathname;
+          window.history.replaceState(null, "", shortPath);
+        } else {
+          window.history.replaceState(null, "", `#r=${token}`);
+        }
       } catch (e) {
-        window.location.hash = `r=${token}`;
+        if (!shortUrl) window.location.hash = `r=${token}`;
       }
     }
     const msg = `🔗 ${t("reportCopiedToast")}`;
@@ -5853,10 +5895,29 @@ async function shareReportLink() {
   }
 }
 function tryLoadSharedReportFromHash() {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r;
   if (!window.location.hash.startsWith("#r=")) return false;
+  return loadSharedReportToken(window.location.hash.slice(3));
+}
+async function tryLoadSharedReportFromPath(code) {
+  if (!code || typeof fetch !== "function") return false;
   try {
-    const decoded = decodeReportFromUrl(window.location.hash.slice(3));
+    const resp = await fetch(`/api/reports/${encodeURIComponent(code)}`);
+    if (!resp.ok) {
+      showBanner("Match report link not found or expired.", "error");
+      return false;
+    }
+    const data = await resp.json();
+    if (!data || !data.token) return false;
+    return loadSharedReportToken(data.token);
+  } catch (err) {
+    console.warn("Failed to load short report link:", err);
+    return false;
+  }
+}
+function loadSharedReportToken(rawToken) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r;
+  try {
+    const decoded = decodeReportFromUrl(rawToken);
     if (!decoded) return false;
     const payload = {
       teams: decoded.teams.map((tm) => ({
@@ -6084,10 +6145,13 @@ async function boot(retryCount = 0) {
     }
     const leagueMatch = window.location.pathname.match(/^\/league\/([A-Za-z0-9]{4,10})\/?$/);
     const roomMatch = window.location.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})\/?$/);
+    const reportMatch = window.location.pathname.match(/^\/r\/([A-Za-z0-9]{6,12})\/?$/);
     if (leagueMatch && window.ElTashkeelaLeague) {
       window.ElTashkeelaLeague.joinLeague(leagueMatch[1]);
     } else if (roomMatch) {
       joinLiveRoom(roomMatch[1]);
+    } else if (reportMatch) {
+      await tryLoadSharedReportFromPath(reportMatch[1]);
     } else if (!tryLoadSharedReportFromHash()) {
       tryLoadSharedMatchupFromHash();
     }
@@ -6668,79 +6732,242 @@ function cancelSimAnimation() {
   }
   state.simAnimFinish = null;
 }
-function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
+let _hmOffscreenCanvas = null;
+let _hmSvgSeq = 0;
+function _cubicInterpolate(p0, p1, p2, p3, t2) {
+  const t22 = t2 * t2;
+  const t3 = t22 * t2;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t2 + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t22 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+function _sampleHeatGridBicubic(grid, cols, rows, u, v) {
+  const gx = u * cols - 0.5;
+  const gy = v * rows - 0.5;
+  const ix = Math.floor(gx);
+  const iy = Math.floor(gy);
+  const tx = gx - ix;
+  const ty = gy - iy;
+  const at = (c, r) => {
+    const cc = c < 0 ? 0 : c >= cols ? cols - 1 : c;
+    const rr = r < 0 ? 0 : r >= rows ? rows - 1 : r;
+    return Number(grid[rr * cols + cc]) || 0;
+  };
+  const rowVals = [0, 0, 0, 0];
+  for (let j = -1; j <= 2; j++) {
+    const r = iy + j;
+    rowVals[j + 1] = _cubicInterpolate(at(ix - 1, r), at(ix, r), at(ix + 1, r), at(ix + 2, r), tx);
+  }
+  const val = _cubicInterpolate(rowVals[0], rowVals[1], rowVals[2], rowVals[3], ty);
+  return val < 0 ? 0 : val > 1 ? 1 : val;
+}
+function _lerpColorStops(stops, t2) {
+  const clamped = t2 < 0 ? 0 : t2 > 1 ? 1 : t2;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (clamped >= a[0] && clamped <= b[0]) {
+      const f = b[0] === a[0] ? 0 : (clamped - a[0]) / (b[0] - a[0]);
+      return [
+        Math.round(a[1] + (b[1] - a[1]) * f),
+        Math.round(a[2] + (b[2] - a[2]) * f),
+        Math.round(a[3] + (b[3] - a[3]) * f),
+        Math.round(a[4] + (b[4] - a[4]) * f)
+      ];
+    }
+  }
+  const last = stops[stops.length - 1];
+  return [last[1], last[2], last[3], last[4]];
+}
+const HM_THERMAL_STOPS = [
+  [0, 48, 214, 98, 0],
+  [0.14, 62, 216, 102, 22],
+  [0.32, 160, 232, 52, 128],
+  [0.54, 253, 220, 44, 184],
+  [0.74, 251, 128, 24, 218],
+  [0.9, 232, 38, 34, 236],
+  [1, 192, 14, 22, 246]
+];
+const HM_BLUE_STOPS = [
+  [0, 24, 92, 224, 0],
+  [0.14, 29, 108, 236, 26],
+  [0.36, 36, 142, 250, 142],
+  [0.62, 52, 192, 252, 202],
+  [0.84, 96, 224, 255, 228],
+  [1, 152, 236, 255, 242]
+];
+const HM_RED_STOPS = [
+  [0, 210, 32, 32, 0],
+  [0.14, 220, 38, 38, 26],
+  [0.36, 238, 62, 42, 142],
+  [0.62, 251, 126, 36, 202],
+  [0.84, 253, 192, 48, 228],
+  [1, 255, 224, 78, 242]
+];
+function buildThermalHeatmapDataUrl(res, mode, progress, pulsePhase) {
+  if (typeof document === "undefined") return "";
+  const isStatic = progress >= 0.999;
+  if (isStatic) {
+    if (!res._hmDataUrlCache) res._hmDataUrlCache = {};
+    if (res._hmDataUrlCache[mode]) return res._hmDataUrlCache[mode];
+  }
+  const cw = 108;
+  const ch = 144;
+  if (!_hmOffscreenCanvas) {
+    _hmOffscreenCanvas = document.createElement("canvas");
+    _hmOffscreenCanvas.width = cw;
+    _hmOffscreenCanvas.height = ch;
+  }
+  const ctx = _hmOffscreenCanvas.getContext ? _hmOffscreenCanvas.getContext("2d") : null;
+  if (!ctx) return "";
   const cols = res.heatmapCols || 6;
   const rows = res.heatmapRows || 8;
   const hA = res.heatmapA || [];
   const hB = res.heatmapB || [];
-  const w = 240;
-  const h = 320;
-  const pad = 10;
-  const pw = w - pad * 2;
-  const ph = h - pad * 2;
-  const cellW = pw / cols;
-  const cellH = ph / rows;
-  const heatCircles = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const idx = r * cols + c;
-      const vA = mode === "1" ? 0 : hA[idx] || 0;
-      const vB = mode === "0" ? 0 : hB[idx] || 0;
-      const cx = pad + (c + 0.5) * cellW;
-      const cy = pad + (r + 0.5) * cellH;
-      const wave = progress < 1 ? 0.55 + 0.45 * Math.sin(pulsePhase * 4.2 + r * 0.9 + c * 1.3) : 1;
-      if (vA > 0.08) {
-        const val = Math.min(1, vA * (0.35 + 0.65 * progress) * wave);
-        const rad = 16 + val * 18;
-        const color = val > 0.72 ? "#ffd41a" : val > 0.42 ? "#38b6ff" : "#1246a0";
-        heatCircles.push(
-          `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${color}" fill-opacity="${(val * 0.44).toFixed(2)}" />`
-        );
+  const shots = (res.shotMap || []).filter((s) => mode === "both" || String(s.teamIndex) === mode);
+  const visShots = progress < 1 ? shots.slice(0, Math.max(1, Math.floor(shots.length * progress))) : shots;
+  const img = ctx.createImageData(cw, ch);
+  const data = img.data;
+  const scaleProg = 0.4 + 0.6 * Math.min(1, Math.max(0, progress));
+  for (let py = 0; py < ch; py++) {
+    const v = (py + 0.5) / ch;
+    const edgeY = Math.min(1, Math.min(v, 1 - v) / 0.055);
+    for (let px = 0; px < cw; px++) {
+      const u = (px + 0.5) / cw;
+      const edgeX = Math.min(1, Math.min(u, 1 - u) / 0.065);
+      const edgeFade = edgeX * edgeY;
+      const wave = progress < 1 ? 0.86 + 0.14 * Math.sin(pulsePhase * 3.8 + v * 6.2 + u * 4.1) : 1;
+      let vA = mode === "1" ? 0 : _sampleHeatGridBicubic(hA, cols, rows, u, v) * scaleProg * wave;
+      let vB = mode === "0" ? 0 : _sampleHeatGridBicubic(hB, cols, rows, u, v) * scaleProg * wave;
+      for (let si = 0; si < visShots.length; si++) {
+        const s = visShots[si];
+        const du = u - s.x / 100;
+        const dv = v - s.y / 100;
+        const d2 = du * du + dv * dv;
+        if (d2 < 9e-3) {
+          const boost = (s.isGoal ? 0.16 : 0.07) * Math.exp(-d2 / 24e-4);
+          if (s.teamIndex === 0 && mode !== "1") vA = Math.min(1, vA + boost);
+          if (s.teamIndex === 1 && mode !== "0") vB = Math.min(1, vB + boost);
+        }
       }
-      if (vB > 0.08) {
-        const val = Math.min(1, vB * (0.35 + 0.65 * progress) * wave);
-        const rad = 16 + val * 18;
-        const color = val > 0.72 ? "#ffd41a" : val > 0.42 ? "#ff6b35" : "#d43232";
-        heatCircles.push(
-          `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${color}" fill-opacity="${(val * 0.44).toFixed(2)}" />`
-        );
+      vA = Math.min(1, Math.max(0, vA * (0.72 + 0.28 * edgeFade)));
+      vB = Math.min(1, Math.max(0, vB * (0.72 + 0.28 * edgeFade)));
+      let rgba;
+      if (mode === "0" || mode === "1") {
+        const val = mode === "0" ? vA : vB;
+        if (val < 0.09) continue;
+        rgba = _lerpColorStops(HM_THERMAL_STOPS, val);
+      } else {
+        const peak = Math.max(vA, vB);
+        if (peak < 0.1) continue;
+        const pA = Math.pow(vA, 2.2);
+        const pB = Math.pow(vB, 2.2);
+        const total = pA + pB + 1e-4;
+        const wA = pA / total;
+        const wB = pB / total;
+        const colA = _lerpColorStops(HM_BLUE_STOPS, vA);
+        const colB = _lerpColorStops(HM_RED_STOPS, vB);
+        rgba = [
+          Math.round(colA[0] * wA + colB[0] * wB),
+          Math.round(colA[1] * wA + colB[1] * wB),
+          Math.round(colA[2] * wA + colB[2] * wB),
+          Math.round(Math.max(colA[3], colB[3]))
+        ];
       }
+      const o = (py * cw + px) * 4;
+      data[o] = rgba[0];
+      data[o + 1] = rgba[1];
+      data[o + 2] = rgba[2];
+      data[o + 3] = Math.min(242, Math.round(rgba[3] * edgeFade));
     }
   }
+  ctx.putImageData(img, 0, 0);
+  try {
+    const url = _hmOffscreenCanvas.toDataURL("image/png");
+    if (isStatic && res._hmDataUrlCache) {
+      res._hmDataUrlCache[mode] = url;
+    }
+    return url;
+  } catch (e) {
+    return "";
+  }
+}
+function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
+  const w = 240;
+  const h = 320;
+  const padX = 12;
+  const padY = 14;
+  const pw = w - padX * 2;
+  const ph = h - padY * 2;
+  const uid = `hm${++_hmSvgSeq}`;
+  const heatDataUrl = buildThermalHeatmapDataUrl(res, mode, progress, pulsePhase);
   const allShots = (res.shotMap || []).filter((s) => mode === "both" || String(s.teamIndex) === mode);
-  const visibleCount = Math.max(1, Math.floor(allShots.length * progress));
+  const visibleCount = allShots.length ? Math.max(1, Math.floor(allShots.length * progress)) : 0;
   const shotsSvg = allShots.slice(0, visibleCount).map((s) => {
-    const sx = pad + s.x / 100 * pw;
-    const sy = pad + s.y / 100 * ph;
-    const strokeCol = s.teamIndex === 0 ? "#1246a0" : "#d43232";
+    const sx = padX + s.x / 100 * pw;
+    const sy = padY + s.y / 100 * ph;
+    const strokeCol = s.teamIndex === 0 ? "#1b499b" : "#c81d25";
     if (s.isGoal) {
-      return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="4.8" fill="#ffd41a" stroke="${strokeCol}" stroke-width="2" />`;
+      return `<g>
+        <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="6.4" fill="rgba(18,20,23,0.38)" />
+        <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="4.6" fill="#ffd41a" stroke="#ffffff" stroke-width="1.4" />
+        <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.2" fill="${strokeCol}" />
+      </g>`;
     }
     if (s.onTarget) {
-      return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.4" fill="#ffffff" stroke="${strokeCol}" stroke-width="1.6" opacity="0.92" />`;
+      return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3.2" fill="#ffffff" stroke="${strokeCol}" stroke-width="1.6" opacity="0.94" />`;
     }
-    return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.6" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="1.2" />`;
+    return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="2.3" fill="rgba(18,20,23,0.22)" stroke="rgba(255,255,255,0.78)" stroke-width="1.15" />`;
   }).join("");
+  const boxW = 120;
+  const boxH = 44;
+  const sixW = 56;
+  const sixH = 16;
+  const goalW = 30;
+  const goalH = 7;
+  const showBlueDir = mode !== "1";
+  const showRedDir = mode !== "0";
   return `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Pitch activity heat map and shot map">
       <defs>
-        <clipPath id="pitchClip">
-          <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" rx="10" />
+        <linearGradient id="${uid}Turf" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#146334" />
+          <stop offset="50%" stop-color="#18753e" />
+          <stop offset="100%" stop-color="#135d30" />
+        </linearGradient>
+        <clipPath id="${uid}Clip">
+          <rect x="${padX}" y="${padY}" width="${pw}" height="${ph}" rx="4" />
         </clipPath>
       </defs>
-      <rect x="0" y="0" width="${w}" height="${h}" rx="14" fill="#147e39" />
-      <g clip-path="url(#pitchClip)">
+      <rect x="0" y="0" width="${w}" height="${h}" rx="12" fill="#0f4e28" />
+      <rect x="${padX}" y="${padY}" width="${pw}" height="${ph}" rx="4" fill="url(#${uid}Turf)" />
+      <g clip-path="url(#${uid}Clip)">
         ${Array.from(
-    { length: 8 },
-    (_, i) => i % 2 === 0 ? `<rect x="${pad}" y="${pad + i * ph / 8}" width="${pw}" height="${ph / 8}" fill="rgba(255,255,255,0.06)" />` : ""
+    { length: 10 },
+    (_, i) => i % 2 === 0 ? `<rect x="${padX}" y="${padY + i * ph / 10}" width="${pw}" height="${ph / 10}" fill="rgba(255,255,255,0.045)" />` : ""
   ).join("")}
-        <g>${heatCircles.join("")}</g>
+        ${heatDataUrl ? `<image href="${heatDataUrl}" x="${padX}" y="${padY}" width="${pw}" height="${ph}" preserveAspectRatio="none" />` : ""}
       </g>
-      <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" rx="10" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="1.6" />
-      <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
-      <circle cx="${w / 2}" cy="${h / 2}" r="26" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
-      <rect x="${w / 2 - 58}" y="${pad}" width="116" height="44" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
-      <rect x="${w / 2 - 58}" y="${h - pad - 44}" width="116" height="44" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
+      <rect x="${w / 2 - goalW / 2}" y="${padY - goalH}" width="${goalW}" height="${goalH}" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.72)" stroke-width="1.2" rx="1.5" />
+      <rect x="${w / 2 - goalW / 2}" y="${h - padY}" width="${goalW}" height="${goalH}" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.72)" stroke-width="1.2" rx="1.5" />
+      <g fill="none" stroke="rgba(255,255,255,0.84)" stroke-width="1.35">
+        <rect x="${padX}" y="${padY}" width="${pw}" height="${ph}" rx="2" />
+        <line x1="${padX}" y1="${h / 2}" x2="${w - padX}" y2="${h / 2}" />
+        <circle cx="${w / 2}" cy="${h / 2}" r="27" />
+        <rect x="${w / 2 - boxW / 2}" y="${padY}" width="${boxW}" height="${boxH}" />
+        <rect x="${w / 2 - sixW / 2}" y="${padY}" width="${sixW}" height="${sixH}" />
+        <path d="M ${w / 2 - 22} ${padY + boxH} A 26 26 0 0 0 ${w / 2 + 22} ${padY + boxH}" />
+        <rect x="${w / 2 - boxW / 2}" y="${h - padY - boxH}" width="${boxW}" height="${boxH}" />
+        <rect x="${w / 2 - sixW / 2}" y="${h - padY - sixH}" width="${sixW}" height="${sixH}" />
+        <path d="M ${w / 2 - 22} ${h - padY - boxH} A 26 26 0 0 1 ${w / 2 + 22} ${h - padY - boxH}" />
+        <path d="M ${padX} ${padY + 6} A 6 6 0 0 0 ${padX + 6} ${padY}" />
+        <path d="M ${w - padX - 6} ${padY} A 6 6 0 0 0 ${w - padX} ${padY + 6}" />
+        <path d="M ${padX + 6} ${h - padY} A 6 6 0 0 0 ${padX} ${h - padY - 6}" />
+        <path d="M ${w - padX} ${h - padY - 6} A 6 6 0 0 0 ${w - padX - 6} ${h - padY}" />
+      </g>
+      <circle cx="${w / 2}" cy="${h / 2}" r="2.1" fill="rgba(255,255,255,0.9)" />
+      <circle cx="${w / 2}" cy="${padY + 31}" r="1.8" fill="rgba(255,255,255,0.9)" />
+      <circle cx="${w / 2}" cy="${h - padY - 31}" r="1.8" fill="rgba(255,255,255,0.9)" />
+      ${showBlueDir ? `<g opacity="0.82"><path d="M ${padX + 10} ${padY + 12} L ${padX + 10} ${padY + 26} M ${padX + 6.5} ${padY + 22} L ${padX + 10} ${padY + 26.5} L ${padX + 13.5} ${padY + 22}" fill="none" stroke="#93c5fd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></g>` : ""}
+      ${showRedDir ? `<g opacity="0.82"><path d="M ${w - padX - 10} ${h - padY - 12} L ${w - padX - 10} ${h - padY - 26} M ${w - padX - 13.5} ${h - padY - 22} L ${w - padX - 10} ${h - padY - 26.5} L ${w - padX - 6.5} ${h - padY - 22}" fill="none" stroke="#fca5a5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></g>` : ""}
       ${shotsSvg}
     </svg>
   `;
@@ -7528,16 +7755,41 @@ function runTournament(overrideCfg = null) {
   }
   playSimulationTheater(res);
 }
+function _shortHeatmapTeamLabel(name, fallback) {
+  const clean = String(name || "").replace(/\s*\(AI\)\s*$/i, "").trim();
+  if (!clean) return fallback;
+  const parts = clean.split(/\s+/);
+  if (parts.length >= 2 && parts[0].length <= 2) {
+    return `${parts[0]} ${parts[1]}`.slice(0, 14);
+  }
+  return parts[0].slice(0, 14);
+}
 function renderResultHeatmap(res, mode) {
   const container = $("resultHeatmapContainer");
   if (!container || !res) return;
   const [tA, tB] = res.teams;
-  if ($("hmTabA")) $("hmTabA").textContent = tA.name.split(" ")[0] || "Blue";
-  if ($("hmTabB")) $("hmTabB").textContent = tB.name.split(" ")[0] || "Red";
+  const activeMode = mode || "both";
+  const labelA = _shortHeatmapTeamLabel(tA.name, "Blue");
+  const labelB = _shortHeatmapTeamLabel(tB.name, "Red");
+  if ($("hmTabA")) $("hmTabA").textContent = labelA;
+  if ($("hmTabB")) $("hmTabB").textContent = labelB;
   if ($("hmDirectionNote")) {
-    $("hmDirectionNote").textContent = `${tA.name} attacks ↓ · ${tB.name} attacks ↑`;
+    $("hmDirectionNote").textContent = activeMode === "0" ? `${tA.name} attacks ↓` : activeMode === "1" ? `${tB.name} attacks ↑` : `${tA.name} attacks ↓ · ${tB.name} attacks ↑`;
   }
-  container.innerHTML = renderPitchHeatmapSvg(res, mode || "both", 1, 0);
+  const isSingle = activeMode === "0" || activeMode === "1";
+  const scaleBar = $("hmScaleBar");
+  if (scaleBar) {
+    scaleBar.classList.toggle("is-single-thermal", isSingle);
+  }
+  const scaleWrap = $("hmScaleWrap");
+  if (scaleWrap) {
+    const lbls = scaleWrap.querySelectorAll(".hm-scale-lbl");
+    if (lbls.length >= 2) {
+      lbls[0].textContent = isSingle ? "Low" : labelA;
+      lbls[1].textContent = isSingle ? "Peak" : labelB;
+    }
+  }
+  container.innerHTML = renderPitchHeatmapSvg(res, activeMode, 1, 0);
 }
 function renderStaminaChart(res) {
   const [tA, tB] = res.teams;
@@ -8461,6 +8713,15 @@ function wireEvents() {
   (_Y = $("btnSkipReveal")) == null ? void 0 : _Y.addEventListener("click", finishStagedReveal);
   (_Z = $("btnStartGhostChallenge")) == null ? void 0 : _Z.addEventListener("click", startGhostChallengeDraft);
   (__ = $("btnExportCard")) == null ? void 0 : __.addEventListener("click", exportResultCardPng);
+  const prefetchShortReport = () => {
+    if (!state.lastResult || !state.matchup) return;
+    try {
+      const tok = encodeReportForUrl(state.lastResult, state.matchup);
+      if (tok) shortenReportUrl(tok);
+    } catch (e) {
+    }
+  };
+  (_$ = $("btnShareReportLink")) == null ? void 0 : _$.addEventListener("pointerdown", prefetchShortReport);
   (_$ = $("btnShareReportLink")) == null ? void 0 : _$.addEventListener("click", shareReportLink);
   (_aa = $("teamATacticBtn")) == null ? void 0 : _aa.addEventListener("click", () => focusTacticPicker(0));
   (_ba = $("teamBTacticBtn")) == null ? void 0 : _ba.addEventListener("click", () => focusTacticPicker(1));
@@ -8476,6 +8737,7 @@ function wireEvents() {
   });
   (_ca = $("btnCloseOutcomeModal")) == null ? void 0 : _ca.addEventListener("click", closeResultOutcomeModal);
   (_da = $("btnCloseOutcomeX")) == null ? void 0 : _da.addEventListener("click", closeResultOutcomeModal);
+  (_ea = $("btnOutcomeShareReport")) == null ? void 0 : _ea.addEventListener("pointerdown", prefetchShortReport);
   (_ea = $("btnOutcomeShareReport")) == null ? void 0 : _ea.addEventListener("click", shareReportLink);
   (_fa = $("btnToggleOutcomeSide")) == null ? void 0 : _fa.addEventListener("click", () => {
     var _a2, _b2, _c2;

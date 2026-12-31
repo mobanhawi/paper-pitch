@@ -1251,7 +1251,66 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(room["turnDurationMs"], 0)
         self.assertFalse(room["warOfNerves"])
 
+    def test_short_report_links_validation_code_and_og_meta(self) -> None:
+        import base64
+        import json
+        from room_logic import (
+            generate_report_code,
+            inject_report_og_meta,
+            normalize_report_code,
+            normalize_telemetry_path,
+            validate_report_token,
+        )
+
+        payload = {
+            "v": 1,
+            "g": 100,
+            "s": 511539629,
+            "d": True,
+            "t": [
+                {"n": "El Mo3allem (AI)", "c": "#1b499b", "tc": "high_press", "p": [["Alisson", "GK", 50, 8, 90, 0, 0]]},
+                {"n": "Mourinho <XI>", "c": "#c81d25", "tc": "balanced", "p": [["Ederson", "GK", 50, 92, 88, 0, 1]]},
+            ],
+        }
+        token = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("ascii").rstrip("=")
+        meta = validate_report_token(token)
+        self.assertIsNotNone(meta)
+        assert meta is not None
+        self.assertEqual(meta["teamA"], "El Mo3allem (AI)")
+        self.assertEqual(meta["teamB"], "Mourinho XI")
+        self.assertEqual(meta["numGames"], 100)
+
+        # Deterministic 8-char URL-safe code
+        c1 = generate_report_code(token)
+        c2 = generate_report_code(token)
+        self.assertEqual(c1, c2)
+        self.assertEqual(len(c1), 8)
+        self.assertEqual(normalize_report_code(c1.upper()), c1)
+        self.assertEqual(normalize_report_code("bad!"), "")
+
+        # Reject invalid payloads
+        self.assertIsNone(validate_report_token("not-base64!!!"))
+        self.assertIsNone(validate_report_token(""))
+        self.assertIsNone(validate_report_token("e30"))  # {}
+
+        # Dynamic OG injection escapes HTML & replaces title/og tags
+        sample_html = (
+            '<html><head><title>Old</title>'
+            '<meta property="og:title" content="Old" />'
+            '<meta property="og:description" content="Old" />'
+            '<meta property="og:url" content="https://eltashkeela.com/" />'
+            '<meta name="twitter:title" content="Old" />'
+            '<meta name="twitter:description" content="Old" />'
+            '</head><body></body></html>'
+        )
+        out_html = inject_report_og_meta(sample_html, meta, c1)
+        self.assertIn(f"<title>El Mo3allem (AI) vs Mourinho XI · El Tashkeela Match Report</title>", out_html)
+        self.assertIn(f'content="https://eltashkeela.com/r/{c1}"', out_html)
+        self.assertNotIn("<XI>", out_html)
+        self.assertEqual(normalize_telemetry_path(f"/r/{c1}"), "/r")
+
 
 if __name__ == "__main__":
     unittest.main()
+
 

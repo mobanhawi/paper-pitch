@@ -6765,6 +6765,39 @@ body.live-phase-ban #pitchSection > .sim-controls {
   font-weight: 800;
 }
 
+/* Broadcast pitch heatmap intensity scale bar */
+.hm-scale-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.hm-scale-lbl {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+[dir="rtl"] .hm-scale-lbl {
+  letter-spacing: 0;
+}
+
+.hm-scale-bar {
+  display: inline-block;
+  width: 68px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 20, 23, 0.25);
+  background: linear-gradient(90deg, #1d4ed8 0%, #38bdf8 34%, #e2e8f0 50%, #fb923c 66%, #dc2626 100%);
+}
+
+.hm-scale-bar.is-single-thermal {
+  background: linear-gradient(90deg, rgba(52, 211, 102, 0.55) 0%, #a3e635 28%, #fde047 54%, #f97316 78%, #dc2626 100%);
+}
+
+
 
 
 

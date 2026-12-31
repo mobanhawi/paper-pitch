@@ -1849,8 +1849,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	heatA := make([]float64, hmCols*hmRows)
 	heatB := make([]float64, hmCols*hmRows)
 	recordHeat := func(teamIdx int, x, y, weight float64) {
-		cx := int(clampFloat(x, 0, 99.9) / 100.0 * float64(hmCols))
-		cy := int(clampFloat(y, 0, 99.9) / 100.0 * float64(hmRows))
+		fx := clampFloat(x, 0, 99.9) / 100.0 * float64(hmCols)
+		fy := clampFloat(y, 0, 99.9) / 100.0 * float64(hmRows)
+		cx := int(fx)
+		cy := int(fy)
 		if cx < 0 {
 			cx = 0
 		} else if cx >= hmCols {
@@ -1861,11 +1863,26 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		} else if cy >= hmRows {
 			cy = hmRows - 1
 		}
-		idx := cy*hmCols + cx
-		if teamIdx == 0 {
-			heatA[idx] += weight
-		} else {
-			heatB[idx] += weight
+		target := heatA
+		if teamIdx != 0 {
+			target = heatB
+		}
+		const invTwoSigmaSq = 1.0 / (2.0 * 0.68 * 0.68)
+		for dr := -1; dr <= 1; dr++ {
+			rr := cy + dr
+			if rr < 0 || rr >= hmRows {
+				continue
+			}
+			dy := (float64(rr) + 0.5) - fy
+			for dc := -1; dc <= 1; dc++ {
+				cc := cx + dc
+				if cc < 0 || cc >= hmCols {
+					continue
+				}
+				dx := (float64(cc) + 0.5) - fx
+				k := math.Exp(-(dx*dx + dy*dy) * invTwoSigmaSq)
+				target[rr*hmCols+cc] += weight * k
+			}
 		}
 	}
 
@@ -2479,6 +2496,29 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 					midY = 100.0 - midY
 				}
 				recordHeat(attTeamIdx, midX, midY, 1.0)
+				// Record realistic buildup/transition corridor touches (zero extra RNG calls)
+				buildupX := 50.0 + (midX-50.0)*0.68
+				var buildupY float64
+				switch attackKind {
+				case 0: // possession build-up through midfield pivot
+					buildupY = 38.0 + (midY-50.0)*0.22
+					if attTeamIdx == 1 {
+						buildupY = 100.0 - (38.0 + (50.0-midY)*0.22)
+					}
+					recordHeat(attTeamIdx, buildupX, buildupY, 0.42)
+				case 1: // counter-attack transition channel
+					buildupY = 34.0
+					if attTeamIdx == 1 {
+						buildupY = 66.0
+					}
+					recordHeat(attTeamIdx, buildupX, buildupY, 0.36)
+				case 2: // wide flank overlap
+					buildupY = 48.0
+					if attTeamIdx == 1 {
+						buildupY = 52.0
+					}
+					recordHeat(attTeamIdx, midX, buildupY, 0.44)
+				}
 
 				phaseChaos := rngMatch.NormFloat64() * 4.2
 				tacticPhaseBonus := attTac.matchupEdge
@@ -3239,7 +3279,65 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		sampleMatches = merged
 	}
 
-	// Normalize pitch heatmaps to 0..1
+	// Blend deterministic formation & tactical positional touch footprint so heatmaps reflect
+	// genuine full-pitch football shape (wing corridors, half-spaces, midfield pivot, pressing height).
+	addFormationFootprint := func(teamIdx int, tm ResolvedTeam, tac string, raw []float64) {
+		totalPhase := 0.0
+		for _, v := range raw {
+			totalPhase += v
+		}
+		if totalPhase <= 0 || len(tm.Players) == 0 {
+			return
+		}
+		yShift := 0.0
+		switch tac {
+		case TacticHighPress:
+			yShift = 10.0
+		case TacticAllOutAttack:
+			yShift = 13.0
+		case TacticParkTheBus:
+			yShift = -9.0
+		case TacticCounter:
+			yShift = -3.0
+		}
+		dir := 1.0
+		if teamIdx == 1 {
+			dir = -1.0
+		}
+		// Keep formation footprint subtle (~16% of phase activity) and weighted by each player's
+		// real involvement (passing/dribbling + role) so stronger flanks naturally run hotter!
+		baseUnit := (totalPhase * 0.16) / float64(len(tm.Players))
+		for _, p := range tm.Players {
+			roleMult := 1.0
+			switch p.AssignedRole {
+			case RoleGK:
+				roleMult = 0.28
+			case RoleMID:
+				roleMult = 1.15
+			case RoleDEF:
+				roleMult = 0.78
+			case RoleFWD:
+				roleMult = 1.08
+			}
+			// Let higher-rated playmakers/wingers carry more touch volume on their side of the pitch
+			involvement := 0.72 + clampFloat((float64(p.PAS+p.DRI)/2.0-68.0)/45.0, 0.0, 0.65)
+			px := clampFloat(p.X, 6, 94)
+			py := p.Y
+			if p.AssignedRole != RoleGK {
+				py = clampFloat(p.Y+dir*yShift, 8, 92)
+			}
+			recordHeat(teamIdx, px, py, baseUnit*roleMult*involvement)
+			// Outfield wingers & fullbacks also create touches further up their flank channel
+			if p.AssignedRole != RoleGK && (px < 30 || px > 70) {
+				advY := clampFloat(py+dir*14.0, 10, 90)
+				recordHeat(teamIdx, px, advY, baseUnit*0.42*involvement)
+			}
+		}
+	}
+	addFormationFootprint(0, teamA, tacticA, heatA)
+	addFormationFootprint(1, teamB, tacticB, heatB)
+
+	// Normalize pitch heatmaps to 0..1 with crisp football contrast
 	normHeat := func(raw []float64) []float64 {
 		maxVal := 0.0
 		for _, v := range raw {
@@ -3252,7 +3350,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			return out
 		}
 		for i, v := range raw {
-			out[i] = math.Round((v/maxVal)*1000) / 1000
+			scaled := math.Pow(clampFloat(v/maxVal, 0, 1), 0.96)
+			out[i] = math.Round(scaled*1000) / 1000
 		}
 		return out
 	}

@@ -359,10 +359,15 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             orig_champ = page.locator("#championName").inner_text().strip()
             orig_headline = page.locator("#championHeadline").inner_text().strip()
 
-            # 5. Shareable Match Report link (#r=...) encodes & loads deterministically
+            # 5. Shareable Match Report link: falls back cleanly to /#r= on static server,
+            #    and mints short /r/:code links when /api/reports is available
             page.click("#btnShareReportLink")
+            page.wait_for_function(
+                "() => Boolean(document.getElementById('btnShareReportLink')?.getAttribute('data-share-url'))",
+                timeout=8_000,
+            )
             share_url = page.locator("#btnShareReportLink").get_attribute("data-share-url") or ""
-            self.assertIn("/#r=", share_url, f"Expected #r= share URL, got {share_url!r}")
+            self.assertIn("/#r=", share_url, f"Expected #r= fallback share URL on static server, got {share_url!r}")
 
             self._assert_no_horizontal_overflow(page, "desktop-results")
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in draft/sim flow: {page_errors}")
@@ -377,6 +382,27 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 self.assertIn("hidden", page2.locator("#resultOutcomeModal").get_attribute("class") or "")
                 self.assertEqual(page2.locator("#championName").inner_text().strip(), orig_champ)
                 self.assertEqual(page2.locator("#championHeadline").inner_text().strip(), orig_headline)
+
+                # Verify short /r/:code link minting via POST /api/reports
+                captured_token = share_url.split("/#r=", 1)[1]
+                page2.route(
+                    "**/api/reports",
+                    lambda route: route.fulfill(
+                        status=201,
+                        content_type="application/json",
+                        body='{"code":"k7m2p9x4","path":"/r/k7m2p9x4"}',
+                    ),
+                )
+                page2.evaluate("() => { const b = document.getElementById('btnShareReportLink'); if (b) b.removeAttribute('data-share-url'); }")
+                page2.click("#btnShareReportLink")
+                page2.wait_for_function(
+                    "() => (document.getElementById('btnShareReportLink')?.getAttribute('data-share-url') || '').includes('/r/k7m2p9x4')",
+                    timeout=8_000,
+                )
+                short_url = page2.locator("#btnShareReportLink").get_attribute("data-share-url") or ""
+                self.assertTrue(short_url.endswith("/r/k7m2p9x4"), f"Expected short /r/k7m2p9x4 URL, got {short_url!r}")
+                self.assertLess(len(short_url), 60)
+                self.assertTrue(len(captured_token) > 100)
                 self.assertEqual(page_errors2, [], f"Uncaught JS pageerrors on shared report load: {page_errors2}")
             finally:
                 ctx2.close()

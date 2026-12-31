@@ -4048,3 +4048,198 @@ html[dir="rtl"] .tipjar-kicker {
     display: none;
   }
 }
+
+
+/* ================================================================== */
+/* Khomasy 5v5 (حجز خماسي) — Setup Grid, 5 Team Turn Colors & Highlights */
+/* ================================================================== */
+.khomasy-setup-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+}
+
+.khomasy-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-secondary);
+}
+
+/* 5 unmistakable full-screen & draft-bar choosing colors */
+body[data-khomasy-turn="0"] { background-color: #e8effc; }
+body[data-khomasy-turn="0"] .league-draft-bar { border-color: #1b499b; box-shadow: 0 0 0 3px rgba(27, 73, 155, 0.22), 4px 4px 0 #1b499b; }
+body[data-khomasy-turn="0"] #leagueTurnTitle { color: #1b499b; }
+body[data-khomasy-turn="0"] .league-card.is-pickable .league-card-btn { background: #1b499b; border-color: #121417; color: #fcf9f2; }
+
+body[data-khomasy-turn="1"] { background-color: #fcebec; }
+body[data-khomasy-turn="1"] .league-draft-bar { border-color: #c81d25; box-shadow: 0 0 0 3px rgba(200, 29, 37, 0.22), 4px 4px 0 #c81d25; }
+body[data-khomasy-turn="1"] #leagueTurnTitle { color: #c81d25; }
+body[data-khomasy-turn="1"] .league-card.is-pickable .league-card-btn { background: #c81d25; border-color: #121417; color: #fcf9f2; }
+
+body[data-khomasy-turn="2"] { background-color: #e6f6ee; }
+body[data-khomasy-turn="2"] .league-draft-bar { border-color: #0e7c44; box-shadow: 0 0 0 3px rgba(14, 124, 68, 0.22), 4px 4px 0 #0e7c44; }
+body[data-khomasy-turn="2"] #leagueTurnTitle { color: #0e7c44; }
+body[data-khomasy-turn="2"] .league-card.is-pickable .league-card-btn { background: #0e7c44; border-color: #121417; color: #fcf9f2; }
+
+body[data-khomasy-turn="3"] { background-color: #fef3dc; }
+body[data-khomasy-turn="3"] .league-draft-bar { border-color: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22), 4px 4px 0 #d97706; }
+body[data-khomasy-turn="3"] #leagueTurnTitle { color: #b45309; }
+body[data-khomasy-turn="3"] .league-card.is-pickable .league-card-btn { background: #d97706; border-color: #121417; color: #fcf9f2; }
+
+body[data-khomasy-turn="4"] { background-color: #f3ecff; }
+body[data-khomasy-turn="4"] .league-draft-bar { border-color: #7c3aed; box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22), 4px 4px 0 #7c3aed; }
+body[data-khomasy-turn="4"] #leagueTurnTitle { color: #6d28d9; }
+body[data-khomasy-turn="4"] .league-card.is-pickable .league-card-btn { background: #7c3aed; border-color: #121417; color: #fcf9f2; }
+
+.draft-card-price {
+  padding: 0.08rem 0.34rem;
+  background: #fef3c7;
+  border: 1px solid #b45309;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #78350f;
+}
+
+.league-live-highlight {
+  margin-top: 0.6rem;
+  padding: 0.45rem;
+  background: var(--bg-newsprint);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.league-live-hl-img {
+  width: 84px;
+  height: 62px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-ink);
+  flex-shrink: 0;
+}
+
+.league-live-hl-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+  font-size: 0.78rem;
+}
+
+.league-live-hl-copy span {
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.league-highlights-deck {
+  margin-top: 0.9rem;
+  padding: 0.85rem;
+  background: var(--bg-card);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.league-hl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.55rem;
+}
+
+.league-hl-card {
+  background: var(--bg-newsprint);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.league-hl-card img {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  display: block;
+  border-bottom: 1.5px solid var(--border-ink);
+}
+
+.league-hl-body {
+  padding: 0.45rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  font-size: 0.76rem;
+}
+
+.league-hl-body p {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--ink-secondary);
+}
+
+.league-hl-md {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--turf-primary);
+}
+
+.ea-khomasy-odds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+}
+
+.ea-khomasy-row {
+  display: grid;
+  grid-template-columns: 28px 12px minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.38rem 0.55rem;
+  background: var(--bg-newsprint);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  font-size: 0.76rem;
+}
+
+.ea-khomasy-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--border-ink);
+}
+
+.ea-khomasy-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ea-khomasy-fit {
+  font-size: 0.66rem;
+  color: var(--ink-secondary);
+}
+
+.ea-khomasy-pts {
+  font-size: 0.7rem;
+  color: var(--ink-secondary);
+}
+
+.ea-khomasy-pct {
+  color: var(--turf-primary);
+}
+
+@media (max-width: 520px) {
+  .ea-khomasy-fit { display: none; }
+  .ea-khomasy-row {
+    grid-template-columns: 24px 10px minmax(0, 1fr) auto auto;
+    font-size: 0.72rem;
+  }
+}

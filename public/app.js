@@ -2220,18 +2220,12 @@ function draftPickPlayer(pick, opts = {}) {
     });
     flashPreKickoffOdds(() => {
       if (isDaily) {
-        const dailyCfg = {
-          seed: state.daily.seed,
-          numGames: state.daily.numGames || 1,
-          dynamicElo: false,
-          mode: "daily",
-          onComplete: state.daily.onComplete,
-        };
-        closeDraftMode();
-        runTournament(dailyCfg);
+        // Keep #tacticPickerPanel + #preKickoffSummaryBar open so user sets style & Captain (C),
+        // then clicks Play Today's Match! -> Opta Expert Analysis -> 1-game Markov match!
+        $("tacticPickerPanel")?.scrollIntoView({ behavior: "smooth", block: "center" });
       } else if (state.ghost.active) {
         closeDraftMode();
-        runTournament();
+        openExpertAnalysisModal();
       }
     });
   }
@@ -4398,6 +4392,9 @@ async function boot() {
       encodeReportForUrl,
       decodeReportFromUrl,
       showResultOutcomeModal,
+      openCustomExpertModal,
+      getPlayerBudgetPrice,
+      playerMatchesPool,
     };
     window.dispatchEvent(new CustomEvent("eltashkeela:ready"));
 
@@ -5367,8 +5364,13 @@ function clearExpertCountdown() {
 function updateExpertKickoffBtn() {
   const btn = $("btnExpertKickoff");
   if (!btn) return;
+  const lang = i18n()?.getLang?.() || "en";
   if (expertModalState.countdownLeft > 0) {
     btn.textContent = t("eaKickoffCountdown", { sec: expertModalState.countdownLeft });
+  } else if (expertModalState.customKickoffLabelEn) {
+    btn.textContent = lang === "ar" ? expertModalState.customKickoffLabelAr || expertModalState.customKickoffLabelEn : expertModalState.customKickoffLabelEn;
+  } else if (state.daily?.active) {
+    btn.textContent = t("btnKickoffDaily");
   } else {
     btn.textContent = t("eaKickoffBtn");
   }
@@ -5377,14 +5379,60 @@ function updateExpertKickoffBtn() {
 function closeExpertAnalysisModal() {
   clearExpertCountdown();
   expertModalState.open = false;
+  expertModalState.customOnKickoff = null;
+  expertModalState.customKickoffLabelEn = "";
+  expertModalState.customKickoffLabelAr = "";
   $("expertAnalysisModal")?.classList.add("hidden");
+  const kickerEl = document.querySelector("#expertAnalysisModal .expert-kicker");
+  const titleEl = $("expertModalTitle");
+  if (kickerEl) kickerEl.textContent = t("eaKicker");
+  if (titleEl) titleEl.innerHTML = `📊 <span>${escapeHtml(t("eaTitle"))}</span>`;
 }
 
 function confirmExpertKickoff() {
   if (!expertModalState.open) return;
+  const customCb = expertModalState.customOnKickoff;
   const cfg = expertModalState.overrideCfg;
   closeExpertAnalysisModal();
+  if (typeof customCb === "function") {
+    customCb();
+    return;
+  }
   runTournament(cfg);
+}
+
+function openCustomExpertModal({ kickerEn, kickerAr, titleEn, titleAr, bodyHtml, kickoffLabelEn, kickoffLabelAr, autoCountdownSec = 0, onKickoff }) {
+  clearExpertCountdown();
+  const lang = i18n()?.getLang?.() || "en";
+  const kickerEl = document.querySelector("#expertAnalysisModal .expert-kicker");
+  const titleEl = $("expertModalTitle");
+  const bodyEl = $("expertAnalysisBody");
+  if (kickerEl) kickerEl.textContent = lang === "ar" ? kickerAr || kickerEn : kickerEn;
+  if (titleEl) titleEl.innerHTML = `📊 <span>${escapeHtml(lang === "ar" ? titleAr || titleEn : titleEn)}</span>`;
+  if (bodyEl) bodyEl.innerHTML = bodyHtml || "";
+  expertModalState = {
+    open: true,
+    overrideCfg: null,
+    analysis: null,
+    countdownTimer: null,
+    countdownLeft: autoCountdownSec > 0 ? autoCountdownSec : 0,
+    customOnKickoff: onKickoff || null,
+    customKickoffLabelEn: kickoffLabelEn || "",
+    customKickoffLabelAr: kickoffLabelAr || "",
+  };
+  updateExpertKickoffBtn();
+  $("expertAnalysisModal")?.classList.remove("hidden");
+  window.ElTashkeelaSfx?.playPop?.();
+  if (autoCountdownSec > 0) {
+    expertModalState.countdownTimer = setInterval(() => {
+      expertModalState.countdownLeft -= 1;
+      if (expertModalState.countdownLeft <= 0) {
+        confirmExpertKickoff();
+      } else {
+        updateExpertKickoffBtn();
+      }
+    }, 1000);
+  }
 }
 
 function renderExpertAnalysisModal() {
@@ -6597,11 +6645,22 @@ function wireEvents() {
       runTournament();
       return;
     }
+    if (state.daily?.active) {
+      const dailyCfg = {
+        seed: state.daily.seed,
+        numGames: state.daily.numGames || 1,
+        dynamicElo: false,
+        mode: "daily",
+        onComplete: state.daily.onComplete,
+      };
+      openExpertAnalysisModal({ overrideCfg: dailyCfg });
+      return;
+    }
     openExpertAnalysisModal();
   });
   $("btnExpertKickoff")?.addEventListener("click", confirmExpertKickoff);
   $("btnCloseExpertModal")?.addEventListener("click", () => {
-    if (state.live.active && expertModalState.overrideCfg) {
+    if ((state.live.active && expertModalState.overrideCfg) || expertModalState.customOnKickoff) {
       confirmExpertKickoff();
       return;
     }

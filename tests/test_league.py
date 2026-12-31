@@ -23,7 +23,7 @@ from league_logic import (  # noqa: E402
 class LeagueLogicTests(unittest.TestCase):
     def test_5_player_blitz_snake_draft_queue_force_pick_and_season2_reverse_order(self) -> None:
         now = 1_700_000_000_000
-        league = create_league_state("LEAG55", host_team_name="Cairo Host", draft_format="5v5", now_ms=now)
+        league = create_league_state("LEAG55", host_team_name="Ahly Host", draft_format="5v5", now_ms=now)
         self.assertEqual(league["phase"], "lobby")
         self.assertEqual(league["turnDurationMs"], BLITZ_TURN_DURATION_MS)
 
@@ -93,24 +93,58 @@ class LeagueLogicTests(unittest.TestCase):
         self.assertEqual(snap["seasonNumber"], 2)
         self.assertEqual(snap["totalPicks"], 25)
 
-    def test_host_start_early_fills_bots_and_11v11_mode(self) -> None:
+    def test_khomasy_5v5_lock_shared_pool_budget_and_bot_fill(self) -> None:
         now = 1_700_000_000_000
-        league = create_league_state("FULL11", draft_format="11v11", now_ms=now)
+        league = create_league_state(
+            "KHM555",
+            draft_format="11v11",  # must be forced to 5v5
+            draft_pool="egypt",
+            budget_cap=55,
+            now_ms=now,
+        )
+        self.assertEqual(league["format"], "5v5")
+        self.assertEqual(league["draftPool"], "egypt")
+        self.assertEqual(league["budgetCap"], 55)
         assign_league_seat(league, "tok-host-0001", requested_team_name="Host FC", now_ms=now)
+        # Host cannot switch out of 5v5
+        apply_league_action(league, 0, {"type": "set_format", "format": "11v11"}, now_ms=now + 10)
+        self.assertEqual(league["format"], "5v5")
         res = apply_league_action(league, 0, {"type": "start_draft"}, now_ms=now + 100)
         self.assertEqual(res["kind"], "broadcast")
         self.assertEqual(league["phase"], "drafting")
-        self.assertEqual(get_league_slot(league)["seatIdx"], 0)
-        # Host picks 1 -> bots 1..4 auto-advance immediately and snake back to bot 4..1 until host's turn (step 9)!
+
+        # Out-of-pool pick rejected
+        bad_pool = apply_league_action(
+            league,
+            0,
+            {"type": "draft_pick", "player": {"name": "Lionel Messi", "club": "Inter Miami", "nation": "Argentina", "pos": "RW", "ovr": 90}},
+            now_ms=now + 150,
+        )
+        self.assertEqual(bad_pool["kind"], "error")
+
+        # Valid Egyptian pick succeeds & bots auto-advance within pool and budget
         p = apply_league_action(
             league,
             0,
-            {"type": "draft_pick", "player": {"name": "Mohamed Aboutrika", "pos": "GK", "ovr": 90}},
+            {"type": "draft_pick", "player": {"name": "Mohamed Aboutrika", "club": "Al Ahly Legends", "nation": "Egypt", "pos": "CAM", "ovr": 90}},
             now_ms=now + 200,
         )
         self.assertEqual(p["kind"], "broadcast")
         self.assertEqual(get_league_slot(league)["seatIdx"], 0)
         self.assertEqual(league["draftStep"], 9)
+
+        # Config locked after first pick
+        lock_err = apply_league_action(league, 0, {"type": "set_config", "draftPool": "all"}, now_ms=now + 210)
+        self.assertEqual(lock_err["kind"], "error")
+
+        # Snapshot exposes pool/budget fields
+        snap = build_league_snapshot(league, 0, {0})
+        self.assertEqual(snap["format"], "5v5")
+        self.assertEqual(snap["totalPicks"], 25)
+        self.assertTrue(snap["poolLocked"])
+        self.assertEqual(snap["draftPool"], "egypt")
+        self.assertEqual(snap["budgetCap"], 55)
+        self.assertIsNotNone(snap["seats"][0]["budgetRemaining"])
 
     def test_custom_queue_ovr_cap_and_malformed_standings_guards(self) -> None:
         from room_logic import CUSTOM_PLAYER_MAX_OVR, CUSTOM_PLAYER_OUTFIELD_STAT

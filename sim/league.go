@@ -29,7 +29,8 @@ type LeagueFixture struct {
 	DramaScore     float64     `json:"dramaScore"`
 	SummaryEn      string      `json:"summaryEn"`
 	SummaryAr      string      `json:"summaryAr"`
-	Goals          []GoalEvent `json:"goals,omitempty"`
+	Goals          []GoalEvent       `json:"goals,omitempty"`
+	EventCards     []SeriesEventCard `json:"eventCards,omitempty"`
 }
 
 // LeagueStandingRow represents one row in the 5-team standings table.
@@ -80,6 +81,7 @@ type LeagueResult struct {
 	BiggestUpset         *LeagueFixture           `json:"biggestUpset,omitempty"`
 	TitleDeciderMatchday int                      `json:"titleDeciderMatchday"`
 	BiggestUpsetMatchday int                      `json:"biggestUpsetMatchday"`
+	EventCards           []SeriesEventCard        `json:"eventCards,omitempty"`
 }
 
 type scheduledPair struct {
@@ -278,6 +280,7 @@ func SimulateLeague(cfg LeagueConfig) LeagueResult {
 	var wildest *LeagueFixture
 	var biggestUpset *LeagueFixture
 	biggestUpsetEloGap := -1.0
+	seasonCards := make([]SeriesEventCard, 0, 24)
 
 	for idx, sp := range schedule {
 		homeTeam := teams[sp.homeIdx]
@@ -300,6 +303,7 @@ func SimulateLeague(cfg LeagueConfig) LeagueResult {
 
 		homeGoals, awayGoals := 0, 0
 		var goals []GoalEvent
+		var fxCards []SeriesEventCard
 		eventsCount := 0
 		lateGoal := false
 		if len(res.SampleMatches) > 0 {
@@ -312,6 +316,18 @@ func SimulateLeague(cfg LeagueConfig) LeagueResult {
 				if g.Minute >= 80 {
 					lateGoal = true
 				}
+			}
+		}
+		if len(res.EventCards) > 0 {
+			limit := len(res.EventCards)
+			if limit > 2 {
+				limit = 2
+			}
+			for ci := 0; ci < limit; ci++ {
+				c := res.EventCards[ci]
+				c.GameNumber = sp.matchday
+				fxCards = append(fxCards, c)
+				seasonCards = append(seasonCards, c)
 			}
 		}
 
@@ -371,6 +387,7 @@ func SimulateLeague(cfg LeagueConfig) LeagueResult {
 			SummaryEn:  summaryEn,
 			SummaryAr:  summaryAr,
 			Goals:      goals,
+			EventCards: fxCards,
 		}
 		fixtures = append(fixtures, fx)
 		matchdayMap[sp.matchday] = append(matchdayMap[sp.matchday], fx)
@@ -502,6 +519,16 @@ func SimulateLeague(cfg LeagueConfig) LeagueResult {
 		standingsOrder[i] = row.TeamIndex
 	}
 
+	sort.SliceStable(seasonCards, func(i, j int) bool {
+		if seasonCards[i].Severity != seasonCards[j].Severity {
+			return seasonCards[i].Severity > seasonCards[j].Severity
+		}
+		return seasonCards[i].GameNumber < seasonCards[j].GameNumber
+	})
+	if len(seasonCards) > 12 {
+		seasonCards = seasonCards[:12]
+	}
+
 	wooden := finalStandings[len(finalStandings)-1]
 	return LeagueResult{
 		Seed:                 baseSeed,
@@ -518,5 +545,6 @@ func SimulateLeague(cfg LeagueConfig) LeagueResult {
 		BiggestUpset:         biggestUpset,
 		TitleDeciderMatchday: titleDeciderMD,
 		BiggestUpsetMatchday: biggestUpsetMD,
+		EventCards:           seasonCards,
 	}
 }

@@ -84,7 +84,7 @@
                 <span class="mode-card-kicker" data-i18n="modeTagSolo">LOCAL</span>
                 <span class="mode-card-arrow" aria-hidden="true">→</span>
               </span>
-              <span class="mode-card-title" data-i18n="modeAhwaTitle">Ahwa Pass &amp; Play</span>
+              <span class="mode-card-title" data-i18n="modeAhwaTitle">Ahwa Mode</span>
               <span class="mode-card-sub" data-i18n="modeAhwaSub">1 phone · 11v11 draft · 100-game cup</span>
             </button>
 
@@ -111,8 +111,8 @@
                 <span class="mode-card-kicker" data-i18n="modeTagLeague">5 PLAYERS</span>
                 <span class="mode-card-arrow" aria-hidden="true">→</span>
               </span>
-              <span class="mode-card-title" data-i18n="modeLeagueTitle">5-Player League</span>
-              <span class="mode-card-sub" data-i18n="modeLeagueSub">5 friends · 25 picks · 20 matches</span>
+              <span class="mode-card-title" data-i18n="modeLeagueTitle">Khomasy 5v5</span>
+              <span class="mode-card-sub" data-i18n="modeLeagueSub">In-person 5v5 · Shared cap · 20 matches</span>
             </button>
           </div>
 
@@ -127,7 +127,7 @@
                 1v1 Draft
               </button>
               <button id="tabModeLeague" class="live-mode-tab" type="button" role="tab" aria-selected="false" data-i18n="tabLeagueMode">
-                5-Player League
+                Khomasy 5v5
               </button>
             </div>
 
@@ -179,13 +179,54 @@
             <div id="paneModeLeague" class="live-mode-pane hidden">
               <div class="live-card-badge">
                 <span class="live-dot" aria-hidden="true"></span>
-                <span data-i18n="leagueKicker">5-PLAYER MINI-LEAGUE</span>
+                <span data-i18n="leagueKicker">KHOMASY 5v5 · IN-PERSON</span>
                 <button class="htp-demo-link" type="button" data-video-id="league" data-i18n="htpWatchDemo">▶ 15s</button>
               </div>
-              <h3 class="live-card-title" data-i18n="leagueCardTitle">5-Player Blitz Mini-League</h3>
+              <h3 class="live-card-title" data-i18n="leagueCardTitle">Khomasy 5v5 (حجز خماسي)</h3>
               <p class="live-card-hint" data-i18n="leagueCardHint">
-                5-a-side snake draft (25 picks &middot; 15s clock), 20 matches, Champion &amp; Relegation card.
+                1 phone pass-and-play · 5 squads · shared pool &amp; budget · 20 matches with live highlights.
               </p>
+
+              <div class="khomasy-setup-grid">
+                <label class="khomasy-field">
+                  <span data-i18n="khomasyHumansLabel">Friends on phone</span>
+                  <select id="khomasyHumansSelect" class="live-input">
+                    <option value="5" selected>5 friends (Pass &amp; Play)</option>
+                    <option value="4">4 friends + 1 bot</option>
+                    <option value="3">3 friends + 2 bots</option>
+                    <option value="2">2 friends + 3 bots</option>
+                    <option value="1">1 player + 4 bots</option>
+                  </select>
+                </label>
+                <label class="khomasy-field">
+                  <span data-i18n="khomasyPoolLabel">Shared League Filter</span>
+                  <select id="khomasyPoolSelect" class="live-input">
+                    <option value="all">All Stars</option>
+                    <option value="egypt">Egypt &amp; Ahly/Zamalek</option>
+                    <option value="egypt_legends">Egyptian Legends</option>
+                    <option value="premier_league">Premier League</option>
+                    <option value="la_liga">La Liga</option>
+                    <option value="champions_league">Champions League</option>
+                    <option value="legends">Legends</option>
+                    <option value="modern">Current Stars</option>
+                  </select>
+                </label>
+                <label class="khomasy-field">
+                  <span data-i18n="khomasyBudgetLabel">Shared 5v5 Budget</span>
+                  <select id="khomasyBudgetSelect" class="live-input">
+                    <option value="0">Free (No Cap)</option>
+                    <option value="55">55M Cap (Hard)</option>
+                    <option value="70" selected>70M Cap (Balanced)</option>
+                    <option value="90">90M Cap (Galacticos)</option>
+                  </select>
+                </label>
+              </div>
+
+              <button id="btnStartLocalKhomasy" class="btn btn-kickoff btn-full" type="button">
+                <span data-i18n="btnStartLocalKhomasy">Start Khomasy 5v5 (Pass &amp; Play)</span>
+              </button>
+
+              <div class="live-divider"><span data-i18n="leagueOnlineDivider">or play online across 5 phones</span></div>
 
               <div class="live-create-group">
                 <input
@@ -197,12 +238,10 @@
                   placeholder="Your team name…"
                   aria-label="Your league team name"
                 />
-                <button id="btnCreateLeague" class="btn btn-kickoff btn-full" type="button">
-                  <span data-i18n="btnCreateLeague">Create 5-Player League</span>
+                <button id="btnCreateLeague" class="btn btn-outline btn-full" type="button">
+                  <span data-i18n="btnCreateLeague">Create Online Khomasy Room</span>
                 </button>
               </div>
-
-              <div class="live-divider"><span data-i18n="leagueDivider">or join a friend's mini-league</span></div>
 
               <form id="joinLeagueForm" class="live-join-row">
                 <input
@@ -238,7 +277,9 @@
               <strong id="leagueCodeText" class="mono">------</strong>
             </span>
             <span id="leagueSeasonBadge" class="series-label-pill">Season 1</span>
-            <span id="leagueFormatBadge" class="seat-role-pill">5v5 Blitz</span>
+            <span id="leagueFormatBadge" class="seat-role-pill">5v5 حجز خماسي</span>
+            <span id="leaguePoolBadge" class="series-label-pill">Pool: All Stars</span>
+            <span id="leagueBudgetBadge" class="series-record-pill hidden">Budget: 70M</span>
             <span id="leagueYouBadge" class="series-record-pill">Seat 1</span>
           </div>
           <div class="live-bar-actions">
@@ -266,6 +307,7 @@
               <div id="leagueTurnTitle" class="draft-turn-title">Waiting to start…</div>
             </div>
             <div class="draft-controls">
+              <button id="btnLeagueQuickFill" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnLeagueQuickFill">⚡ Quick Fill Remaining</button>
               <button id="btnLeagueForcePick" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnLeagueForcePick">Force-Pick AFK</button>
             </div>
           </div>
@@ -323,6 +365,7 @@
             <span id="leagueTickerPct" class="theater-progress-pct">10%</span>
           </div>
           <div id="leagueTickerFixtures" class="league-ticker-fixtures"></div>
+          <div id="leagueLiveHighlight" class="league-live-highlight hidden"></div>
         </div>
 
         <div id="leagueBanterBanner" class="league-banter-row hidden">
@@ -370,6 +413,8 @@
             </table>
           </div>
         </div>
+
+        <div id="leagueHighlightsDeck" class="league-highlights-deck hidden"></div>
 
         <details class="panel league-fixtures-details">
           <summary class="league-fixtures-summary" data-i18n="leagueFixturesTitle">All 20 Home &amp; Away Fixtures</summary>

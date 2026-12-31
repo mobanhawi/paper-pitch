@@ -1035,3 +1035,42 @@ func TestExpertAnalysisOptaPreview(t *testing.T) {
 }
 
 
+
+func TestKhomasy5v5ExpertAnalysisAndLeagueEventCards(t *testing.T) {
+	make5 := func(name, color string, base int) ResolvedTeam {
+		players := []ResolvedPlayer{
+			{ID: name + "_gk", Name: name + " GK", NaturalPos: "GK", AssignedPos: "GK", NaturalRole: RoleGK, AssignedRole: RoleGK, OVR: base, PAC: 50, SHO: 30, PAS: 72, DRI: 55, DEF: 45, PHY: 78, GK: base + 1, X: 50, Y: 10},
+			{ID: name + "_cb", Name: name + " CB", NaturalPos: "CB", AssignedPos: "CB", NaturalRole: RoleDEF, AssignedRole: RoleDEF, OVR: base, PAC: base - 4, SHO: 55, PAS: base - 3, DRI: base - 6, DEF: base + 2, PHY: base + 2, GK: 25, X: 50, Y: 26},
+			{ID: name + "_cm", Name: name + " CM", NaturalPos: "CM", AssignedPos: "CM", NaturalRole: RoleMID, AssignedRole: RoleMID, OVR: base + 1, PAC: base, SHO: base - 4, PAS: base + 2, DRI: base, DEF: base - 4, PHY: base, GK: 22, X: 50, Y: 46},
+			{ID: name + "_lw", Name: name + " LW", NaturalPos: "LW", AssignedPos: "LW", NaturalRole: RoleFWD, AssignedRole: RoleFWD, OVR: base + 1, PAC: base + 3, SHO: base, PAS: base - 2, DRI: base + 2, DEF: 45, PHY: 72, GK: 18, X: 26, Y: 68},
+			{ID: name + "_st", Name: name + " ST", NaturalPos: "ST", AssignedPos: "ST", NaturalRole: RoleFWD, AssignedRole: RoleFWD, OVR: base + 2, PAC: base + 1, SHO: base + 3, PAS: base - 5, DRI: base, DEF: 40, PHY: base, GK: 18, X: 66, Y: 78, IsCaptain: true},
+		}
+		return ResolvedTeam{Name: name, Color: color, CaptainID: players[4].ID, Players: players}
+	}
+
+	teams := []ResolvedTeam{
+		make5("Blue", "#1b499b", 88),
+		make5("Red", "#c81d25", 85),
+		make5("Green", "#0e7c44", 82),
+		make5("Amber", "#d97706", 84),
+		make5("Purple", "#7c3aed", 86),
+	}
+
+	ea := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{teams[0], teams[1]}})
+	if ea.WinProbA+ea.DrawProb+ea.WinProbB != 100 {
+		t.Fatalf("5v5 ExpertAnalysis odds must sum to 100, got %d+%d+%d", ea.WinProbA, ea.DrawProb, ea.WinProbB)
+	}
+	if len(ea.KeyDuels) == 0 || ea.VerdictEn == "" || ea.VerdictAr == "" {
+		t.Fatalf("5v5 ExpertAnalysis missing duels/verdicts: %+v", ea)
+	}
+
+	lr := SimulateLeague(LeagueConfig{Teams: teams, Seed: 777111})
+	if len(lr.Fixtures) != 20 {
+		t.Fatalf("expected 20 fixtures, got %d", len(lr.Fixtures))
+	}
+	if len(lr.EventCards) == 0 {
+		t.Fatalf("expected non-empty season EventCards on Khomasy LeagueResult")
+	}
+	t.Logf("5v5 ExpertAnalysis: %d%%/%d%%/%d%% | Duels=%d | League EventCards=%d",
+		ea.WinProbA, ea.DrawProb, ea.WinProbB, len(ea.KeyDuels), len(lr.EventCards))
+}

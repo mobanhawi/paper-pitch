@@ -10,8 +10,84 @@
   const i18n = () => window.ElTashkeelaI18n;
   const t = (key, vars) => (i18n() ? i18n().t(key, vars) : key);
 
+  const KHOMASY_COLORS = ["#1b499b", "#c81d25", "#0e7c44", "#d97706", "#7c3aed"];
+  const KHOMASY_NAMES_EN = ["Blue Squad", "Red Squad", "Green Squad", "Gold Squad", "Purple Squad"];
+  const KHOMASY_NAMES_AR = ["الفريق الأزرق", "الفريق الأحمر", "الفريق الأخضر", "الفريق الدهبي", "الفريق البنفسجي"];
+  const KHOMASY_ROUNDS = [
+    { pos: "GK", role: "GK", x: 50, y: 10, label: "Goalkeeper" },
+    { pos: "CB", role: "DEF", x: 50, y: 26, label: "Defender" },
+    { pos: "CM", role: "MID", x: 50, y: 46, label: "Midfielder" },
+    { pos: "LW", role: "FWD", x: 26, y: 68, label: "Winger" },
+    { pos: "ST", role: "FWD", x: 66, y: 78, label: "Striker" },
+  ];
+  const POOL_LABELS = {
+    all: { en: "All Stars", ar: "كل النجوم" },
+    egypt: { en: "Egypt & Ahly/Zamalek", ar: "مصر والأهلي والزمالك" },
+    egypt_legends: { en: "Egyptian Legends", ar: "أساطير مصر" },
+    premier_league: { en: "Premier League", ar: "الدوري الإنجليزي" },
+    la_liga: { en: "La Liga", ar: "الدوري الإسباني" },
+    champions_league: { en: "Champions League", ar: "دوري الأبطال" },
+    legends: { en: "Legends", ar: "أساطير" },
+    modern: { en: "Current Stars", ar: "نجوم دلوقتي" },
+  };
+  const CARD_ART_MAP = {
+    red_card: "/assets/cards/card-red-card.webp",
+    penalty_scored: "/assets/cards/card-penalty.webp",
+    penalty_saved: "/assets/cards/card-penalty-saved.webp",
+    penalty_missed: "/assets/cards/card-penalty.webp",
+    hat_trick: "/assets/cards/card-hattrick.webp",
+    momentum_flip: "/assets/cards/card-momentum.webp",
+    win_streak: "/assets/cards/card-streak.webp",
+    gk_wall: "/assets/cards/card-gk-wall.webp",
+    injury_sub: "/assets/cards/card-injury.webp",
+    late_drama: "/assets/cards/card-drama.webp",
+    ahwa_upset: "/assets/cards/card-ahwa-upset.webp",
+    top_bins: "/assets/cards/card-top-bins.webp",
+    captain_inspires: "/assets/cards/card-streak.webp",
+    captain_buried: "/assets/cards/card-injury.webp",
+    legs_gone: "/assets/cards/card-injury.webp",
+    iron_lungs: "/assets/cards/card-streak.webp",
+    duel_winner: "/assets/cards/card-top-bins.webp",
+  };
+
+  function cardArtForKind(kind) {
+    return CARD_ART_MAP[String(kind || "")] || "/assets/cards/card-drama.webp";
+  }
+
+  function budgetPrice(ovr) {
+    return appBridge()?.getPlayerBudgetPrice?.(ovr) ?? (window.ElTashkeelaDaily?.getPlayerBudgetPrice?.(ovr) ?? 2);
+  }
+
+  function matchesPool(player, poolKey) {
+    const key = String(poolKey || "all");
+    if (key === "all") return true;
+    if (appBridge()?.playerMatchesPool) return appBridge().playerMatchesPool(player, key);
+    if (window.ElTashkeelaDaily?.playerMatchesPool) return window.ElTashkeelaDaily.playerMatchesPool(player, key);
+    return true;
+  }
+
+  function teamSpent(team) {
+    return Math.round(((team?.players || []).reduce((acc, p) => acc + budgetPrice(p.ovr), 0)) * 2) / 2;
+  }
+
+  function maxSpendableForSeat(league, seatIdx) {
+    const cap = Number(league?.budgetCap || 0);
+    if (!cap || cap <= 0) return null;
+    const team = league.teams?.[seatIdx];
+    const spent = teamSpent(team);
+    const openAfter = Math.max(0, KHOMASY_ROUNDS.length - (team?.players?.length || 0) - 1);
+    return Math.round(Math.max(0, cap - spent - openAfter) * 2) / 2;
+  }
+
+  function poolDisplay(poolKey) {
+    const info = POOL_LABELS[poolKey] || POOL_LABELS.all;
+    return i18n()?.getLang?.() === "ar" ? info.ar : info.en;
+  }
+
   const leagueState = {
     active: false,
+    localMode: false,
+    localData: null,
     code: null,
     token: null,
     formatPref: "5v5",
@@ -86,7 +162,236 @@
     }
   }
 
+  function computeLocalSlot(data, step = data.draftStep) {
+    const total = KHOMASY_ROUNDS.length * 5;
+    if (step < 0 || step >= total) return null;
+    const roundIdx = Math.floor(step / 5);
+    const inRound = step % 5;
+    const order = data.draftOrder || [0, 1, 2, 3, 4];
+    const seatIdx = roundIdx % 2 === 0 ? order[inRound] : order[4 - inRound];
+    const r = KHOMASY_ROUNDS[roundIdx];
+    return { step, round: roundIdx + 1, seatIdx, pos: r.pos, role: r.role, x: r.x, y: r.y, label: r.label };
+  }
+
+  function playerKey(p) {
+    return String(p?.wiki || p?.id || p?.name || "").trim().toLowerCase();
+  }
+
+  function localDraftedKeys(data) {
+    const set = new Set();
+    (data.teams || []).forEach((tm) => (tm.players || []).forEach((p) => {
+      if (p.wiki) set.add(String(p.wiki).toLowerCase().trim());
+      if (p.name) set.add(String(p.name).toLowerCase().trim());
+    }));
+    return set;
+  }
+
+  function chooseLocalAutoPick(data, slot) {
+    const catalog = appBridge()?.getCatalog?.() || [];
+    const drafted = localDraftedKeys(data);
+    const maxSpend = maxSpendableForSeat(data, slot.seatIdx);
+    const eligible = catalog.filter((p) => {
+      if (drafted.has(String(p.name || "").toLowerCase().trim())) return false;
+      if (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) return false;
+      if (!matchesPool(p, data.draftPool)) return false;
+      if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
+      return true;
+    });
+    const fallbackPool = eligible.length
+      ? eligible
+      : catalog.filter((p) => !drafted.has(String(p.name || "").toLowerCase().trim()) && matchesPool(p, data.draftPool));
+    const exact = fallbackPool.filter((p) => p.pos === slot.pos);
+    const sameRole = fallbackPool.filter((p) => p.role === slot.role);
+    const list = (exact.length ? exact : sameRole.length ? sameRole : fallbackPool).slice();
+    list.sort((a, b) => (b.ovr || 0) - (a.ovr || 0));
+    return list[0] || { id: `auto_${slot.step}`, name: `Star ${slot.step + 1}`, pos: slot.pos, role: slot.role, ovr: 80, club: "El Tashkeela", nation: "Egypt" };
+  }
+
+  function commitLocalPick(data, slot, player, autoPicked = false) {
+    const pick = {
+      ...player,
+      assignedPos: slot.pos,
+      role: slot.role,
+      x: slot.x,
+      y: slot.y,
+      autoPicked,
+    };
+    data.teams[slot.seatIdx].players.push(pick);
+    data.draftStep += 1;
+    if (data.draftStep >= KHOMASY_ROUNDS.length * 5) {
+      data.phase = "finished";
+      data.leagueSeed = Math.floor(Math.random() * 2_000_000_000) + 1;
+    }
+  }
+
+  function advanceLocalBots(data) {
+    let guard = 0;
+    while (data.phase === "drafting" && guard < 25) {
+      guard += 1;
+      const slot = computeLocalSlot(data);
+      if (!slot) break;
+      if (!data.seats[slot.seatIdx]?.isBot) break;
+      commitLocalPick(data, slot, chooseLocalAutoPick(data, slot), true);
+    }
+  }
+
+  function buildLocalSnapshot(data) {
+    const slot = data.phase === "drafting" ? computeLocalSlot(data) : null;
+    const cap = Number(data.budgetCap || 0);
+    return {
+      code: data.code,
+      format: "5v5",
+      localMode: true,
+      draftPool: data.draftPool,
+      budgetCap: cap,
+      poolLocked: data.draftStep >= 1,
+      phase: data.phase,
+      seasonNumber: data.seasonNumber,
+      serverNow: Date.now(),
+      turnDeadline: null,
+      turnDurationMs: 0,
+      draftOrder: data.draftOrder.slice(),
+      draftStep: data.draftStep,
+      totalPicks: KHOMASY_ROUNDS.length * 5,
+      leagueSeed: data.leagueSeed,
+      currentSlot: slot,
+      seats: data.seats.map((seat, idx) => {
+        const spent = teamSpent(data.teams[idx]);
+        return {
+          seatIdx: idx,
+          claimed: true,
+          isBot: Boolean(seat.isBot),
+          online: true,
+          connectionStatus: seat.isBot ? "bot" : "live",
+          isHost: idx === 0,
+          teamName: data.teams[idx].name,
+          color: data.teams[idx].color,
+          playerCount: data.teams[idx].players.length,
+          budgetSpent: spent,
+          budgetRemaining: cap > 0 ? Math.round(Math.max(0, cap - spent) * 2) / 2 : null,
+        };
+      }),
+      teams: data.teams,
+      standingsOrder: data.standingsOrder,
+      you: {
+        seatIdx: slot ? slot.seatIdx : 0,
+        isHost: true,
+        isSpectator: false,
+        queue: [],
+      },
+      spectatorCount: 0,
+    };
+  }
+
+  function startLocalKhomasy() {
+    if (!appBridge()?.isWasmReady?.()) {
+      appBridge()?.showBanner?.("Still warming up the pitch — try again in a second!", "info");
+      return;
+    }
+    leaveLeague({ keepUrl: true });
+    const humans = Math.max(1, Math.min(5, parseInt($("khomasyHumansSelect")?.value || "5", 10) || 5));
+    const draftPool = String($("khomasyPoolSelect")?.value || "all");
+    const budgetCap = parseInt($("khomasyBudgetSelect")?.value || "70", 10) || 0;
+    const isAr = i18n()?.getLang?.() === "ar";
+    const names = isAr ? KHOMASY_NAMES_AR : KHOMASY_NAMES_EN;
+
+    const data = {
+      code: "LOCAL5",
+      format: "5v5",
+      draftPool,
+      budgetCap,
+      phase: "drafting",
+      seasonNumber: 1,
+      draftOrder: [0, 1, 2, 3, 4],
+      draftStep: 0,
+      leagueSeed: null,
+      standingsOrder: null,
+      seats: Array.from({ length: 5 }, (_, i) => ({ isBot: i >= humans })),
+      teams: Array.from({ length: 5 }, (_, i) => ({
+        name: i >= humans ? `${names[i]} (AI)` : names[i],
+        color: KHOMASY_COLORS[i],
+        players: [],
+      })),
+    };
+    advanceLocalBots(data);
+
+    leagueState.active = true;
+    leagueState.localMode = true;
+    leagueState.localData = data;
+    leagueState.code = "LOCAL5";
+    leagueState.simKey = null;
+    leagueState.simResult = null;
+    showLeagueSection(true);
+    handleLeagueSnapshot(buildLocalSnapshot(data));
+  }
+
+  function quickFillLocalKhomasy() {
+    const data = leagueState.localData;
+    if (!leagueState.localMode || !data || data.phase !== "drafting") return;
+    let guard = 0;
+    while (data.phase === "drafting" && guard < 30) {
+      guard += 1;
+      const slot = computeLocalSlot(data);
+      if (!slot) break;
+      commitLocalPick(data, slot, chooseLocalAutoPick(data, slot), true);
+    }
+    handleLeagueSnapshot(buildLocalSnapshot(data));
+  }
+
+  function handleLocalAction(payload) {
+    const data = leagueState.localData;
+    if (!data || !payload) return;
+    if (payload.type === "draft_pick" && data.phase === "drafting") {
+      const slot = computeLocalSlot(data);
+      if (!slot || !payload.player) return;
+      const p = payload.player;
+      const drafted = localDraftedKeys(data);
+      if (drafted.has(String(p.name || "").toLowerCase().trim()) || (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim()))) {
+        appBridge()?.showBanner?.(`${p.name} is already drafted!`, "error");
+        return;
+      }
+      if (!matchesPool(p, data.draftPool)) {
+        appBridge()?.showBanner?.(`${p.name} is outside the locked ${poolDisplay(data.draftPool)} pool!`, "error");
+        return;
+      }
+      const maxSpend = maxSpendableForSeat(data, slot.seatIdx);
+      const price = budgetPrice(p.ovr);
+      if (maxSpend !== null && price > maxSpend) {
+        appBridge()?.showBanner?.(`${p.name} (${price}M) exceeds remaining spendable budget (${maxSpend}M max now)!`, "error");
+        return;
+      }
+      commitLocalPick(data, slot, p, false);
+      advanceLocalBots(data);
+      handleLeagueSnapshot(buildLocalSnapshot(data));
+    } else if (payload.type === "force_pick" && data.phase === "drafting") {
+      const slot = computeLocalSlot(data);
+      if (!slot) return;
+      commitLocalPick(data, slot, chooseLocalAutoPick(data, slot), true);
+      advanceLocalBots(data);
+      handleLeagueSnapshot(buildLocalSnapshot(data));
+    } else if (payload.type === "run_it_back" && data.phase === "finished") {
+      const ord = Array.isArray(payload.standingsOrder) && payload.standingsOrder.length === 5
+        ? payload.standingsOrder.slice().reverse()
+        : data.draftOrder.slice().reverse();
+      data.draftOrder = ord;
+      data.seasonNumber += 1;
+      data.draftStep = 0;
+      data.leagueSeed = null;
+      data.standingsOrder = null;
+      data.phase = "drafting";
+      data.teams.forEach((tm) => { tm.players = []; });
+      advanceLocalBots(data);
+      leagueState.simKey = null;
+      leagueState.simResult = null;
+      handleLeagueSnapshot(buildLocalSnapshot(data));
+    }
+  }
+
   function sendAction(payload) {
+    if (leagueState.localMode) {
+      handleLocalAction(payload);
+      return;
+    }
     if (leagueState.ws && leagueState.ws.readyState === WebSocket.OPEN) {
       leagueState.ws.send(JSON.stringify(payload));
     }
@@ -100,7 +405,9 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           hostTeamName: teamName || undefined,
-          format: leagueState.formatPref,
+          format: "5v5",
+          draftPool: String($("khomasyPoolSelect")?.value || "all"),
+          budgetCap: parseInt($("khomasyBudgetSelect")?.value || "0", 10) || 0,
           lang: window.ElTashkeelaI18n?.getLang() || "en",
         }),
       });
@@ -186,7 +493,10 @@
 
   function leaveLeague(opts = {}) {
     leagueState.active = false;
+    leagueState.localMode = false;
+    leagueState.localData = null;
     leagueState.code = null;
+    delete document.body.dataset.khomasyTurn;
     leagueState.snapshot = null;
     leagueState.simKey = null;
     leagueState.simResult = null;
@@ -230,12 +540,14 @@
     $("leagueDraftArea")?.classList.toggle("hidden", !isDrafting);
     $("leagueResultsArea")?.classList.toggle("hidden", !isFinished);
 
-    if (isDrafting) {
+    if (isDrafting && league.currentSlot) {
       clearTimeout(leagueState.tickerTimer);
+      document.body.dataset.khomasyTurn = String(league.currentSlot.seatIdx);
       renderLeagueDraft(league);
       renderLeagueSquads(league);
-      startLeagueCountdown();
+      if (!league.localMode) startLeagueCountdown();
     } else {
+      delete document.body.dataset.khomasyTurn;
       clearInterval(leagueState.countdownTimer);
     }
 
@@ -286,8 +598,34 @@
       $("leagueYouBadge").textContent = `${you.isHost ? "★ " : ""}${teamName}`;
     }
 
+    const poolBadge = $("leaguePoolBadge");
+    if (poolBadge) {
+      poolBadge.textContent = `${league.poolLocked ? "🔒 " : ""}${poolDisplay(league.draftPool || "all")}`;
+    }
+    const budgetBadge = $("leagueBudgetBadge");
+    if (budgetBadge) {
+      const cap = Number(league.budgetCap || 0);
+      if (cap > 0) {
+        const activeSeat = league.currentSlot ? league.currentSlot.seatIdx : (you.seatIdx ?? 0);
+        const rem = league.seats?.[activeSeat]?.budgetRemaining;
+        const maxNow = maxSpendableForSeat(league, activeSeat);
+        budgetBadge.textContent = rem != null && league.phase === "drafting"
+          ? `💰 ${rem}M / ${cap}M (max ${maxNow}M)`
+          : `💰 ${cap}M`;
+        budgetBadge.classList.remove("hidden");
+      } else {
+        budgetBadge.classList.add("hidden");
+      }
+    }
+    $("btnCopyLeagueLink")?.classList.toggle("hidden", Boolean(league.localMode));
     const waBtn = $("btnLeagueWhatsAppNudge");
-    if (waBtn) waBtn.href = buildWhatsAppNudgeUrl(league);
+    if (waBtn) {
+      waBtn.classList.toggle("hidden", Boolean(league.localMode));
+      if (!league.localMode) waBtn.href = buildWhatsAppNudgeUrl(league);
+    }
+    $("leagueTimerBadge")?.classList.toggle("hidden", Boolean(league.localMode));
+    $("leagueQueueBar")?.classList.toggle("hidden", Boolean(league.localMode));
+    $("btnLeagueQuickFill")?.classList.toggle("hidden", !(league.localMode && league.phase === "drafting"));
   }
 
   function renderLeagueSeats(league) {
@@ -407,17 +745,28 @@
     const slot = league.currentSlot;
     const drafted = getDraftedKeysSet(league);
     const q = (queryText || "").trim();
+    const activePool = league.draftPool || "all";
+    const maxSpend = slot ? maxSpendableForSeat(league, slot.seatIdx) : null;
+
+    const ok = (p) => {
+      if (!p) return false;
+      if (drafted.has(String(p.name || "").toLowerCase().trim())) return false;
+      if (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) return false;
+      if (!matchesPool(p, activePool)) return false;
+      if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
+      return true;
+    };
 
     let matches = [];
     if (q && window.PaperSoccerSim?.searchPlayers) {
       try {
         const raw = JSON.parse(
           window.PaperSoccerSim.searchPlayers(
-            JSON.stringify({ query: q, pos: slot?.pos || "", role: slot?.role || "", limit: 15 })
+            JSON.stringify({ query: q, pos: slot?.pos || "", role: slot?.role || "", limit: 25 })
           )
         );
         if (Array.isArray(raw)) {
-          matches = raw.map((m) => m.player);
+          matches = raw.map((m) => m.player).filter(ok);
         }
       } catch {
         // Fallback below
@@ -428,10 +777,8 @@
       const targetRole = slot?.role || "";
       const targetPos = slot?.pos || "";
       const filtered = catalog.filter((p) => {
-        if (drafted.has(p.name.toLowerCase().trim())) return false;
-        if (!q) {
-          return !targetRole || p.role === targetRole;
-        }
+        if (!ok(p)) return false;
+        if (!q) return !targetRole || p.role === targetRole;
         const hay = `${p.name} ${p.nameAr || ""} ${p.club} ${(p.aliases || []).join(" ")}`.toLowerCase();
         return hay.includes(q.toLowerCase());
       });
@@ -444,7 +791,7 @@
       matches = filtered;
     }
 
-    return matches.filter((p) => !drafted.has(p.name.toLowerCase().trim())).slice(0, 5);
+    return matches.slice(0, 5);
   }
 
   function renderLeagueDraft(league) {
@@ -460,7 +807,9 @@
       current: league.draftStep + 1,
       total: league.totalPicks,
     });
-    $("leagueTurnTitle").textContent = isMyTurn
+    $("leagueTurnTitle").textContent = league.localMode
+      ? `${t("khomasyPassPhone", { name: activeTeamName })} — ${posLbl} (${slot.pos})`
+      : isMyTurn
       ? t("leagueTurnYours", { label: posLbl, pos: slot.pos })
       : t("leagueTurnOther", { team: activeTeamName, label: posLbl, pos: slot.pos });
 
@@ -486,6 +835,7 @@
           <div class="draft-card league-card ${isMyTurn ? "is-pickable" : ""}" data-pid="${esc(p.id)}">
             <div class="draft-card-top">
               <span class="draft-card-ovr mono">${p.ovr}</span>
+              ${Number(league.budgetCap || 0) > 0 ? `<span class="draft-card-price mono">${budgetPrice(p.ovr)}M</span>` : ""}
               <span class="draft-card-pos">${esc(p.pos)}</span>
             </div>
             <div class="draft-card-name">${esc(p.name)}</div>
@@ -675,6 +1025,101 @@
     renderLeagueFixturesAccordion(simRes);
     renderLeagueRunItBackBtn(league);
     renderLeagueBar(league);
+
+    const openOpta = appBridge()?.openCustomExpertModal;
+    if (openOpta && window.PaperSoccerSim?.expertAnalysis && resolved.teams.length === 5) {
+      const lang = i18n()?.getLang?.() || "en";
+      const isAr = lang === "ar";
+      const projPts = [0, 0, 0, 0, 0];
+      const fitScores = [0, 0, 0, 0, 0];
+      const allDuels = [];
+      for (let i = 0; i < 5; i++) {
+        for (let j = i + 1; j < 5; j++) {
+          try {
+            const ea = JSON.parse(window.PaperSoccerSim.expertAnalysis(JSON.stringify({ teams: [resolved.teams[i], resolved.teams[j]], numGames: 1 })));
+            if (ea && !ea.error) {
+              const pA = (ea.winProbA || 33) / 100;
+              const pD = (ea.drawProb || 34) / 100;
+              const pB = (ea.winProbB || 33) / 100;
+              projPts[i] += 2 * (3 * pA + pD);
+              projPts[j] += 2 * (3 * pB + pD);
+              fitScores[i] = ea.fitnessA || fitScores[i];
+              fitScores[j] = ea.fitnessB || fitScores[j];
+              (ea.keyDuels || []).forEach((d) => {
+                allDuels.push({ ...d, scoreAbs: Math.abs(d.edgeScore || 0), teamA: resolved.teams[i].name, teamB: resolved.teams[j].name });
+              });
+            }
+          } catch {
+            // Skip failed pair gracefully
+          }
+        }
+      }
+      const weights = projPts.map((pt) => Math.exp(pt * 0.45));
+      const sumW = weights.reduce((a, b) => a + b, 0) || 1;
+      const rawOdds = weights.map((w) => (w / sumW) * 100);
+      const rounded = rawOdds.map((x) => Math.floor(x));
+      let rem = 100 - rounded.reduce((a, b) => a + b, 0);
+      rawOdds.map((x, idx) => ({ idx, frac: x - Math.floor(x) })).sort((a, b) => b.frac - a.frac).forEach((o) => {
+        if (rem > 0) { rounded[o.idx] += 1; rem -= 1; }
+      });
+
+      const ranked = resolved.teams.map((tm, idx) => ({
+        idx,
+        name: tm.name,
+        color: tm.color || KHOMASY_COLORS[idx],
+        pts: Math.round(projPts[idx] * 10) / 10,
+        odds: rounded[idx],
+        fit: fitScores[idx] || 80,
+      })).sort((a, b) => b.odds - a.odds || b.pts - a.pts);
+
+      allDuels.sort((a, b) => b.scoreAbs - a.scoreAbs);
+      const topDuels = allDuels.slice(0, 3);
+      const fav = ranked[0];
+      const dark = ranked[1] || ranked[0];
+      const verdictText = t("khomasyOptaVerdict", { fav: fav.name, pct: fav.odds, dark: dark.name });
+
+      const bodyHtml =
+        `<div class="ea-khomasy-odds">` +
+        ranked.map((r, rIdx) => `
+          <div class="ea-khomasy-row">
+            <span class="ea-khomasy-rank mono">#${rIdx + 1}</span>
+            <span class="ea-khomasy-dot" style="background:${esc(r.color)}"></span>
+            <strong class="ea-khomasy-name">${esc(r.name)}</strong>
+            <span class="ea-khomasy-fit mono">FIT ${r.fit}</span>
+            <span class="ea-khomasy-pts mono">${r.pts.toFixed(1)} pts</span>
+            <b class="ea-khomasy-pct mono">${r.odds}%</b>
+          </div>`).join("") +
+        `</div>` +
+        (topDuels.length ? `
+          <div class="ea-section-kicker">${esc(t("khomasyOptaDuels"))}</div>
+          <div class="ea-duels-grid">
+            ${topDuels.map((d) => `
+              <div class="ea-duel-card">
+                <div class="ea-duel-top"><span class="ea-duel-lane">${esc(isAr ? d.laneAr : d.laneEn)}</span></div>
+                <div class="ea-duel-vs">
+                  <span class="ea-duel-player is-blue"><b>${esc(d.playerA)}</b> <small>(${esc(d.posA)})</small></span>
+                  <span class="ea-duel-sep">vs</span>
+                  <span class="ea-duel-player is-red"><b>${esc(d.playerB)}</b> <small>(${esc(d.posB)})</small></span>
+                </div>
+                <div class="ea-duel-note">${esc(isAr ? d.noteAr : d.noteEn)}</div>
+              </div>`).join("")}
+          </div>` : "") +
+        `<div class="ea-verdict-box"><span class="ea-verdict-lbl">🎙️ ${esc(t("eaVerdictLabel"))}</span><p class="ea-verdict-txt">${esc(verdictText)}</p></div>`;
+
+      openOpta({
+        kickerEn: t("khomasyOptaKicker"),
+        kickerAr: t("khomasyOptaKicker"),
+        titleEn: t("khomasyOptaTitle"),
+        titleAr: t("khomasyOptaTitle"),
+        bodyHtml,
+        kickoffLabelEn: "Start 20-Match Season ▶",
+        kickoffLabelAr: "ابدأ موسم الـ ٢٠ ماتش ▶",
+        autoCountdownSec: league.localMode ? 0 : 4,
+        onKickoff: () => startLeagueTicker(simRes),
+      });
+      return;
+    }
+
     startLeagueTicker(simRes);
   }
 
@@ -743,6 +1188,29 @@
       $("leagueWildestMeta").textContent = `MD ${wild.matchday} · ${isAr ? wild.summaryAr : wild.summaryEn}`;
     }
     renderLeagueStandingsRows(simRes.standings || [], true);
+    $("leagueLiveHighlight")?.classList.add("hidden");
+    const deck = $("leagueHighlightsDeck");
+    const cards = simRes.eventCards || [];
+    if (deck && cards.length) {
+      deck.innerHTML =
+        `<div class="panel-head"><h3>🔥 ${esc(t("khomasyHighlightsTitle"))}</h3></div>` +
+        `<div class="league-hl-grid">` +
+        cards.slice(0, 6).map((c) => {
+          const title = isAr ? (c.titleAr || c.titleEn) : (c.titleEn || c.titleAr);
+          const detail = isAr ? (c.detailAr || c.detailEn) : (c.detailEn || c.detailAr);
+          return `
+            <article class="league-hl-card">
+              <img src="${esc(cardArtForKind(c.kind))}" alt="" width="320" height="180" loading="lazy" decoding="async" />
+              <div class="league-hl-body">
+                <span class="league-hl-md mono">MD ${c.gameNumber || 1}</span>
+                <strong>${esc(title)}</strong>
+                <p>${esc(detail)}</p>
+              </div>
+            </article>`;
+        }).join("") +
+        `</div>`;
+      deck.classList.remove("hidden");
+    }
   }
 
   function startLeagueTicker(simRes) {
@@ -788,6 +1256,22 @@
           .join("");
       }
 
+      const hlEl = $("leagueLiveHighlight");
+      const mdCard = (snap.fixtures || []).flatMap((fx) => fx.eventCards || [])[0];
+      if (hlEl && mdCard) {
+        const title = isAr ? (mdCard.titleAr || mdCard.titleEn) : (mdCard.titleEn || mdCard.titleAr);
+        const detail = isAr ? (mdCard.detailAr || mdCard.detailEn) : (mdCard.detailEn || mdCard.detailAr);
+        hlEl.innerHTML = `
+          <img class="league-live-hl-img" src="${esc(cardArtForKind(mdCard.kind))}" alt="" width="96" height="72" />
+          <div class="league-live-hl-copy">
+            <strong>${esc(title)}</strong>
+            <span>${esc(detail)}</span>
+          </div>`;
+        hlEl.classList.remove("hidden");
+        window.ElTashkeelaSfx?.playCardPop?.(mdCard.kind);
+      } else if (hlEl) {
+        hlEl.classList.add("hidden");
+      }
       renderLeagueStandingsRows(snap.standings || [], false);
       // Pause ~900ms on Title Decider or Biggest Upset, ~360ms on normal matchdays (~5s total!)
       const delay = snap.pauseReason ? 900 : 360;
@@ -1040,6 +1524,8 @@
     $("btnLeagueFmt5v5")?.addEventListener("click", () => setLeagueFormatPref("5v5"));
     $("btnLeagueFmt11v11")?.addEventListener("click", () => setLeagueFormatPref("11v11"));
 
+    $("btnStartLocalKhomasy")?.addEventListener("click", startLocalKhomasy);
+    $("btnLeagueQuickFill")?.addEventListener("click", quickFillLocalKhomasy);
     $("btnCreateLeague")?.addEventListener("click", createLeague);
     $("joinLeagueForm")?.addEventListener("submit", (e) => {
       e.preventDefault();

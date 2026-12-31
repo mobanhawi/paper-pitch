@@ -25,6 +25,7 @@ CUSTOM_PLAYER_OUTFIELD_STAT = 78
 CATALOG_MIN_OVR = 50
 CATALOG_MAX_OVR = 95
 _CTRL_AND_ANGLE_RE = re.compile(r"[<>\x00-\x1f\x7f]")
+_SLUG_RE = re.compile(r"^[a-z0-9_]{0,32}$")
 
 CANONICAL_HOST = "eltashkeela.com"
 REDIRECT_LEGACY_HOSTS = frozenset({
@@ -683,6 +684,10 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
             team["captainId"] = None
         if team.get("tactic") not in VALID_TACTICS:
             team["tactic"] = "auto"
+        mgr = str(team.get("manager") or "").strip().lower()
+        team["manager"] = mgr if _SLUG_RE.match(mgr) else ""
+        std = str(team.get("stadium") or "").strip().lower()
+        team["stadium"] = std if _SLUG_RE.match(std) else ""
 
 
 def create_room_state(
@@ -723,8 +728,8 @@ def create_room_state(
             "blue": None,
         },
         "teams": [
-            {"name": "Blue Squad", "color": "#1246a0", "captainId": None, "tactic": "auto", "players": []},
-            {"name": sanitize_team_name(host_team_name, "Red Squad"), "color": "#d43232", "captainId": None, "tactic": "auto", "players": []},
+            {"name": "Blue Squad", "color": "#1246a0", "captainId": None, "tactic": "auto", "manager": "", "stadium": "", "players": []},
+            {"name": sanitize_team_name(host_team_name, "Red Squad"), "color": "#d43232", "captainId": None, "tactic": "auto", "manager": "", "stadium": "", "players": []},
         ],
         "history": [],
     }
@@ -1061,13 +1066,26 @@ def build_snapshot(
     for t_idx, team in enumerate(room["teams"]):
         raw_tactic = team.get("tactic")
         real_tactic = raw_tactic if raw_tactic in VALID_TACTICS else "auto"
+        real_mgr = str(team.get("manager") or "").strip().lower()
+        real_std = str(team.get("stadium") or "").strip().lower()
         if room["phase"] == "finished":
             vis_tactic = real_tactic
+            vis_mgr = real_mgr
+            vis_std = real_std
         elif viewer_role in {"red", "blue"} and t_idx == team_idx:
             vis_tactic = real_tactic
+            vis_mgr = real_mgr
+            vis_std = real_std
         else:
             vis_tactic = "secret" if real_tactic != "auto" else "auto"
-        serialized_teams.append({**team, "tactic": vis_tactic})
+            vis_mgr = "secret" if real_mgr else ""
+            vis_std = "secret" if real_std else ""
+        serialized_teams.append({
+            **team,
+            "tactic": vis_tactic,
+            "manager": vis_mgr,
+            "stadium": vis_std,
+        })
 
     series = room["series"]
     return {
@@ -1225,10 +1243,23 @@ def apply_action(
     if action == "set_tactic":
         if room["phase"] not in {"lobby", "banning", "drafting", "captain", "ready"}:
             return {"kind": "error", "message": "Tactics are locked once kickoff starts!"}
-        tactic = str(payload.get("tactic") or "").strip().lower()
-        if tactic not in VALID_TACTICS:
+        if "tactic" in payload:
+            tactic = str(payload.get("tactic") or "").strip().lower()
+            if tactic not in VALID_TACTICS:
+                return {"kind": "error", "message": "Invalid tactic choice."}
+            room["teams"][my_team_idx]["tactic"] = tactic
+        if "manager" in payload:
+            mgr = str(payload.get("manager") or "").strip().lower()
+            if not _SLUG_RE.match(mgr):
+                return {"kind": "error", "message": "Invalid manager choice."}
+            room["teams"][my_team_idx]["manager"] = mgr
+        if "stadium" in payload:
+            std = str(payload.get("stadium") or "").strip().lower()
+            if not _SLUG_RE.match(std):
+                return {"kind": "error", "message": "Invalid stadium choice."}
+            room["teams"][my_team_idx]["stadium"] = std
+        if "tactic" not in payload and "manager" not in payload and "stadium" not in payload:
             return {"kind": "error", "message": "Invalid tactic choice."}
-        room["teams"][my_team_idx]["tactic"] = tactic
         return {"kind": "broadcast"}
 
     if action == "set_pool":
@@ -1275,13 +1306,14 @@ def apply_action(
         if not clean:
             return {"kind": "error", "message": "Invalid player pick."}
 
+        if clean["isCustom"]:
+            return {
+                "kind": "error",
+                "message": "Only official catalog players can be drafted.",
+            }
+
         draft_pool = room.get("draftPool", "all")
         if draft_pool != "all":
-            if clean["isCustom"]:
-                return {
-                    "kind": "error",
-                    "message": "Custom players are only allowed in the All Stars pool.",
-                }
             if not player_matches_pool(clean, draft_pool):
                 return {
                     "kind": "error",
@@ -1393,16 +1425,16 @@ def apply_action(
             "", str(raw_update.get("name") or raw_update.get("rawName") or "")
         ).strip()[:48]
         incoming_custom = bool(raw_update.get("isCustom", existing.get("isCustom", False)))
+        if incoming_custom:
+            return {
+                "kind": "error",
+                "message": "Only official catalog players can be drafted.",
+            }
         identity_changed = bool(
             (incoming_name and normalize_key(incoming_name) != normalize_key(existing.get("name", "")))
             or incoming_custom != bool(existing.get("isCustom", False))
         )
         if identity_changed and draft_pool != "all":
-            if incoming_custom:
-                return {
-                    "kind": "error",
-                    "message": "Custom players are only allowed in the All Stars pool.",
-                }
             candidate_for_pool = {
                 "club": raw_update.get("club") or existing.get("club") or "",
                 "nation": raw_update.get("nation") or raw_update.get("country") or existing.get("nation") or "",
@@ -1671,6 +1703,10 @@ def apply_action(
         room["teams"][1]["captainId"] = None
         room["teams"][0]["tactic"] = "auto"
         room["teams"][1]["tactic"] = "auto"
+        room["teams"][0]["manager"] = ""
+        room["teams"][1]["manager"] = ""
+        room["teams"][0]["stadium"] = ""
+        room["teams"][1]["stadium"] = ""
         room["history"] = []
         room["trumpCards"] = _make_trump_state()
         if room["seats"]["red"]:

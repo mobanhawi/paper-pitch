@@ -202,16 +202,26 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
 
-            # 3b. Coaching Tactics picker panel is visible, shows drain badges, and switches tactic cleanly
+            # 3b. Coaching Tactics, 38-Coach & 21-Stadium pickers (identical filters) + zero Custom buttons
+            self.assertEqual(page.locator("#btnAddTeamA, #btnAddTeamB").count(), 0, "Custom player buttons must be removed")
             page.wait_for_selector("#tacticPickerPanel:not(.hidden)", timeout=5_000)
             self.assertEqual(page.locator("#tacticCardGrid .tactic-drain-badge").count(), 6)
+            self.assertEqual(page.locator("#tacticCardGrid .tactic-fit-badge").count(), 6)
+            self.assertEqual(page.locator("#managerPickerWrap [data-manager-cat]").count(), 6)
+            self.assertEqual(page.locator("#stadiumPickerWrap [data-stadium-cat]").count(), 6)
+            self.assertGreaterEqual(page.locator("#managerPickerStrip [data-manager-id]").count(), 35)
+            self.assertGreaterEqual(page.locator("#stadiumPickerStrip [data-stadium-id]").count(), 20)
             self.assertTrue(page.locator("#teamAFitPill").is_visible())
             self.assertTrue(page.locator("#teamBFitPill").is_visible())
             page.locator('#tacticCardGrid [data-tactic-value="counter_attack"]').click()
             page.wait_for_selector('#tacticCardGrid [data-tactic-value="counter_attack"].is-selected', timeout=5_000)
             self.assertIn("Counter", page.locator("#teamATacticBtn").inner_text())
 
-            # 3c. Unified Pre-Kickoff Matchday Checklist renders all 5 sections
+            # Pick a coach & stadium for Blue and confirm both apply cleanly
+            page.locator('#managerPickerStrip [data-manager-id="hassan_shehata"]').click()
+            page.locator('#stadiumPickerStrip [data-stadium-id="borg_el_arab"]').click()
+
+            # 3c. Unified Pre-Kickoff Matchday Checklist renders all 5 sections + Forced Captain gate blocks kickoff first
             page.wait_for_selector("#preKickoffSummaryBar", timeout=5_000)
             self.assertTrue(page.locator("#preKickoffSummaryBar").is_visible())
             for sec in ("formation", "tactic", "captain", "trumps", "bans"):
@@ -219,10 +229,21 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 self.assertEqual(sec_loc.count(), 1, f"Missing pre-kickoff section: {sec}")
                 self.assertTrue(len(sec_loc.inner_text().strip()) > 3, f"Empty pre-kickoff section: {sec}")
 
-            # 4. Hardcoded 100-game series -> Pre-Match Expert Analysis modal -> Kick Off
+            # Clicking Kick Off before picking captains MUST stay blocked on #captainChoicePrompt
+            page.wait_for_selector("#captainChoicePrompt:not(.hidden)", timeout=5_000)
+            page.click("#btnSimulate")
+            self.assertTrue("hidden" in (page.locator("#expertAnalysisModal").get_attribute("class") or ""))
+            # Pick Captain for Blue (team 0) and Red (team 1)
+            page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
+            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.wait_for_selector("#captainChoicePrompt.hidden", state="attached", timeout=5_000)
+
+            # 4. Hardcoded 100-game series -> War of Nerves Nudge -> Pre-Match Expert Analysis modal -> Kick Off
             self.assertEqual(page.locator("#numGamesInput").input_value(), "100")
             self.assertEqual(page.locator("#numGamesInput").get_attribute("type"), "hidden")
             page.click("#btnSimulate")
+            page.wait_for_selector("#trumpNudgeModal:not(.hidden)", timeout=5_000)
+            page.click("#btnTrumpNudgeSkip")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             self.assertEqual(page.locator("#expertAnalysisModal .ea-duel-card").count(), 3)
             odds_sum = page.evaluate(
@@ -331,9 +352,10 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertEqual(lb_rows, 0, f"Expected 0 fake leaderboard rows, got {lb_rows}")
             self.assertTrue(page.locator("#btnDailyShareStreak").is_visible(), "Expected #btnDailyShareStreak visible")
 
-            # Verify UTC daily specs strip (UTC date, pool, 60..180M budget, opponent tactic+formation)
+            # Verify Daily specs strip has zero "UTC" wording and valid 60..180M budget + opponent formation
+            daily_text = page.locator("#dailySection").inner_text()
+            self.assertNotIn("UTC", daily_text, "Daily panel must not contain user-facing 'UTC' wording")
             specs_text = page.locator("#dailySection .daily-specs-strip").inner_text()
-            self.assertIn("UTC", specs_text)
             import re
             budget_match = re.search(r"(\d+)M", specs_text)
             self.assertIsNotNone(budget_match, f"Expected budget pill in Daily specs, got {specs_text!r}")
@@ -351,16 +373,24 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnLangToggle")
             page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
 
-            # Click Play Today's XI and verify dynamic Daily budget cap, pool lock, and archetype pills
+            # Click Play Today's XI and verify dynamic Daily budget cap, pool lock, opponent Captain (C), and forced user Captain prompt
             page.click("#btnDailyStartDraft")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#draftBudgetBadge:not(.hidden)", timeout=5_000)
             self.assertTrue(page.locator("#draftBudgetBadge").is_visible())
             self.assertTrue(page.locator("#btnToggleDraftBudget").is_disabled())
             self.assertIn(f"{cap_val}M", page.locator("#btnToggleDraftBudget").inner_text())
+            self.assertGreater(page.locator("#draftQuickPicks .cand-style-pill").count(), 0, "Expected preferredStyle pills on quick picks")
+            self.assertGreater(page.locator("#rosterListA .captain-tag").count(), 0, "Expected Daily opponent Captain (C) visible")
             self.assertTrue(page.locator("#draftPoolLockBadge").is_visible())
             self.assertGreaterEqual(page.locator("#draftQuickPicks .cand-archetype-pill").count(), 2)
             self._assert_no_horizontal_overflow(page, "mobile-daily-draft")
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#captainChoicePrompt:not(.hidden)", timeout=10_000)
+            self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').count(), 0)
+            self.assertGreater(page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').count(), 0)
+            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.wait_for_selector("#captainChoicePrompt.hidden", state="attached", timeout=5_000)
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Tashkeela: {page_errors}")
         finally:
             ctx.close()
@@ -530,7 +560,12 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            page.wait_for_selector("#captainChoicePrompt:not(.hidden)", timeout=5_000)
+            page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
+            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
             page.click("#btnSimulate")
+            page.wait_for_selector("#trumpNudgeModal:not(.hidden)", timeout=5_000)
+            page.click("#btnTrumpNudgeSkip")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             page.click("#btnExpertKickoff")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)

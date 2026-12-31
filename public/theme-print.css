@@ -4243,3 +4243,426 @@ body[data-khomasy-turn="4"] .league-card.is-pickable .league-card-btn { backgrou
     font-size: 0.72rem;
   }
 }
+
+/* ================================================================== */
+/* PR #33: Style Pills, 38-Coach & 21-Stadium Pickers, Forced Captain */
+/* ================================================================== */
+.cand-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  align-items: center;
+}
+
+.cand-style-pill,
+.ac-style-pill,
+.roster-style-pill,
+.picker-style-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.14rem;
+  padding: 0.05rem 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.25;
+  border: 1px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  background: #f3f4f6;
+  color: #121417;
+  white-space: nowrap;
+}
+
+.style-counter_attack { background: #fef3c7; color: #78350f; border-color: #b45309; }
+.style-high_press { background: #fee2e2; color: #7f1d1d; border-color: #b91c1c; }
+.style-all_out_attack { background: #ffedd5; color: #7c2d12; border-color: #c2410c; }
+.style-park_the_bus { background: #dbeafe; color: #1e3a8a; border-color: #1d4ed8; }
+.style-balanced { background: #dcfce7; color: #14532d; border-color: #15803d; }
+
+.tactic-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  align-items: center;
+  margin-top: 0.2rem;
+}
+
+.tactic-fit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.36rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #121417;
+  background: #eef2ff;
+  border: 1px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+}
+
+.tactic-pass-secret-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.55rem 0;
+  padding: 0.45rem 0.65rem;
+  background: #fef3c7;
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+}
+
+.pass-secret-note {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #78350f;
+}
+
+.coach-stadium-wrap {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1.5px dashed rgba(18, 20, 23, 0.22);
+}
+
+.picker-sub-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.45rem;
+}
+
+.picker-sub-kicker {
+  display: inline-block;
+  margin-inline-end: 0.45rem;
+  padding: 0.1rem 0.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: var(--border-ink, #121417);
+  color: #fff;
+  border-radius: var(--radius-xs, 3px);
+}
+
+.picker-sub-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary, #121417);
+}
+
+.picker-clear-btn {
+  padding: 0.22rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fff;
+  color: var(--ink-primary, #121417);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  cursor: pointer;
+}
+
+.picker-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.5rem;
+}
+
+.picker-cat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+
+.picker-cat-chip {
+  padding: 0.26rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #fff;
+  color: var(--ink-primary, #121417);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  cursor: pointer;
+  min-height: 32px;
+}
+
+.picker-cat-chip.is-active {
+  background: var(--turf-primary, #0e7c44);
+  color: #fff;
+}
+
+.picker-search-input {
+  flex: 1 1 190px;
+  max-width: 280px;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.78rem;
+  background: #fff;
+  color: var(--ink-primary, #121417);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+}
+
+.picker-card-strip {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.1rem 0.45rem;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mgr-card,
+.std-card {
+  flex: 0 0 168px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  text-align: start;
+  padding: 0.5rem 0.55rem;
+  background: #fff;
+  color: var(--ink-primary, #121417);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 5px);
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+.mgr-card:hover:not(:disabled),
+.std-card:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  background: var(--bg-newsprint, #f6f1e6);
+}
+
+.mgr-card.is-selected.owner-blue,
+.std-card.is-selected.owner-blue {
+  background: #eff6ff;
+  border-color: #1b499b;
+  box-shadow: 3px 3px 0 #1b499b;
+}
+
+.mgr-card.is-selected.owner-red,
+.std-card.is-selected.owner-red {
+  background: #fef2f2;
+  border-color: #c81d25;
+  box-shadow: 3px 3px 0 #c81d25;
+}
+
+.picker-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.picker-card-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.picker-card-sub {
+  font-size: 0.68rem;
+  color: var(--ink-secondary, #47505c);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+  align-items: center;
+  margin-top: auto;
+}
+
+.picker-chem-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06rem 0.34rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid #15803d;
+  border-radius: var(--radius-xs, 3px);
+}
+
+.pk-extra-chip,
+.ea-stylefit-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.06rem 0.32rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  background: var(--bg-newsprint, #f6f1e6);
+  border: 1px solid rgba(18, 20, 23, 0.35);
+  border-radius: var(--radius-xs, 3px);
+}
+
+/* Forced Captain (C) Choice Prompt */
+.captain-choice-prompt {
+  margin: 0.75rem 0;
+  padding: 0.85rem 0.95rem;
+  background: #fffbeb;
+  border: 2.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 4px 4px 0 #d97706;
+}
+
+.captain-choice-prompt.is-needs-captain {
+  animation: capNeedsPulse 0.6s ease 2;
+}
+
+@keyframes capNeedsPulse {
+  0%, 100% { box-shadow: 4px 4px 0 #d97706; transform: translateY(0); }
+  50% { box-shadow: 0 0 0 4px #eab308, 4px 4px 0 #b45309; transform: translateY(-2px); }
+}
+
+.cap-prompt-kicker {
+  display: inline-block;
+  padding: 0.1rem 0.44rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: #eab308;
+  color: #121417;
+  border: 1.5px solid #121417;
+  border-radius: var(--radius-xs, 3px);
+  margin-bottom: 0.25rem;
+}
+
+.cap-prompt-title {
+  margin: 0.12rem 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #121417;
+}
+
+.cap-prompt-sub {
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
+  color: #3f4650;
+}
+
+.cap-prompt-team {
+  margin-top: 0.5rem;
+}
+
+.cap-prompt-team-lbl {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  margin-bottom: 0.32rem;
+}
+
+.cap-chip-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.cap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.34rem 0.58rem;
+  min-height: 36px;
+  background: #fff;
+  color: #121417;
+  border: 1.5px solid #121417;
+  border-radius: var(--radius-xs, 4px);
+  box-shadow: 2px 2px 0 #121417;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cap-chip:hover {
+  background: #fef08a;
+  transform: translate(-1px, -1px);
+}
+
+.cap-chip-pos {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 0.05rem 0.24rem;
+  background: #121417;
+  color: #fff;
+  border-radius: 2px;
+}
+
+.cap-chip-ovr {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0e7c44;
+}
+
+.pk-cap-select.is-unconfirmed {
+  border: 2px solid #d97706;
+  background: #fffbeb;
+  font-weight: 800;
+}
+
+/* War of Nerves Nudge Pill & Modal */
+.mg-nudge-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: #eab308;
+  color: #121417;
+  border: 1.5px solid #121417;
+  border-radius: var(--radius-xs, 3px);
+}
+
+.mg-final-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.mg-final-tab {
+  padding: 0.18rem 0.48rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: #fff;
+  color: #121417;
+  border: 1.5px solid #121417;
+  border-radius: var(--radius-xs, 3px);
+  cursor: pointer;
+}
+
+.mg-final-tab.is-active.is-blue { background: #1b499b; color: #fff; }
+.mg-final-tab.is-active.is-red { background: #c81d25; color: #fff; }
+
+.trump-nudge-card {
+  max-width: 460px;
+}
+
+.trump-nudge-body {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink-primary, #121417);
+}
+
+.trump-nudge-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: flex-end;
+}
+

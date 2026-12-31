@@ -99,10 +99,10 @@
 
             <button id="btnMode1v1Quick" class="mode-card mode-card-1v1" type="button">
               <span class="mode-card-top">
-                <span class="mode-card-kicker" data-i18n="modeTagLive">LIVE</span>
+                <span class="mode-card-kicker" data-i18n="modeTagLive">ONLINE</span>
                 <span class="mode-card-arrow" aria-hidden="true">→</span>
               </span>
-              <span class="mode-card-title" data-i18n="mode1v1Title">Live 1v1</span>
+              <span class="mode-card-title" data-i18n="mode1v1Title">Online 1v1</span>
               <span class="mode-card-sub" data-i18n="mode1v1Sub">Invite link · Bans · Trump cards</span>
             </button>
 
@@ -112,19 +112,19 @@
                 <span class="mode-card-arrow" aria-hidden="true">→</span>
               </span>
               <span class="mode-card-title" data-i18n="modeLeagueTitle">Khomasy 5v5</span>
-              <span class="mode-card-sub" data-i18n="modeLeagueSub">In-person 5v5 · Shared cap · 20 matches</span>
+              <span class="mode-card-sub" data-i18n="modeLeagueSub">In-person 5v5 · League &amp; budget · 20 matches</span>
             </button>
           </div>
 
           <div id="scanBanner" class="banner hidden" role="status"></div>
         </div>
 
-        <!-- LIVE 1v1 & 5-PLAYER MINI-LEAGUE CARD -->
+        <!-- ONLINE 1v1 & 5-PLAYER MINI-LEAGUE CARD -->
         <div class="entry-sheet-col">
           <div class="live-room-card">
             <div class="live-mode-tabs" role="tablist" aria-label="Multiplayer mode">
               <button id="tabMode1v1" class="live-mode-tab active" type="button" role="tab" aria-selected="true" data-i18n="tab1v1Mode">
-                1v1 Draft
+                Online 1v1
               </button>
               <button id="tabModeLeague" class="live-mode-tab" type="button" role="tab" aria-selected="false" data-i18n="tabLeagueMode">
                 Khomasy 5v5
@@ -134,12 +134,12 @@
             <div id="paneMode1v1" class="live-mode-pane">
               <div class="live-card-badge">
                 <span class="live-dot" aria-hidden="true"></span>
-                <span data-i18n="liveCardKicker">LIVE MULTIPLAYER</span>
+                <span data-i18n="liveCardKicker">ONLINE 1v1</span>
                 <button class="htp-demo-link" type="button" data-video-id="1v1" data-i18n="htpWatchDemo">▶ 15s</button>
               </div>
-              <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (1v1)</h3>
+              <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (Online 1v1)</h3>
               <p class="live-card-hint" data-i18n="liveCardHint">
-                Live alternating 11v11 draft &mdash; identical result on both screens.
+                Online alternating 11v11 draft &mdash; identical result on both screens.
               </p>
 
               <div class="live-create-group">
@@ -153,7 +153,7 @@
                   aria-label="Your team name"
                 />
                 <button id="btnCreateRoom" class="btn btn-kickoff btn-full" type="button">
-                  <span data-i18n="btnCreateRoom">Create Live 1v1 Room</span>
+                  <span data-i18n="btnCreateRoom">Create Online 1v1 Room</span>
                 </button>
               </div>
 
@@ -199,7 +199,7 @@
                   </select>
                 </label>
                 <label class="khomasy-field">
-                  <span data-i18n="khomasyPoolLabel">Shared League Filter</span>
+                  <span data-i18n="khomasyPoolLabel">League</span>
                   <select id="khomasyPoolSelect" class="live-input">
                     <option value="all">All Stars</option>
                     <option value="egypt">Egypt &amp; Ahly/Zamalek</option>
@@ -212,7 +212,7 @@
                   </select>
                 </label>
                 <label class="khomasy-field">
-                  <span data-i18n="khomasyBudgetLabel">Shared 5v5 Budget</span>
+                  <span data-i18n="khomasyBudgetLabel">Budget</span>
                   <select id="khomasyBudgetSelect" class="live-input">
                     <option value="0">Free (No Cap)</option>
                     <option value="55">55M Cap (Hard)</option>
@@ -774,7 +774,6 @@
                 />
                 <div id="quickAddMenuA" class="ac-menu hidden" role="listbox"></div>
               </div>
-              <button id="btnAddTeamA" class="btn btn-text btn-xs text-a" type="button" data-i18n="btnAddCustom">+ Custom</button>
             </div>
             <div id="rosterListA" class="roster-list"></div>
           </div>
@@ -798,14 +797,16 @@
                 />
                 <div id="quickAddMenuB" class="ac-menu hidden" role="listbox"></div>
               </div>
-              <button id="btnAddTeamB" class="btn btn-text btn-xs text-b" type="button" data-i18n="btnAddCustom">+ Custom</button>
             </div>
             <div id="rosterListB" class="roster-list"></div>
           </div>
         </aside>
       </div>
 
-      <!-- COACHING TACTICS PICKER PANEL -->
+      <!-- FORCED CAPTAIN (C) CHOICE PROMPT -->
+      <div id="captainChoicePrompt" class="captain-choice-prompt hidden" aria-live="polite"></div>
+
+      <!-- COACHING TACTICS, MANAGER & STADIUM PICKER PANEL -->
       <div id="tacticPickerPanel" class="tactic-picker-panel" aria-label="Coaching Tactics">
         <div class="tactic-picker-head">
           <div class="tactic-picker-title-group">
@@ -824,8 +825,11 @@
             <span data-i18n="tacticRedCoach">Red Coach</span>
           </button>
         </div>
+        <div id="tacticPassSecretRow" class="tactic-pass-secret-row hidden"></div>
         <div id="tacticCardGrid" class="tactic-card-grid" role="group" aria-label="Tactical stances"></div>
         <div id="tacticStaminaWarning" class="tactic-stamina-warning hidden" role="alert" aria-live="polite"></div>
+        <div id="managerPickerWrap" class="coach-stadium-wrap"></div>
+        <div id="stadiumPickerWrap" class="coach-stadium-wrap"></div>
       </div>
 
       <!-- PRE-KICKOFF MATCHDAY CHECKLIST -->
@@ -1233,7 +1237,7 @@
       </div>
       <div class="modal-body">
         <div class="field">
-          <label for="editNameInput" data-i18n="modalNameLabel">Player Name (search any star or type a custom name)</label>
+          <label for="editNameInput" data-i18n="modalNameLabel">Player Name (search official catalog)</label>
           <div class="ac-wrap">
             <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="9" cy="9" r="5.5" />
@@ -1246,7 +1250,7 @@
               required
               autocomplete="off"
               spellcheck="false"
-              placeholder="e.g. Mohamed Salah, Aboutrika, Messi, or your name"
+              placeholder="e.g. Mohamed Salah, Aboutrika, Messi"
               aria-autocomplete="list"
             />
             <div id="editAcMenu" class="ac-menu hidden" role="listbox"></div>
@@ -1270,10 +1274,10 @@
               <option value="ST">ST &mdash; Striker</option>
             </select>
           </label>
-          <label class="field">
-            <span><span data-i18n="modalOvrLabel">Player Rating:</span> <strong id="editOvrValue" class="mono">85</strong></span>
-            <input id="editOvrSlider" type="range" min="50" max="99" value="85" />
-          </label>
+          <div class="field">
+            <span><span data-i18n="modalOvrLabel">Official Rating:</span> <strong id="editOvrValue" class="mono">85</strong></span>
+            <input id="editOvrSlider" type="range" min="50" max="99" value="85" hidden disabled aria-hidden="true" />
+          </div>
         </div>
         <div class="modal-captain-row">
           <button id="btnSetCaptainModal" type="button" class="btn btn-captain-toggle" data-i18n="btnSetCaptain" aria-pressed="false">⭐ Set Captain (C)</button>
@@ -1339,6 +1343,25 @@
       <div id="expertAnalysisBody" class="expert-modal-body"></div>
       <div class="expert-modal-foot">
         <button id="btnExpertKickoff" class="btn btn-kickoff expert-kickoff-btn" type="button" data-i18n="eaKickoffBtn">Kick Off Match ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="trumpNudgeModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trumpNudgeTitle">
+    <div class="expert-modal-card trump-nudge-card">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="trumpNudgeKicker">WAR OF NERVES · LAST CALL</span>
+          <h3 id="trumpNudgeTitle" class="expert-title">🃏 <span data-i18n="trumpNudgeTitle">Your Trump Card is still in your pocket!</span></h3>
+        </div>
+        <button id="btnCloseTrumpNudge" class="expert-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="expert-modal-body">
+        <p id="trumpNudgeBody" class="trump-nudge-body" data-i18n="trumpNudgeBody">One team hasn't played its War of Nerves card yet. Drop a surprise swap or steal before kickoff, or skip straight to the Expert Preview.</p>
+      </div>
+      <div class="expert-modal-foot trump-nudge-foot">
+        <button id="btnTrumpNudgePlay" class="btn btn-sun" type="button" data-i18n="trumpNudgeBtnPlay">🃏 Play Card First</button>
+        <button id="btnTrumpNudgeSkip" class="btn btn-outline" type="button" data-i18n="trumpNudgeBtnSkip">Skip &amp; Kick Off ▶</button>
       </div>
     </div>
   </div>

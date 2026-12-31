@@ -158,21 +158,38 @@ class LeagueLogicTests(unittest.TestCase):
         # Malformed payload returns error cleanly
         self.assertEqual(apply_league_action(league, 0, "bad-payload")["kind"], "error")  # type: ignore[arg-type]
 
-        # Custom queued player cannot spoof 99 OVR or outfield stats
+        # Custom queued players are dropped and catalog players are preserved
         q_res = apply_league_action(
             league,
             0,
             {
                 "type": "set_queue",
-                "queue": [{"name": "Cheat Custom", "pos": "INVALID", "ovr": 99, "pac": 99, "isCustom": True}],
+                "queue": [
+                    {"name": "Cheat Custom", "pos": "INVALID", "ovr": 99, "pac": 99, "isCustom": True},
+                    {"name": "Mohamed Salah", "pos": "RW", "ovr": 99, "pac": 91, "club": "Liverpool", "nation": "Egypt", "isCustom": False},
+                ],
             },
             now_ms=now + 10,
         )
         self.assertEqual(q_res["kind"], "broadcast")
+        self.assertEqual(len(league["seats"][0]["queue"]), 1)
         queued = league["seats"][0]["queue"][0]
-        self.assertEqual(queued["ovr"], CUSTOM_PLAYER_MAX_OVR)
-        self.assertEqual(queued["pac"], CUSTOM_PLAYER_OUTFIELD_STAT)
-        self.assertEqual(queued["pos"], "CM")
+        self.assertEqual(queued["name"], "Mohamed Salah")
+        self.assertEqual(queued["ovr"], 95)
+        self.assertFalse(queued["isCustom"])
+
+        # Custom players are rejected in draft_pick even in the All Stars pool
+        league["phase"] = "drafting"
+        league["draftPool"] = "all"
+        bad_pick = apply_league_action(
+            league,
+            0,
+            {"type": "draft_pick", "player": {"name": "Custom Star", "pos": "GK", "ovr": 80, "isCustom": True}},
+            now_ms=now + 15,
+        )
+        self.assertEqual(bad_pick["kind"], "error")
+        self.assertIn("official catalog", bad_pick["message"].lower())
+        league["phase"] = "lobby"
 
         # report_standings rejected before finished phase, by non-host, or with malformed data
         self.assertEqual(

@@ -139,6 +139,203 @@ def compute_att_def_split(player: dict[str, Any]) -> tuple[int, int]:
     return att, defense
 
 
+PREFERRED_STYLE_OVERRIDES: dict[str, str] = {
+    # Counter Attack icons (blistering transition stars)
+    "mohamed salah": "counter_attack",
+    "kylian mbappe": "counter_attack",
+    "vinicius junior": "counter_attack",
+    "thierry henry": "counter_attack",
+    "mohamed barakat": "counter_attack",
+    "gareth bale": "counter_attack",
+    "marcus rashford": "counter_attack",
+    "sadio mane": "counter_attack",
+    "son heung min": "counter_attack",
+    "achraf hakimi": "counter_attack",
+    "mostafa abdou": "counter_attack",
+    "omar marmoush": "counter_attack",
+    "mahmoud trezeguet": "counter_attack",
+    "ronaldo nazario": "counter_attack",
+    "samuel eto o": "counter_attack",
+    "didier drogba": "counter_attack",
+    "karim benzema": "counter_attack",
+    "antoine griezmann": "counter_attack",
+    "jamie vardy": "counter_attack",
+    # All-Out Attack icons (relentless box/volume finishers & magic #10s)
+    "lionel messi": "all_out_attack",
+    "diego maradona": "all_out_attack",
+    "pele": "all_out_attack",
+    "cristiano ronaldo": "all_out_attack",
+    "erling haaland": "all_out_attack",
+    "mahmoud el khatib": "all_out_attack",
+    "saleh selim": "all_out_attack",
+    "hassan el shazly": "all_out_attack",
+    "mohamed aboutrika": "all_out_attack",
+    "zinedine zidane": "all_out_attack",
+    "johan cruyff": "all_out_attack",
+    "ronaldinho": "all_out_attack",
+    "marco van basten": "all_out_attack",
+    "gerd muller": "all_out_attack",
+    "ferenc puskas": "all_out_attack",
+    "robert lewandowski": "all_out_attack",
+    "neymar": "all_out_attack",
+    "taher abouzeid": "all_out_attack",
+    "hazem emam": "all_out_attack",
+    "hossam hassan": "high_press",
+    # High Press icons (engines, tiki-taka controllers, gegenpressers)
+    "n golo kante": "high_press",
+    "gennaro gattuso": "high_press",
+    "hossam ashour": "high_press",
+    "tarek hamed": "high_press",
+    "federico valverde": "high_press",
+    "rodri": "high_press",
+    "pedri": "high_press",
+    "xavi": "high_press",
+    "andres iniesta": "high_press",
+    "sergio busquets": "high_press",
+    "ahmed hassan": "high_press",
+    "emam ashour": "high_press",
+    "marwan attia": "high_press",
+    "jude bellingham": "high_press",
+    "kevin de bruyne": "high_press",
+    "bernardo silva": "high_press",
+    "declan rice": "high_press",
+    "lothar matthaus": "high_press",
+    "roy keane": "high_press",
+    "patrick vieira": "high_press",
+    "steven gerrard": "high_press",
+    "edgar davids": "high_press",
+    "claude makelele": "high_press",
+    "clarence seedorf": "high_press",
+    "joshua kimmich": "high_press",
+    "gavi": "high_press",
+    "bruno fernandes": "high_press",
+    # Park the Bus icons (defensive walls & elite shot-stoppers)
+    "paolo maldini": "park_the_bus",
+    "franco baresi": "park_the_bus",
+    "alessandro nesta": "park_the_bus",
+    "giorgio chiellini": "park_the_bus",
+    "wael gomaa": "park_the_bus",
+    "hany ramzy": "park_the_bus",
+    "fabio cannavaro": "park_the_bus",
+    "virgil van dijk": "park_the_bus",
+    "carles puyol": "park_the_bus",
+    "sergio ramos": "park_the_bus",
+    "ibrahim youssef": "park_the_bus",
+    "ashraf kasem": "park_the_bus",
+    "emad el nahhas": "park_the_bus",
+    "essam el hadary": "park_the_bus",
+    "gianluigi buffon": "park_the_bus",
+    "jan oblak": "park_the_bus",
+    "manuel neuer": "park_the_bus",
+    "ahmed shobeir": "park_the_bus",
+    "mohamed el shenawy": "park_the_bus",
+    "thibaut courtois": "park_the_bus",
+    "alisson": "park_the_bus",
+    "iker casillas": "park_the_bus",
+    "lev yashin": "park_the_bus",
+    # Balanced icons (versatile conductors & calm orchestrators)
+    "luka modric": "balanced",
+    "toni kroos": "balanced",
+    "philipp lahm": "balanced",
+    "andrea pirlo": "balanced",
+    "franz beckenbauer": "balanced",
+    "hassan shehata": "balanced",
+    "abdallah el said": "balanced",
+    "ricardo kaka": "balanced",
+    "david beckham": "balanced",
+    "frank lampard": "balanced",
+    "paul scholes": "balanced",
+    "xabi alonso": "balanced",
+    "javier zanetti": "balanced",
+    "roberto carlos": "balanced",
+    "cafu": "balanced",
+    "dani alves": "balanced",
+    "rabie yassin": "balanced",
+    "ibrahim hassan": "balanced",
+    "sayed moawad": "balanced",
+    "ahmed fathy": "balanced",
+}
+
+
+def infer_preferred_style(player: dict[str, Any]) -> str:
+    """Assign each player a football-authentic preferredStyle matching one of the 5 tactics."""
+    existing = str(player.get("preferredStyle") or "").strip().lower()
+    if existing in {"high_press", "counter_attack", "all_out_attack", "park_the_bus", "balanced"}:
+        return existing
+
+    name_raw = str(player.get("name") or "")
+    # Strip era suffix in parentheses e.g. "Lionel Messi (Barça '12)" -> "lionel messi"
+    base_name = re.sub(r"\s*\([^)]*\)\s*$", "", name_raw).strip()
+    norm_base = normalize_key(base_name)
+    norm_full = normalize_key(name_raw)
+    if norm_full in PREFERRED_STYLE_OVERRIDES:
+        return PREFERRED_STYLE_OVERRIDES[norm_full]
+    if norm_base in PREFERRED_STYLE_OVERRIDES:
+        return PREFERRED_STYLE_OVERRIDES[norm_base]
+
+    role = str(player.get("role") or role_for_pos(player.get("pos", "CM"))).upper()
+    pos = str(player.get("pos") or "CM").upper()
+    pac = float(player.get("pac", player.get("ovr", 78)))
+    sho = float(player.get("sho", player.get("ovr", 75)))
+    pas = float(player.get("pas", player.get("ovr", 76)))
+    dri = float(player.get("dri", player.get("ovr", 76)))
+    dfn = float(player.get("def", player.get("ovr", 65)))
+    phy = float(player.get("phy", player.get("ovr", 76)))
+    gk = float(player.get("gk", 20))
+
+    if role == "GK":
+        # Modern sweeper keepers lean high_press/balanced; classic shot-stoppers lean park_the_bus
+        if pas >= 76 and pac >= 54:
+            return "high_press"
+        if pas >= 72:
+            return "balanced"
+        return "park_the_bus"
+
+    if role == "DEF":
+        if pos in {"LB", "RB", "LWB", "RWB"}:
+            if pac >= 83:
+                return "counter_attack"
+            if pas >= 78 and dri >= 75:
+                return "balanced"
+            return "high_press" if phy >= 80 else "park_the_bus"
+        # CB
+        if dfn >= 82 or phy >= 84:
+            return "park_the_bus"
+        if pas >= 75 and dri >= 70:
+            return "balanced"
+        return "park_the_bus"
+
+    if role == "MID":
+        if pos == "CAM":
+            if sho >= 82 and dri >= 84:
+                return "all_out_attack"
+            return "balanced" if pas >= dri else "high_press"
+        if pos == "CDM":
+            if dfn >= 80 and phy >= 82:
+                return "park_the_bus" if pas < 78 else "high_press"
+            return "high_press"
+        if pos in {"LM", "RM"} and pac >= 82:
+            return "counter_attack"
+        if (pas + dri) / 2.0 >= 81 and dfn >= 68:
+            return "high_press"
+        if abs(sho - dfn) <= 14 and pas >= 76:
+            return "balanced"
+        return "high_press" if phy >= 75 else "balanced"
+
+    # FWD
+    if pos in {"LW", "RW", "LF", "RF"} and pac >= 84 and pac >= sho + 1:
+        return "counter_attack"
+    if pac >= 87 and pac >= sho + 2:
+        return "counter_attack"
+    if sho >= 83 or dri >= 84:
+        return "all_out_attack"
+    if phy >= 80 and sho >= 78:
+        return "all_out_attack"
+    if pas >= 78 and dri >= 78:
+        return "balanced"
+    return "counter_attack" if pac >= 80 else "all_out_attack"
+
+
 def infer_era_and_scope(player: dict[str, Any]) -> tuple[str, str]:
     """Infer era and human-readable scope badge when missing on base catalog entries."""
     era = str(player.get("era") or "").strip().lower()
@@ -443,6 +640,7 @@ def build_players(
             "def": int(p.get("def", def_split)),
             "phy": int(p.get("phy", p.get("ovr", 78))),
             "gk": int(p.get("gk", 20)),
+            "preferredStyle": infer_preferred_style(p),
             "stats": synthesize_stats_if_missing(p),
         }
         if name_ar:

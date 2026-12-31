@@ -145,17 +145,21 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 					SHO:          cp.SHO,
 					PAS:          cp.PAS,
 					DRI:          cp.DRI,
-					DEF:          cp.DEF,
-					PHY:          cp.PHY,
-					GK:           cp.GK,
-					BaseElo:      baseElo,
-					PositionFit:  fit,
-					EffectiveElo: EffectivePlayerElo(baseElo, fit),
-					IsCustom:     false,
-					IsCaptain:    sp.IsCaptain,
-					MatchScore:   conf,
-					WikiTitle:    cp.WikiTitle,
-					ImageURL:     cp.ImageURL,
+					DEF:            cp.DEF,
+					PHY:            cp.PHY,
+					GK:             cp.GK,
+					PreferredStyle: normalizeStyleValue(cp.PreferredStyle),
+					BaseElo:        baseElo,
+					PositionFit:    fit,
+					EffectiveElo:   EffectivePlayerElo(baseElo, fit),
+					IsCustom:       false,
+					IsCaptain:      sp.IsCaptain,
+					MatchScore:     conf,
+					WikiTitle:      cp.WikiTitle,
+					ImageURL:       cp.ImageURL,
+				}
+				if rp.PreferredStyle == "" {
+					rp.PreferredStyle = inferPreferredStyleFromStats(rp)
 				}
 			} else {
 				rp = buildCustomPlayer(sp.RawName, assignedPos, assignedRole, pIdx)
@@ -164,6 +168,7 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 				rp.Y = clampCoord(sp.Y)
 				rp.Era = sp.Era
 				rp.IsCaptain = sp.IsCaptain
+				rp.PreferredStyle = inferPreferredStyleFromStats(rp)
 			}
 			resolvedPlayers = append(resolvedPlayers, rp)
 		}
@@ -173,6 +178,8 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 			Color:     color,
 			Formation: DetectFormation(resolvedPlayers),
 			Tactic:    normalizeTactic(st.Tactic),
+			Manager:   normalizeManagerID(st.Manager),
+			Stadium:   normalizeStadiumID(st.Stadium),
 			Players:   resolvedPlayers,
 		}
 		applyTeamRatingsAndChem(&rt)
@@ -190,6 +197,12 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 
 func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 	rt.Formation = DetectFormation(rt.Players)
+	for i := range rt.Players {
+		rt.Players[i].PreferredStyle = normalizeStyleValue(rt.Players[i].PreferredStyle)
+		if rt.Players[i].PreferredStyle == "" {
+			rt.Players[i].PreferredStyle = inferPreferredStyleFromStats(rt.Players[i])
+		}
+	}
 	rt.Ratings = ComputeTeamLineElos(rt.Players)
 	chem := ComputeUnitChemistry(rt.Players)
 	rt.Ratings.Chemistry = chem.Total
@@ -210,7 +223,22 @@ func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 		}
 	}
 	rt.Tactic = normalizeTactic(rt.Tactic)
+	rt.Manager = normalizeManagerID(rt.Manager)
+	rt.Stadium = normalizeStadiumID(rt.Stadium)
 	rt.InferredTactic = inferTeamTactic(*rt)
+	effTactic := resolveEffectiveTactic(*rt)
+	mgrChem, _, _, _ := computeManagerBonus(*rt, effTactic)
+	stChem, _ := computeStadiumBonus(*rt)
+	rt.Ratings.ManagerChemBonus = mgrChem
+	rt.Ratings.StadiumChemBonus = stChem
+	totalBonus := mgrChem + stChem
+	if totalBonus > 0 {
+		rt.Ratings.Chemistry = int(clampFloat(float64(rt.Ratings.Chemistry+totalBonus), 0, 100))
+		rt.Ratings.AttChem = int(clampFloat(float64(rt.Ratings.AttChem+totalBonus), 0, 100))
+		rt.Ratings.DefChem = int(clampFloat(float64(rt.Ratings.DefChem+totalBonus), 0, 100))
+	}
+	styleFit, _, _ := computeTeamStyleFit(*rt, effTactic)
+	rt.Ratings.StyleFit = styleFit
 }
 
 func normalizeNationKey(nation string) string {
@@ -867,25 +895,161 @@ func normalizeTactic(raw string) string {
 	}
 }
 
-// inferTeamTactic infers a manager's natural tactical stance from squad shape,
-// ATT/MID/DEF line Elos, forward pace, and attacking chemistry.
+// normalizeStyleValue returns a canonical non-auto style string or "" if invalid.
+func normalizeStyleValue(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case TacticBalanced:
+		return TacticBalanced
+	case TacticParkTheBus, "bus", "park":
+		return TacticParkTheBus
+	case TacticCounter, "counter":
+		return TacticCounter
+	case TacticHighPress, "press", "gegenpress":
+		return TacticHighPress
+	case TacticAllOutAttack, "all_out", "attack":
+		return TacticAllOutAttack
+	default:
+		return ""
+	}
+}
+
+// inferPreferredStyleFromStats provides a deterministic fallback when a player omits preferredStyle.
+func inferPreferredStyleFromStats(p ResolvedPlayer) string {
+	if s := normalizeStyleValue(p.PreferredStyle); s != "" {
+		return s
+	}
+	if p.NaturalRole == RoleGK || p.AssignedRole == RoleGK {
+		if p.PAS >= 80 && p.PAC >= 55 {
+			return TacticHighPress
+		}
+		if p.PAS >= 72 {
+			return TacticBalanced
+		}
+		return TacticParkTheBus
+	}
+	if p.NaturalRole == RoleDEF || p.AssignedRole == RoleDEF {
+		pos := strings.ToUpper(p.NaturalPos)
+		if pos == "LB" || pos == "RB" || pos == "LWB" || pos == "RWB" {
+			if p.PAC >= 84 {
+				return TacticCounter
+			}
+			return TacticBalanced
+		}
+		if p.DEF >= 84 && p.PAS < 74 {
+			return TacticParkTheBus
+		}
+		return TacticBalanced
+	}
+	if p.NaturalRole == RoleMID || p.AssignedRole == RoleMID {
+		if p.SHO >= 84 && p.DRI >= 85 && p.DEF < 60 {
+			return TacticAllOutAttack
+		}
+		if p.DEF >= 82 && p.PHY >= 83 && p.PAS < 78 {
+			return TacticParkTheBus
+		}
+		if p.PAS >= 84 && p.DEF >= 72 {
+			return TacticHighPress
+		}
+		return TacticBalanced
+	}
+	if p.PAC >= 86 && p.PAC >= p.SHO+3 {
+		return TacticCounter
+	}
+	if p.SHO >= 86 && p.PAS < 78 {
+		return TacticAllOutAttack
+	}
+	return TacticBalanced
+}
+
+// styleCompatScore scores how naturally a player's preferredStyle fits an active team tactic.
+func styleCompatScore(playerStyle, activeTactic string) (compat float64, duelEdge float64, drainMult float64) {
+	ps := normalizeStyleValue(playerStyle)
+	at := normalizeStyleValue(activeTactic)
+	if ps == "" || at == "" {
+		return 0.55, 0.0, 1.0
+	}
+	if ps == at {
+		return 1.0, 1.6, 0.94
+	}
+	// Balanced adapts calmly anywhere; compatible attacking/defensive pairs get partial fit.
+	if ps == TacticBalanced || at == TacticBalanced ||
+		(ps == TacticHighPress && at == TacticAllOutAttack) ||
+		(ps == TacticAllOutAttack && at == TacticHighPress) ||
+		(ps == TacticParkTheBus && at == TacticCounter) ||
+		(ps == TacticCounter && at == TacticParkTheBus) {
+		return 0.55, 0.3, 1.0
+	}
+	// Opposite clashes (bus vs attacking/pressing lines) feel awkward and drain slightly more.
+	if (ps == TacticParkTheBus && (at == TacticAllOutAttack || at == TacticHighPress)) ||
+		(at == TacticParkTheBus && (ps == TacticAllOutAttack || ps == TacticHighPress)) {
+		return 0.15, -1.0, 1.05
+	}
+	return 0.40, -0.3, 1.02
+}
+
+// computeTeamStyleFit computes squad-wide style compatibility (0..100), exact matches count,
+// and per-player duel edge bonuses.
+func computeTeamStyleFit(team ResolvedTeam, activeTactic string) (fitPct int, exactMatches int, playerEdge []float64) {
+	n := len(team.Players)
+	if n == 0 {
+		return 55, 0, nil
+	}
+	playerEdge = make([]float64, n)
+	sum := 0.0
+	for i, p := range team.Players {
+		ps := p.PreferredStyle
+		if ps == "" {
+			ps = inferPreferredStyleFromStats(p)
+		}
+		compat, edge, _ := styleCompatScore(ps, activeTactic)
+		if ps == normalizeStyleValue(activeTactic) {
+			exactMatches++
+		}
+		sum += compat
+		playerEdge[i] = edge
+	}
+	fitPct = int(math.Round(clampFloat((sum/float64(n))*100.0, 0, 100)))
+	return fitPct, exactMatches, playerEdge
+}
+
+// inferTeamTactic infers a squad's natural playstyle directly from weighted player preferredStyle
+// votes combined with squad attributes and formation shape.
 func inferTeamTactic(team ResolvedTeam) string {
 	if len(team.Players) == 0 {
 		return TacticBalanced
 	}
 
+	scores := map[string]float64{
+		TacticBalanced:     0.6,
+		TacticParkTheBus:   0.0,
+		TacticCounter:      0.0,
+		TacticHighPress:    0.0,
+		TacticAllOutAttack: 0.0,
+	}
+
 	var defCnt, midCnt, fwdCnt int
 	var fwdPacSum, midPasSum float64
 	for _, p := range team.Players {
+		fit := p.PositionFit
+		if fit <= 0 {
+			fit = 1.0
+		}
+		w := clampFloat(float64(p.OVR)/85.0, 0.70, 1.25) * fit
+		ps := normalizeStyleValue(p.PreferredStyle)
+		if ps == "" {
+			ps = inferPreferredStyleFromStats(p)
+		}
+		scores[ps] += w
+
 		switch p.AssignedRole {
 		case RoleDEF:
 			defCnt++
 		case RoleMID:
 			midCnt++
-			midPasSum += effStat(p.PAS, p.PositionFit)
+			midPasSum += effStat(p.PAS, fit)
 		case RoleFWD:
 			fwdCnt++
-			fwdPacSum += effStat(p.PAC, p.PositionFit)
+			fwdPacSum += effStat(p.PAC, fit)
 		}
 	}
 
@@ -897,35 +1061,38 @@ func inferTeamTactic(team ResolvedTeam) string {
 	if midCnt > 0 {
 		avgMidPas = midPasSum / float64(midCnt)
 	}
-
 	att := team.Ratings.Attack
 	mid := team.Ratings.Midfield
 	def := team.Ratings.Defense
 	attChem := team.Ratings.AttChem
 
-	// 1. Park the Bus: 5+ defenders OR Defense heavily outweighs Attack & Midfield
+	// Squad attribute & formation shape reinforcements (ensures classic tactical archetypes win clearly)
 	if defCnt >= 5 || (def >= att+75 && def >= mid+45) {
-		return TacticParkTheBus
+		scores[TacticParkTheBus] += 12.0
 	}
-
-	// 2. All-Out Attack: 4+ forwards OR Attack heavily outweighs Defense & Midfield
 	if fwdCnt >= 4 || (att >= def+85 && att >= mid+45) {
-		return TacticAllOutAttack
+		scores[TacticAllOutAttack] += 12.0
 	}
-
-	// 3. Counter Attack: rapid forwards + solid defense without tiki-taka midfield dominance
 	if avgFwdPac >= 85.0 && defCnt >= 4 && fwdCnt >= 2 && def >= att-40 && (avgFwdPac >= avgMidPas+4.0 || def >= mid+25) {
-		return TacticCounter
+		scores[TacticCounter] += 12.0
 	}
-
-	// 4. High Press: packed/dominant midfield + strong attacking chemistry
 	if (midCnt >= 4 && mid >= def+25 && attChem >= 65) ||
 		(mid >= att+55 && mid >= def+55) ||
 		(mid >= 1720 && attChem >= 75 && avgMidPas >= 84.0) {
-		return TacticHighPress
+		scores[TacticHighPress] += 12.0
 	}
 
-	return TacticBalanced
+	// Deterministic tie-break order (Balanced wins when squads are genuinely all-round)
+	candidates := []string{TacticParkTheBus, TacticCounter, TacticHighPress, TacticAllOutAttack, TacticBalanced}
+	best := TacticBalanced
+	bestScore := scores[TacticBalanced]
+	for _, c := range candidates {
+		if scores[c] > bestScore+1e-6 {
+			bestScore = scores[c]
+			best = c
+		}
+	}
+	return best
 }
 
 // resolveEffectiveTactic returns the active non-auto stance for a team.
@@ -992,9 +1159,56 @@ type tacticalModifiers struct {
 	matchupEdge       float64
 }
 
-// computeTacticalModifiers applies both base managerial stance traits and
-// Rock-Paper-Scissors matchup physics against the opponent's stance.
-// Balanced vs Balanced is an exact neutral baseline (0 deltas, 1.0 multipliers).
+// tacticMatchupEntry encodes an explicit pairwise advantage/disadvantage between two playstyles.
+type tacticMatchupEntry struct {
+	edge            float64
+	paceThreatDelta float64
+	paceDefDelta    float64
+	boxDefDelta     float64
+	setPieceDelta   float64
+	counterWeight   float64
+	setPieceWeight  float64
+	shotCreateDelta float64
+	xgMult          float64
+}
+
+// tacticMatchupTable explicitly encodes the 5x5 Playstyle Advantage / Disadvantage Matrix:
+//   - Park the Bus beats Counter Attack (+5.2), loses to All-Out Attack (-1.2) & High Press (-1.4)
+//   - Counter Attack beats High Press (+3.8) & All-Out Attack (+3.2), loses to Park the Bus (-4.2)
+//   - All-Out Attack beats Park the Bus (+1.4) & edges Balanced (+1.0), loses to Counter Attack (-2.6) & slightly High Press (-1.4)
+//   - High Press beats Park the Bus (+1.8), edges All-Out Attack (+1.4) & Balanced (+0.6), loses to Counter Attack (-3.0)
+//   - Balanced carries a passive ceiling disadvantage (-0.5..-0.8) vs committed press/attack, even vs mirror Balanced
+var tacticMatchupTable = map[string]map[string]tacticMatchupEntry{
+	TacticParkTheBus: {
+		TacticCounter:      {edge: 5.2, paceDefDelta: 3.0, xgMult: 1.03},
+		TacticAllOutAttack: {edge: -1.2, boxDefDelta: -0.8, xgMult: 1.0},
+		TacticHighPress:    {edge: -1.4, boxDefDelta: -0.8, xgMult: 1.0},
+	},
+	TacticCounter: {
+		TacticParkTheBus:   {edge: -4.2, counterWeight: -0.12, shotCreateDelta: -0.030, xgMult: 0.94},
+		TacticHighPress:    {edge: 3.8, paceThreatDelta: 3.0, counterWeight: 0.12, xgMult: 1.03},
+		TacticAllOutAttack: {edge: 3.2, paceThreatDelta: 2.4, counterWeight: 0.10, xgMult: 1.03},
+	},
+	TacticAllOutAttack: {
+		TacticParkTheBus: {edge: 1.4, setPieceDelta: 1.2, setPieceWeight: 0.04, xgMult: 1.0},
+		TacticCounter:    {edge: -2.6, paceDefDelta: -2.0, xgMult: 1.0},
+		TacticHighPress:  {edge: -1.4, paceDefDelta: -1.0, xgMult: 1.0},
+		TacticBalanced:   {edge: 1.0, xgMult: 1.01},
+	},
+	TacticHighPress: {
+		TacticParkTheBus:   {edge: 1.8, xgMult: 1.01},
+		TacticCounter:      {edge: -3.0, paceDefDelta: -2.2, xgMult: 1.0},
+		TacticAllOutAttack: {edge: 1.4, paceDefDelta: 0.8, xgMult: 1.01},
+		TacticBalanced:     {edge: 0.6, xgMult: 1.0},
+	},
+	TacticBalanced: {
+		TacticAllOutAttack: {edge: -0.8, xgMult: 0.99},
+		TacticHighPress:    {edge: -0.5, xgMult: 1.0},
+	},
+}
+
+// computeTacticalModifiers applies both base managerial stance tradeoffs and the
+// explicit 5x5 Playstyle Advantage/Disadvantage matrix against the opponent's stance.
 func computeTacticalModifiers(myTactic, oppTactic string) tacticalModifiers {
 	m := tacticalModifiers{
 		xgMult:           1.0,
@@ -1003,97 +1217,80 @@ func computeTacticalModifiers(myTactic, oppTactic string) tacticalModifiers {
 		redCardWeight:    1.0,
 	}
 
-	// 1. Base stance traits (each stance trades off strengths & vulnerabilities around a neutral ~50% baseline)
+	// 1. Base stance traits (clear tradeoffs: ultra-low saves legs but struggles to score; balanced has lower ceiling)
 	switch myTactic {
 	case TacticParkTheBus:
-		m.controlDelta = -3.0
-		m.buildUpDelta = -2.2
-		m.boxDefDelta = 3.2
-		m.paceDefDelta = 2.8
-		m.keeperDelta = 2.2
-		m.shotCreateDelta = -0.035
-		m.xgMult = 0.94
-		m.staminaDrainMult = 0.84
-		m.lateDrainMult = 0.86
+		m.controlDelta = -4.4
+		m.buildUpDelta = -3.4
+		m.boxDefDelta = 3.8
+		m.paceDefDelta = 3.4
+		m.keeperDelta = 2.4
+		m.shotCreateDelta = -0.048
+		m.xgMult = 0.87
+		m.staminaDrainMult = 0.82
+		m.lateDrainMult = 0.84
 		m.redCardWeight = 0.95
 	case TacticCounter:
-		m.controlDelta = -2.5
-		m.buildUpDelta = -1.0
-		m.paceThreatDelta = 3.0
+		m.controlDelta = -3.0
+		m.buildUpDelta = -1.6
+		m.paceThreatDelta = 3.6
 		m.boxDefDelta = 0.8
 		m.paceDefDelta = 0.6
-		m.xgMult = 1.02
-		m.counterWeightAdd = 0.12
+		m.xgMult = 1.04
+		m.counterWeightAdd = 0.16
 		m.staminaDrainMult = 0.94
 		m.lateDrainMult = 0.95
 	case TacticHighPress:
-		m.controlDelta = 3.2
-		m.buildUpDelta = 0.4
-		m.pressingDelta = 2.4
-		m.paceDefDelta = -1.6
-		m.shotCreateDelta = 0.008
-		m.earlyHalfEdge = 2.0
-		m.staminaDrainMult = 1.30
-		m.lateDrainMult = 1.55
-		m.redCardWeight = 1.10
+		m.controlDelta = 3.6
+		m.buildUpDelta = 0.8
+		m.pressingDelta = 3.2
+		m.paceDefDelta = -2.2
+		m.shotCreateDelta = 0.016
+		m.earlyHalfEdge = 2.4
+		m.xgMult = 1.01
+		m.staminaDrainMult = 1.32
+		m.lateDrainMult = 1.58
+		m.redCardWeight = 1.12
 	case TacticAllOutAttack:
-		m.controlDelta = 1.2
-		m.buildUpDelta = 2.2
-		m.aerialDelta = 1.8
-		m.setPieceDelta = 2.2
-		m.boxDefDelta = -3.0
-		m.paceDefDelta = -3.4
-		m.shotCreateDelta = 0.025
-		m.xgMult = 1.02
-		m.setPieceWeightAdd = 0.05
+		m.controlDelta = 1.4
+		m.buildUpDelta = 2.8
+		m.aerialDelta = 2.2
+		m.setPieceDelta = 2.6
+		m.boxDefDelta = -3.6
+		m.paceDefDelta = -4.2
+		m.shotCreateDelta = 0.034
+		m.xgMult = 1.05
+		m.setPieceWeightAdd = 0.06
 		m.staminaDrainMult = 1.18
 		m.lateDrainMult = 1.30
 		m.redCardWeight = 1.40
 		m.redCardProbAdd = 0.020
+	default: // Balanced: safe against hard counters, but pays a low-intensity ceiling penalty
+		m.shotCreateDelta = -0.012
+		m.xgMult = 0.97
 	}
 
-	// 2. Rock-Paper-Scissors matchup interactions (~±3.5–5.0% hard counter, ~±2.0% soft counter)
-	switch {
-	case myTactic == TacticParkTheBus && oppTactic == TacticCounter:
-		m.matchupEdge += 2.2
-		m.paceDefDelta += 1.8
-	case myTactic == TacticCounter && oppTactic == TacticParkTheBus:
-		m.matchupEdge -= 2.2
-		m.counterWeightAdd -= 0.08
-		m.shotCreateDelta -= 0.02
-	case myTactic == TacticAllOutAttack && oppTactic == TacticParkTheBus:
-		m.matchupEdge += 1.0
-		m.setPieceDelta += 1.6
-		m.setPieceWeightAdd += 0.04
-	case myTactic == TacticParkTheBus && oppTactic == TacticAllOutAttack:
-		m.matchupEdge -= 0.8
-		m.boxDefDelta -= 0.8
-	case myTactic == TacticCounter && oppTactic == TacticHighPress:
-		m.matchupEdge += 3.6
-		m.paceThreatDelta += 2.8
-		m.counterWeightAdd += 0.10
-		m.xgMult *= 1.03
-	case myTactic == TacticHighPress && oppTactic == TacticCounter:
-		m.matchupEdge -= 2.8
-		m.paceDefDelta -= 2.0
-	case myTactic == TacticCounter && oppTactic == TacticAllOutAttack:
-		m.matchupEdge += 2.6
-		m.paceThreatDelta += 2.0
-		m.counterWeightAdd += 0.08
-		m.xgMult *= 1.02
-	case myTactic == TacticAllOutAttack && oppTactic == TacticCounter:
-		m.matchupEdge -= 2.2
-		m.paceDefDelta -= 1.6
-	case myTactic == TacticHighPress && oppTactic == TacticBalanced:
-		m.matchupEdge += 0.2
-	case myTactic == TacticBalanced && oppTactic == TacticHighPress:
-		m.matchupEdge -= 0.1
+	// 2. Explicit 5x5 Playstyle Advantage / Disadvantage Matrix
+	if row, ok := tacticMatchupTable[myTactic]; ok {
+		if entry, ok2 := row[oppTactic]; ok2 {
+			m.matchupEdge += entry.edge
+			m.paceThreatDelta += entry.paceThreatDelta
+			m.paceDefDelta += entry.paceDefDelta
+			m.boxDefDelta += entry.boxDefDelta
+			m.setPieceDelta += entry.setPieceDelta
+			m.counterWeightAdd += entry.counterWeight
+			m.setPieceWeightAdd += entry.setPieceWeight
+			m.shotCreateDelta += entry.shotCreateDelta
+			if entry.xgMult > 0 {
+				m.xgMult *= entry.xgMult
+			}
+		}
 	}
 
-	// Park the Bus lowers match tempo/xG for opponents other than All-Out Attack
+	// Park the Bus drags down match tempo/xG for opponents other than All-Out Attack
 	if oppTactic == TacticParkTheBus && myTactic != TacticAllOutAttack {
 		m.shotCreateDelta -= 0.022
-		m.xgMult *= 0.96
+		m.xgMult *= 0.95
 	}
 
 	return m
@@ -1511,6 +1708,28 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	styleA := styleStaminaProfileFor(tacticA)
 	styleB := styleStaminaProfileFor(tacticB)
 
+	styleFitA, _, _ := computeTeamStyleFit(teamA, tacticA)
+	styleFitB, _, _ := computeTeamStyleFit(teamB, tacticB)
+	_, mgrEdgeA, mgrDrainA, balOffsetA := computeManagerBonus(teamA, tacticA)
+	_, mgrEdgeB, mgrDrainB, balOffsetB := computeManagerBonus(teamB, tacticB)
+	_, crowdEdgeA := computeStadiumBonus(teamA)
+	_, crowdEdgeB := computeStadiumBonus(teamB)
+
+	tacModA.matchupEdge += clampFloat((float64(styleFitA)-52.0)*0.055, -2.0, 2.6) + mgrEdgeA + crowdEdgeA
+	tacModB.matchupEdge += clampFloat((float64(styleFitB)-52.0)*0.055, -2.0, 2.6) + mgrEdgeB + crowdEdgeB
+	if tacticA == TacticBalanced && balOffsetA > 0 {
+		tacModA.shotCreateDelta += 0.014 * balOffsetA
+		tacModA.xgMult *= 1.0 + 0.04*balOffsetA
+	}
+	if tacticB == TacticBalanced && balOffsetB > 0 {
+		tacModB.shotCreateDelta += 0.014 * balOffsetB
+		tacModB.xgMult *= 1.0 + 0.04*balOffsetB
+	}
+	styleA.baseMult *= mgrDrainA
+	styleA.lateMult *= mgrDrainA
+	styleB.baseMult *= mgrDrainB
+	styleB.lateMult *= mgrDrainB
+
 	profA := buildTeamProfile(teamA)
 	profB := buildTeamProfile(teamB)
 	applyTacticalModifiersToProfile(&profA, tacModA)
@@ -1538,6 +1757,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 	liveEloA := teamA.Ratings.Overall
 	liveEloB := teamB.Ratings.Overall
+	seriesFormA, seriesFormB := 0.0, 0.0
 
 	summaryA := TeamTournamentSummary{
 		Name:           teamA.Name,
@@ -1704,8 +1924,11 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 	for g := 1; g <= n; g++ {
 		eloABefore, eloBBefore := liveEloA, liveEloB
-		formA := clampFloat((liveEloA-teamA.Ratings.Overall)/22.0, -3.5, 3.5)
-		formB := clampFloat((liveEloB-teamB.Ratings.Overall)/22.0, -3.5, 3.5)
+		// Fast-decaying short-term hot/cold streak prevents runaway sweeps between even teams.
+		seriesFormA *= 0.55
+		seriesFormB *= 0.55
+		formA := clampFloat(seriesFormA, -1.0, 1.0)
+		formB := clampFloat(seriesFormB, -1.0, 1.0)
 
 		// Matchday form & GK form via rngEvents (independent of rngMatch)
 		matchFormA := clampFloat(rngEvents.NormFloat64()*4.4, -13.0, 13.0)
@@ -2614,12 +2837,22 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			wildestMatchAr = fmt.Sprintf("%s %d–%d %s (ماتش #%d)", teamA.Name, goalsA, goalsB, teamB.Name, g)
 		}
 
+		if goalsA > goalsB {
+			seriesFormA = clampFloat(seriesFormA+0.50, -1.0, 1.0)
+			seriesFormB = clampFloat(seriesFormB-0.50, -1.0, 1.0)
+		} else if goalsB > goalsA {
+			seriesFormA = clampFloat(seriesFormA-0.50, -1.0, 1.0)
+			seriesFormB = clampFloat(seriesFormB+0.50, -1.0, 1.0)
+		}
+
 		if cfg.DynamicElo {
 			expectedA := EloExpectedScore(liveEloA, liveEloB)
-			kFactor := 24.0 * goalDiffMultiplier(goalsA-goalsB)
+			kFactor := 16.0 * goalDiffMultiplier(goalsA-goalsB)
 			delta := kFactor * (actualA - expectedA)
-			liveEloA = math.Round((liveEloA+delta)*10) / 10
-			liveEloB = math.Round((liveEloB-delta)*10) / 10
+			revA := 0.05 * (liveEloA - teamA.Ratings.Overall)
+			revB := 0.05 * (liveEloB - teamB.Ratings.Overall)
+			liveEloA = math.Round((liveEloA+delta-revA)*10) / 10
+			liveEloB = math.Round((liveEloB-delta-revB)*10) / 10
 		}
 
 		// Deterministic slice-order MOTM selection (never relies on map iteration order)

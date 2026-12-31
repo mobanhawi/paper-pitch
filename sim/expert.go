@@ -57,6 +57,24 @@ type ExpertAnalysisResult struct {
 	TacticEdgeTeam       int           `json:"tacticEdgeTeam"`
 	TacticEdgeEn         string        `json:"tacticEdgeEn"`
 	TacticEdgeAr         string        `json:"tacticEdgeAr"`
+	ManagerA             string        `json:"managerA,omitempty"`
+	ManagerB             string        `json:"managerB,omitempty"`
+	ManagerNameEnA       string        `json:"managerNameEnA,omitempty"`
+	ManagerNameArA       string        `json:"managerNameArA,omitempty"`
+	ManagerNameEnB       string        `json:"managerNameEnB,omitempty"`
+	ManagerNameArB       string        `json:"managerNameArB,omitempty"`
+	ManagerChemBonusA    int           `json:"managerChemBonusA,omitempty"`
+	ManagerChemBonusB    int           `json:"managerChemBonusB,omitempty"`
+	StadiumA             string        `json:"stadiumA,omitempty"`
+	StadiumB             string        `json:"stadiumB,omitempty"`
+	StadiumNameEnA       string        `json:"stadiumNameEnA,omitempty"`
+	StadiumNameArA       string        `json:"stadiumNameArA,omitempty"`
+	StadiumNameEnB       string        `json:"stadiumNameEnB,omitempty"`
+	StadiumNameArB       string        `json:"stadiumNameArB,omitempty"`
+	StadiumChemBonusA    int           `json:"stadiumChemBonusA,omitempty"`
+	StadiumChemBonusB    int           `json:"stadiumChemBonusB,omitempty"`
+	StyleFitA            int           `json:"styleFitA,omitempty"`
+	StyleFitB            int           `json:"styleFitB,omitempty"`
 	KeyDuels             []ExpertDuel  `json:"keyDuels"`
 	CaptainA             ExpertCaptain `json:"captainA"`
 	CaptainB             ExpertCaptain `json:"captainB"`
@@ -130,6 +148,24 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 	tacticB := resolveEffectiveTactic(teamB)
 	tacModA := computeTacticalModifiers(tacticA, tacticB)
 	tacModB := computeTacticalModifiers(tacticB, tacticA)
+
+	styleFitA, _, _ := computeTeamStyleFit(teamA, tacticA)
+	styleFitB, _, _ := computeTeamStyleFit(teamB, tacticB)
+	mgrChemA, mgrEdgeA, _, balOffsetA := computeManagerBonus(teamA, tacticA)
+	mgrChemB, mgrEdgeB, _, balOffsetB := computeManagerBonus(teamB, tacticB)
+	stChemA, crowdEdgeA := computeStadiumBonus(teamA)
+	stChemB, crowdEdgeB := computeStadiumBonus(teamB)
+
+	tacModA.matchupEdge += clampFloat((float64(styleFitA)-52.0)*0.055, -2.0, 2.6) + mgrEdgeA + crowdEdgeA
+	tacModB.matchupEdge += clampFloat((float64(styleFitB)-52.0)*0.055, -2.0, 2.6) + mgrEdgeB + crowdEdgeB
+	if tacticA == TacticBalanced && balOffsetA > 0 {
+		tacModA.shotCreateDelta += 0.014 * balOffsetA
+		tacModA.xgMult *= 1.0 + 0.04*balOffsetA
+	}
+	if tacticB == TacticBalanced && balOffsetB > 0 {
+		tacModB.shotCreateDelta += 0.014 * balOffsetB
+		tacModB.xgMult *= 1.0 + 0.04*balOffsetB
+	}
 
 	styleA := styleStaminaProfileFor(tacticA)
 	styleB := styleStaminaProfileFor(tacticB)
@@ -309,6 +345,21 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 		verdictAr = fmt.Sprintf("قمة نار على صفيح ساخن — التوقع %d–%d، وحسمها في لقطة فردية أو آخر ١٠ دقايق.", bestI, bestJ)
 	}
 
+	var mgrNameEnA, mgrNameArA, mgrNameEnB, mgrNameArB string
+	if m, ok := GetManagerByID(teamA.Manager); ok {
+		mgrNameEnA, mgrNameArA = m.Name, m.NameAr
+	}
+	if m, ok := GetManagerByID(teamB.Manager); ok {
+		mgrNameEnB, mgrNameArB = m.Name, m.NameAr
+	}
+	var stNameEnA, stNameArA, stNameEnB, stNameArB string
+	if s, ok := GetStadiumByID(teamA.Stadium); ok {
+		stNameEnA, stNameArA = s.Name, s.NameAr
+	}
+	if s, ok := GetStadiumByID(teamB.Stadium); ok {
+		stNameEnB, stNameArB = s.Name, s.NameAr
+	}
+
 	return ExpertAnalysisResult{
 		TeamAName:            teamA.Name,
 		TeamBName:            teamB.Name,
@@ -340,6 +391,24 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 		TacticEdgeTeam:       tacEdgeTeam,
 		TacticEdgeEn:         tacEdgeEn,
 		TacticEdgeAr:         tacEdgeAr,
+		ManagerA:             teamA.Manager,
+		ManagerB:             teamB.Manager,
+		ManagerNameEnA:       mgrNameEnA,
+		ManagerNameArA:       mgrNameArA,
+		ManagerNameEnB:       mgrNameEnB,
+		ManagerNameArB:       mgrNameArB,
+		ManagerChemBonusA:    mgrChemA,
+		ManagerChemBonusB:    mgrChemB,
+		StadiumA:             teamA.Stadium,
+		StadiumB:             teamB.Stadium,
+		StadiumNameEnA:       stNameEnA,
+		StadiumNameArA:       stNameArA,
+		StadiumNameEnB:       stNameEnB,
+		StadiumNameArB:       stNameArB,
+		StadiumChemBonusA:    stChemA,
+		StadiumChemBonusB:    stChemB,
+		StyleFitA:            styleFitA,
+		StyleFitB:            styleFitB,
 		KeyDuels:             duels,
 		CaptainA:             capA,
 		CaptainB:             capB,

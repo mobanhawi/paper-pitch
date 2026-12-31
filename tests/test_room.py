@@ -949,6 +949,76 @@ class RoomLogicTests(unittest.TestCase):
                 f"Auto-picked {picked} does not match pool {pool_key}",
             )
 
+    def test_custom_players_rejected_in_all_pools_and_manager_stadium_masking(self) -> None:
+        room = create_room_state("MGR001", now_ms=10_000)
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 0}
+        assign_seat(room, "red_tok", "Red FC", now_ms=10_100)
+        assign_seat(room, "blue_tok", "Blue FC", now_ms=10_200)
+        _complete_ban_round(room, now_ms=10_400)
+
+        # Even in "all" pool, custom players are rejected on draft_pick
+        self.assertEqual(room["draftPool"], "all")
+        bad_custom = apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "Custom Guy", "pos": "GK", "ovr": 80, "isCustom": True}},
+        )
+        self.assertEqual(bad_custom["kind"], "error")
+        self.assertIn("official catalog", bad_custom["message"].lower())
+
+        # Valid catalog pick works, and edit_player rejects switching to custom
+        ok_pick = apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "pos": "GK", "ovr": 89}},
+        )
+        self.assertEqual(ok_pick["kind"], "broadcast")
+        bad_edit = apply_action(
+            room,
+            "red",
+            {"type": "edit_player", "playerIdx": 0, "player": {"name": "Fake Edit", "isCustom": True}},
+        )
+        self.assertEqual(bad_edit["kind"], "error")
+
+        # Manager & stadium set via set_tactic, masked for opponent until finished, reset on rematch
+        self.assertEqual(
+            apply_action(room, "red", {"type": "set_tactic", "manager": "BAD SLUG!"})["kind"],
+            "error",
+        )
+        self.assertEqual(
+            apply_action(
+                room,
+                "red",
+                {"type": "set_tactic", "tactic": "high_press", "manager": "pep_guardiola", "stadium": "etihad_stadium"},
+            )["kind"],
+            "broadcast",
+        )
+        self.assertEqual(
+            apply_action(
+                room,
+                "blue",
+                {"type": "set_tactic", "tactic": "park_the_bus", "manager": "jose_mourinho", "stadium": "wembley"},
+            )["kind"],
+            "broadcast",
+        )
+        red_snap = build_snapshot(room, "red", pres)
+        self.assertEqual(red_snap["teams"][1]["manager"], "pep_guardiola")
+        self.assertEqual(red_snap["teams"][1]["stadium"], "etihad_stadium")
+        self.assertEqual(red_snap["teams"][0]["manager"], "secret")
+        self.assertEqual(red_snap["teams"][0]["stadium"], "secret")
+
+        room["phase"] = "finished"
+        fin_snap = build_snapshot(room, "red", pres)
+        self.assertEqual(fin_snap["teams"][0]["manager"], "jose_mourinho")
+        self.assertEqual(fin_snap["teams"][0]["stadium"], "wembley")
+
+        rem = apply_action(room, "red", {"type": "rematch"}, now_ms=11_000)
+        self.assertEqual(rem["kind"], "broadcast")
+        self.assertEqual(room["teams"][0]["manager"], "")
+        self.assertEqual(room["teams"][0]["stadium"], "")
+        self.assertEqual(room["teams"][1]["manager"], "")
+        self.assertEqual(room["teams"][1]["stadium"], "")
+
 
 if __name__ == "__main__":
     unittest.main()

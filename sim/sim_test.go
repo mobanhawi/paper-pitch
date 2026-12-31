@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"testing"
 )
@@ -1074,3 +1075,199 @@ func TestKhomasy5v5ExpertAnalysisAndLeagueEventCards(t *testing.T) {
 	t.Logf("5v5 ExpertAnalysis: %d%%/%d%%/%d%% | Duels=%d | League EventCards=%d",
 		ea.WinProbA, ea.DrawProb, ea.WinProbB, len(ea.KeyDuels), len(lr.EventCards))
 }
+
+func makeBalancedXI(prefix, club, nation, era, style string, ovr int) ResolvedTeam {
+	makeP := func(id, pos string, role Role, x, y float64, pac, sho, pas, dri, def, phy, gk int) ResolvedPlayer {
+		return ResolvedPlayer{
+			ID: prefix + "_" + id, Name: prefix + " " + id, Club: club, Nation: nation, Era: era,
+			NaturalPos: pos, AssignedPos: pos, NaturalRole: role, AssignedRole: role,
+			X: x, Y: y, OVR: ovr, PAC: pac, SHO: sho, PAS: pas, DRI: dri, DEF: def, PHY: phy, GK: gk,
+			PreferredStyle: style,
+		}
+	}
+	players := []ResolvedPlayer{
+		makeP("gk", "GK", RoleGK, 50, 9, 50, 28, 72, 48, 44, 80, ovr+1),
+		makeP("lb", "LB", RoleDEF, 16, 22, 82, 62, 77, 75, 82, 80, 18),
+		makeP("cb1", "CB", RoleDEF, 38, 20, 74, 48, 70, 62, 86, 86, 18),
+		makeP("cb2", "CB", RoleDEF, 62, 20, 75, 48, 71, 63, 86, 85, 18),
+		makeP("rb", "RB", RoleDEF, 84, 22, 83, 62, 77, 75, 82, 80, 18),
+		makeP("cdm", "CDM", RoleMID, 50, 32, 74, 65, 80, 75, 83, 83, 18),
+		makeP("cm", "CM", RoleMID, 28, 36, 78, 74, 84, 82, 72, 78, 18),
+		makeP("cam", "CAM", RoleMID, 72, 36, 80, 81, 86, 86, 52, 72, 18),
+		makeP("lw", "LW", RoleFWD, 20, 44, 86, 84, 80, 86, 44, 74, 18),
+		makeP("st", "ST", RoleFWD, 50, 46, 83, 87, 77, 83, 40, 80, 18),
+		makeP("rw", "RW", RoleFWD, 80, 44, 87, 83, 80, 86, 44, 74, 18),
+	}
+	players[9].IsCaptain = true
+	return ResolvedTeam{Name: prefix, Color: "#1b499b", CaptainID: players[9].ID, Tactic: TacticBalanced, Players: players}
+}
+
+func TestFairnessZeroBiasAndNoRunawaySweeps(t *testing.T) {
+	baseA := makeBalancedXI("Blue", "AC Milan", "Italy", "2000s", TacticBalanced, 86)
+	baseB := makeBalancedXI("Red", "AC Milan", "Italy", "2000s", TacticBalanced, 86)
+	for i := range baseB.Players {
+		baseB.Players[i].Y = 100.0 - baseB.Players[i].Y
+	}
+
+	// 1. 20 independent 100-game series with DynamicElo=true must show zero runaway sweeps
+	totalWA, totalWB, totalD := 0, 0, 0
+	absDiffSum := 0.0
+	maxSingleWins := 0
+	for s := 1; s <= 20; s++ {
+		res := SimulateTournament(SimConfig{
+			Teams: []ResolvedTeam{baseA, baseB}, NumGames: 100, DynamicElo: true, Seed: int64(s * 1009),
+		})
+		wa, d, wb := res.Teams[0].Wins, res.Teams[0].Draws, res.Teams[1].Wins
+		totalWA += wa
+		totalWB += wb
+		totalD += d
+		diff := wa - wb
+		if diff < 0 {
+			diff = -diff
+		}
+		absDiffSum += float64(diff)
+		if wa > maxSingleWins {
+			maxSingleWins = wa
+		}
+		if wb > maxSingleWins {
+			maxSingleWins = wb
+		}
+	}
+	totalGames := float64(totalWA + totalWB + totalD)
+	shareA := (float64(totalWA) + 0.5*float64(totalD)) / totalGames
+	meanAbsDiff := absDiffSum / 20.0
+	t.Logf("Mirror 20x100 DynamicElo=true: W=%d D=%d L=%d | shareA=%.3f | maxWins=%d | mean|W-L|=%.1f",
+		totalWA, totalD, totalWB, shareA, maxSingleWins, meanAbsDiff)
+	if shareA < 0.47 || shareA > 0.53 {
+		t.Fatalf("Mirror win share biased: %.3f (want 0.47..0.53)", shareA)
+	}
+	if maxSingleWins > 65 {
+		t.Fatalf("Runaway sweep detected between identical teams: %d wins in 100 games", maxSingleWins)
+	}
+	if meanAbsDiff >= 14.0 {
+		t.Fatalf("Mirror series variance too wide: mean|W-L|=%.1f (want < 14)", meanAbsDiff)
+	}
+
+	// 2. Swapping Team A <-> Team B must mirror outcomes within ±3%
+	asymA := makeBalancedXI("Side1", "Liverpool", "England", "modern", TacticCounter, 87)
+	asymB := makeBalancedXI("Side2", "Barcelona", "Spain", "2010s", TacticHighPress, 85)
+	for i := range asymB.Players {
+		asymB.Players[i].Y = 100.0 - asymB.Players[i].Y
+	}
+	r1 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{asymA, asymB}, NumGames: 1000, DynamicElo: false, Seed: 4242})
+	asymASw := asymA
+	asymBSw := asymB
+	for i := range asymASw.Players {
+		asymASw.Players[i].Y = 100.0 - asymA.Players[i].Y
+		asymBSw.Players[i].Y = 100.0 - asymB.Players[i].Y
+	}
+	r2 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{asymBSw, asymASw}, NumGames: 1000, DynamicElo: false, Seed: 4242})
+	p1 := (float64(r1.Teams[0].Wins) + 0.5*float64(r1.Teams[0].Draws)) / 1000.0
+	p2 := (float64(r2.Teams[1].Wins) + 0.5*float64(r2.Teams[1].Draws)) / 1000.0
+	if math.Abs(p1-p2) > 0.04 {
+		t.Fatalf("Order bias on swap: Side1 as A=%.3f vs Side1 as B=%.3f", p1, p2)
+	}
+	t.Logf("Swap check: Side1 as A=%.3f vs Side1 as B=%.3f", p1, p2)
+}
+
+func TestPlayerPreferredStyleManagersAndStyleDisadvantages(t *testing.T) {
+	// 1. Catalog counts: 38 coaches + 21 stadiums with valid categories
+	mgrs := GetAllManagers()
+	if len(mgrs) != 38 {
+		t.Fatalf("expected 38 coaches, got %d", len(mgrs))
+	}
+	sts := GetAllStadiums()
+	if len(sts) != 21 {
+		t.Fatalf("expected 21 stadiums, got %d", len(sts))
+	}
+
+	// 2. Wembley boosts English-majority squad; Borg El Arab + Hassan Shehata boost Egypt squad
+	engXI := makeBalancedXI("England", "Arsenal", "England", "modern", TacticHighPress, 85)
+	engXI.Stadium = "wembley"
+	engXI.Manager = "mikel_arteta"
+	engRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{engXI}})
+	if engRecalc.Teams[0].Ratings.StadiumChemBonus < 4 {
+		t.Fatalf("expected Wembley to boost English XI >= +4 chem, got %d", engRecalc.Teams[0].Ratings.StadiumChemBonus)
+	}
+	if engRecalc.Teams[0].Ratings.ManagerChemBonus < 4 {
+		t.Fatalf("expected Arteta to boost Arsenal/England XI >= +4 chem, got %d", engRecalc.Teams[0].Ratings.ManagerChemBonus)
+	}
+
+	egXI := makeBalancedXI("Egypt", "Al Ahly Legends", "Egypt", "2000s", TacticCounter, 85)
+	egXI.Stadium = "borg_el_arab"
+	egXI.Manager = "hassan_shehata"
+	egRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{egXI}})
+	if egRecalc.Teams[0].Ratings.StadiumChemBonus < 4 || egRecalc.Teams[0].Ratings.ManagerChemBonus < 4 {
+		t.Fatalf("expected Borg El Arab & Shehata to boost Egypt XI, got st=%d mgr=%d",
+			egRecalc.Teams[0].Ratings.StadiumChemBonus, egRecalc.Teams[0].Ratings.ManagerChemBonus)
+	}
+
+	// 3. Park the Bus preserves stamina AND scores clearly fewer goals than All-Out Attack
+	bus := makeBalancedXI("Bus", "Inter Milan", "Italy", "2000s", TacticBalanced, 85)
+	bus.Tactic = TacticParkTheBus
+	balOpp := makeBalancedXI("Opp", "Inter Milan", "Italy", "2000s", TacticBalanced, 85)
+	for i := range balOpp.Players {
+		balOpp.Players[i].Y = 100.0 - balOpp.Players[i].Y
+	}
+	aoa := bus
+	aoa.Tactic = TacticAllOutAttack
+	resBus := SimulateTournament(SimConfig{Teams: []ResolvedTeam{bus, balOpp}, NumGames: 800, Seed: 707})
+	resAoa := SimulateTournament(SimConfig{Teams: []ResolvedTeam{aoa, balOpp}, NumGames: 800, Seed: 707})
+	if resBus.Teams[0].AvgEndStamina <= resAoa.Teams[0].AvgEndStamina+12 {
+		t.Fatalf("expected Park the Bus to save >12 stamina over AOA: bus=%.1f aoa=%.1f",
+			resBus.Teams[0].AvgEndStamina, resAoa.Teams[0].AvgEndStamina)
+	}
+	if float64(resBus.Teams[0].GoalsFor) >= 0.78*float64(resAoa.Teams[0].GoalsFor) {
+		t.Fatalf("expected Park the Bus to score <78%% of AOA goals: busGF=%d aoaGF=%d",
+			resBus.Teams[0].GoalsFor, resAoa.Teams[0].GoalsFor)
+	}
+
+	// 4. 5x5 RPS triangle holds across identical neutral squads
+	checkBeats := func(t1, t2 string) {
+		a := makeBalancedXI("A", "AC Milan", "Italy", "2000s", TacticBalanced, 85)
+		b := makeBalancedXI("B", "AC Milan", "Italy", "2000s", TacticBalanced, 85)
+		for i := range b.Players {
+			b.Players[i].Y = 100.0 - b.Players[i].Y
+		}
+		a.Tactic, b.Tactic = t1, t2
+		r := SimulateTournament(SimConfig{Teams: []ResolvedTeam{a, b}, NumGames: 1200, Seed: 909})
+		share := (float64(r.Teams[0].Wins) + 0.5*float64(r.Teams[0].Draws)) / 1200.0
+		t.Logf("RPS %s vs %s -> %.1f%% (%d/%d/%d)", t1, t2, share*100, r.Teams[0].Wins, r.Teams[0].Draws, r.Teams[1].Wins)
+		if share <= 0.525 {
+			t.Fatalf("expected %s to beat %s (>52.5%%), got %.1f%%", t1, t2, share*100)
+		}
+	}
+	checkBeats(TacticParkTheBus, TacticCounter)
+	checkBeats(TacticAllOutAttack, TacticParkTheBus)
+	checkBeats(TacticCounter, TacticHighPress)
+	checkBeats(TacticCounter, TacticAllOutAttack)
+
+	// 5. Style-matched High Press + Pep Guardiola beats passive Balanced on identical base OVR
+	pepTeam := makeBalancedXI("PepXI", "Barcelona", "Spain", "modern", TacticHighPress, 85)
+	pepTeam.Tactic = TacticHighPress
+	pepTeam.Manager = "pep_guardiola"
+	pasBal := makeBalancedXI("BalXI", "Barcelona", "Spain", "modern", TacticBalanced, 85)
+	pasBal.Tactic = TacticBalanced
+	for i := range pasBal.Players {
+		pasBal.Players[i].Y = 100.0 - pasBal.Players[i].Y
+	}
+	rPep := SimulateTournament(SimConfig{Teams: []ResolvedTeam{pepTeam, pasBal}, NumGames: 800, Seed: 313})
+	pepShare := (float64(rPep.Teams[0].Wins) + 0.5*float64(rPep.Teams[0].Draws)) / 800.0
+	t.Logf("Pep+HighPress vs passive Balanced -> %.1f%%", pepShare*100)
+	if pepShare <= 0.55 {
+		t.Fatalf("expected style-matched High Press + Pep to beat passive Balanced (>55%%), got %.1f%%", pepShare*100)
+	}
+
+	// 6. Auto tactic inference follows player preferredStyle + attributes
+	ctrXI := makeBalancedXI("Ctr", "Liverpool", "England", "modern", TacticCounter, 85)
+	ctrXI.Tactic = TacticAuto
+	if got := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{ctrXI}}).Teams[0].InferredTactic; got != TacticCounter {
+		t.Fatalf("expected auto tactic to infer counter_attack, got %s", got)
+	}
+	busXI := makeBalancedXI("BusAuto", "Inter Milan", "Italy", "2000s", TacticParkTheBus, 85)
+	busXI.Tactic = TacticAuto
+	if got := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{busXI}}).Teams[0].InferredTactic; got != TacticParkTheBus {
+		t.Fatalf("expected auto tactic to infer park_the_bus, got %s", got)
+	}
+}
+

@@ -599,6 +599,8 @@
     const meme = lang === "ar" ? art.memeAr : art.memeEn;
     const safeKind = String(card.kind || "event").replace(/[^a-z0-9_]/gi, "");
     const metaLabel = card.minute > 0 ? `${card.minute}'` : card.gameNumber ? lang === "ar" ? `ماتش #${card.gameNumber}` : `Game #${card.gameNumber}` : "";
+    const chemBadge = lang === "ar" ? card.chemBadgeAr || card.chemBadgeEn : card.chemBadgeEn || card.chemBadgeAr;
+    const safeChemKind = String(card.chemKind || "perfect").replace(/[^a-z0-9_-]/gi, "");
     el.innerHTML = `
       <div class="drama-popup-card kind-${safeKind}" role="button" tabindex="0" aria-label="Dismiss drama card">
         <div class="drama-popup-art-wrap">
@@ -611,6 +613,7 @@
             <h4 class="drama-popup-title">${escapeHtml(title)}</h4>
             <span class="drama-popup-score">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
           </div>
+          ${chemBadge ? `<div class="drama-popup-chem-pill is-${safeChemKind}">${escapeHtml(chemBadge)}</div>` : ""}
           <p class="drama-popup-detail">${escapeHtml(detail)}</p>
           ${meme ? `<div class="drama-popup-meme">“${escapeHtml(meme)}”</div>` : ""}
         </div>
@@ -618,7 +621,7 @@
     `;
     const ticker = document.querySelector(".ahwa-ticker-text, #theaterAhwaTicker");
     if (ticker && title) {
-      ticker.textContent = `${stamp} · ${title}`;
+      ticker.textContent = chemBadge ? `${chemBadge} · ${title}` : `${stamp} · ${title}`;
     }
     el.classList.remove("hidden");
     el.classList.remove("is-visible");
@@ -635,6 +638,8 @@
     const title = lang === "ar" ? card.titleAr || card.titleEn : card.titleEn || card.titleAr;
     const detail = lang === "ar" ? card.detailAr || card.detailEn : card.detailEn || card.detailAr;
     const tag = lang === "ar" ? card.tagAr || card.tagEn : card.tagEn || card.tagAr;
+    const chemBadge = lang === "ar" ? card.chemBadgeAr || card.chemBadgeEn : card.chemBadgeEn || card.chemBadgeAr;
+    const safeChemKind = String(card.chemKind || "perfect").replace(/[^a-z0-9_-]/gi, "");
     const safeKind = String(card.kind || "event").replace(/[^a-z0-9_]/gi, "");
     const sevCls = card.severity >= 3 ? "sev-3" : "sev-2";
     const ageCls = ageIdx >= 1 ? `is-aged-${Math.min(3, ageIdx)}` : "";
@@ -661,6 +666,7 @@
               <span class="ev-score-badge">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
             </div>
             <h4 class="ev-card-title">${escapeHtml(title)}</h4>
+            ${chemBadge ? `<div class="ev-chem-pill is-${safeChemKind}">${escapeHtml(chemBadge)}</div>` : ""}
             <p class="ev-card-detail">${escapeHtml(detail)}</p>
           </div>
         </div>
@@ -864,11 +870,15 @@
     const tickerMoments = [];
     (res.sampleMatches || []).forEach((m) => {
       (m.goals || []).forEach((g) => {
+        const chemEn = g.chemLinkKind === "perfect" ? " · ⚡ Club & Country Link (+7)!" : g.chemLinkKind === "club" ? " · ⚡ Club Link (+3)!" : g.chemLinkKind === "country" ? " · ⚡ Country Link (+3)!" : "";
+        const chemAr = g.chemLinkKind === "perfect" ? " · ⚡ رابط نادي ومنتخب (+٧)!" : g.chemLinkKind === "club" ? " · ⚡ رابط النادي (+٣)!" : g.chemLinkKind === "country" ? " · ⚡ رابط المنتخب (+٣)!" : "";
+        const assistEn = g.assistName ? ` (assist: ${g.assistName})` : "";
+        const assistAr = g.assistName ? ` (أسيست: ${g.assistName})` : "";
         tickerMoments.push({
           game: m.gameNumber,
           minute: g.minute,
-          textEn: `Game #${m.gameNumber} · ${g.minute}' ${g.scorerName}${g.goalType ? ` (${g.goalType})` : ""}!`,
-          textAr: `ماتش #${m.gameNumber} · د${g.minute} ${g.scorerName}${g.goalType ? ` (${g.goalType})` : ""}!`
+          textEn: `Game #${m.gameNumber} · ${g.minute}' ${g.scorerName}${assistEn}${g.goalType ? ` (${g.goalType})` : ""}!${chemEn}`,
+          textAr: `ماتش #${m.gameNumber} · د${g.minute} ${g.scorerName}${assistAr}${g.goalType ? ` (${g.goalType})` : ""}!${chemAr}`
         });
       });
     });

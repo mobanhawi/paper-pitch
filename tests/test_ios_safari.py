@@ -258,6 +258,8 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
                 16.0,
             )
             self.assertTrue(page.locator('#ahwaSetupCard [data-setup-series="1"]').evaluate("el => el.classList.contains('active')"))
+            self.assertTrue(page.locator('#ahwaSetupCard [data-setup-ban="0"]').evaluate("el => el.classList.contains('active')"))
+            page.click('#ahwaSetupCard [data-setup-ban="1"]')
             page.fill("#ahwaTeamBInput", "Yoyo Tashkeela")
             page.click("#btnAhwaStartDraft")
 

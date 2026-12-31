@@ -183,6 +183,50 @@ class PlayerETLTests(unittest.TestCase):
         self.assertEqual(by_id.get("di_stefano"), "ألفريدو دي ستيفانو")
         self.assertEqual(by_id.get("salah"), "محمد صلاح")
 
+    def test_multi_era_variants_share_wiki_and_stay_compact(self) -> None:
+        from collections import Counter
+
+        catalog_path = ROOT / "public" / "players.min.json"
+        raw_bytes = catalog_path.read_bytes()
+        self.assertLess(len(raw_bytes), 300 * 1024, f"players.min.json too large: {len(raw_bytes)} bytes")
+
+        disk_players = json.loads(raw_bytes.decode("utf-8"))
+        id_counts = Counter(p["id"] for p in disk_players)
+        dup_ids = [k for k, v in id_counts.items() if v > 1]
+        self.assertEqual(dup_ids, [], f"Duplicate player IDs found: {dup_ids}")
+
+        by_id = {p["id"]: p for p in disk_players}
+        valid_eras = {"classic", "90s", "2000s", "2010s", "modern"}
+        for p in disk_players:
+            self.assertIn(p["era"], valid_eras)
+
+        groups = {
+            "Lionel Messi": ("Lionel_Messi", ("messi", "messi_barca_2012", "messi_wc_2022")),
+            "Cristiano Ronaldo": ("Cristiano_Ronaldo", ("ronaldo", "ronaldo_rm_2017", "ronaldo_utd_2008")),
+            "Mohamed Salah": ("Mohamed_Salah", ("salah", "salah_roma_2016")),
+            "Hossam Hassan": ("Hossam_Hassan", ("hossam_hassan", "hossam_ahly_90s", "hossam_zamalek_00s")),
+        }
+        for label, (expected_wiki, variant_ids) in groups.items():
+            cards = [by_id[vid] for vid in variant_ids]
+            self.assertEqual(len({c["id"] for c in cards}), len(variant_ids), f"{label} variant IDs must be distinct")
+            self.assertTrue(
+                all(c.get("wiki") == expected_wiki for c in cards),
+                f"{label} variants must share wiki={expected_wiki}: {[(c['id'], c.get('wiki')) for c in cards]}",
+            )
+            self.assertEqual(len({c["club"] for c in cards}), len(variant_ids), f"{label} variants must differ by club")
+            self.assertGreaterEqual(len({c["era"] for c in cards}), 2, f"{label} variants must span multiple eras")
+            self.assertGreaterEqual(len({c["ovr"] for c in cards}), 2, f"{label} variants must have distinct OVRs")
+
+        # Spot-check all curated era variants loaded with matching wiki keys and distinct ratings
+        variants_src = json.loads((ROOT / "scripts" / "data" / "era_variants.json").read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(variants_src), 28)
+        for v in variants_src:
+            self.assertIn(v["id"], by_id, f"Era variant missing from catalog: {v['id']}")
+            self.assertEqual(by_id[v["id"]].get("wiki"), v["wiki"])
+            self.assertEqual(by_id[v["id"]]["ovr"], v["ovr"])
+            self.assertEqual(by_id[v["id"]]["era"], v["era"])
+            self.assertEqual(by_id[v["id"]]["club"], v["club"])
+
 
 if __name__ == "__main__":
     unittest.main()

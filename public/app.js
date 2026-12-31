@@ -463,7 +463,9 @@ function getPlayerDisplayName(player, langOverride) {
 }
 
 function getPitchShortName(name) {
-  const clean = String(name || "").trim();
+  const clean = String(name || "")
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .trim();
   const isArabic = /[\u0600-\u06ff]/.test(clean);
   if (isArabic) {
     if (clean.length <= 14) return clean;
@@ -491,6 +493,20 @@ function getPitchShortName(name) {
     return last.length <= 13 ? last : `${last.slice(0, 11)}…`;
   }
   return `${clean.slice(0, 11)}…`;
+}
+
+function formatEraPillLabel(player) {
+  if (!player) return "";
+  const rawScope = String(player.scope || "").trim();
+  const era = String(player.era || "").trim().toLowerCase();
+  if (rawScope) {
+    const normalized = rawScope.replace(/\b(\d{2,4})S\b/g, "$1s");
+    if (/^2026\/27\s+Modern$/i.test(normalized)) return "Modern";
+    if (/^2026\/27\s+EPL$/i.test(normalized)) return "EPL '26/27";
+    return normalized;
+  }
+  const map = { classic: "Classic", "90s": "90s", "2000s": "2000s", "2010s": "2010s", modern: "Modern" };
+  return map[era] || "";
 }
 
 function formatRating(val) {
@@ -982,7 +998,14 @@ function attachPlayerAutocomplete({
       const thumb = cachedImg
         ? `<img src="${escapeHtml(cachedImg)}" alt="" />`
         : renderKitOrInitials(p.club, p.nation, undefined, p.name);
-      const meta = [p.club, p.nation].filter(Boolean).join(" · ");
+      const clubLabel = String(p.club || "").trim();
+      const nationLabel = String(p.nation || "").trim();
+      const meta = [
+        clubLabel,
+        nationLabel && nationLabel.toLowerCase() !== clubLabel.toLowerCase() ? nationLabel : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
       const showBudgetPrice = Boolean(state.draft.active && state.draft.budgetEnabled && !state.live.active);
       const curSlot = showBudgetPrice ? getCurrentDraftSlot() : null;
       const afford = curSlot ? canAffordInDraft(curSlot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) };
@@ -993,6 +1016,10 @@ function attachPlayerAutocomplete({
         ? `<span class="ac-taken-tag">On ${escapeHtml(clash.teamName)}</span>`
         : `${priceBadge}<span class="ac-ovr">${badgeOverride || p.ovr}</span>`;
 
+      const eraLabel = formatEraPillLabel(p);
+      const eraBadge = eraLabel
+        ? `<span class="ac-era-pill" data-era="${escapeHtml(String(p.era || "").toLowerCase())}">${escapeHtml(eraLabel)}</span>`
+        : "";
       const acNameText = getPlayerDisplayName(p);
       return `
         <div class="ac-item ${isTaken ? "is-taken" : ""} ${showBudgetPrice && !afford.ok ? "is-over-budget" : ""}" role="option" data-ac-idx="${entryIdx}">
@@ -1000,7 +1027,10 @@ function attachPlayerAutocomplete({
           <div class="ac-thumb">${thumb}</div>
           <div class="ac-main">
             <div class="ac-name">${highlightMatch(acNameText, query)}</div>
-            <div class="ac-meta">${escapeHtml(meta || "World Football")}</div>
+            <div class="ac-meta">
+              <span class="ac-meta-text">${escapeHtml(meta || "World Football")}</span>
+              ${eraBadge}
+            </div>
           </div>
           ${rightSlot}
         </div>
@@ -2354,33 +2384,60 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     limit: 120,
   }).filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki));
 
+  const uniqueHumanKey = (p) => normalizeKey(p?.wiki || p?.id || p?.name || "");
+  const countUniqueHumans = (items) => {
+    const seen = new Set();
+    for (const p of items) {
+      const k = uniqueHumanKey(p);
+      if (k) seen.add(k);
+    }
+    return seen.size;
+  };
   const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
   const showBudgetPrice = Boolean(state.draft.budgetEnabled && !state.live.active && !state.daily?.active);
-  const poolForSlot = roleFiltered.length >= 5 ? roleFiltered : rawPool;
+  const poolForSlot = countUniqueHumans(roleFiltered) >= 5 ? roleFiltered : rawPool;
   const affordablePool = showBudgetPrice ? poolForSlot.filter((p) => canAffordInDraft(slot.teamIdx, p).ok) : poolForSlot;
-  const candidateBase = (affordablePool.length >= 5 ? affordablePool : poolForSlot).slice(0, 40);
+  const candidateBase = (countUniqueHumans(affordablePool) >= 5 ? affordablePool : poolForSlot).slice(0, 80);
 
   const dailyTray =
     state.daily?.active && window.ElTashkeelaDaily?.getDailyTrayForSlot
       ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool)
       : null;
 
-  const ranked = (dailyTray && dailyTray.length
-    ? dailyTray.map((p) => {
-        const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
-        return { player: p, deltaInfo, fitScore: p.ovr + deltaInfo.linkScore };
-      })
-    : candidateBase
-        .map((p) => {
+  const dedupeRanked = (items, maxCount = 5) => {
+    const seen = new Set();
+    const out = [];
+    for (const item of items) {
+      const k = uniqueHumanKey(item.player);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(item);
+      if (out.length >= maxCount) break;
+    }
+    return out;
+  };
+
+  const ranked = dailyTray && dailyTray.length
+    ? dedupeRanked(
+        dailyTray.map((p) => {
           const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
-          return {
-            player: p,
-            deltaInfo,
-            fitScore: p.ovr + deltaInfo.linkScore,
-          };
-        })
-        .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr)
-        .slice(0, 5));
+          return { player: p, deltaInfo, fitScore: p.ovr + deltaInfo.linkScore };
+        }),
+        dailyTray.length
+      )
+    : dedupeRanked(
+        candidateBase
+          .map((p) => {
+            const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+            return {
+              player: p,
+              deltaInfo,
+              fitScore: p.ovr + deltaInfo.linkScore,
+            };
+          })
+          .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr),
+        5
+      );
 
   quickWrap.innerHTML = "";
   const prevId = state.draft.previewCandidate?.id;
@@ -2403,6 +2460,10 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     const priceChip = showBudgetPrice
       ? `<span class="cand-price-pill ${afford.ok ? "" : "is-over"}">${formatBudgetNum(afford.price)}M</span>`
       : "";
+    const eraLabel = formatEraPillLabel(p);
+    const eraPill = eraLabel
+      ? `<span class="cand-era-pill" data-era="${escapeHtml(String(p.era || "").toLowerCase())}">${escapeHtml(eraLabel)}</span>`
+      : "";
     const displayName = getPlayerDisplayName(p);
 
     card.innerHTML = `
@@ -2413,6 +2474,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       </div>
       <div class="cand-name">${escapeHtml(displayName)}</div>
       <div class="cand-club">${escapeHtml(p.club)}</div>
+      ${eraPill}
       <div class="cand-foot">
         <span class="cand-ovr">${p.ovr}</span>
         ${priceChip}

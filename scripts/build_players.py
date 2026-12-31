@@ -8,6 +8,8 @@ Merges:
      weighting (`CAF_CL`, `CAF_CC`, `EPL_MID`, `EPL_LOW`).
   3. Curated Egyptian Legends & Abroad overlay (`scripts/data/egypt_legends.json`)
      across eras: `classic`, `90s`, `2000s`, `2010s`, `modern`.
+  4. Curated multi-era variant cards (`scripts/data/era_variants.json`) sharing
+     the base player's `wiki` key for 1-human-per-match clash protection.
 
 Outputs calibrated `ovr`, `att`, `def`, `era`, `scope`, `aliases`, and headline
 `stats` (`g`, `a`, `apps`) into `public/players.min.json`.
@@ -26,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BASE_PATH = ROOT / "public" / "players.min.json"
 DEFAULT_CSV_PATH = ROOT / "scripts" / "data" / "epl_2026_27.csv"
 DEFAULT_LEGENDS_PATH = ROOT / "scripts" / "data" / "egypt_legends.json"
+DEFAULT_ERA_VARIANTS_PATH = ROOT / "scripts" / "data" / "era_variants.json"
 DEFAULT_AR_NAMES_PATH = ROOT / "scripts" / "data" / "ar_names_map.json"
 
 MIN_MINUTES_FLOOR = 450
@@ -307,6 +310,7 @@ def build_players(
     csv_path: Path = DEFAULT_CSV_PATH,
     legends_path: Path = DEFAULT_LEGENDS_PATH,
     ar_names_path: Path = DEFAULT_AR_NAMES_PATH,
+    era_variants_path: Path = DEFAULT_ERA_VARIANTS_PATH,
 ) -> list[dict[str, Any]]:
     base_players: list[dict[str, Any]] = json.loads(base_path.read_text(encoding="utf-8")) if base_path.exists() else []
     by_norm_name: dict[str, dict[str, Any]] = {}
@@ -379,7 +383,18 @@ def build_players(
             entry["stats"] = synthesize_stats_if_missing(entry)
             upsert(entry, prefer_incoming_ratings=True)
 
-    # 4. Merge curated Arabic names map (keyed by player id or normalized English name)
+    # 4. Merge curated multi-era variant cards (distinct ids/names, shared wiki clash keys)
+    if era_variants_path.exists():
+        variants: list[dict[str, Any]] = json.loads(era_variants_path.read_text(encoding="utf-8"))
+        for var in variants:
+            entry = dict(var)
+            entry["role"] = entry.get("role") or role_for_pos(entry.get("pos", "CM"))
+            att, _ = compute_att_def_split(entry)
+            entry["att"] = int(entry.get("att") or att)
+            entry["stats"] = synthesize_stats_if_missing(entry)
+            upsert(entry, prefer_incoming_ratings=True)
+
+    # 5. Merge curated Arabic names map (keyed by player id or normalized English name)
     ar_by_id: dict[str, str] = {}
     ar_by_norm_name: dict[str, str] = {}
     if ar_names_path.exists():

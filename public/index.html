@@ -63,52 +63,58 @@
   </header>
 
   <main class="container no-print">
-    <!-- DAILY TASHKEELA & EL3ALAMY RANK STRIP -->
-    <div class="daily-growth-strip" aria-label="Daily challenge and career rank">
-      <button id="btnOpenDaily" class="daily-trigger-btn" type="button">
-        <span class="daily-trigger-kicker">DAILY</span>
-        <span>Daily Tashkeela</span>
-      </button>
+    <!-- COMPACT UTILITY ROW: RANK & BRIEF TAGLINE -->
+    <div class="hub-utility-row" aria-label="Career rank and edition info">
       <span id="careerRankPill" class="career-rank-pill tier-bronze" aria-label="Your career rank"></span>
+      <span class="hub-utility-tagline" data-i18n="mastheadTagline">Build Your XI · No Login</span>
     </div>
-    <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
 
-    <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
+    <!-- STEP 1: BANNER + 4-MODE HUB & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
       <div class="entry-grid">
         <div class="entry-copy">
-          <div class="hero-poster-frame" aria-hidden="true">
-            <img src="/assets/banner.webp" alt="" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
-            <div class="hero-poster-vignette"></div>
+          <div class="hero-poster-frame">
+            <img src="/assets/banner.webp" alt="El Tashkeela trophy banner" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
           </div>
-          <h2 data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
-          <p class="lead" data-i18n="heroLead">
-            Pick Egyptian icons &amp; world legends on the ahwa or live 1v1, then play out one final or a 1,000-match cup.
-          </p>
+          <h2 class="hero-hub-heading" data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
 
-          <div class="entry-actions">
-            <button id="btnDraftTeams" class="btn btn-primary" type="button">
-              <span data-i18n="btnDraftSolo">Play Now — Ahwa Pass &amp; Play</span>
-              <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+          <div class="mode-hub-grid" role="group" aria-label="Game modes">
+            <button id="btnDraftTeams" class="mode-card mode-card-ahwa" type="button">
+              <span class="mode-card-top">
+                <span class="mode-card-kicker" data-i18n="modeTagSolo">LOCAL</span>
+                <span class="mode-card-arrow" aria-hidden="true">→</span>
+              </span>
+              <span class="mode-card-title" data-i18n="modeAhwaTitle">Ahwa Pass &amp; Play</span>
+              <span class="mode-card-sub" data-i18n="modeAhwaSub">1 phone · 11v11 draft · 100-game cup</span>
+            </button>
+
+            <button id="btnOpenDaily" class="mode-card mode-card-daily" type="button">
+              <span class="mode-card-top">
+                <span class="daily-trigger-kicker mode-card-kicker" data-i18n="dailyKicker">DAILY</span>
+                <span class="daily-trigger-streak mode-card-badge">🔥0</span>
+              </span>
+              <span class="mode-card-title" data-i18n="dailyTriggerLabel">Daily Tashkeela</span>
+              <span class="mode-card-sub" data-i18n="dailyTriggerSub">Daily XI · 120M cap · Streak</span>
+            </button>
+
+            <button id="btnMode1v1Quick" class="mode-card mode-card-1v1" type="button">
+              <span class="mode-card-top">
+                <span class="mode-card-kicker" data-i18n="modeTagLive">LIVE</span>
+                <span class="mode-card-arrow" aria-hidden="true">→</span>
+              </span>
+              <span class="mode-card-title" data-i18n="mode1v1Title">Live 1v1</span>
+              <span class="mode-card-sub" data-i18n="mode1v1Sub">Invite link · Bans · Trump cards</span>
+            </button>
+
+            <button id="btnModeLeagueQuick" class="mode-card mode-card-league" type="button">
+              <span class="mode-card-top">
+                <span class="mode-card-kicker" data-i18n="modeTagLeague">5 PLAYERS</span>
+                <span class="mode-card-arrow" aria-hidden="true">→</span>
+              </span>
+              <span class="mode-card-title" data-i18n="modeLeagueTitle">5-Player League</span>
+              <span class="mode-card-sub" data-i18n="modeLeagueSub">5 friends · 25 picks · 20 matches</span>
             </button>
           </div>
-
-          <dl class="process-strip">
-            <div>
-              <dt data-i18n="step1Title">1. Draft Live or Ahwa</dt>
-              <dd data-i18n="step1Desc">Pass the phone on the ahwa, open a 1v1 room, or start a 5-player league</dd>
-            </div>
-            <div>
-              <dt data-i18n="step2Title">2. Pick Any Star</dt>
-              <dd data-i18n="step2Desc">Draft Egyptian icons, World Cup legends, or add your own friends</dd>
-            </div>
-            <div>
-              <dt data-i18n="step3Title">3. Hear the Roar</dt>
-              <dd data-i18n="step3Desc">Watch goals, hat-tricks, red cards, and trophy drama unfold live</dd>
-            </div>
-          </dl>
 
           <div id="scanBanner" class="banner hidden" role="status"></div>
         </div>
@@ -133,7 +139,7 @@
               </div>
               <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (1v1)</h3>
               <p class="live-card-hint" data-i18n="liveCardHint">
-                Alternating 11v11 draft synced live &mdash; both screens see the exact same match result!
+                Live alternating 11v11 draft &mdash; identical result on both screens.
               </p>
 
               <div class="live-create-group">
@@ -178,7 +184,7 @@
               </div>
               <h3 class="live-card-title" data-i18n="leagueCardTitle">5-Player Blitz Mini-League</h3>
               <p class="live-card-hint" data-i18n="leagueCardHint">
-                5-a-Side snake draft (25 picks &middot; 15s clock), 20 Home &amp; Away matches, Champion &amp; Relegation card!
+                5-a-side snake draft (25 picks &middot; 15s clock), 20 matches, Champion &amp; Relegation card.
               </p>
 
               <div class="live-create-group">
@@ -218,6 +224,8 @@
         </div>
       </div>
     </section>
+
+    <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
 
     <!-- 5-PLAYER MINI-LEAGUE ROOM SECTION -->
     <section id="leagueSection" class="league-section hidden" aria-live="polite">
@@ -1090,9 +1098,9 @@
   <footer class="site-footer no-print">
     <div class="footer-inner">
       <div class="footer-brand">
-        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Cairo Matchday Draft</strong>
+        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Matchday Draft</strong>
         <p class="footer-credit" data-i18n="footerCredit">
-          Made for Cairo matchdays, ahwa debates, and lifelong football nostalgia &mdash; free forever, no login.
+          Made for ahwa debates, friends, and lifelong football nostalgia &mdash; free forever, no login.
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer navigation">

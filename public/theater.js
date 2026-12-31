@@ -430,7 +430,7 @@
         src: "/assets/cards/card-ahwa-upset.webp",
         stampEn: "STREAK SNAPPED!",
         stampAr: "السلسلة اتكسرت!",
-        memeEn: "All good runs end in Cairo!",
+        memeEn: "All good runs end sometime!",
         memeAr: "وقّف القطر في المحطة!",
       },
       {
@@ -503,7 +503,7 @@
         src: "/assets/cards/card-drama.webp",
         stampEn: "CHAOS THRILLER!",
         stampAr: "ماتش مجنون!",
-        memeEn: "El Defa3 Shaware3 — pure Cairo derby chaos!",
+        memeEn: "El Defa3 Shaware3 — pure derby chaos!",
         memeAr: "الدفاع شوارع! ماتش مجنون من الآخر!",
       },
       {

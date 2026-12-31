@@ -200,6 +200,14 @@ func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 	rt.Ratings.GoldenGenEra = chem.GoldenGenEra
 	rt.Ratings.GoldenGenBonus = chem.GoldenGenBonus
 	rt.ChemLinks = chem.Links
+	for i := range rt.Players {
+		if i < len(chem.PlayerScores) {
+			rt.Players[i].ChemScore = chem.PlayerScores[i]
+		}
+		if i < len(chem.PlayerPips) {
+			rt.Players[i].ChemPips = chem.PlayerPips[i]
+		}
+	}
 }
 
 func normalizeNationKey(nation string) string {
@@ -249,6 +257,8 @@ type UnitChemistryBreakdown struct {
 	GoldenGenEra   string
 	GoldenGenBonus bool
 	Links          []ChemistryLink
+	PlayerScores   []int
+	PlayerPips     []int
 }
 
 func isAttackUnitPlayer(p ResolvedPlayer) bool {
@@ -272,12 +282,10 @@ func isDefenseUnitPlayer(p ResolvedPlayer) bool {
 }
 
 func areAdjacentOnPitch(a, b ResolvedPlayer) bool {
-	// If coordinates were placed on the pitch, check spatial proximity
+	// If coordinates were placed on the pitch, strictly check spatial proximity
+	// so far-flung players (e.g. GK-to-ST or LB-to-RB) do not link across the half.
 	if (a.X > 0 || a.Y > 0) && (b.X > 0 || b.Y > 0) {
-		dist := math.Hypot(a.X-b.X, a.Y-b.Y)
-		if dist <= 48.0 {
-			return true
-		}
+		return math.Hypot(a.X-b.X, a.Y-b.Y) <= 32.0
 	}
 	// Fallback / tactical adjacency: same line or adjacent tactical lines
 	lineRank := func(r Role) int {
@@ -408,6 +416,52 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		return w
 	}
 
+	// Per-player adjacent points, ChemScore (0..100), and ChemPips (0..3)
+	playerAdjPts := make([]int, n)
+	playerScores := make([]int, n)
+	playerPips := make([]int, n)
+	for i := 0; i < n; i++ {
+		pts := 0
+		for j := 0; j < n; j++ {
+			if i == j {
+				continue
+			}
+			if !areAdjacentOnPitch(players[i], players[j]) {
+				continue
+			}
+			if w := pairWeight(i, j); w > 0 {
+				pts += w
+			}
+		}
+		playerAdjPts[i] = pts
+
+		fit := players[i].PositionFit
+		if fit <= 0 {
+			fit = PositionFitMultiplier(players[i].NaturalRole, players[i].AssignedRole, players[i].NaturalPos, players[i].AssignedPos)
+		}
+		posScore := clampFloat(((fit-0.45)/0.55)*44.0, 0, 44)
+		linkScore := clampFloat(float64(pts)/16.0, 0, 1.0) * 56.0
+		playerScores[i] = int(math.Round(clampFloat(posScore+linkScore+float64(goldenBonus), 0, 100)))
+
+		switch {
+		case fit < 0.85 || pts == 0:
+			// Red: isolated (0 adjacent links) or severe OOP (<0.85 fit)
+			playerPips[i] = 0
+		case fit >= 0.96 && pts >= 8:
+			// Gold: natural position + >=8 adjacent link points
+			playerPips[i] = 3
+		case fit >= 0.96 && pts >= 4:
+			// Emerald: natural position + 4-7 adjacent link points
+			playerPips[i] = 2
+		case fit >= 0.85 && pts >= 8:
+			// Emerald: mild OOP with strong links capped below gold
+			playerPips[i] = 2
+		default:
+			// Amber: 1-3 adjacent points or mild OOP
+			playerPips[i] = 1
+		}
+	}
+
 	computeUnitScore := func(indices []int) int {
 		if len(indices) == 0 {
 			return int(clampFloat(posFloat+float64(goldenBonus), 0, 100))
@@ -422,24 +476,10 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 		unitPosBase := clampFloat(((unitFitSum/float64(len(indices))-0.50)/0.50)*44.0, 0, 44)
 
-		// Per-player adjacent link credit (saturating at ~10 pts of adjacent links per unit player -> +51 chem)
+		// Per-player adjacent link credit (saturating at 16 pts so mixed squads don't clip at 100/100)
 		linkCreditSum := 0.0
 		for _, i := range indices {
-			pts := 0
-			for j := 0; j < n; j++ {
-				if i == j {
-					continue
-				}
-				if !areAdjacentOnPitch(players[i], players[j]) {
-					continue
-				}
-				w := pairWeight(i, j)
-				if w > 0 {
-					pts += w
-				}
-			}
-			// 10 adjacent link points (e.g. 2 Club+Country links) reaches saturation
-			linkCreditSum += clampFloat(float64(pts)/10.0, 0, 1.0)
+			linkCreditSum += clampFloat(float64(playerAdjPts[i])/16.0, 0, 1.0)
 		}
 		unitLinkPts := (linkCreditSum / float64(len(indices))) * 56.0
 		score := int(math.Round(unitPosBase + unitLinkPts)) + goldenBonus
@@ -470,10 +510,31 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		total = 100
 	}
 
-	// 3. Build clean visual Chemistry Links (up to 14 closest/strongest adjacent pairs)
+	classifyLinkUnit := func(a, b ResolvedPlayer) string {
+		aAtt := isAttackUnitPlayer(a)
+		bAtt := isAttackUnitPlayer(b)
+		aDef := isDefenseUnitPlayer(a)
+		bDef := isDefenseUnitPlayer(b)
+		if aAtt && bAtt && !(aDef && bDef) {
+			return "att"
+		}
+		if aDef && bDef && !(aAtt && bAtt) {
+			return "def"
+		}
+		if a.AssignedRole == RoleFWD || b.AssignedRole == RoleFWD {
+			return "att"
+		}
+		if a.AssignedRole == RoleGK || b.AssignedRole == RoleGK {
+			return "def"
+		}
+		return "mid"
+	}
+
+	// 3. Build clean visual Chemistry Links (up to 14 closest/strongest pairs; era-only links require adjacency)
 	type candLink struct {
 		link ChemistryLink
 		prio int
+		adj  bool
 		dist float64
 	}
 	cands := make([]candLink, 0, n*2)
@@ -483,8 +544,13 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			if w == 0 {
 				continue
 			}
+			adj := areAdjacentOnPitch(players[i], players[j])
 			sameClub := clubKeys[i] != "" && clubKeys[i] == clubKeys[j]
 			sameNation := nationKeys[i] != "" && nationKeys[i] == nationKeys[j]
+			if !sameClub && !sameNation && !adj {
+				// Avoid cross-pitch era-only spaghetti beams
+				continue
+			}
 			dx := players[i].X - players[j].X
 			dy := players[i].Y - players[j].Y
 			dist := math.Hypot(dx, dy)
@@ -508,9 +574,11 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 				label = strings.ToUpper(players[i].Era)
 				prio = 1
 			}
+			unit := classifyLinkUnit(players[i], players[j])
 			cands = append(cands, candLink{
-				link: ChemistryLink{FromIndex: i, ToIndex: j, Kind: kind, Label: label, Weight: w},
+				link: ChemistryLink{FromIndex: i, ToIndex: j, Kind: kind, Label: label, Weight: w, Unit: unit},
 				prio: prio,
+				adj:  adj,
 				dist: dist,
 			})
 		}
@@ -518,6 +586,9 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 	sort.Slice(cands, func(a, b int) bool {
 		if cands[a].prio != cands[b].prio {
 			return cands[a].prio > cands[b].prio
+		}
+		if cands[a].adj != cands[b].adj {
+			return cands[a].adj
 		}
 		if cands[a].link.Weight != cands[b].link.Weight {
 			return cands[a].link.Weight > cands[b].link.Weight
@@ -555,6 +626,8 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		GoldenGenEra:   goldenEra,
 		GoldenGenBonus: goldenBonus > 0,
 		Links:          links,
+		PlayerScores:   playerScores,
+		PlayerPips:     playerPips,
 	}
 }
 

@@ -1,0 +1,263 @@
+"""End-to-end Playwright test suite for El Tashkeela (Desktop + Mobile + Arabic RTL).
+
+Serves `public/` via a local HTTP server on an ephemeral port and verifies:
+- Desktop (1280x800) and Mobile (390x844) viewports
+- English (dir="ltr") and Arabic RTL (dir="rtl") toggle with zero horizontal overflow
+- Zero broken images (naturalWidth > 0) and zero uncaught JS pageerrors
+- Ahwa Pass & Play draft flow + War of Nerves shuffled card draw + Quick Fill
+  + 100-game simulation theater + Results with El3alamy title stamp
+- Daily Tashkeela opens and renders leaderboard
+- How to Play 15s video strip renders 4 cards and opens #videoPlayerModal
+"""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import socketserver
+import threading
+import unittest
+from pathlib import Path
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None  # type: ignore[assignment]
+
+PUBLIC_DIR = Path(__file__).resolve().parent.parent / "public"
+
+
+class _QuietPublicHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".wasm": "application/wasm",
+        ".webp": "image/webp",
+        ".svg": "image/svg+xml",
+        ".js": "application/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".json": "application/json; charset=utf-8",
+    }
+
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+        return
+
+
+class _ReusableTCPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+@unittest.skipIf(sync_playwright is None, "playwright is not installed in this environment")
+class ElTashkeelaE2ETests(unittest.TestCase):
+    server: _ReusableTCPServer
+    server_thread: threading.Thread
+    base_url: str
+    pw: object
+    browser: object
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        handler = functools.partial(_QuietPublicHandler, directory=str(PUBLIC_DIR))
+        cls.server = _ReusableTCPServer(("127.0.0.1", 0), handler)
+        port = cls.server.server_address[1]
+        cls.base_url = f"http://127.0.0.1:{port}"
+        cls.server_thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.server_thread.start()
+
+        assert sync_playwright is not None
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(headless=True)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        try:
+            cls.browser.close()
+        finally:
+            cls.pw.stop()
+            cls.server.shutdown()
+            cls.server.server_close()
+
+    def _new_page(self, width: int, height: int):
+        context = self.browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
+        page_errors: list[str] = []
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        return context, page, page_errors
+
+    def _wait_for_wasm_ready(self, page) -> None:
+        page.wait_for_function(
+            "() => typeof window.PaperSoccerSim !== 'undefined' && "
+            "!document.getElementById('wasmStatus')?.classList.contains('is-loading')",
+            timeout=20_000,
+        )
+
+    def _assert_no_horizontal_overflow(self, page, label: str) -> None:
+        metrics = page.evaluate(
+            "() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth })"
+        )
+        self.assertLessEqual(
+            metrics["scrollWidth"],
+            metrics["clientWidth"] + 2,
+            f"Horizontal overflow detected ({label}): {metrics}",
+        )
+
+    def _assert_no_broken_images(self, page, label: str) -> None:
+        # Scroll lazy-loaded images into view before verifying naturalWidth > 0
+        page.evaluate(
+            """async () => {
+                const imgs = Array.from(document.querySelectorAll('img'));
+                for (const img of imgs) {
+                    const style = window.getComputedStyle(img);
+                    if (style.display === 'none' || style.visibility === 'hidden') continue;
+                    if (img.closest('.hidden')) continue;
+                    img.scrollIntoView({ behavior: 'instant', block: 'center' });
+                    if (!img.complete) {
+                        await new Promise((resolve) => {
+                            const done = () => resolve();
+                            img.addEventListener('load', done, { once: true });
+                            img.addEventListener('error', done, { once: true });
+                            setTimeout(done, 4000);
+                        });
+                    }
+                }
+                window.scrollTo(0, 0);
+            }"""
+        )
+        broken = page.evaluate(
+            """() => {
+                const bad = [];
+                for (const img of document.querySelectorAll('img')) {
+                    const style = window.getComputedStyle(img);
+                    if (style.display === 'none' || style.visibility === 'hidden') continue;
+                    if (img.closest('.hidden')) continue;
+                    if (!img.complete || img.naturalWidth <= 0) {
+                        bad.append ? null : bad.push({ src: img.getAttribute('src'), alt: img.alt, w: img.naturalWidth });
+                    }
+                }
+                return bad;
+            }"""
+        )
+        self.assertEqual(broken, [], f"Broken images found ({label}): {broken}")
+
+    def test_hero_ltr_rtl_and_responsive_no_overflow_desktop_and_mobile(self) -> None:
+        for label, (w, h) in [("desktop", (1280, 800)), ("mobile", (390, 844))]:
+            with self.subTest(viewport=label):
+                ctx, page, page_errors = self._new_page(w, h)
+                try:
+                    page.goto(self.base_url, wait_until="domcontentloaded")
+                    self._wait_for_wasm_ready(page)
+
+                    # Verify initial LTR English state
+                    self.assertEqual(page.evaluate("() => document.documentElement.dir"), "ltr")
+                    self._assert_no_horizontal_overflow(page, f"{label}-ltr")
+                    self._assert_no_broken_images(page, f"{label}-ltr")
+
+                    # Toggle to Arabic RTL
+                    page.click("#btnLangToggle")
+                    page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+                    self.assertEqual(page.evaluate("() => document.documentElement.lang"), "ar")
+                    self._assert_no_horizontal_overflow(page, f"{label}-rtl")
+
+                    # Toggle back to English LTR
+                    page.click("#btnLangToggle")
+                    page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
+                    self._assert_no_horizontal_overflow(page, f"{label}-ltr-return")
+
+                    self.assertEqual(page_errors, [], f"Uncaught JS pageerrors ({label}): {page_errors}")
+                finally:
+                    ctx.close()
+
+    def test_ahwa_draft_war_of_nerves_quick_fill_100_sim_and_el3alamy_stamp(self) -> None:
+        ctx, page, page_errors = self._new_page(1280, 800)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. Start Ahwa Pass & Play draft
+            page.click("#btnDraftTeams")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+
+            # 2. War of Nerves (حرب الأعصاب) shuffled 4-card draw
+            page.wait_for_selector("#draftMindGamesBar:not(.hidden) [data-mg-draw]", timeout=8_000)
+            mystery_cards = page.locator("#draftMindGamesBar [data-mg-draw]")
+            self.assertEqual(mystery_cards.count(), 4, "Expected 4 face-down War of Nerves cards")
+            mystery_cards.first.click()
+
+            # Drawn card should replace the face-down grid with the revealed card & action pills
+            page.wait_for_selector("#draftMindGamesBar .mindgames-pills", timeout=5_000)
+            self.assertEqual(page.locator("#draftMindGamesBar [data-mg-draw]").count(), 0)
+
+            # 3. Quick Fill rest of the 22 picks
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+
+            # 4. Run 100-game simulation theater
+            self.assertEqual(page.locator("#numGamesInput").input_value(), "100")
+            page.click("#btnSimulate")
+            page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
+
+            # Skip animation to settle results quickly and verify Results + El3alamy title stamp
+            page.click("#btnSkipSim")
+            page.wait_for_selector("#resultsSection:not(.hidden)", timeout=15_000)
+            page.wait_for_selector("#resultTitleStamp:not(.hidden)", timeout=8_000)
+
+            stamp_main = page.locator("#resultTitleStamp .rts-main").inner_text().strip()
+            self.assertTrue(len(stamp_main) > 0, "Expected non-empty El3alamy title stamp in #resultTitleStamp")
+            # Verify title comes from ElTashkeelaTitles registry (which defines El3alamy & match titles)
+            valid_titles = page.evaluate(
+                "() => Object.values(window.ElTashkeelaTitles?.MATCH_TITLES || {}).flatMap(t => [t.en, t.ar])"
+            )
+            self.assertIn(stamp_main, valid_titles, f"Unexpected title stamp: {stamp_main}")
+            self.assertIn("EL3ALAMY", valid_titles)
+
+            self._assert_no_horizontal_overflow(page, "desktop-results")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in draft/sim flow: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_daily_tashkeela_opens_and_renders_leaderboard(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            page.click("#btnOpenDaily")
+            page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#dailySection .daily-lb-wrap .daily-lb-row", timeout=8_000)
+
+            lb_rows = page.locator("#dailySection .daily-lb-row").count()
+            self.assertGreaterEqual(lb_rows, 3, f"Expected Daily leaderboard rows, got {lb_rows}")
+            self._assert_no_horizontal_overflow(page, "mobile-daily")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Tashkeela: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_how_to_play_video_strip_and_modal(self) -> None:
+        ctx, page, page_errors = self._new_page(1280, 800)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            cards = page.locator("#howToPlayGrid .htp-card")
+            self.assertEqual(cards.count(), 4, "Expected 4 How-to-Play 15s video cards")
+
+            cards.first.scroll_into_view_if_needed()
+            cards.first.click()
+
+            page.wait_for_selector("#videoPlayerModal:not(.hidden)", timeout=5_000)
+            modal_title = page.locator("#videoModalTitle").inner_text().strip()
+            video_src = page.locator("#videoModalPlayer").get_attribute("src") or ""
+            self.assertTrue(len(modal_title) > 0, "Expected video modal title")
+            self.assertTrue(video_src.endswith(".mp4"), f"Expected .mp4 video src, got {video_src!r}")
+
+            page.click("#btnCloseVideoModal")
+            page.wait_for_selector("#videoPlayerModal.hidden", state="attached", timeout=5_000)
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in video modal: {page_errors}")
+        finally:
+            ctx.close()
+
+
+if __name__ == "__main__":
+    if sync_playwright is None:
+        raise SystemExit("ERROR: playwright is required to run tests/test_e2e.py directly.")
+    unittest.main(verbosity=2)

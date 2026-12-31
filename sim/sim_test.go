@@ -22,9 +22,9 @@ func TestFuzzyMatchingKidsSpelling(t *testing.T) {
 	cat := sampleCatalog()
 
 	cases := []struct {
-		raw      string
-		wantID   string
-		wantHit  bool
+		raw     string
+		wantID  string
+		wantHit bool
 	}{
 		{"Mesi", "messi", true},
 		{"Halnd", "haaland", true},
@@ -307,8 +307,6 @@ func TestChemistryStaminaEntropyAndHeatmaps(t *testing.T) {
 		t.Errorf("expected non-empty shot map")
 	}
 }
-
-
 
 func TestGoldenSeedDeterminismAndSplitPCG(t *testing.T) {
 	teamA := makeUniformXI("Cairo XI", 86, 84, 83, 84, 85, 82, 82, 86)
@@ -783,5 +781,3 @@ func TestTacticalStancesInferenceAndRockPaperScissors(t *testing.T) {
 			guardRes.Teams[1].Wins, guardRes.Teams[0].Wins)
 	}
 }
-
-

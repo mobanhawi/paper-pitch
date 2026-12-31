@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import html
+import math
 import re
 import secrets
 import time
@@ -18,6 +19,12 @@ from urllib.parse import urlsplit, urlunsplit
 
 ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ROOM_CODE_RE = re.compile(r"^[A-Z2-9]{4,10}$")
+CUSTOM_PLAYER_MAX_OVR = 80
+CUSTOM_PLAYER_MAX_STAT = 80
+CUSTOM_PLAYER_OUTFIELD_STAT = 78
+CATALOG_MIN_OVR = 50
+CATALOG_MAX_OVR = 95
+_CTRL_AND_ANGLE_RE = re.compile(r"[<>\x00-\x1f\x7f]")
 
 CANONICAL_HOST = "eltashkeela.com"
 REDIRECT_LEGACY_HOSTS = frozenset({
@@ -400,11 +407,13 @@ def normalize_key(text: str) -> str:
 
 
 def clamp_float(value: Any, lo: float, hi: float, default: float) -> float:
+    if isinstance(value, bool):
+        return default
     try:
         num = float(value)
     except (TypeError, ValueError):
         return default
-    if num != num:  # NaN
+    if not math.isfinite(num):
         return default
     return max(lo, min(hi, num))
 
@@ -422,7 +431,8 @@ def seat_to_team_idx(role: str) -> int:
 
 
 def sanitize_team_name(name: Any, fallback: str) -> str:
-    clean = re.sub(r"\s+", " ", str(name or "").strip())[:28]
+    stripped = _CTRL_AND_ANGLE_RE.sub("", str(name or ""))
+    clean = re.sub(r"\s+", " ", stripped.strip())[:28]
     return clean or fallback
 
 
@@ -475,7 +485,7 @@ def sanitize_player(
 ) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
-    name = str(raw.get("name") or raw.get("rawName") or "").strip()[:48]
+    name = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("name") or raw.get("rawName") or "")).strip()[:48]
     if not name:
         return None
 
@@ -484,37 +494,55 @@ def sanitize_player(
     natural_raw = str(raw.get("naturalPos") or assigned_pos).upper()
     natural_pos = natural_raw if natural_raw in VALID_POSITIONS else assigned_pos
 
-    ovr = clamp_int(raw.get("ovr"), 40, 99, 80)
     is_custom = bool(raw.get("isCustom", False))
+    if is_custom:
+        ovr = CUSTOM_PLAYER_MAX_OVR
+        pac = sho = pas = dri = dfn = phy = CUSTOM_PLAYER_OUTFIELD_STAT
+        gk = CUSTOM_PLAYER_MAX_OVR if assigned_pos == "GK" else 30
+        club = "Custom"
+        nation = ""
+    else:
+        ovr = clamp_int(raw.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 80)
+        pac = clamp_int(raw.get("pac"), 25, 99, ovr)
+        sho = clamp_int(raw.get("sho"), 25, 99, ovr)
+        pas = clamp_int(raw.get("pas"), 25, 99, ovr)
+        dri = clamp_int(raw.get("dri"), 25, 99, ovr)
+        dfn = clamp_int(raw.get("def"), 25, 99, ovr)
+        phy = clamp_int(raw.get("phy"), 25, 99, ovr)
+        gk = clamp_int(raw.get("gk"), 25, 99, ovr if assigned_pos == "GK" else 30)
+        club = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("club") or "World Football")).strip()[:48] or "World Football"
+        nation = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("nation") or "")).strip()[:32]
 
     player: dict[str, Any] = {
-        "id": str(raw.get("id") or f"p_{secrets.token_hex(4)}")[:64],
-        "rawName": str(raw.get("rawName") or name).strip()[:48],
+        "id": f"p_{secrets.token_hex(6)}",
+        "rawName": _CTRL_AND_ANGLE_RE.sub("", str(raw.get("rawName") or name)).strip()[:48] or name,
         "name": name,
-        "club": str(raw.get("club") or ("Custom" if is_custom else "World Football")).strip()[:48],
-        "nation": str(raw.get("nation") or "").strip()[:32],
+        "club": club,
+        "nation": nation,
         "naturalPos": natural_pos,
         "assignedPos": assigned_pos,
         "role": role_for_pos(assigned_pos),
         "ovr": ovr,
-        "pac": clamp_int(raw.get("pac"), 25, 99, ovr),
-        "sho": clamp_int(raw.get("sho"), 25, 99, ovr),
-        "pas": clamp_int(raw.get("pas"), 25, 99, ovr),
-        "dri": clamp_int(raw.get("dri"), 25, 99, ovr),
-        "def": clamp_int(raw.get("def"), 25, 99, ovr),
-        "phy": clamp_int(raw.get("phy"), 25, 99, ovr),
-        "gk": clamp_int(raw.get("gk"), 25, 99, ovr if assigned_pos == "GK" else 30),
-        "wiki": str(raw.get("wiki") or "").strip()[:120],
+        "pac": pac,
+        "sho": sho,
+        "pas": pas,
+        "dri": dri,
+        "def": dfn,
+        "phy": phy,
+        "gk": gk,
+        "wiki": "" if is_custom else str(raw.get("wiki") or "").strip()[:120],
         "x": round(clamp_float(raw.get("x"), 5.0, 95.0, fallback_x), 1),
         "y": round(clamp_float(raw.get("y"), 5.0, 95.0, fallback_y), 1),
         "isCustom": is_custom,
         "isCaptain": bool(raw.get("isCaptain", False)),
     }
-    if raw.get("era"):
+    if not is_custom and raw.get("era"):
         player["era"] = str(raw.get("era"))[:24]
     img = raw.get("img")
-    if isinstance(img, str) and img.startswith("https://"):
-        player["img"] = img[:300]
+    if isinstance(img, str):
+        clean_img = img.strip()
+        if clean_img.startswith("/assets/") and ".." not in clean_img and not re.search(r"\s", clean_img):
+            player["img"] = clean_img[:300]
     return player
 
 
@@ -1048,6 +1076,8 @@ def apply_action(
       {"kind": "noop"}
     """
     _ensure_room_defaults(room)
+    if not isinstance(payload, dict):
+        return {"kind": "error", "message": "Invalid action payload."}
     ts = _now(now_ms)
     action = str(payload.get("type") or "")
 
@@ -1123,6 +1153,8 @@ def apply_action(
         slot = get_draft_slot(room["draftStep"], room["firstPickRole"])
         if not slot or slot["seat"] != role:
             return {"kind": "error", "message": "Hold on — it is your opponent's turn to pick!"}
+        if len(room["teams"][slot["teamIdx"]]["players"]) >= 11:
+            return {"kind": "error", "message": "Your XI is already full!"}
 
         clean = sanitize_player(payload.get("player"), slot["pos"], slot["x"], slot["y"])
         if not clean:
@@ -1211,7 +1243,7 @@ def apply_action(
             return {"kind": "noop"}
         team = room["teams"][my_team_idx]
         p_idx = payload.get("playerIdx")
-        if not isinstance(p_idx, int) or p_idx < 0 or p_idx >= len(team["players"]):
+        if isinstance(p_idx, bool) or not isinstance(p_idx, int) or p_idx < 0 or p_idx >= len(team["players"]):
             return {"kind": "noop"}
         team["players"][p_idx]["x"] = round(clamp_float(payload.get("x"), 5.0, 95.0, 50.0), 1)
         team["players"][p_idx]["y"] = round(clamp_float(payload.get("y"), 5.0, 95.0, 50.0), 1)
@@ -1222,23 +1254,20 @@ def apply_action(
             return {"kind": "noop"}
         team = room["teams"][my_team_idx]
         p_idx = payload.get("playerIdx")
-        if not isinstance(p_idx, int) or p_idx < 0 or p_idx >= len(team["players"]):
+        if isinstance(p_idx, bool) or not isinstance(p_idx, int) or p_idx < 0 or p_idx >= len(team["players"]):
             return {"kind": "noop"}
-        existing = team["players"][p_idx]
-        clean = sanitize_player(
-            payload.get("player"), existing["assignedPos"], existing["x"], existing["y"]
-        )
-        if not clean:
+        raw_update = payload.get("player")
+        if not isinstance(raw_update, dict):
             return {"kind": "error", "message": "Invalid player update."}
-        banned = is_player_banned(room, clean["name"], clean["wiki"])
-        if banned:
-            return {"kind": "error", "message": f"{clean['name']} was banned in the Ban Round!"}
-        clash_team = find_clash_team(room, clean["name"], clean["wiki"], exclude=(my_team_idx, p_idx))
-        if clash_team:
-            return {"kind": "error", "message": f"{clean['name']} is already on {clash_team}!"}
-        clean["id"] = existing["id"]
-        clean["isCaptain"] = bool(existing.get("isCaptain", False))
-        team["players"][p_idx] = clean
+        existing = team["players"][p_idx]
+        pos_raw = str(raw_update.get("assignedPos") or raw_update.get("pos") or existing["assignedPos"]).upper()
+        if pos_raw in VALID_POSITIONS:
+            existing["assignedPos"] = pos_raw
+            existing["role"] = role_for_pos(pos_raw)
+        if "x" in raw_update:
+            existing["x"] = round(clamp_float(raw_update.get("x"), 5.0, 95.0, existing["x"]), 1)
+        if "y" in raw_update:
+            existing["y"] = round(clamp_float(raw_update.get("y"), 5.0, 95.0, existing["y"]), 1)
         return {"kind": "broadcast"}
 
     if action == "set_ready":
@@ -1288,11 +1317,28 @@ def apply_action(
         match_no = clamp_int(payload.get("matchNumber"), 1, 999, int(room.get("matchNumber", 1)))
         if match_no != int(room.get("matchNumber", 1)):
             return {"kind": "noop"}
-        if payload.get("seed") is not None and int(payload.get("seed")) != int(room["seed"]):
+        raw_seed = payload.get("seed")
+        if raw_seed is None or isinstance(raw_seed, bool):
+            return {"kind": "noop"}
+        try:
+            if int(raw_seed) != int(room["seed"]):
+                return {"kind": "noop"}
+        except (TypeError, ValueError):
             return {"kind": "noop"}
         winner = str(payload.get("winner") or "").strip().lower()
-        if _record_series_winner(room, match_no, winner):
-            return {"kind": "broadcast"}
+        if winner not in {"red", "blue", "draw"}:
+            return {"kind": "noop"}
+        series = room["series"]
+        pending_all = series.setdefault("pendingResults", {})
+        match_votes = pending_all.setdefault(str(match_no), {})
+        match_votes[role] = winner
+        if (
+            "red" in match_votes
+            and "blue" in match_votes
+            and match_votes["red"] == match_votes["blue"]
+        ):
+            if _record_series_winner(room, match_no, winner):
+                return {"kind": "broadcast"}
         return {"kind": "noop"}
 
     if action == "draw_trump_card":
@@ -1332,15 +1378,22 @@ def apply_action(
             raw_p = payload.get("player")
             if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
                 return {"kind": "error", "message": "Select a player to block!"}
-            ban_name = str(raw_p.get("name")).strip()[:48]
-            ban_key = ban_name.lower()
-            if not any(str(b.get("name") or "").strip().lower() == ban_key for b in room["bans"]):
-                room["bans"].append({
-                    "name": ban_name,
-                    "pos": str(raw_p.get("pos") or "CM").upper()[:4],
-                    "ovr": clamp_int(raw_p.get("ovr"), 40, 99, 85),
-                    "by": role,
-                })
+            ban_name = _CTRL_AND_ANGLE_RE.sub("", str(raw_p.get("name"))).strip()[:48]
+            ban_wiki = str(raw_p.get("wiki") or "").strip()[:120]
+            if not ban_name:
+                return {"kind": "error", "message": "Select a player to block!"}
+            if is_player_banned(room, ban_name, ban_wiki):
+                return {"kind": "error", "message": f"{ban_name} is already banned!"}
+            clash = find_clash_team(room, ban_name, ban_wiki)
+            if clash:
+                return {"kind": "error", "message": f"{ban_name} is already drafted on {clash}!"}
+            room["bans"].append({
+                "name": ban_name,
+                "wiki": ban_wiki,
+                "pos": str(raw_p.get("pos") or "CM").upper()[:4],
+                "ovr": clamp_int(raw_p.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 85),
+                "by": role,
+            })
             event_detail = ban_name
 
         elif card_id == "khatf":
@@ -1355,11 +1408,14 @@ def apply_action(
             if len(my_team["players"]) >= 11:
                 return {"kind": "error", "message": "Your XI is already full!"}
             stolen = opp_team["players"].pop(target_pos_idx)
+            if opp_team.get("captainId") == stolen.get("id"):
+                opp_team["captainId"] = None
             # Mirror y coordinate onto your own half (blue top y<=46, red bottom y>=54)
-            sy = float(stolen.get("y", 50))
+            sy = clamp_float(stolen.get("y"), 6.0, 94.0, 50.0)
             stolen["y"] = round(max(6.0, min(94.0, 100.0 - sy)), 1)
             stolen["isCaptain"] = False
             my_team["players"].append(stolen)
+            room["history"] = []
             event_detail = str(stolen.get("name") or "")
 
         elif card_id == "a3sabo":
@@ -1367,17 +1423,30 @@ def apply_action(
             raw_p = payload.get("player")
             if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
                 return {"kind": "error", "message": "Pick a trap player to drop on your opponent!"}
+            if bool(raw_p.get("isCustom", False)):
+                return {"kind": "error", "message": "Trap player must be a real catalog player!"}
             if len(opp_team["players"]) >= 11:
                 return {"kind": "error", "message": "Opponent's XI is already full!"}
-            trap_name = str(raw_p.get("name")).strip()[:48]
+            trap_name = _CTRL_AND_ANGLE_RE.sub("", str(raw_p.get("name"))).strip()[:48]
+            trap_wiki = str(raw_p.get("wiki") or "").strip()[:120]
+            if not trap_name:
+                return {"kind": "error", "message": "Pick a valid trap player to drop on your opponent!"}
+            if is_player_banned(room, trap_name, trap_wiki):
+                return {"kind": "error", "message": f"{trap_name} was banned in the Ban Round!"}
+            clash = find_clash_team(room, trap_name, trap_wiki)
+            if clash:
+                return {"kind": "error", "message": f"{trap_name} is already on {clash}!"}
             trap_pos = str(raw_p.get("pos") or "CM").upper()[:4]
             if trap_pos not in VALID_POSITIONS:
                 trap_pos = "CM"
+            trap_ovr = clamp_int(raw_p.get("ovr"), 65, 84, 72)
             trap_player = sanitize_player(
                 {
                     **raw_p,
                     "name": trap_name,
                     "pos": trap_pos,
+                    "ovr": trap_ovr,
+                    "isCustom": False,
                     "x": 50,
                     "y": 28 if opp_idx == 0 else 72,
                 },
@@ -1385,7 +1454,11 @@ def apply_action(
                 fallback_x=50,
                 fallback_y=28 if opp_idx == 0 else 72,
             )
+            if not trap_player:
+                return {"kind": "error", "message": "Pick a valid trap player to drop on your opponent!"}
+            trap_player["ovr"] = trap_ovr
             opp_team["players"].append(trap_player)
+            room["history"] = []
             event_detail = trap_name
 
         elif card_id == "hakam":
@@ -1398,6 +1471,10 @@ def apply_action(
                 return {"kind": "error", "message": "Select one player from each team to swap!"}
             mp = my_team["players"][mi]
             op = opp_team["players"][oi]
+            if my_team.get("captainId") == mp.get("id"):
+                my_team["captainId"] = None
+            if opp_team.get("captainId") == op.get("id"):
+                opp_team["captainId"] = None
             # Preserve each team's pitch coordinates
             mx, my_y = mp.get("x", 50), mp.get("y", 28 if my_idx == 0 else 72)
             ox, oy = op.get("x", 50), op.get("y", 28 if opp_idx == 0 else 72)
@@ -1405,6 +1482,7 @@ def apply_action(
             op["x"], op["y"], op["isCaptain"] = mx, my_y, False
             my_team["players"][mi] = op
             opp_team["players"][oi] = mp
+            room["history"] = []
             event_detail = f"{op.get('name', '')} ↔ {mp.get('name', '')}"
 
         else:
@@ -1421,10 +1499,8 @@ def apply_action(
         return {"kind": "broadcast"}
 
     if action == "rematch":
-        # Optional fallback winner if client triggers rematch before report_result settled
-        last_winner = str(payload.get("lastWinner") or "").strip().lower()
-        if room["phase"] == "finished" and last_winner in {"red", "blue", "draw"}:
-            _record_series_winner(room, int(room.get("matchNumber", 1)), last_winner)
+        if room["phase"] != "finished":
+            return {"kind": "error", "message": "Finish the current match before starting a rematch!"}
 
         room["firstPickRole"] = "blue" if room["firstPickRole"] == "red" else "red"
         room["draftStep"] = 0

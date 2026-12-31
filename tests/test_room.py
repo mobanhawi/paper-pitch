@@ -449,13 +449,19 @@ class RoomLogicTests(unittest.TestCase):
         self.assertGreater(room["seed"], 0)
         self.assertTrue(room["teams"][0]["players"][10]["isCaptain"])
 
-        # Report deterministic result -> updates W-D-L and Defending Champ Crown (idempotent)
+        # Report deterministic result -> requires 2-seat consensus, then updates W-D-L and Crown (idempotent)
         rep1 = apply_action(
             room,
             "red",
             {"type": "report_result", "matchNumber": 1, "seed": room["seed"], "winner": "red"},
         )
-        self.assertEqual(rep1["kind"], "broadcast")
+        self.assertEqual(rep1["kind"], "noop")
+        rep2 = apply_action(
+            room,
+            "blue",
+            {"type": "report_result", "matchNumber": 1, "seed": room["seed"], "winner": "red"},
+        )
+        self.assertEqual(rep2["kind"], "broadcast")
         rep_dup = apply_action(
             room,
             "blue",
@@ -493,6 +499,7 @@ class RoomLogicTests(unittest.TestCase):
         self.assertIsNotNone(room["teams"][1]["captainId"])
 
         apply_action(room, "blue", {"type": "report_result", "matchNumber": 2, "seed": room["seed"], "winner": "blue"})
+        apply_action(room, "red", {"type": "report_result", "matchNumber": 2, "seed": room["seed"], "winner": "blue"})
         self.assertEqual(room["series"]["blueWins"], 1)
         self.assertEqual(room["series"]["defendingChamp"], "blue")
 
@@ -572,11 +579,135 @@ class RoomLogicTests(unittest.TestCase):
         )
         self.assertEqual(res_again["kind"], "error")
 
-        # Rematch resets trumpCards for both seats
-        apply_action(room, "red", {"type": "rematch"}, now_ms=11_000)
+        # Mid-draft rematch is rejected to prevent griefing; finished match rematch resets trumpCards
+        res_mid_rematch = apply_action(room, "red", {"type": "rematch"}, now_ms=10_900)
+        self.assertEqual(res_mid_rematch["kind"], "error")
+        room["phase"] = "finished"
+        res_rematch = apply_action(room, "red", {"type": "rematch"}, now_ms=11_000)
+        self.assertEqual(res_rematch["kind"], "broadcast")
         snap_after = build_snapshot(room, "red", {"redOnline": True, "blueOnline": True})
         self.assertIsNone(snap_after["trumpState"]["yourCardId"])
         self.assertFalse(snap_after["trumpState"]["yourUsed"])
+
+    def test_custom_player_ovr_cap_and_defensive_payload_bounds(self) -> None:
+        from room_logic import (
+            CATALOG_MAX_OVR,
+            CUSTOM_PLAYER_MAX_OVR,
+            CUSTOM_PLAYER_OUTFIELD_STAT,
+            clamp_float,
+            sanitize_player,
+            sanitize_team_name,
+        )
+
+        # Team name sanitization strips angle brackets and control chars
+        self.assertEqual(sanitize_team_name("<script>Ahly\x00</script>", "Fallback"), "scriptAhly/script")
+
+        # Custom players are locked fairly server-side and cannot spoof 99 OVR or external img URLs
+        spoofed = sanitize_player(
+            {
+                "id": "spoofed_id",
+                "name": "Super Custom",
+                "pos": "ST",
+                "ovr": 99,
+                "pac": 99,
+                "sho": 99,
+                "pas": 99,
+                "dri": 99,
+                "def": 99,
+                "phy": 99,
+                "gk": 99,
+                "club": "Cheat FC",
+                "nation": "Egypt",
+                "img": "https://evil.example/tracker.png",
+                "isCustom": True,
+            },
+            "ST",
+            50.0,
+            70.0,
+        )
+        self.assertIsNotNone(spoofed)
+        assert spoofed is not None
+        self.assertNotEqual(spoofed["id"], "spoofed_id")
+        self.assertEqual(spoofed["ovr"], CUSTOM_PLAYER_MAX_OVR)
+        self.assertEqual(spoofed["club"], "Custom")
+        self.assertEqual(spoofed["nation"], "")
+        self.assertNotIn("img", spoofed)
+        for stat in ("pac", "sho", "pas", "dri", "def", "phy"):
+            self.assertEqual(spoofed[stat], CUSTOM_PLAYER_OUTFIELD_STAT)
+        self.assertEqual(spoofed["gk"], 30)
+
+        # Catalog picks clamp OVR to 50..95 and only allow local /assets/ img paths
+        catalog_pick = sanitize_player(
+            {
+                "name": "Real Star",
+                "pos": "RW",
+                "ovr": 99,
+                "img": "/assets/badge-champion.png",
+                "isCustom": False,
+            },
+            "RW",
+            80.0,
+            40.0,
+        )
+        assert catalog_pick is not None
+        self.assertEqual(catalog_pick["ovr"], CATALOG_MAX_OVR)
+        self.assertEqual(catalog_pick["img"], "/assets/badge-champion.png")
+
+        # Non-finite floats and booleans fall back to defaults safely
+        self.assertEqual(clamp_float(float("inf"), 0.0, 100.0, 50.0), 50.0)
+        self.assertEqual(clamp_float(float("-inf"), 0.0, 100.0, 50.0), 50.0)
+        self.assertEqual(clamp_float(True, 0.0, 100.0, 50.0), 50.0)
+
+        # Post-draft edit_player only mutates assignedPos/x/y, never name/ovr/stats
+        room = create_room_state("CAP99X", now_ms=1_000)
+        assign_seat(room, "red-tok", now_ms=1_000)
+        assign_seat(room, "blue-tok", now_ms=1_000)
+        _complete_ban_round(room, now_ms=1_100)
+        apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "Mohamed El-Shenawy", "pos": "GK", "ovr": 85}},
+            now_ms=1_200,
+        )
+        edit_res = apply_action(
+            room,
+            "red",
+            {
+                "type": "edit_player",
+                "playerIdx": 0,
+                "player": {"name": "Forged 99", "ovr": 99, "assignedPos": "CB", "x": 42, "y": 82},
+            },
+            now_ms=1_300,
+        )
+        self.assertEqual(edit_res["kind"], "broadcast")
+        edited = room["teams"][1]["players"][0]
+        self.assertEqual(edited["name"], "Mohamed El-Shenawy")
+        self.assertEqual(edited["ovr"], 85)
+        self.assertEqual(edited["assignedPos"], "CB")
+        self.assertEqual(edited["x"], 42.0)
+
+        # Malformed payloads, bad seeds, and conflicting 2-seat votes never forge results
+        self.assertEqual(apply_action(room, "red", "not-a-dict")["kind"], "error")  # type: ignore[arg-type]
+        room["phase"] = "finished"
+        room["seed"] = 12345
+        self.assertEqual(
+            apply_action(room, "red", {"type": "report_result", "seed": "bad-seed", "winner": "red"})["kind"],
+            "noop",
+        )
+        self.assertEqual(
+            apply_action(room, "red", {"type": "report_result", "seed": True, "winner": "red"})["kind"],
+            "noop",
+        )
+        self.assertEqual(
+            apply_action(room, "red", {"type": "report_result", "seed": 12345, "winner": "red"})["kind"],
+            "noop",
+        )
+        self.assertEqual(
+            apply_action(room, "blue", {"type": "report_result", "seed": 12345, "winner": "blue"})["kind"],
+            "noop",
+        )
+        self.assertEqual(room["series"]["redWins"], 0)
+        self.assertEqual(room["series"]["blueWins"], 0)
 
 
 if __name__ == "__main__":

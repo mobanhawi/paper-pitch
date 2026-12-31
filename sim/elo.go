@@ -312,7 +312,8 @@ func areAdjacentOnPitch(a, b ResolvedPlayer) bool {
 
 // ComputeUnitChemistry computes overall Chemistry plus ATT_CHEM (frontline + creative mids)
 // and DEF_CHEM (backline + pivots + GK) from adjacent pitch links:
-//   Club/NT: +3, Country: +2, Era: +1, plus +5 Golden Generation bonus if >= 8 starters share an era.
+//
+//	Club/NT: +3, Country: +2, Era: +1, plus +5 Golden Generation bonus if >= 8 starters share an era.
 func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 	n := len(players)
 	if n == 0 {
@@ -485,7 +486,7 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			linkCreditSum += clampFloat(float64(playerAdjPts[i])/16.0, 0, 1.0)
 		}
 		unitLinkPts := (linkCreditSum / float64(len(indices))) * 56.0
-		score := int(math.Round(unitPosBase + unitLinkPts)) + goldenBonus
+		score := int(math.Round(unitPosBase+unitLinkPts)) + goldenBonus
 		if score > 100 {
 			score = 100
 		}
@@ -1111,23 +1112,23 @@ func applyTacticalModifiersToProfile(prof *teamTacticalProfile, mod tacticalModi
 }
 
 type teamTacticalProfile struct {
-	control        float64
-	buildUp        float64
-	paceThreat     float64
-	aerialThreat   float64
-	setPiece       float64
-	setPieceEdge   float64 // Implicit set-piece edge (defensive/aerial profile + Captain (C))
-	boxDefense     float64
-	paceDefense    float64
-	pressing       float64
-	keeperStop     float64
-	avgPhy         float64
-	staminaDrain   float64
-	attChem        int
-	defChem        int
-	hasCaptain     bool
-	captainName    string
-	gkIdx          int
+	control      float64
+	buildUp      float64
+	paceThreat   float64
+	aerialThreat float64
+	setPiece     float64
+	setPieceEdge float64 // Implicit set-piece edge (defensive/aerial profile + Captain (C))
+	boxDefense   float64
+	paceDefense  float64
+	pressing     float64
+	keeperStop   float64
+	avgPhy       float64
+	staminaDrain float64
+	attChem      int
+	defChem      int
+	hasCaptain   bool
+	captainName  string
+	gkIdx        int
 
 	openPlayShooterW []float64
 	counterShooterW  []float64
@@ -1935,16 +1936,16 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			forcedPenaltyThisPhase := !penaltyTaken && penaltyMinute > 0 && minute >= penaltyMinute
 
 			var (
-				attTeamIdx          int
-				attTeam, defTeam    ResolvedTeam
-				attProf, defProf    teamTacticalProfile
-				attTac              tacticalModifiers
-				attSharp, defSharp  float64
-				attPush, defPush    float64
-				attFat, defFat      float64
-				attMom, defMom      float64
-				attChemEdge         float64
-				defGKForm           float64
+				attTeamIdx         int
+				attTeam, defTeam   ResolvedTeam
+				attProf, defProf   teamTacticalProfile
+				attTac             tacticalModifiers
+				attSharp, defSharp float64
+				attPush, defPush   float64
+				attFat, defFat     float64
+				attMom, defMom     float64
+				attChemEdge        float64
+				defGKForm          float64
 			)
 
 			if forcedPenaltyThisPhase {

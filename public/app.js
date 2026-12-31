@@ -355,7 +355,8 @@ function escapeHtml(str) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function normalizeKey(str) {
@@ -2719,11 +2720,13 @@ function applyLiveRoomSnapshot(room) {
         rp.id = src.id;
         rp.name = src.name;
         rp.assignedPos = src.assignedPos;
-        rp.ovr = src.ovr;
+        if (rp.isCustom) {
+          rp.ovr = Math.min(80, Math.max(40, Number(src.ovr) || 80));
+        }
         rp.x = src.x;
         rp.y = src.y;
         rp.isCaptain = Boolean(src.isCaptain || (rt.captainId && rt.captainId === src.id));
-        if (src.img) rp.img = src.img;
+        if (typeof src.img === "string" && src.img.startsWith("/assets/")) rp.img = src.img;
       });
     });
     const recalc = JSON.parse(window.PaperSoccerSim.recalculateMatchup(JSON.stringify(resolved)));
@@ -2903,23 +2906,33 @@ function encodeMatchupForUrl(matchup) {
 }
 
 function decodeMatchupFromUrl(hashStr) {
+  if (typeof hashStr !== "string" || hashStr.length === 0 || hashStr.length > 8192) {
+    return null;
+  }
   const b64 = hashStr.replace(/-/g, "+").replace(/_/g, "/");
   const bin = atob(b64);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   const data = JSON.parse(new TextDecoder().decode(bytes));
-  if (!data?.t || data.t.length !== 2) return null;
+  if (!data?.t || !Array.isArray(data.t) || data.t.length !== 2) return null;
+  const clamp = (val, lo, hi, fallback) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+  };
   return {
-    numGames: data.g || 100,
+    numGames: Math.round(clamp(data.g, 1, 10000, 100)),
     teams: data.t.map((tm, idx) => ({
-      name: tm.n || (idx === 0 ? "Blue Squad" : "Red Squad"),
+      name: String(tm?.n || (idx === 0 ? "Blue Squad" : "Red Squad")).trim().slice(0, 28) || (idx === 0 ? "Blue Squad" : "Red Squad"),
       color: idx === 0 ? "#1246a0" : "#d43232",
-      players: (tm.p || []).map(([name, pos, ovr, x, y]) => ({
-        rawName: name,
-        pos: pos || "CM",
-        ovr: Number(ovr) || 80,
-        x: Number(x) || 50,
-        y: Number(y) || (idx === 0 ? 25 : 75),
-      })),
+      players: (Array.isArray(tm?.p) ? tm.p : []).slice(0, 11).map((entry) => {
+        const [name, pos, ovr, x, y] = Array.isArray(entry) ? entry : [];
+        return {
+          rawName: String(name || "").trim().slice(0, 48),
+          pos: String(pos || "CM").toUpperCase().slice(0, 4) || "CM",
+          ovr: Math.round(clamp(ovr, 40, 99, 80)),
+          x: clamp(x, 5, 95, 50),
+          y: clamp(y, 5, 95, idx === 0 ? 25 : 75),
+        };
+      }),
     })),
   };
 }

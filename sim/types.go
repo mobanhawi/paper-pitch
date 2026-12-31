@@ -103,7 +103,7 @@ type ResolvedPlayer struct {
 	EffectiveElo float64 `json:"effectiveElo"` // BaseElo adjusted by position fit
 	IsCustom     bool    `json:"isCustom"`
 	IsCaptain    bool    `json:"isCaptain,omitempty"`
-	MatchScore   float64 `json:"matchScore"` // 0..1 confidence from fuzzy matcher
+	MatchScore   float64 `json:"matchScore"`          // 0..1 confidence from fuzzy matcher
 	ChemPips     int     `json:"chemPips,omitempty"`  // 0..3 per-player chemistry meter
 	ChemScore    int     `json:"chemScore,omitempty"` // 0..100 per-player chemistry score
 	WikiTitle    string  `json:"wiki,omitempty"`
@@ -127,13 +127,13 @@ type LineElos struct {
 	Midfield       float64 `json:"midfield"`
 	Defense        float64 `json:"defense"`
 	Keeper         float64 `json:"keeper"`
-	WinProb        float64 `json:"winProb"`        // Pre-match Elo win expectancy (0..1)
-	Chemistry      int     `json:"chemistry"`      // 0..100 overall team chemistry
-	AttChem        int     `json:"attChem"`        // 0..100 attacking unit chemistry (FWD + creative MID)
-	DefChem        int     `json:"defChem"`        // 0..100 defensive unit chemistry (DEF + pivots + GK)
-	ChemPosition   int     `json:"chemPosition"`   // 0..45 from playing in natural positions
-	ChemCountry    int     `json:"chemCountry"`    // 0..28 from shared country links
-	ChemClub       int     `json:"chemClub"`       // 0..27 from shared club links
+	WinProb        float64 `json:"winProb"`      // Pre-match Elo win expectancy (0..1)
+	Chemistry      int     `json:"chemistry"`    // 0..100 overall team chemistry
+	AttChem        int     `json:"attChem"`      // 0..100 attacking unit chemistry (FWD + creative MID)
+	DefChem        int     `json:"defChem"`      // 0..100 defensive unit chemistry (DEF + pivots + GK)
+	ChemPosition   int     `json:"chemPosition"` // 0..45 from playing in natural positions
+	ChemCountry    int     `json:"chemCountry"`  // 0..28 from shared country links
+	ChemClub       int     `json:"chemClub"`     // 0..27 from shared club links
 	GoldenGenEra   string  `json:"goldenGenEra,omitempty"`
 	GoldenGenBonus bool    `json:"goldenGenBonus,omitempty"`
 }
@@ -183,7 +183,7 @@ type GoalEvent struct {
 type MatchIncident struct {
 	Minute     int    `json:"minute"`
 	TeamIndex  int    `json:"teamIndex"`
-	Kind       string `json:"kind"` // "red_card", "penalty", "injury", "gk_swing", "late_surge"
+	Kind       string `json:"kind"`              // "red_card", "penalty", "injury", "gk_swing", "late_surge"
 	Outcome    string `json:"outcome,omitempty"` // For penalties: "scored" | "saved" | "missed"
 	PlayerName string `json:"playerName,omitempty"`
 	DetailEn   string `json:"detailEn"`

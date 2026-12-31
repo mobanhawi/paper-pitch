@@ -31,6 +31,10 @@ type matchEventContext struct {
 	BigSavesB       int
 	GKNameA         string
 	GKNameB         string
+	CaptainImpactA  int // +1 inspired, -1 buried, 0 steady
+	CaptainImpactB  int
+	CaptainNameA    string
+	CaptainNameB    string
 	GKSwingHotHand  bool
 	GKSwingTeam     int // -1 if none
 	PrevLeadTeam    int // -1 tied, 0 A, 1 B
@@ -277,6 +281,10 @@ func cardPriority(c SeriesEventCard) int {
 		return base + 22
 	case "red_card":
 		return base + 20
+	case "captain_inspires":
+		return base + 19
+	case "captain_buried":
+		return base + 19
 	case "chaos_thriller":
 		return base + 18
 	case "win_streak":
@@ -753,6 +761,51 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 				fmt.Sprintf("%s's %s outsmarted %s's %s (%s)", tB.Name, tacticalLabelEn(ctx.TacticB), tA.Name, tacticalLabelEn(ctx.TacticA), scoreStr),
 				fmt.Sprintf("خطة %s (%s) تفوّقت على %s (%s) بنتيجة %s", tB.Name, tacticalLabelAr(ctx.TacticB), tA.Name, tacticalLabelAr(ctx.TacticA), scoreStr),
 				"TACTICS", "تكتيك",
+			)
+		}
+	}
+
+	// 14. captain_inspires / captain_buried: captain leadership spotlight when outcome matches roll.
+	for tIdx := 0; tIdx < 2; tIdx++ {
+		capImpact := ctx.CaptainImpactA
+		capName := ctx.CaptainNameA
+		goalsFor := ctx.ScoreA
+		won := ctx.ScoreA > ctx.ScoreB
+		lost := ctx.ScoreA < ctx.ScoreB
+		drew := ctx.ScoreA == ctx.ScoreB
+		if tIdx == 1 {
+			capImpact = ctx.CaptainImpactB
+			capName = ctx.CaptainNameB
+			goalsFor = ctx.ScoreB
+			won = ctx.ScoreB > ctx.ScoreA
+			lost = ctx.ScoreB < ctx.ScoreA
+		}
+		tName := teamNameForIdx(tA, tB, tIdx)
+		if capName == "" {
+			capName = tName + " Captain"
+		}
+		if capImpact == 1 && (won || (drew && goalsFor >= 2)) {
+			detailEn := fmt.Sprintf("%s wore the armband for %s and inspired a %s victory", capName, tName, scoreStr)
+			detailAr := fmt.Sprintf("%s لبس شارة القيادة وقاد %s لفوز مستحق (%s)", capName, tName, scoreStr)
+			if drew {
+				detailEn = fmt.Sprintf("%s wore the armband for %s and inspired a thrilling %s draw", capName, tName, scoreStr)
+				detailAr = fmt.Sprintf("%s لبس شارة القيادة وأشعل %s في تعادل مثير (%s)", capName, tName, scoreStr)
+			}
+			add(
+				"captain_inspires", "momentum", 2, tIdx, 1,
+				"Captain Leads by Example!",
+				"الكابتن يشعل الملعب!",
+				detailEn, detailAr,
+				"CAPTAIN (C)", "كابتن (C)",
+			)
+		} else if capImpact == -1 && lost {
+			add(
+				"captain_buried", "chaos", 2, tIdx, 1,
+				"Captain Ghosts the Match!",
+				"الكابتن ضيّع الفريق!",
+				fmt.Sprintf("%s went missing under pressure as %s fell %s", capName, tName, scoreStr),
+				fmt.Sprintf("%s اختفى تحت الضغط و%s خسر الماتش (%s)", capName, tName, scoreStr),
+				"GHOST (C)", "اختفى (C)",
 			)
 		}
 	}

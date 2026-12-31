@@ -781,3 +781,117 @@ func TestTacticalStancesInferenceAndRockPaperScissors(t *testing.T) {
 			guardRes.Teams[1].Wins, guardRes.Teams[0].Wins)
 	}
 }
+
+func TestCaptainBoostAndBuryImpact(t *testing.T) {
+	// 1. Verify findCaptainIndex precedence: CaptainID > IsCaptain > highest OVR > -1
+	empty := ResolvedTeam{Name: "Empty"}
+	if got := findCaptainIndex(empty); got != -1 {
+		t.Fatalf("findCaptainIndex(empty) = %d, want -1", got)
+	}
+	fallback := makeUniformXI("Fallback", 82, 80, 80, 80, 80, 80, 80, 82)
+	fallback.Players[7].OVR = 91
+	if got := findCaptainIndex(fallback); got != 7 {
+		t.Fatalf("findCaptainIndex(highest OVR fallback) = %d, want 7", got)
+	}
+	fallback.Players[3].IsCaptain = true
+	if got := findCaptainIndex(fallback); got != 3 {
+		t.Fatalf("findCaptainIndex(IsCaptain) = %d, want 3", got)
+	}
+	fallback.CaptainID = fallback.Players[5].ID
+	if got := findCaptainIndex(fallback); got != 5 {
+		t.Fatalf("findCaptainIndex(CaptainID) = %d, want 5", got)
+	}
+
+	// 2. Verify both captain_inspires and captain_buried incidents and cards fire deterministically,
+	//    and identical seeds produce byte-identical JSON.
+	highCap := makeUniformXI("HighCap", 85, 82, 82, 82, 82, 82, 82, 85)
+	lowCap := makeUniformXI("LowCap", 85, 82, 82, 82, 82, 82, 82, 85)
+	highCap.Players[10].OVR = 94
+	highCap.Players[10].IsCaptain = true
+	highCap.CaptainID = highCap.Players[10].ID
+	lowCap.Players[10].OVR = 68
+	lowCap.Players[10].IsCaptain = true
+	lowCap.CaptainID = lowCap.Players[10].ID
+
+	detCfg := SimConfig{
+		Teams:      []ResolvedTeam{highCap, lowCap},
+		NumGames:   80,
+		DynamicElo: false,
+		Seed:       20260728,
+	}
+	r1 := SimulateTournament(detCfg)
+	r2 := SimulateTournament(detCfg)
+	b1, err := json.Marshal(r1)
+	if err != nil {
+		t.Fatalf("marshal r1: %v", err)
+	}
+	b2, err := json.Marshal(r2)
+	if err != nil {
+		t.Fatalf("marshal r2: %v", err)
+	}
+	if string(b1) != string(b2) {
+		t.Fatalf("captain simulation not byte-identical for same seed")
+	}
+
+	// Count exact incidents across 600 single-game matches (so none are sampled out)
+	var inspiresHigh, buriedHigh, inspiresLow, buriedLow int
+	var cardInspires, cardBuried int
+	var winsHigh, winsLow int
+	const games = 600
+	for i := 1; i <= games; i++ {
+		one := SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{highCap, lowCap},
+			NumGames:   1,
+			DynamicElo: false,
+			Seed:       int64(50000 + i),
+		})
+		if one.WinnerIndex == 0 {
+			winsHigh++
+		} else if one.WinnerIndex == 1 {
+			winsLow++
+		}
+		for _, ev := range one.SampleMatches[0].Events {
+			switch ev.Kind {
+			case "captain_inspires":
+				if ev.TeamIndex == 0 {
+					inspiresHigh++
+				} else {
+					inspiresLow++
+				}
+			case "captain_buried":
+				if ev.TeamIndex == 0 {
+					buriedHigh++
+				} else {
+					buriedLow++
+				}
+			}
+		}
+		for _, c := range one.EventCards {
+			if c.Kind == "captain_inspires" {
+				cardInspires++
+			} else if c.Kind == "captain_buried" {
+				cardBuried++
+			}
+		}
+	}
+
+	t.Logf("Captain Duel (%d single games): High94 %dW (inspires=%d, buried=%d) vs Low68 %dW (inspires=%d, buried=%d) | cards inspires=%d buried=%d",
+		games, winsHigh, inspiresHigh, buriedHigh, winsLow, inspiresLow, buriedLow, cardInspires, cardBuried)
+
+	if inspiresHigh == 0 || buriedHigh == 0 || inspiresLow == 0 || buriedLow == 0 {
+		t.Errorf("expected both captain_inspires and captain_buried incidents for both teams")
+	}
+	if cardInspires == 0 || cardBuried == 0 {
+		t.Errorf("expected both captain_inspires (%d) and captain_buried (%d) event cards", cardInspires, cardBuried)
+	}
+	if inspiresHigh <= inspiresLow {
+		t.Errorf("expected 94 OVR captain to inspire more often (%d) than 68 OVR captain (%d)", inspiresHigh, inspiresLow)
+	}
+	if buriedHigh >= buriedLow {
+		t.Errorf("expected 94 OVR captain to bury less often (%d) than 68 OVR captain (%d)", buriedHigh, buriedLow)
+	}
+	if winsHigh <= winsLow {
+		t.Errorf("expected 94 OVR captain team (%dW) to outwin 68 OVR captain team (%dW)", winsHigh, winsLow)
+	}
+}
+

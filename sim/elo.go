@@ -1453,6 +1453,33 @@ func resolveVenueForConfig(cfg SimConfig) string {
 	return "neutral"
 }
 
+// findCaptainIndex returns the active captain index: explicit CaptainID match,
+// IsCaptain flag, or highest-OVR starter fallback (-1 if team has no players).
+func findCaptainIndex(team ResolvedTeam) int {
+	if len(team.Players) == 0 {
+		return -1
+	}
+	if team.CaptainID != "" {
+		for i, p := range team.Players {
+			if p.ID == team.CaptainID {
+				return i
+			}
+		}
+	}
+	for i, p := range team.Players {
+		if p.IsCaptain {
+			return i
+		}
+	}
+	bestIdx := 0
+	for i := 1; i < len(team.Players); i++ {
+		if team.Players[i].OVR > team.Players[bestIdx].OVR {
+			bestIdx = i
+		}
+	}
+	return bestIdx
+}
+
 // SimulateTournament executes N deterministic football matches with Split-PCG sub-streams,
 // asymmetric ATT_CHEM vs DEF_CHEM matchups, fixed entropy events, and structured SimHighlights.
 func SimulateTournament(cfg SimConfig) TournamentResult {
@@ -1650,6 +1677,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	if profB.gkIdx >= 0 {
 		gkNameB = teamB.Players[profB.gkIdx].Name
 	}
+	capIdxA := findCaptainIndex(teamA)
+	capIdxB := findCaptainIndex(teamB)
+	capNameA, capNameB := "", ""
+	if capIdxA >= 0 {
+		capNameA = teamA.Players[capIdxA].Name
+	}
+	if capIdxB >= 0 {
+		capNameB = teamB.Players[capIdxB].Name
+	}
 	type midDramaCand struct {
 		score int
 		tie   uint64
@@ -1668,8 +1704,47 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		gkFormA := clampFloat(rngEvents.NormFloat64()*4.2, -10.0, 10.0)
 		gkFormB := clampFloat(rngEvents.NormFloat64()*4.2, -10.0, 10.0)
 
-		matchIncidents := make([]MatchIncident, 0, 4)
+		matchIncidents := make([]MatchIncident, 0, 6)
 		hadChaosThisMatch := false
+
+		// Captain (C) Leadership Roll via rngEvents (independent of rngMatch & rngInjuries)
+		capImpactA, capImpactB := 0, 0
+		capSharpnessA, capSharpnessB := 0.0, 0.0
+		capRatingDeltaA, capRatingDeltaB := 0.0, 0.0
+		rollCaptainImpact := func(tIdx int, team ResolvedTeam, capIdx int) (int, float64, float64) {
+			if capIdx < 0 || capIdx >= len(team.Players) {
+				return 0, 0.0, 0.0
+			}
+			cap := team.Players[capIdx]
+			ovrShift := clampFloat(float64(cap.OVR-80)*0.0045, -0.06, 0.08)
+			inspireProb := clampFloat(0.24+ovrShift, 0.14, 0.36)
+			buryProb := clampFloat(0.22-ovrShift*0.85, 0.10, 0.32)
+			u := rngEvents.Float64()
+			if u < inspireProb {
+				matchIncidents = append(matchIncidents, MatchIncident{
+					Minute:     1,
+					TeamIndex:  tIdx,
+					Kind:       "captain_inspires",
+					PlayerName: cap.Name,
+					DetailEn:   fmt.Sprintf("1' Captain's spark! %s lifts %s with inspired leadership", cap.Name, team.Name),
+					DetailAr:   fmt.Sprintf("د1 شارة القيادة تشعل الملعب! %s يرفع معنويات %s", cap.Name, team.Name),
+				})
+				return 1, 4.0, 0.65
+			} else if u < inspireProb+buryProb {
+				matchIncidents = append(matchIncidents, MatchIncident{
+					Minute:     1,
+					TeamIndex:  tIdx,
+					Kind:       "captain_buried",
+					PlayerName: cap.Name,
+					DetailEn:   fmt.Sprintf("1' Captain goes missing! %s looks shaky leading %s", cap.Name, team.Name),
+					DetailAr:   fmt.Sprintf("د1 الكابتن مش في يومه! %s يبدأ بتوتر مع %s", cap.Name, team.Name),
+				})
+				return -1, -4.0, -0.75
+			}
+			return 0, 0.0, 0.0
+		}
+		capImpactA, capSharpnessA, capRatingDeltaA = rollCaptainImpact(0, teamA, capIdxA)
+		capImpactB, capSharpnessB, capRatingDeltaB = rollCaptainImpact(1, teamB, capIdxB)
 
 		// Fixed Entropy Event 1: GK Form Swing (~8% of matches)
 		gkSwingTeam := -1
@@ -1786,8 +1861,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			})
 		}
 
-		sharpA := formA + matchFormA + sizeEdgeA + venueEdgeA + derbyTempo
-		sharpB := formB + matchFormB + sizeEdgeB + venueEdgeB + derbyTempo
+		sharpA := formA + matchFormA + sizeEdgeA + venueEdgeA + derbyTempo + capSharpnessA
+		sharpB := formB + matchFormB + sizeEdgeB + venueEdgeB + derbyTempo + capSharpnessB
 
 		staminaA, staminaB := 100.0, 100.0
 		momentumA, momentumB := 0.0, 0.0
@@ -1817,6 +1892,12 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		for _, p := range teamB.Players {
 			matchRatings[p.ID] = 6.2 + (float64(p.OVR)-78.0)/55.0 + (rngMatch.Float64()-0.5)*0.55
 			statsMap[p.ID].stat.Games++
+		}
+		if capIdxA >= 0 {
+			matchRatings[teamA.Players[capIdxA].ID] += capRatingDeltaA
+		}
+		if capIdxB >= 0 {
+			matchRatings[teamB.Players[capIdxB].ID] += capRatingDeltaB
 		}
 
 		collectShotsThisGame := (g == 1 || g == n || g%shotSampleStride == 0) && len(shotMap) < 72
@@ -2560,6 +2641,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			BigSavesB:       bigSavesB,
 			GKNameA:         gkNameA,
 			GKNameB:         gkNameB,
+			CaptainImpactA:  capImpactA,
+			CaptainImpactB:  capImpactB,
+			CaptainNameA:    capNameA,
+			CaptainNameB:    capNameB,
 			GKSwingHotHand:  gkSwingHotHand,
 			GKSwingTeam:     gkSwingTeam,
 			PrevLeadTeam:    prevNonTiedLead,

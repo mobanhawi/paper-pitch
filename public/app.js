@@ -88,6 +88,7 @@ const state = {
 
 // ===== Managerial Tactical Stances & Optional 120M Draft Budget =====
 const TACTIC_CYCLE = ["auto", "balanced", "park_the_bus", "counter_attack", "high_press", "all_out_attack"];
+const TACTIC_SET = new Set(TACTIC_CYCLE);
 const TACTIC_ICONS = {
   auto: "⚙",
   balanced: "⚖",
@@ -96,14 +97,97 @@ const TACTIC_ICONS = {
   high_press: "🔥",
   all_out_attack: "⚔",
 };
+const VALID_REPORT_POSITIONS = new Set([
+  "GK", "LB", "CB", "RB", "LWB", "RWB",
+  "CDM", "CM", "CAM", "LM", "RM",
+  "LW", "RW", "ST", "CF", "LF", "RF", "SS",
+]);
+let activeTacticTeamIdx = 0;
+
+function isTacticTeamLocked(teamIdx) {
+  if (state.live.active) {
+    const role = state.live.room?.you?.role;
+    return (
+      role === "spectator" ||
+      state.live.room?.you?.teamIdx !== teamIdx ||
+      state.live.room?.phase === "finished"
+    );
+  }
+  if (state.daily?.active || state.ghost?.active) {
+    return teamIdx === 0;
+  }
+  return false;
+}
+
+function getEffectiveTacticForTeam(team) {
+  if (!team) return "balanced";
+  const raw = team.tactic || "auto";
+  if (raw === "auto") return team.inferredTactic || "balanced";
+  return TACTIC_SET.has(raw) ? raw : "balanced";
+}
+
+function computeTacticEdgeSummary(teamA, teamB) {
+  if (!teamA || !teamB) return { cls: "", text: t("tacticEdgeEven") };
+  if (state.live.active && state.live.room?.phase !== "finished") {
+    const role = state.live.room?.you?.role;
+    const oppIdx = role === "blue" ? 1 : role === "red" ? 0 : -1;
+    const oppSecret = oppIdx >= 0 && state.live.room?.teams?.[oppIdx]?.tactic === "secret";
+    const anySecret =
+      teamA.tactic === "secret" ||
+      teamB.tactic === "secret";
+    if (oppSecret || (role === "spectator" && anySecret)) {
+      return { cls: "is-secret-lock", text: `🔒 ${t("tacticEdgeLocked")}` };
+    }
+  }
+  const effA = getEffectiveTacticForTeam(teamA);
+  const effB = getEffectiveTacticForTeam(teamB);
+  const lang = i18n()?.getLang() || "en";
+  const blueLbl = lang === "ar" ? "الأزرق" : "Blue";
+  const redLbl = lang === "ar" ? "الأحمر" : "Red";
+  const stanceA = t(`tactic_${effA}`);
+  const stanceB = t(`tactic_${effB}`);
+  const iconA = TACTIC_ICONS[effA] || "⚖";
+  const iconB = TACTIC_ICONS[effB] || "⚖";
+
+  // Exact RPS matchup rules matching sim/elo.go computeTacticalModifiers
+  const rpsPairs = [
+    ["park_the_bus", "counter_attack", false],
+    ["counter_attack", "high_press", false],
+    ["counter_attack", "all_out_attack", false],
+    ["all_out_attack", "park_the_bus", true],
+    ["high_press", "balanced", true],
+  ];
+  for (const [winT, loseT, slight] of rpsPairs) {
+    if (effA === winT && effB === loseT) {
+      return {
+        cls: "is-edge-blue",
+        text: `${iconA} ${t(slight ? "tacticEdgeSlight" : "tacticEdgeBeats", { winner: blueLbl, wStance: stanceA, loser: redLbl, lStance: stanceB })}`,
+      };
+    }
+    if (effB === winT && effA === loseT) {
+      return {
+        cls: "is-edge-red",
+        text: `${iconB} ${t(slight ? "tacticEdgeSlight" : "tacticEdgeBeats", { winner: redLbl, wStance: stanceB, loser: blueLbl, lStance: stanceA })}`,
+      };
+    }
+  }
+  return {
+    cls: "",
+    text: `⚖ ${t("tacticEdgeEven")} (${stanceA} vs ${stanceB})`,
+  };
+}
 
 function formatTacticLabel(tactic, inferred) {
   const raw = tactic || "auto";
+  const prefix = t("tacticLabelPrefix");
+  if (raw === "secret") {
+    return `${prefix} 🔒 ${t("tacticSecret")}`;
+  }
   const eff = inferred || "balanced";
   if (raw === "auto") {
-    return `${TACTIC_ICONS.auto} ${t("tacticAuto", { stance: t(`tactic_${eff}`) })}`;
+    return `${prefix} ${TACTIC_ICONS.auto} ${t("tacticAuto", { stance: t(`tactic_${eff}`) })}`;
   }
-  return `${TACTIC_ICONS[raw] || "⚖"} ${t(`tactic_${raw}`)}`;
+  return `${prefix} ${TACTIC_ICONS[raw] || "⚖"} ${t(`tactic_${raw}`)}`;
 }
 
 function renderTeamTacticPills() {
@@ -114,27 +198,99 @@ function renderTeamTacticPills() {
     if (!btn) return;
     const tactic = team.tactic || "auto";
     const inferred = team.inferredTactic || "balanced";
-    const effective = tactic === "auto" ? inferred : tactic;
+    const effective = tactic === "secret" ? "secret" : (tactic === "auto" ? inferred : tactic);
     btn.textContent = formatTacticLabel(tactic, inferred);
-    btn.className = `tactic-pill tactic-${effective}${tactic === "auto" ? " is-auto" : ""}`;
+    btn.className = `tactic-pill tactic-${effective}${tactic === "auto" ? " is-auto" : ""}${tactic === "secret" ? " is-secret" : ""}`;
     btn.title = t("tacticCycleHint");
-    const isLockedLive =
-      state.live.active &&
-      (state.live.room?.you?.role === "spectator" ||
-        state.live.room?.you?.teamIdx !== idx ||
-        state.live.room?.phase === "finished");
-    btn.disabled = Boolean(isLockedLive);
+    btn.disabled = isTacticTeamLocked(idx);
   });
 }
 
-function cycleTeamTactic(teamIdx) {
-  if (!state.matchup?.teams?.[teamIdx]) return;
+function renderTacticPickerPanel() {
+  const panel = $("tacticPickerPanel");
+  const grid = $("tacticCardGrid");
+  const badge = $("tacticMatchupBadge");
+  if (!panel || !grid || !state.matchup?.teams || state.matchup.teams.length < 2) return;
+
+  // Keep active coach tab pointed at an unlocked team when in Live 1v1 / Daily / Ghost
+  if (state.live.active && (state.live.room?.you?.role === "red" || state.live.room?.you?.role === "blue")) {
+    activeTacticTeamIdx = state.live.room.you.teamIdx;
+  } else if (state.daily?.active || state.ghost?.active) {
+    activeTacticTeamIdx = 1;
+  } else if (activeTacticTeamIdx !== 0 && activeTacticTeamIdx !== 1) {
+    activeTacticTeamIdx = 0;
+  }
+
+  document.querySelectorAll("#tacticTeamTabs .tactic-team-tab").forEach((tab) => {
+    const tIdx = Number(tab.dataset.tacticTeam);
+    const locked = isTacticTeamLocked(tIdx);
+    const active = tIdx === activeTacticTeamIdx;
+    tab.classList.toggle("is-active", active);
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+    tab.disabled = locked;
+  });
+
+  if (badge) {
+    const edge = computeTacticEdgeSummary(state.matchup.teams[0], state.matchup.teams[1]);
+    badge.className = `tactic-matchup-badge${edge.cls ? ` ${edge.cls}` : ""}`;
+    badge.textContent = edge.text;
+  }
+
+  const team = state.matchup.teams[activeTacticTeamIdx];
+  const curTactic = team?.tactic && TACTIC_SET.has(team.tactic) ? team.tactic : "auto";
+  const panelLocked = isTacticTeamLocked(activeTacticTeamIdx);
+  const ownerCls = activeTacticTeamIdx === 0 ? "owner-blue" : "owner-red";
+
+  grid.innerHTML = TACTIC_CYCLE.map((tac) => {
+    const selected = tac === curTactic;
+    const icon = TACTIC_ICONS[tac] || "⚖";
+    const name = t(`tactic_${tac}`);
+    const desc = t(`tactic_desc_${tac}`);
+    return (
+      `<button type="button" class="tactic-card ${selected ? `is-selected ${ownerCls}` : ""}" data-tactic-value="${tac}" aria-pressed="${selected ? "true" : "false"}" ${panelLocked ? "disabled" : ""}>` +
+      `<div class="tactic-card-top">` +
+      `<span class="tactic-card-name">${icon} ${escapeHtml(name)}</span>` +
+      (selected ? `<span class="tactic-card-check">✓</span>` : "") +
+      `</div>` +
+      `<span class="tactic-card-desc">${escapeHtml(desc)}</span>` +
+      `</button>`
+    );
+  }).join("");
+
+  grid.querySelectorAll("[data-tactic-value]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const chosen = btn.dataset.tacticValue;
+      setTeamTactic(activeTacticTeamIdx, chosen);
+    });
+  });
+}
+
+function setTeamTactic(teamIdx, tactic) {
+  if (!state.matchup?.teams?.[teamIdx] || !TACTIC_SET.has(tactic)) return;
+  if (isTacticTeamLocked(teamIdx)) return;
   const team = state.matchup.teams[teamIdx];
-  const cur = team.tactic || "auto";
-  const nextIdx = (TACTIC_CYCLE.indexOf(cur) + 1) % TACTIC_CYCLE.length;
-  team.tactic = TACTIC_CYCLE[nextIdx];
+  team.tactic = tactic;
   window.ElTashkeelaSfx?.playClick?.();
+  if (state.live.active) {
+    sendLiveAction({ type: "set_tactic", tactic });
+    renderTeamTacticPills();
+    renderTacticPickerPanel();
+    return;
+  }
   recalculateAndRender();
+}
+
+function focusTacticPicker(teamIdx) {
+  if (!isTacticTeamLocked(teamIdx)) {
+    activeTacticTeamIdx = teamIdx;
+  }
+  renderTacticPickerPanel();
+  const panel = $("tacticPickerPanel");
+  if (!panel) return;
+  panel.scrollIntoView({ behavior: "smooth", block: "center" });
+  panel.classList.remove("is-spotlight");
+  void panel.offsetWidth;
+  panel.classList.add("is-spotlight");
 }
 
 const DRAFT_BUDGET_CAP = 120;
@@ -2763,6 +2919,7 @@ function applyLiveRoomSnapshot(room) {
     teams: room.teams.map((tm) => ({
       name: tm.name,
       color: tm.color,
+      tactic: tm.tactic && tm.tactic !== "secret" ? tm.tactic : "auto",
       players: tm.players.map((p) => ({
         ...p,
         rawName: p.rawName || p.name,
@@ -2773,9 +2930,10 @@ function applyLiveRoomSnapshot(room) {
 
   const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(payload)));
   if (!resolved.error) {
-    // Preserve exact player IDs, custom ratings, captain flags, and photos from server room state
+    // Preserve exact player IDs, custom ratings, captain flags, tactics, and photos from server room state
     resolved.teams.forEach((rt, tIdx) => {
       rt.captainId = room.teams[tIdx].captainId || null;
+      rt.tactic = room.teams[tIdx].tactic || "auto";
       rt.players.forEach((rp, pIdx) => {
         const src = room.teams[tIdx].players[pIdx];
         if (!src) return;
@@ -2795,6 +2953,7 @@ function applyLiveRoomSnapshot(room) {
     if (!recalc.error) {
       recalc.teams.forEach((rt, tIdx) => {
         rt.captainId = room.teams[tIdx].captainId || null;
+        rt.tactic = room.teams[tIdx].tactic || "auto";
         rt.players.forEach((rp, pIdx) => {
           const src = room.teams[tIdx].players[pIdx];
           if (src) rp.isCaptain = Boolean(src.isCaptain || (rt.captainId && rt.captainId === src.id));
@@ -3180,6 +3339,312 @@ function tryLoadSharedMatchupFromHash() {
   }
 }
 
+// --- Shareable Game Report Links (#r=...) ---
+function sanitizeReportText(value, maxLen, fallback = "") {
+  const cleaned = String(value ?? "")
+    .replace(/[<>\x00-\x1f\x7f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function generateConcreteSimSeed() {
+  try {
+    if (window.crypto?.getRandomValues) {
+      const buf = new Uint32Array(1);
+      window.crypto.getRandomValues(buf);
+      return (buf[0] % 2_000_000_000) + 1;
+    }
+  } catch {
+    // Fallback below
+  }
+  return Math.floor(Math.random() * 2_000_000_000) + 1;
+}
+
+function encodeReportForUrl(res, matchup) {
+  if (!res || !matchup?.teams || matchup.teams.length < 2) return "";
+  const clampNum = (val, lo, hi, fallback) => {
+    const n = Number(val);
+    return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+  };
+  const compact = {
+    v: 1,
+    g: Math.round(clampNum(res.numGames, 1, 10000, 100)),
+    s: Math.max(1, Math.min(2_147_483_647, Math.trunc(Math.abs(Number(res.seed) || 1)))),
+    d: Boolean(res.dynamicElo ?? $("dynamicEloCheck")?.checked ?? true),
+    t: matchup.teams.slice(0, 2).map((tm, idx) => {
+      const rawTac = String(tm?.tactic || "auto").toLowerCase();
+      const safeTac = TACTIC_SET.has(rawTac) ? rawTac : "auto";
+      const safeColor = /^#[0-9a-fA-F]{6}$/.test(String(tm?.color || ""))
+        ? tm.color
+        : idx === 0 ? "#1b499b" : "#c81d25";
+      return {
+        n: sanitizeReportText(tm?.name, 28, idx === 0 ? "Blue Squad" : "Red Squad"),
+        c: safeColor,
+        tc: safeTac,
+        p: (Array.isArray(tm?.players) ? tm.players : []).slice(0, 11).map((p) => {
+          const pos = String(p?.assignedPos || p?.pos || "CM").toUpperCase();
+          const safePos = VALID_REPORT_POSITIONS.has(pos) ? pos : "CM";
+          const isCustom = p?.isCustom ? 1 : 0;
+          const isCaptain = p?.isCaptain ? 1 : 0;
+          return [
+            sanitizeReportText(p?.name || p?.rawName, 48, "Player"),
+            safePos,
+            Math.round(clampNum(p?.x, 5, 95, 50) * 10) / 10,
+            Math.round(clampNum(p?.y, 5, 95, idx === 0 ? 25 : 75) * 10) / 10,
+            Math.round(clampNum(p?.ovr, 40, isCustom ? 80 : 99, 80)),
+            isCustom,
+            isCaptain,
+          ];
+        }),
+      };
+    }),
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(compact));
+  let bin = "";
+  bytes.forEach((b) => (bin += String.fromCharCode(b)));
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeReportFromUrl(hashStr) {
+  if (typeof hashStr !== "string") return null;
+  const token = hashStr.startsWith("#r=") ? hashStr.slice(3) : hashStr;
+  if (token.length === 0 || token.length > 16000) return null;
+  if (!/^[A-Za-z0-9\-_]+={0,2}$/.test(token)) return null;
+  try {
+    const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob(padded);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    if (!data || data.v !== 1 || !Array.isArray(data.t) || data.t.length !== 2) return null;
+
+    const clampNum = (val, lo, hi, fallback) => {
+      if (typeof val === "boolean") return fallback;
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
+    };
+    const rawSeed = Number(data.s);
+    if (!Number.isFinite(rawSeed) || Math.trunc(rawSeed) < 1) return null;
+
+    const teams = data.t.map((tm, idx) => {
+      if (!tm || typeof tm !== "object") return null;
+      const rawTac = String(tm.tc || "auto").trim().toLowerCase();
+      const safeTac = TACTIC_SET.has(rawTac) ? rawTac : "auto";
+      const safeColor = /^#[0-9a-fA-F]{6}$/.test(String(tm.c || ""))
+        ? String(tm.c)
+        : idx === 0 ? "#1b499b" : "#c81d25";
+      const players = (Array.isArray(tm.p) ? tm.p : [])
+        .slice(0, 11)
+        .map((entry) => {
+          if (!Array.isArray(entry)) return null;
+          const [rawName, rawPos, rawX, rawY, rawOvr, rawCustom, rawCap] = entry;
+          const name = sanitizeReportText(rawName, 48, "");
+          if (!name) return null;
+          const posUpper = String(rawPos || "CM").trim().toUpperCase();
+          const safePos = VALID_REPORT_POSITIONS.has(posUpper) ? posUpper : "CM";
+          const isCustom = Boolean(rawCustom);
+          return {
+            rawName: name,
+            name,
+            pos: safePos,
+            assignedPos: safePos,
+            x: Math.round(clampNum(rawX, 5, 95, 50) * 10) / 10,
+            y: Math.round(clampNum(rawY, 5, 95, idx === 0 ? 25 : 75) * 10) / 10,
+            ovr: Math.round(clampNum(rawOvr, 40, isCustom ? 80 : 99, 80)),
+            isCustom,
+            isCaptain: Boolean(rawCap),
+          };
+        })
+        .filter(Boolean);
+      return {
+        name: sanitizeReportText(tm.n, 28, idx === 0 ? "Blue Squad" : "Red Squad"),
+        color: safeColor,
+        tactic: safeTac,
+        players,
+      };
+    });
+    if (teams.some((tm) => !tm || tm.players.length === 0)) return null;
+
+    return {
+      v: 1,
+      numGames: Math.round(clampNum(data.g, 1, 10000, 100)),
+      seed: Math.min(2_147_483_647, Math.max(1, Math.trunc(rawSeed))),
+      dynamicElo: Boolean(data.d),
+      teams,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function shareReportLink() {
+  if (!state.lastResult || !state.matchup) return;
+  try {
+    const token = encodeReportForUrl(state.lastResult, state.matchup);
+    if (!token) throw new Error("Empty report payload");
+    const shareUrl = `${window.location.origin}/#r=${token}`;
+    state.lastSharedReportUrl = shareUrl;
+    const btnMain = $("btnShareReportLink");
+    if (btnMain) btnMain.dataset.shareUrl = shareUrl;
+    const btnModal = $("btnOutcomeShareReport");
+    if (btnModal) btnModal.dataset.shareUrl = shareUrl;
+
+    let copied = false;
+    const isCoarseMobile = Boolean(window.matchMedia?.("(pointer: coarse)").matches);
+    if (isCoarseMobile && typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: "El Tashkeela Match Report",
+          text: `${state.matchup.teams[0].name} vs ${state.matchup.teams[1].name}`,
+          url: shareUrl,
+        });
+        copied = true;
+      } catch (err) {
+        if (err?.name === "AbortError") return;
+      }
+    }
+    if (!copied && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        window.history.replaceState(null, "", `#r=${token}`);
+      } catch {
+        window.location.hash = `r=${token}`;
+      }
+    }
+
+    const msg = `🔗 ${t("reportCopiedToast")}`;
+    const toast = $("shareReceiptToast");
+    if (toast) {
+      toast.textContent = msg;
+      toast.classList.remove("hidden");
+    }
+    showBanner(msg, "success");
+    trackTelemetry("sim_shared", {
+      mode: state.live.active ? "1v1" : state.ghost.active ? "ghost" : (state.soloMode || "solo"),
+      numGames: Number(state.lastResult.numGames) || 100,
+      shareChannel: "link",
+    });
+  } catch (err) {
+    showBanner(`Could not create report link: ${err.message}`, "error");
+  }
+}
+
+function tryLoadSharedReportFromHash() {
+  if (!window.location.hash.startsWith("#r=")) return false;
+  try {
+    const decoded = decodeReportFromUrl(window.location.hash.slice(3));
+    if (!decoded) return false;
+
+    const payload = {
+      teams: decoded.teams.map((tm) => ({
+        name: tm.name,
+        color: tm.color,
+        tactic: tm.tactic,
+        players: tm.players.map((p) => ({
+          rawName: p.rawName,
+          name: p.name,
+          pos: p.assignedPos,
+          x: p.x,
+          y: p.y,
+          ovr: p.ovr,
+          isCustom: p.isCustom,
+          isCaptain: p.isCaptain,
+        })),
+      })),
+    };
+    const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(payload)));
+    if (resolved.error) return false;
+
+    resolved.teams.forEach((rt, tIdx) => {
+      const srcTeam = decoded.teams[tIdx];
+      rt.tactic = srcTeam.tactic;
+      rt.color = srcTeam.color;
+      let capId = null;
+      rt.players.forEach((rp, pIdx) => {
+        const src = srcTeam.players[pIdx];
+        if (!src) return;
+        rp.assignedPos = src.assignedPos;
+        rp.x = src.x;
+        rp.y = src.y;
+        rp.isCaptain = Boolean(src.isCaptain);
+        if (rp.isCaptain) capId = rp.id;
+        if (src.isCustom) {
+          rp.isCustom = true;
+          rp.ovr = Math.min(80, Math.max(40, src.ovr));
+        }
+      });
+      rt.captainId = capId;
+    });
+    const recalc = JSON.parse(window.PaperSoccerSim.recalculateMatchup(JSON.stringify(resolved)));
+    if (!recalc.error) {
+      recalc.teams.forEach((rt, tIdx) => {
+        rt.tactic = decoded.teams[tIdx].tactic;
+        rt.color = decoded.teams[tIdx].color;
+        rt.captainId = resolved.teams[tIdx].captainId || null;
+        rt.players.forEach((rp, pIdx) => {
+          const src = decoded.teams[tIdx].players[pIdx];
+          if (src) rp.isCaptain = Boolean(src.isCaptain);
+        });
+      });
+    }
+    state.matchup = recalc.error ? resolved : recalc;
+    if ($("numGamesInput")) $("numGamesInput").value = String(decoded.numGames);
+    if ($("dynamicEloCheck")) $("dynamicEloCheck").checked = Boolean(decoded.dynamicElo);
+
+    const cfg = {
+      teams: state.matchup.teams,
+      numGames: decoded.numGames,
+      dynamicElo: decoded.dynamicElo,
+      seed: decoded.seed,
+      mode: "solo",
+      matchNumber: 1,
+    };
+    const res = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(cfg)));
+    if (res.error) return false;
+    res.seed = decoded.seed;
+    res.dynamicElo = decoded.dynamicElo;
+    res.winsA = Number(res.teams?.[0]?.wins ?? 0);
+    res.winsB = Number(res.teams?.[1]?.wins ?? 0);
+    res.draws = Number(res.teams?.[0]?.draws ?? 0);
+    res._matchupRatings = [
+      state.matchup.teams[0]?.ratings ? { ...state.matchup.teams[0].ratings } : null,
+      state.matchup.teams[1]?.ratings ? { ...state.matchup.teams[1].ratings } : null,
+    ];
+    state.lastResult = res;
+
+    cancelSimAnimation();
+    $("pitchSection")?.classList.remove("hidden");
+    $("simTheater")?.classList.add("hidden");
+    $("resultsSection")?.classList.remove("hidden");
+    $("resultOutcomeModal")?.classList.add("hidden");
+    renderPitchAndRosters();
+    hydrateAllPhotos();
+    renderResults(res);
+    finishStagedReveal();
+
+    const bannerMsg = `🔗 ${t("reportLoadedBanner", { seed: decoded.seed, games: decoded.numGames.toLocaleString() })}`;
+    const repBanner = $("sharedReportBanner");
+    if (repBanner) {
+      repBanner.textContent = bannerMsg;
+      repBanner.classList.remove("hidden");
+    }
+    showBanner(bannerMsg, "info");
+    $("resultsSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // --- Bootstrapping Simulator & Player Catalog ---
 async function boot() {
   try {
@@ -3208,6 +3673,9 @@ async function boot() {
       escapeHtml,
       drawRoundRect,
       startDailyDraftWithSeed,
+      encodeReportForUrl,
+      decodeReportFromUrl,
+      showResultOutcomeModal,
     };
     window.dispatchEvent(new CustomEvent("eltashkeela:ready"));
 
@@ -3223,7 +3691,7 @@ async function boot() {
       window.ElTashkeelaLeague.joinLeague(leagueMatch[1]);
     } else if (roomMatch) {
       joinLiveRoom(roomMatch[1]);
-    } else {
+    } else if (!tryLoadSharedReportFromHash()) {
       tryLoadSharedMatchupFromHash();
     }
   } catch (err) {
@@ -3376,6 +3844,8 @@ function renderPitchAndRosters() {
     });
   });
 
+  renderTeamTacticPills();
+  renderTacticPickerPanel();
   renderPitchChemLinks();
   renderRosterList($("rosterListA"), teamA, 0);
   renderRosterList($("rosterListB"), teamB, 1);
@@ -3554,7 +4024,45 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
   });
 }
 
-// --- Player Edit Modal ---
+// --- Captain (C) Helpers & Player Edit Modal ---
+function ensureTeamCaptains(matchup) {
+  if (!matchup?.teams) return false;
+  let changed = false;
+  for (const team of matchup.teams) {
+    const players = team?.players;
+    if (!Array.isArray(players) || players.length === 0) continue;
+    const hasExplicit =
+      players.some((p) => p.isCaptain) ||
+      Boolean(team.captainId && players.some((p) => p.id === team.captainId));
+    if (hasExplicit) continue;
+    let bestIdx = 0;
+    for (let i = 1; i < players.length; i++) {
+      if ((Number(players[i].ovr) || 0) > (Number(players[bestIdx].ovr) || 0)) {
+        bestIdx = i;
+      }
+    }
+    players.forEach((p, idx) => {
+      p.isCaptain = idx === bestIdx;
+    });
+    team.captainId = players[bestIdx].id;
+    changed = true;
+  }
+  return changed;
+}
+
+function updateModalCaptainButton(p) {
+  const btn = $("btnSetCaptainModal");
+  if (!btn) return;
+  const isCap = Boolean(p?.isCaptain);
+  const canShow =
+    !state.live.active ||
+    ["captain", "ready", "drafting"].includes(state.live.room?.phase);
+  btn.classList.toggle("hidden", !canShow);
+  btn.classList.toggle("is-active", isCap);
+  btn.setAttribute("aria-pressed", isCap ? "true" : "false");
+  btn.textContent = isCap ? t("btnCaptainActive") : t("btnSetCaptain");
+}
+
 function openEditModal(teamIdx, playerIdx) {
   if (!canEditTeam(teamIdx)) return;
   state.editing = { teamIdx, playerIdx };
@@ -3566,6 +4074,7 @@ function openEditModal(teamIdx, playerIdx) {
   $("editOvrSlider").value = String(p.ovr);
   $("editOvrValue").textContent = String(p.ovr);
   $("btnDeletePlayer")?.classList.toggle("hidden", state.live.active);
+  updateModalCaptainButton(p);
   const hint = $("editMatchHint");
   hint.className = "modal-hint";
   hint.textContent = p.isCustom
@@ -3604,6 +4113,10 @@ function saveModalEdit(e) {
     const fresh = buildResolvedFromSelection(picked, teamIdx, newPos, { x: p.x, y: p.y });
     if (fresh) {
       fresh.ovr = newOvr;
+      if (p.isCaptain) {
+        fresh.isCaptain = true;
+        state.matchup.teams[teamIdx].captainId = fresh.id;
+      }
       updatedPlayer = fresh;
       state.matchup.teams[teamIdx].players[playerIdx] = fresh;
     }
@@ -3617,6 +4130,10 @@ function saveModalEdit(e) {
     if (fresh) {
       if (fresh.isCustom && newOvr !== p.ovr) {
         fresh.ovr = newOvr;
+      }
+      if (p.isCaptain) {
+        fresh.isCaptain = true;
+        state.matchup.teams[teamIdx].captainId = fresh.id;
       }
       updatedPlayer = fresh;
       state.matchup.teams[teamIdx].players[playerIdx] = fresh;
@@ -3781,10 +4298,10 @@ function renderLiveSparklineSvg(res, progress, eventCards = []) {
   const h = 190;
   const pad = { top: 18, right: 14, bottom: 24, left: 14 };
   const eventColor = (kind) => {
-    if (kind === "red_card" || kind === "chaos_thriller") return "#dc2626";
+    if (kind === "red_card" || kind === "chaos_thriller" || kind === "captain_buried") return "#dc2626";
     if (kind === "injury" || kind === "penalty_missed") return "#ea580c";
     if (kind === "gk_masterclass" || kind === "penalty_saved") return "#0284c7";
-    if (kind === "hat_trick" || kind === "late_winner" || kind === "penalty_goal" || kind === "chem_clash") return "#eab308";
+    if (kind === "hat_trick" || kind === "late_winner" || kind === "penalty_goal" || kind === "chem_clash" || kind === "captain_inspires") return "#eab308";
     return "#7c3aed";
   };
   const lang = i18n()?.getLang?.() || "en";
@@ -3930,6 +4447,125 @@ function renderLiveSparklineSvg(res, progress, eventCards = []) {
   `;
 }
 
+function getOutcomeImgUrl(mood, color, res) {
+  const safeMood = mood === "lose" ? "lose" : "win";
+  const safeColor = color === "red" ? "red" : "blue";
+  const variant = ((Math.abs(Math.trunc(Number(res?.seed) || 0)) + (Number(res?.winsA) || 0) + (Number(res?.winsB) || 0)) % 2) + 1;
+  return `/assets/cards/result-${safeMood}-${safeColor}-${variant}.webp`;
+}
+
+function renderResultOutcomeModal() {
+  const st = state.outcomeModal;
+  const modal = $("resultOutcomeModal");
+  const card = $("resultOutcomeCard");
+  if (!modal || !card || !st?.res) return;
+
+  const res = st.res;
+  const [tA, tB] = res.teams || [];
+  if (!tA || !tB) return;
+
+  const lang = i18n()?.getLang() || "en";
+  const winsA = Number(res.winsA ?? tA.wins ?? 0);
+  const winsB = Number(res.winsB ?? tB.wins ?? 0);
+  const draws = Number(res.draws ?? tA.draws ?? 0);
+  const isDraw = winsA === winsB;
+
+  const sideTeamIdx = st.showingIdx === 1 ? 1 : 0;
+  const sideColor = sideTeamIdx === 1 ? "red" : "blue";
+  const sideTeam = res.teams[sideTeamIdx];
+  const sideWon = sideTeamIdx === 0 ? winsA > winsB : winsB > winsA;
+  const mood = isDraw ? "win" : (sideWon ? "win" : "lose");
+  const imgUrl = getOutcomeImgUrl(mood, sideColor, res);
+
+  card.className = `result-outcome-card is-${sideColor} is-${isDraw ? "draw" : mood}`;
+  const imgEl = $("resultOutcomeImg");
+  if (imgEl) {
+    imgEl.src = imgUrl;
+    imgEl.alt = `${sideTeam.name} ${mood === "win" ? "celebration" : "reaction"}`;
+  }
+
+  const stampEl = $("resultOutcomeStamp");
+  if (stampEl) {
+    if (isDraw) stampEl.textContent = t("outcomeDrawStamp");
+    else stampEl.textContent = sideWon ? t("outcomeWinStamp") : t("outcomeLoseStamp");
+  }
+
+  const teamEl = $("resultOutcomeTeam");
+  if (teamEl) teamEl.textContent = sideTeam.name;
+
+  const scoreEl = $("resultOutcomeScore");
+  if (scoreEl) {
+    if (res.numGames === 1 && res.sampleMatches?.length) {
+      const m = res.sampleMatches[0];
+      scoreEl.textContent = `${tA.name} ${m.scoreA} – ${m.scoreB} ${tB.name}`;
+    } else {
+      scoreEl.textContent = `${tA.name} ${winsA} – ${draws}D – ${winsB} ${tB.name}`;
+    }
+  }
+
+  const titleEl = $("resultOutcomeTitleBadge");
+  if (titleEl && window.ElTashkeelaTitles) {
+    const titleObj = sideWon || isDraw
+      ? window.ElTashkeelaTitles.evaluateMatchTitle?.(res, state.matchup)
+      : (window.ElTashkeelaTitles.evaluateLoserTitle?.(res, state.matchup) || window.ElTashkeelaTitles.evaluateMatchTitle?.(res, state.matchup));
+    if (titleObj) {
+      const tLabel = lang === "ar" ? titleObj.ar : titleObj.en;
+      titleEl.textContent = `${titleObj.badge || "🏆"} ${tLabel}`;
+      titleEl.classList.remove("hidden");
+    } else {
+      titleEl.classList.add("hidden");
+    }
+  }
+
+  const verdictEl = $("resultOutcomeVerdict");
+  if (verdictEl) {
+    const roast = generateVerdictRoast(res);
+    verdictEl.textContent = lang === "ar" ? roast.ar : roast.en;
+  }
+
+  const toggleBtn = $("btnToggleOutcomeSide");
+  if (toggleBtn) {
+    if (st.canToggle) {
+      toggleBtn.classList.remove("hidden");
+      if (isDraw) {
+        toggleBtn.textContent = t("outcomeSeeOther");
+      } else {
+        toggleBtn.textContent = sideWon ? t("outcomeSeeLoser") : t("outcomeSeeWinner");
+      }
+    } else {
+      toggleBtn.classList.add("hidden");
+    }
+  }
+}
+
+function showResultOutcomeModal(res) {
+  if (!res?.teams || res.teams.length < 2) return;
+  const winsA = Number(res.winsA ?? res.teams[0]?.wins ?? 0);
+  const winsB = Number(res.winsB ?? res.teams[1]?.wins ?? 0);
+  const role = state.live.active ? state.live.room?.you?.role : null;
+
+  let showingIdx = winsB > winsA ? 1 : 0;
+  let canToggle = true;
+  if (role === "red") {
+    showingIdx = 1;
+    canToggle = false;
+  } else if (role === "blue") {
+    showingIdx = 0;
+    canToggle = false;
+  } else if (state.daily?.active || state.ghost?.active) {
+    showingIdx = 1; // User is always Team 1 (Red) in Daily & Ghost modes
+    canToggle = false;
+  }
+
+  state.outcomeModal = { res, showingIdx, canToggle };
+  renderResultOutcomeModal();
+  $("resultOutcomeModal")?.classList.remove("hidden");
+}
+
+function closeResultOutcomeModal() {
+  $("resultOutcomeModal")?.classList.add("hidden");
+}
+
 function playSimulationTheater(res) {
   cancelSimAnimation();
   const theater = $("simTheater");
@@ -3937,9 +4573,11 @@ function playSimulationTheater(res) {
   const finish = () => {
     cancelSimAnimation();
     theater?.classList.add("hidden");
+    $("sharedReportBanner")?.classList.add("hidden");
     renderResults(res);
     results?.classList.remove("hidden");
     results?.scrollIntoView({ behavior: "smooth", block: "start" });
+    showResultOutcomeModal(res);
     const sfx = window.ElTashkeelaSfx;
     if (sfx) {
       const role = state.live.active ? state.live.room?.you?.role : null;
@@ -3950,8 +4588,8 @@ function playSimulationTheater(res) {
         else if (oppWins > myWins) sfx.playLoserTrombone();
         else sfx.playWhistle();
       } else if (state.daily?.active || state.ghost?.active) {
-        if (res.winsA > res.winsB) sfx.playWinnerFanfare();
-        else if (res.winsB > res.winsA) sfx.playLoserTrombone();
+        if (res.winsB > res.winsA) sfx.playWinnerFanfare();
+        else if (res.winsA > res.winsB) sfx.playLoserTrombone();
         else sfx.playWhistle();
       } else if (res.winsA === res.winsB) {
         sfx.playWhistle();
@@ -3999,28 +4637,37 @@ function runTournament(overrideCfg = null) {
     return;
   }
 
+  // Auto-crown each squad's highest-OVR starter in Solo/Ahwa/Daily if no explicit captain is set
+  if (!state.live.active && ensureTeamCaptains(state.matchup)) {
+    renderPitchAndRosters();
+  }
+
   const numGames = Math.max(
     1,
     Math.min(10000, Number(overrideCfg?.numGames ?? $("numGamesInput").value) || 100)
   );
   $("numGamesInput").value = String(numGames);
 
+  const runSeed = overrideCfg?.seed ? Math.max(1, Math.trunc(Math.abs(Number(overrideCfg.seed)))) : generateConcreteSimSeed();
   const cfg = {
     teams: state.matchup.teams,
     numGames,
     dynamicElo: overrideCfg?.dynamicElo ?? $("dynamicEloCheck").checked,
+    seed: runSeed,
     mode: overrideCfg?.mode || (state.live.active ? "1v1" : "solo"),
     matchNumber: overrideCfg?.matchNumber || (state.live.active ? state.live.room?.matchNumber || 1 : 1),
   };
-  if (overrideCfg?.seed) {
-    cfg.seed = Number(overrideCfg.seed);
-  }
 
   const res = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(cfg)));
   if (res.error) {
     showBanner(`Could not play tournament: ${res.error}`, "error");
     return;
   }
+  res.seed = runSeed;
+  res.dynamicElo = cfg.dynamicElo;
+  res.winsA = Number(res.teams?.[0]?.wins ?? 0);
+  res.winsB = Number(res.teams?.[1]?.wins ?? 0);
+  res.draws = Number(res.teams?.[0]?.draws ?? 0);
   if (overrideCfg?.mode) {
     res._mode = overrideCfg.mode;
   }
@@ -4245,7 +4892,7 @@ function generateVerdictRoast(res) {
     return { en: "Razor-Close Classic — Run It Back!", ar: "ماتش أعصاب — لازم ماتش تاني!" };
   }
   if (chaosRate >= 62) {
-    return { en: "Pure Cairo Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
+    return { en: "Pure Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
   }
   if (winner && loser && (winner.chemistry || 0) >= (loser.chemistry || 0) + 12) {
     return { en: "Chemistry Beats Superstars", ar: "التناغم كسب الأسماء!" };
@@ -4328,7 +4975,7 @@ function renderResults(res) {
     let userWon = res.winsA >= res.winsB;
     if (role === "red") userWon = res.winsB > res.winsA;
     else if (role === "blue") userWon = res.winsA > res.winsB;
-    else if (state.daily?.active || state.ghost?.active) userWon = res.winsA > res.winsB;
+    else if (state.daily?.active || state.ghost?.active) userWon = res.winsB > res.winsA;
     window.ElTashkeelaTitles.recordMatchOutcome({ won: userWon, titleId: titleObj?.id || "" });
   }
 
@@ -4732,6 +5379,30 @@ function wireEvents() {
   $("btnStartDraft")?.addEventListener("click", startDraftMode);
   $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
 
+  // 4-Mode Hub quick shortcuts to Live 1v1 & 5-Player League card
+  function focusLiveModeCard(mode) {
+    const isLeague = mode === "league";
+    const tabId = isLeague ? "tabModeLeague" : "tabMode1v1";
+    const inputId = isLeague ? "leagueTeamNameInput" : "hostTeamNameInput";
+    $(tabId)?.click();
+    const card = document.querySelector(".live-room-card");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const input = $(inputId);
+    if (input) {
+      setTimeout(() => {
+        try {
+          input.focus({ preventScroll: true });
+        } catch {
+          input.focus();
+        }
+      }, 220);
+    }
+  }
+  $("btnMode1v1Quick")?.addEventListener("click", () => focusLiveModeCard("1v1"));
+  $("btnModeLeagueQuick")?.addEventListener("click", () => focusLiveModeCard("league"));
+
   // Draft controls
   document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4894,10 +5565,41 @@ function wireEvents() {
   $("playerEditForm")?.addEventListener("submit", saveModalEdit);
   $("btnCloseModal")?.addEventListener("click", () => $("playerModal").close());
   $("btnCancelModal")?.addEventListener("click", () => $("playerModal").close());
+  $("btnSetCaptainModal")?.addEventListener("click", () => {
+    if (!state.editing || !state.matchup) return;
+    const { teamIdx, playerIdx } = state.editing;
+    if (!canEditTeam(teamIdx)) return;
+    const team = state.matchup.teams[teamIdx];
+    const p = team?.players?.[playerIdx];
+    if (!p) return;
+
+    if (state.live.active) {
+      if (!["captain", "ready", "drafting"].includes(state.live.room?.phase)) return;
+      team.players.forEach((mate) => {
+        mate.isCaptain = mate.id === p.id;
+      });
+      team.captainId = p.id;
+      sendLiveAction({ type: "set_captain", playerId: p.id });
+      updateModalCaptainButton(p);
+      return;
+    }
+
+    team.players.forEach((mate) => {
+      mate.isCaptain = mate === p;
+    });
+    team.captainId = p.id;
+    recalculateAndRender();
+    const freshP = state.matchup.teams[teamIdx]?.players?.[playerIdx] || p;
+    updateModalCaptainButton(freshP);
+  });
   $("btnDeletePlayer")?.addEventListener("click", () => {
     if (state.live.active || !state.editing) return;
     const { teamIdx, playerIdx } = state.editing;
-    state.matchup.teams[teamIdx].players.splice(playerIdx, 1);
+    const team = state.matchup.teams[teamIdx];
+    const removed = team.players.splice(playerIdx, 1)[0];
+    if (removed && (removed.isCaptain || team.captainId === removed.id)) {
+      team.captainId = "";
+    }
     $("playerModal").close();
     recalculateAndRender();
     if (state.draft.active) renderDraftBar();
@@ -4944,9 +5646,38 @@ function wireEvents() {
   $("btnSkipReveal")?.addEventListener("click", finishStagedReveal);
   $("btnStartGhostChallenge")?.addEventListener("click", startGhostChallengeDraft);
   $("btnExportCard")?.addEventListener("click", exportResultCardPng);
+  $("btnShareReportLink")?.addEventListener("click", shareReportLink);
 
-  $("teamATacticBtn")?.addEventListener("click", () => cycleTeamTactic(0));
-  $("teamBTacticBtn")?.addEventListener("click", () => cycleTeamTactic(1));
+  $("teamATacticBtn")?.addEventListener("click", () => focusTacticPicker(0));
+  $("teamBTacticBtn")?.addEventListener("click", () => focusTacticPicker(1));
+  document.querySelectorAll("#tacticTeamTabs .tactic-team-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const idx = Number(tab.dataset.tacticTeam);
+      if (isTacticTeamLocked(idx)) return;
+      activeTacticTeamIdx = idx;
+      window.ElTashkeelaSfx?.playClick?.();
+      renderTacticPickerPanel();
+    });
+  });
+
+  $("btnCloseOutcomeModal")?.addEventListener("click", closeResultOutcomeModal);
+  $("btnCloseOutcomeX")?.addEventListener("click", closeResultOutcomeModal);
+  $("btnOutcomeShareReport")?.addEventListener("click", shareReportLink);
+  $("btnToggleOutcomeSide")?.addEventListener("click", () => {
+    if (!state.outcomeModal?.canToggle) return;
+    state.outcomeModal.showingIdx = state.outcomeModal.showingIdx === 1 ? 0 : 1;
+    window.ElTashkeelaSfx?.playPop?.();
+    renderResultOutcomeModal();
+  });
+  $("resultOutcomeModal")?.addEventListener("click", (e) => {
+    if (e.target === $("resultOutcomeModal")) closeResultOutcomeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("resultOutcomeModal")?.classList.contains("hidden")) {
+      closeResultOutcomeModal();
+    }
+  });
+
   $("btnToggleDraftBudget")?.addEventListener("click", () => {
     if (state.live.active || state.daily?.active) return;
     state.draft.budgetEnabled = !state.draft.budgetEnabled;
@@ -4955,7 +5686,11 @@ function wireEvents() {
   });
   window.addEventListener("eltashkeela:langchange", () => {
     renderTeamTacticPills();
+    renderTacticPickerPanel();
     if (state.draft.active) renderDraftBar();
+    if (state.outcomeModal?.res && !$("resultOutcomeModal")?.classList.contains("hidden")) {
+      renderResultOutcomeModal();
+    }
   });
 }
 

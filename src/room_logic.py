@@ -61,6 +61,14 @@ VALID_POSITIONS = frozenset({
     "CDM", "CM", "CAM", "LM", "RM",
     "LW", "RW", "ST", "CF", "LF", "RF", "SS",
 })
+VALID_TACTICS = frozenset({
+    "auto",
+    "balanced",
+    "park_the_bus",
+    "counter_attack",
+    "high_press",
+    "all_out_attack",
+})
 
 BAN_DURATION_MS = 20_000
 TURN_DURATION_MS = 25_000
@@ -609,6 +617,8 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
     for team in room.get("teams", []):
         if "captainId" not in team:
             team["captainId"] = None
+        if team.get("tactic") not in VALID_TACTICS:
+            team["tactic"] = "auto"
 
 
 def create_room_state(
@@ -648,8 +658,8 @@ def create_room_state(
             "blue": None,
         },
         "teams": [
-            {"name": "Blue Squad", "color": "#1246a0", "captainId": None, "players": []},
-            {"name": sanitize_team_name(host_team_name, "Red Squad"), "color": "#d43232", "captainId": None, "players": []},
+            {"name": "Blue Squad", "color": "#1246a0", "captainId": None, "tactic": "auto", "players": []},
+            {"name": sanitize_team_name(host_team_name, "Red Squad"), "color": "#d43232", "captainId": None, "tactic": "auto", "players": []},
         ],
         "history": [],
     }
@@ -977,6 +987,18 @@ def build_snapshot(
     your_tc = tc.get(viewer_role) if viewer_role in {"red", "blue"} else None
     opp_tc = tc.get(opp_role) if opp_role in {"red", "blue"} else None
 
+    serialized_teams: list[dict[str, Any]] = []
+    for t_idx, team in enumerate(room["teams"]):
+        raw_tactic = team.get("tactic")
+        real_tactic = raw_tactic if raw_tactic in VALID_TACTICS else "auto"
+        if room["phase"] == "finished":
+            vis_tactic = real_tactic
+        elif viewer_role in {"red", "blue"} and t_idx == team_idx:
+            vis_tactic = real_tactic
+        else:
+            vis_tactic = "secret" if real_tactic != "auto" else "auto"
+        serialized_teams.append({**team, "tactic": vis_tactic})
+
     series = room["series"]
     return {
         "code": room["code"],
@@ -1013,7 +1035,7 @@ def build_snapshot(
             "oppCardId": (opp_tc.get("cardId") if (opp_tc and opp_tc.get("used")) else None),
             "lastEvent": tc.get("lastEvent"),
         },
-        "teams": room["teams"],
+        "teams": serialized_teams,
         "currentSlot": current_slot,
         "canUndo": can_undo,
         "you": {
@@ -1126,6 +1148,15 @@ def apply_action(
             room["numGames"] = clamp_int(payload.get("numGames"), 1, 10000, room["numGames"])
         if "dynamicElo" in payload:
             room["dynamicElo"] = bool(payload.get("dynamicElo"))
+        return {"kind": "broadcast"}
+
+    if action == "set_tactic":
+        if room["phase"] not in {"lobby", "banning", "drafting", "captain", "ready"}:
+            return {"kind": "error", "message": "Tactics are locked once kickoff starts!"}
+        tactic = str(payload.get("tactic") or "").strip().lower()
+        if tactic not in VALID_TACTICS:
+            return {"kind": "error", "message": "Invalid tactic choice."}
+        room["teams"][my_team_idx]["tactic"] = tactic
         return {"kind": "broadcast"}
 
     if action == "submit_ban":
@@ -1510,6 +1541,8 @@ def apply_action(
         room["teams"][1]["players"] = []
         room["teams"][0]["captainId"] = None
         room["teams"][1]["captainId"] = None
+        room["teams"][0]["tactic"] = "auto"
+        room["teams"][1]["tactic"] = "auto"
         room["history"] = []
         room["trumpCards"] = _make_trump_state()
         if room["seats"]["red"]:

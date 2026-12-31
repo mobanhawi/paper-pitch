@@ -27,9 +27,18 @@ REDIRECT_LEGACY_HOSTS = frozenset({
 ALLOWED_TELEMETRY_EVENTS = frozenset({
     "room_created",
     "room_joined",
+    "draft_started",
     "draft_completed",
+    "demo_started",
+    "manual_started",
+    "sim_run",
     "sim_shared",
+    "rematch_clicked",
+    "lang_switched",
 })
+ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "demo", "manual"})
+ALLOWED_TELEMETRY_FORMATS = frozenset({"5v5", "11v11"})
+ALLOWED_SHARE_CHANNELS = frozenset({"link", "whatsapp", "png"})
 
 ALLOWED_EMOJIS = frozenset({"⚽", "🔥", "🏆", "😱", "👏", "😂", "🇪🇬", "💪"})
 VALID_POSITIONS = frozenset({
@@ -123,7 +132,7 @@ def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
     if event not in ALLOWED_TELEMETRY_EVENTS:
         return None
     mode = str(payload.get("mode") or "1v1").strip().lower()
-    if mode not in {"1v1", "solo", "league", "ghost"}:
+    if mode not in ALLOWED_TELEMETRY_MODES:
         mode = "1v1"
     lang = str(payload.get("lang") or "en").strip().lower()
     if lang not in {"en", "ar"}:
@@ -139,7 +148,79 @@ def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
         out["numGames"] = clamp_int(payload.get("numGames"), 1, 10000, 100)
     if "matchNumber" in payload:
         out["matchNumber"] = clamp_int(payload.get("matchNumber"), 1, 999, 1)
+    elif "seasonNumber" in payload:
+        out["matchNumber"] = clamp_int(payload.get("seasonNumber"), 1, 999, 1)
+    fmt = str(payload.get("format") or "").strip().lower()
+    if fmt in ALLOWED_TELEMETRY_FORMATS:
+        out["format"] = fmt
+    share_channel = str(payload.get("shareChannel") or "").strip().lower()
+    if share_channel in ALLOWED_SHARE_CHANNELS:
+        out["shareChannel"] = share_channel
     return out
+
+
+def normalize_telemetry_path(path: str) -> str:
+    """Bucket request paths to low-cardinality routes without room codes or query strings."""
+    clean = urlsplit(str(path or "")).path.strip().lower()
+    if not clean or clean == "/":
+        return "/"
+    if len(clean) > 1 and clean.endswith("/"):
+        clean = clean.rstrip("/")
+    if clean in {"/about", "/faq", "/privacy"}:
+        return clean
+    if clean == "/room" or clean.startswith("/room/"):
+        return "/room"
+    if clean == "/league" or clean.startswith("/league/"):
+        return "/league"
+    if clean == "/api" or clean.startswith("/api/"):
+        return "/api"
+    return ""
+
+
+def normalize_referrer_source(referer: str) -> str:
+    """Extract only a sanitized referrer hostname (no path, query, or PII)."""
+    raw = str(referer or "").strip()
+    if not raw:
+        return "direct"
+    host = (urlsplit(raw).hostname or "").strip().lower()
+    if host.startswith("www."):
+        host = host[4:]
+    if not host or host == CANONICAL_HOST or host in REDIRECT_LEGACY_HOSTS:
+        return "direct"
+    sanitized = re.sub(r"[^a-z0-9.-]+", "", host)[:40]
+    return sanitized or "direct"
+
+
+def build_analytics_datapoint(
+    record: dict[str, Any],
+    *,
+    country: str = "",
+    path: str = "",
+    detail: str = "",
+) -> dict[str, Any]:
+    """Format a sanitized event into a Cloudflare Workers Analytics Engine data point."""
+    raw_country = str(country or "").strip().upper()
+    clean_country = raw_country if re.fullmatch(r"[A-Z]{2}", raw_country) else ""
+    extra_detail = str(detail or record.get("format") or record.get("shareChannel") or "")[:40]
+    event = str(record.get("event") or "")
+    mode = str(record.get("mode") or "")
+    return {
+        "blobs": [
+            event,
+            mode,
+            str(record.get("lang") or "en"),
+            clean_country,
+            normalize_telemetry_path(path),
+            extra_detail,
+        ],
+        "doubles": [
+            float(record.get("numGames") or 0),
+            float(record.get("matchNumber") or 0),
+        ],
+        "indexes": [
+            f"{event}:{mode}"[:96],
+        ],
+    }
 
 
 def generate_room_code(length: int = 6) -> str:

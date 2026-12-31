@@ -101,6 +101,7 @@
         body: JSON.stringify({
           hostTeamName: teamName || undefined,
           format: leagueState.formatPref,
+          lang: window.ElTashkeelaI18n?.getLang() || "en",
         }),
       });
       const data = await resp.json();
@@ -108,7 +109,6 @@
         appBridge()?.showBanner?.(data.error || "Could not create mini-league.", "error");
         return;
       }
-      appBridge()?.trackTelemetry?.("room_created", { mode: "league", format: leagueState.formatPref });
       joinLeague(data.code, teamName);
     } catch {
       appBridge()?.showBanner?.("Network error creating mini-league.", "error");
@@ -147,7 +147,10 @@
   function connectLeagueWS(code, requestedTeamName = "") {
     if (!leagueState.active || leagueState.code !== code) return;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const params = new URLSearchParams({ token: leagueState.token });
+    const params = new URLSearchParams({
+      token: leagueState.token,
+      lang: window.ElTashkeelaI18n?.getLang() || "en",
+    });
     if (requestedTeamName) params.set("team", requestedTeamName);
     const url = `${proto}//${window.location.host}/api/leagues/${code}/ws?${params.toString()}`;
 
@@ -156,7 +159,6 @@
 
     ws.addEventListener("open", () => {
       leagueState.reconnectAttempts = 0;
-      appBridge()?.trackTelemetry?.("room_joined", { mode: "league" });
     });
 
     ws.addEventListener("message", (ev) => {
@@ -940,7 +942,12 @@
       a.href = canvas.toDataURL("image/png");
       a.click();
     }
-    appBridge()?.trackTelemetry?.("sim_shared", { mode: "league", seasonNumber: league.seasonNumber });
+    appBridge()?.trackTelemetry?.("sim_shared", {
+      mode: "league",
+      format: league.format,
+      matchNumber: league.seasonNumber,
+      shareChannel: "png",
+    });
   }
 
   function wireLeagueEvents() {
@@ -967,6 +974,12 @@
         setTimeout(() => {
           btn.textContent = prev;
         }, 1800);
+        appBridge()?.trackTelemetry?.("sim_shared", {
+          mode: "league",
+          format: leagueState.snapshot?.format || leagueState.formatPref,
+          matchNumber: leagueState.snapshot?.seasonNumber || 1,
+          shareChannel: "link",
+        });
       } catch {
         appBridge()?.showBanner?.(`League link: ${url}`, "info");
       }

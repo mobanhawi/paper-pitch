@@ -2858,6 +2858,26 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				matchRatings[assister.ID] += 0.62
 				ev.AssistID = assister.ID
 				ev.AssistName = assister.Name
+				ckA := normalizeClubKey(shooter.Club, shooter.Nation)
+				ckB := normalizeClubKey(assister.Club, assister.Nation)
+				nkA := normalizeNationKey(shooter.Nation)
+				nkB := normalizeNationKey(assister.Nation)
+				sameClub := ckA != "" && ckA == ckB
+				sameNation := nkA != "" && nkA == nkB
+				switch {
+				case sameClub && sameNation:
+					ev.ChemLinkKind = "perfect"
+					ev.ChemLinkBonus = 7
+					ev.ChemLinkLabel = fmt.Sprintf("%s + %s", strings.TrimSuffix(shooter.Club, " Legends"), shooter.Nation)
+				case sameClub:
+					ev.ChemLinkKind = "club"
+					ev.ChemLinkBonus = 3
+					ev.ChemLinkLabel = strings.TrimSuffix(shooter.Club, " Legends")
+				case sameNation:
+					ev.ChemLinkKind = "country"
+					ev.ChemLinkBonus = 3
+					ev.ChemLinkLabel = shooter.Nation
+				}
 			}
 
 			if defProf.gkIdx >= 0 {

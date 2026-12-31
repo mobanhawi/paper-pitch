@@ -718,12 +718,11 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. On mobile active draft, #tacticPickerPanel MUST NOT sit above #soccerPitch
+            # 1. On mobile active draft, 1P skips Ban by default and #tacticPickerPanel MUST NOT sit above #soccerPitch
             page.click("#btnDraftTeams")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
             page.click("#btnAhwaStartDraft")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
-            page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftPickerBody:not(.hidden)", timeout=8_000)
             self.assertTrue(page.locator("#btnChemXray").is_visible(), "Expected Chem View visible on mobile pitch bar during drafting")
             tactic_hidden_or_below = page.evaluate(
@@ -889,10 +888,12 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#ahwaOpponentBar:not(.hidden)", timeout=8_000)
 
-            # Switch to vs Ahwa AI (1P) and pick El Hafez persona in Step 0 -> Start Draft
+            # Switch to vs Ahwa AI (1P), pick El Hafez persona, enable Secret Ban inside Customize Rules -> Start Draft
             page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
             page.wait_for_selector("#ahwaPersonaGroup:not(.hidden)", timeout=5_000)
             page.click('#ahwaOpponentBar [data-ahwa-persona="el_hafez"]')
+            page.click("#ahwaCustomizeDetails summary")
+            page.click('#ahwaSetupCard [data-setup-ban="1"]')
             page.click("#btnAhwaStartDraft")
 
             # Wait for AI to finish Blue's mystery ban and hand ban Turn 2 to human
@@ -1117,10 +1118,11 @@ class ElTashkeelaE2ETests(unittest.TestCase):
 
             page.locator("#btnDraftTeams").evaluate("el => el.click()")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
-            # Solo 1P AI + 1-Match Final are now default; open Customize Rules to confirm 1-Match Final
+            # Solo 1P AI + 1-Match Final are now default; open Customize Rules to confirm 1-Match Final & enable Ban round test
             page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
             page.click("#ahwaCustomizeDetails summary")
             page.click('#ahwaSetupCard [data-setup-series="1"]')
+            page.click('#ahwaSetupCard [data-setup-ban="1"]')
             page.click("#btnAhwaStartDraft")
 
             page.wait_for_selector("#draftBanPanel:not(.hidden)", timeout=8_000)
@@ -1288,9 +1290,82 @@ class ElTashkeelaE2ETests(unittest.TestCase):
         finally:
             ctx.close()
 
+    def test_low_end_phone_320x568_instant_kickoff_and_optional_ban(self) -> None:
+        ctx, page, page_errors = self._new_page(320, 568)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. Step 0 at 320x568: 1-tap Instant Kickoff launches live 1-Match Final directly
+            page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator("#btnAhwaInstantKickoff").is_visible())
+            self._assert_no_horizontal_overflow(page, "320x568-step0")
+            page.click("#btnAhwaInstantKickoff")
+
+            # Live 1-Match Final pauses at 45' Halftime with sticky footer button reachable inside 568px viewport!
+            page.wait_for_selector("#halftimeAdjustModal:not(.hidden)", timeout=20_000)
+            ht_btn_rect = page.evaluate(
+                """() => {
+                    const b = document.getElementById('btnHalftimeResume');
+                    const r = b ? b.getBoundingClientRect() : null;
+                    return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: window.innerHeight } : null;
+                }"""
+            )
+            self.assertIsNotNone(ht_btn_rect)
+            self.assertLessEqual(
+                ht_btn_rect["bottom"],
+                ht_btn_rect["vh"] + 2,
+                f"Halftime sticky footer CTA must fit inside 568px screen without scrolling: {ht_btn_rect}",
+            )
+            page.click("#btnHalftimeResume")
+            page.wait_for_selector("#halftimeAdjustModal", state="hidden", timeout=5_000)
+            if page.locator("#btnSkipSim").is_visible():
+                page.click("#btnSkipSim")
+
+            # Victory/Defeat modal at 320x568: bottom 3 buttons wrap cleanly with zero horizontal clipping
+            page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=15_000)
+            clipped_btns = page.evaluate(
+                """() => {
+                    const card = document.getElementById('resultOutcomeCard');
+                    const cr = card.getBoundingClientRect();
+                    return Array.from(card.querySelectorAll('.result-outcome-next-row .btn')).filter(b => {
+                        const r = b.getBoundingClientRect();
+                        return r.right > cr.right + 2 || b.scrollWidth > b.clientWidth + 3;
+                    }).map(b => b.id);
+                }"""
+            )
+            self.assertEqual(clipped_btns, [], f"Outcome modal buttons clipped at 320px: {clipped_btns}")
+
+            # Switch to Arabic RTL and confirm team-name score banner uses connected Arabic sans (monospace only on .mono span)
+            page.click("#btnCloseOutcomeModal")
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            score_font = page.evaluate(
+                "() => getComputedStyle(document.getElementById('resultOutcomeScore')).fontFamily"
+            )
+            self.assertNotIn("Mono", score_font, f"Arabic outcome score container must not force monospace: {score_font}")
+
+            # 2. Optional 1P Secret Ban: New Draft -> toggle Ban ON inside Customize Rules -> 2-col Ban grid on <=360px
+            page.click("#btnResultsNewDraft")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            page.click("#ahwaCustomizeDetails summary")
+            page.click('#ahwaSetupCard [data-setup-ban="1"]')
+            page.click("#btnAhwaStartDraft")
+            page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
+            ban_cols = page.evaluate(
+                "() => getComputedStyle(document.getElementById('draftBanQuickPicks')).gridTemplateColumns.trim().split(/\\s+/).length"
+            )
+            self.assertEqual(ban_cols, 2, f"Expected 2-column Ban grid at 320px, got {ban_cols}")
+            self._assert_no_horizontal_overflow(page, "320x568-ban-rtl")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in 320x568 test: {page_errors}")
+        finally:
+            ctx.close()
+
 
 if __name__ == "__main__":
     if sync_playwright is None:
         raise SystemExit("ERROR: playwright is required to run tests/test_e2e.py directly.")
     unittest.main(verbosity=2)
+
 

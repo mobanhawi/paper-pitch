@@ -186,9 +186,12 @@ type GoalEvent struct {
 	TeamIndex  int    `json:"teamIndex"`
 	ScorerID   string `json:"scorerId"`
 	ScorerName string `json:"scorerName"`
-	AssistID   string `json:"assistId,omitempty"`
-	AssistName string `json:"assistName,omitempty"`
-	GoalType   string `json:"goalType,omitempty"` // "", "Counter", "Header", "Free Kick", "Pen"
+	AssistID      string `json:"assistId,omitempty"`
+	AssistName    string `json:"assistName,omitempty"`
+	GoalType      string `json:"goalType,omitempty"` // "", "Counter", "Header", "Free Kick", "Pen"
+	ChemLinkKind  string `json:"chemLinkKind,omitempty"`  // "perfect" (+7), "club" (+3), "country" (+3)
+	ChemLinkBonus int    `json:"chemLinkBonus,omitempty"` // 7 or 3
+	ChemLinkLabel string `json:"chemLinkLabel,omitempty"` // e.g. "Liverpool + Egypt", "Real Madrid", "Egypt"
 }
 
 // MatchIncident records key non-goal turning points (red card, penalty, injury, GK swing, late surge).
@@ -377,10 +380,13 @@ type SeriesEventCard struct {
 	ScoreB     int    `json:"scoreB"`
 	TitleEn    string `json:"titleEn"`
 	TitleAr    string `json:"titleAr"`
-	DetailEn   string `json:"detailEn"`
-	DetailAr   string `json:"detailAr"`
-	TagEn      string `json:"tagEn"`
-	TagAr      string `json:"tagAr"`
+	DetailEn    string `json:"detailEn"`
+	DetailAr    string `json:"detailAr"`
+	TagEn       string `json:"tagEn"`
+	TagAr       string `json:"tagAr"`
+	ChemBadgeEn string `json:"chemBadgeEn,omitempty"`
+	ChemBadgeAr string `json:"chemBadgeAr,omitempty"`
+	ChemKind    string `json:"chemKind,omitempty"`
 }
 
 // TournamentResult is the complete output rendered by the Tournament Dashboard.

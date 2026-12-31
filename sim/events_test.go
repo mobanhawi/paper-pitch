@@ -319,3 +319,65 @@ func TestPenaltyOutcomesAcrossSeries(t *testing.T) {
 		t.Errorf("found penalty incident(s) with empty outcome: %d", outcomes[""])
 	}
 }
+
+func TestChemistryLinkGoalCommentary(t *testing.T) {
+	teamA := makeUniformXI("Cairo Stars", 86, 84, 84, 84, 84, 84, 84, 86)
+	teamB := makeUniformXI("Rivals", 85, 84, 84, 84, 84, 84, 84, 85)
+	goals := []GoalEvent{
+		{
+			Minute:        34,
+			TeamIndex:     0,
+			ScorerID:      "p1",
+			ScorerName:    "Mohamed Salah",
+			AssistID:      "p2",
+			AssistName:    "Omar Marmoush",
+			ChemLinkKind:  "perfect",
+			ChemLinkBonus: 7,
+			ChemLinkLabel: "Al Ahly + Egypt",
+		},
+		{
+			Minute:        68,
+			TeamIndex:     1,
+			ScorerID:      "b1",
+			ScorerName:    "Vinicius",
+			AssistID:      "b2",
+			AssistName:    "Bellingham",
+			ChemLinkKind:  "club",
+			ChemLinkBonus: 3,
+			ChemLinkLabel: "Real Madrid",
+		},
+	}
+	drama := analyzeMatchDrama(1, 1, goals, nil)
+	lastSwing := 0
+	cards := collectMatchEventCards(matchEventContext{
+		Seed:       42,
+		GameNumber: 1,
+		NumGames:   1,
+		TeamA:      teamA,
+		TeamB:      teamB,
+		ScoreA:     1,
+		ScoreB:     1,
+		Goals:      goals,
+	}, drama, &lastSwing)
+
+	foundPerfect := false
+	foundClub := false
+	for _, c := range cards {
+		if c.Kind == "chem_clash" && c.ChemKind == "perfect" {
+			foundPerfect = true
+			if !strings.Contains(c.ChemBadgeEn, "+7") || !strings.Contains(c.ChemBadgeAr, "+٧") {
+				t.Errorf("expected +7 badge on perfect link card, got en=%q ar=%q", c.ChemBadgeEn, c.ChemBadgeAr)
+			}
+		}
+		if c.Kind == "chem_clash" && c.ChemKind == "club" {
+			foundClub = true
+			if !strings.Contains(c.ChemBadgeEn, "+3") || !strings.Contains(c.ChemBadgeAr, "+٣") {
+				t.Errorf("expected +3 badge on club link card, got en=%q ar=%q", c.ChemBadgeEn, c.ChemBadgeAr)
+			}
+		}
+	}
+	if !foundPerfect || !foundClub {
+		t.Errorf("expected both perfect (+7) and club (+3) chemistry commentary cards, foundPerfect=%v foundClub=%v cards=%+v", foundPerfect, foundClub, cards)
+	}
+}
+

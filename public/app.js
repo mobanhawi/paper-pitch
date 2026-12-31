@@ -48,6 +48,7 @@ const state = {
     budgetCap: 120,
     trumpNudgeDismissed: false,
     ahwaOpponentMode: "ai",
+    ahwaBanEnabled: null,
     ahwaPersona: "el_mo3allem",
     ahwaAiTimerId: null,
     ahwaAiTrumpPlayed: false,
@@ -2760,15 +2761,27 @@ function renderAhwaSetupCard() {
     b.classList.toggle("active", act);
     b.setAttribute("aria-pressed", act ? "true" : "false");
   });
+  const banOn = isAhwaBanEnabled();
+  card.querySelectorAll("[data-setup-ban]").forEach((b) => {
+    const act = b.dataset.setupBan === "1" === banOn;
+    b.classList.toggle("active", act);
+    b.setAttribute("aria-pressed", act ? "true" : "false");
+  });
   const countEl = $("ahwaSetupPoolCount");
   if (countEl) {
     const pool = getDraftThemePool(activePool);
     countEl.textContent = isAr ? `${pool.length} لاعب` : `${pool.length} players`;
   }
 }
-function launchAhwaDraftFromSetup() {
-  var _a, _b, _c, _d, _e, _f;
-  if (!state.draft.active || state.live.active) return;
+function isAhwaBanEnabled() {
+  var _a;
+  if (((_a = state.draft) == null ? void 0 : _a.ahwaBanEnabled) !== null && state.draft.ahwaBanEnabled !== void 0) {
+    return Boolean(state.draft.ahwaBanEnabled);
+  }
+  return state.draft.ahwaOpponentMode !== "ai";
+}
+function applyAhwaSetupNamesAndMode() {
+  var _a, _b, _e, _f;
   const oppMode = state.draft.ahwaOpponentMode === "ai" ? "ai" : "pass_play";
   state.draft.ahwaOpponentMode = oppMode;
   if (oppMode !== "ai") {
@@ -2788,8 +2801,15 @@ function launchAhwaDraftFromSetup() {
   if (state.matchup && state.matchup.teams && state.matchup.teams[1]) {
     state.matchup.teams[1].name = rawRed || defaultRed;
   }
-  state.draft.ahwaPhase = "ban";
-  state.draft.localBanTurn = 0;
+  return oppMode;
+}
+function launchAhwaDraftFromSetup() {
+  var _c, _d;
+  if (!state.draft.active || state.live.active) return;
+  const oppMode = applyAhwaSetupNamesAndMode();
+  const banOn = isAhwaBanEnabled();
+  state.draft.ahwaPhase = banOn ? "ban" : "draft";
+  state.draft.localBanTurn = banOn ? 0 : 2;
   state.draft.localPendingBans = [null, null];
   state.draft.lockerSetupTeamIdx = oppMode === "ai" ? 1 : 0;
   state.draft.lockerSetupLocked = [oppMode === "ai", false];
@@ -2798,11 +2818,47 @@ function launchAhwaDraftFromSetup() {
   (_d = (_c = window.ElTashkeelaSfx) == null ? void 0 : _c.playClick) == null ? void 0 : _d.call(_c);
   renderPitchAndRosters();
   renderDraftBar();
+  if (!banOn && !state.live.active) {
+    startDraftPickTimer();
+  }
   if (oppMode === "ai") {
     scheduleAhwaAiStep();
   }
-  const stepper = $("matchFlowStepper") || $("draftBar");
-  if (stepper) stepper.scrollIntoView({ behavior: "smooth", block: "start" });
+  const focusTarget = !banOn && window.innerWidth <= 640 ? $("draftSearchInput") || $("draftBar") : $("matchFlowStepper") || $("draftBar");
+  if (focusTarget) focusTarget.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function launchAhwaInstantKickoff() {
+  var _a, _b, _c;
+  if (!state.draft.active || state.live.active) return;
+  state.draft.ahwaOpponentMode = state.draft.ahwaOpponentMode || "ai";
+  const oppMode = applyAhwaSetupNamesAndMode();
+  state.draft.ahwaPhase = "draft";
+  state.draft.localBanTurn = 2;
+  state.draft.localPendingBans = [null, null];
+  state.draft.lockerSetupTeamIdx = oppMode === "ai" ? 1 : 0;
+  state.draft.lockerSetupLocked = [true, true];
+  if ($("numGamesInput")) $("numGamesInput").value = "1";
+  (_b = (_a = window.ElTashkeelaSfx) == null ? void 0 : _a.playClick) == null ? void 0 : _b.call(_a);
+  autoFillRemainingDraft();
+  if ((_c = state.matchup) == null ? void 0 : _c.teams) {
+    state.matchup.teams.forEach((team) => {
+      if (team && Array.isArray(team.players) && team.players.length > 0 && !team.captainConfirmed) {
+        const best = team.players.reduce((a, b) => (Number(b.ovr) || 0) > (Number(a.ovr) || 0) ? b : a, team.players[0]);
+        if (best && best.id) {
+          team.captainId = best.id;
+          team.captainConfirmed = true;
+          team.players.forEach((p) => {
+            p.isCaptain = p.id === best.id;
+          });
+        }
+      }
+    });
+  }
+  state.draft.ahwaRevealAll = true;
+  state.draft.ahwaPhase = "kickoff";
+  trackTelemetry("instant_kickoff", { mode: oppMode, pool: state.draft.theme || "all" });
+  recalculateAndRender();
+  runTournament({ numGames: 1 });
 }
 const AHWA_AI_PERSONAS = {
   el_mo3allem: {
@@ -3094,6 +3150,7 @@ function startDraftMode(opts = {}) {
     trumpNudgeDismissed: false,
     ahwaRevealAll: false,
     ahwaOpponentMode: nextOppMode,
+    ahwaBanEnabled: null,
     ahwaPersona: nextPersona,
     ahwaPhase: skipSetup ? "ban" : "setup",
     lockerOpenStep: 1,
@@ -7297,11 +7354,11 @@ function renderResultOutcomeModal() {
   if (scoreEl) {
     if (res.numGames === 1 && ((_h = res.sampleMatches) == null ? void 0 : _h.length)) {
       const m = res.sampleMatches[0];
-      scoreEl.textContent = `${tA.name} ${m.scoreA} – ${m.scoreB} ${tB.name}`;
+      scoreEl.innerHTML = `${escapeHtml(tA.name)} <span class="mono">${m.scoreA} – ${m.scoreB}</span> ${escapeHtml(tB.name)}`;
     } else {
       const sideW = sideTeamIdx === 0 ? winsA : winsB;
       const sideL = sideTeamIdx === 0 ? winsB : winsA;
-      scoreEl.textContent = `${sideW}W · ${draws}D · ${sideL}L (${tA.name} vs ${tB.name})`;
+      scoreEl.innerHTML = `<span class="mono">${sideW}W · ${draws}D · ${sideL}L</span> <span class="outcome-score-vs">(${escapeHtml(tA.name)} vs ${escapeHtml(tB.name)})</span>`;
     }
   }
   const titleEl = $("resultOutcomeTitleBadge");
@@ -8943,6 +9000,7 @@ function wireEvents() {
       if (state.live.active || ((_a2 = state.daily) == null ? void 0 : _a2.active) || ((_b2 = state.ghost) == null ? void 0 : _b2.active)) return;
       const nextMode = btn.dataset.ahwaMode === "ai" ? "ai" : "pass_play";
       state.draft.ahwaOpponentMode = nextMode;
+      state.draft.ahwaBanEnabled = null;
       if (nextMode !== "ai") {
         state.draft.practiceAi = false;
         clearAhwaAiTimer();
@@ -9080,6 +9138,14 @@ function wireEvents() {
       renderAhwaSetupCard();
     });
   });
+  document.querySelectorAll("#ahwaSetupCard [data-setup-ban]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      var _a2, _b2;
+      state.draft.ahwaBanEnabled = btn.dataset.setupBan === "1";
+      (_b2 = (_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playClick) == null ? void 0 : _b2.call(_a2);
+      renderAhwaSetupCard();
+    });
+  });
   ["ahwaTeamAInput", "ahwaTeamBInput"].forEach((id) => {
     const inp = $(id);
     if (!inp) return;
@@ -9090,6 +9156,10 @@ function wireEvents() {
   const btnStartSetup = $("btnAhwaStartDraft");
   if (btnStartSetup) {
     btnStartSetup.addEventListener("click", launchAhwaDraftFromSetup);
+  }
+  const btnInstantSetup = $("btnAhwaInstantKickoff");
+  if (btnInstantSetup) {
+    btnInstantSetup.addEventListener("click", launchAhwaInstantKickoff);
   }
   document.querySelectorAll("#lockerRoomCard [data-locker-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {

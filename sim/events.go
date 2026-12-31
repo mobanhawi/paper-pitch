@@ -754,6 +754,69 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 		}
 	}
 
+	// 12b. chem_link payoff: highlight goals created by a Club+Country (+7) or Club/Country (+3) teammate link.
+	var chemGoals []GoalEvent
+	for _, g := range ctx.Goals {
+		if g.ChemLinkBonus >= 3 && g.AssistName != "" {
+			chemGoals = append(chemGoals, g)
+		}
+	}
+	if len(chemGoals) > 0 {
+		// Prefer +7 Club & Country links before +3 links while preserving minute order
+		sort.SliceStable(chemGoals, func(i, j int) bool {
+			if chemGoals[i].ChemLinkBonus != chemGoals[j].ChemLinkBonus {
+				return chemGoals[i].ChemLinkBonus > chemGoals[j].ChemLinkBonus
+			}
+			return chemGoals[i].Minute < chemGoals[j].Minute
+		})
+		maxChemCards := 1
+		if ctx.NumGames <= 3 {
+			maxChemCards = 2
+		}
+		for idx, g := range chemGoals {
+			if idx >= maxChemCards {
+				break
+			}
+			var badgeEn, badgeAr, tagEn, tagAr string
+			sev := 2
+			switch g.ChemLinkKind {
+			case "perfect":
+				badgeEn = "⚡ Club & Country Link (+7)!"
+				badgeAr = "⚡ رابط نادي ومنتخب (+٧)!"
+				tagEn = "CHEM +7"
+				tagAr = "تناغم +٧"
+				sev = 3
+			case "club":
+				badgeEn = "⚡ Club Link (+3)!"
+				badgeAr = "⚡ رابط النادي (+٣)!"
+				tagEn = "CHEM +3"
+				tagAr = "تناغم +٣"
+			default:
+				badgeEn = "⚡ Country Link (+3)!"
+				badgeAr = "⚡ رابط المنتخب (+٣)!"
+				tagEn = "CHEM +3"
+				tagAr = "تناغم +٣"
+			}
+			linkSuffix := ""
+			if g.ChemLinkLabel != "" {
+				linkSuffix = fmt.Sprintf(" (%s)", g.ChemLinkLabel)
+			}
+			add(
+				"chem_clash", "goals", sev, g.TeamIndex, g.Minute,
+				fmt.Sprintf("%s + %s (%d')", g.AssistName, g.ScorerName, g.Minute),
+				fmt.Sprintf("%s + %s (د%d)", g.AssistName, g.ScorerName, g.Minute),
+				fmt.Sprintf("%s linked up with %s%s for a clinical finish at %d' (%s)!", g.AssistName, g.ScorerName, linkSuffix, g.Minute, scoreStr),
+				fmt.Sprintf("%s عمل أسيست عالمي لـ %s%s بتفاهم التناغم في د%d (%s)!", g.AssistName, g.ScorerName, linkSuffix, g.Minute, scoreStr),
+				tagEn, tagAr,
+			)
+			if len(cards) > 0 {
+				cards[len(cards)-1].ChemBadgeEn = badgeEn
+				cards[len(cards)-1].ChemBadgeAr = badgeAr
+				cards[len(cards)-1].ChemKind = g.ChemLinkKind
+			}
+		}
+	}
+
 	// 13. tactical_masterclass: managerial stance decisively wins its RPS counter matchup.
 	if ctx.TacticA != "" && ctx.TacticB != "" && ctx.TacticA != ctx.TacticB {
 		modA := computeTacticalModifiers(ctx.TacticA, ctx.TacticB)

@@ -7240,3 +7240,161 @@ html[dir="rtl"] .draft-pos-label {
   }
 }
 
+/* ==========================================================================
+   Low-End Phone (320x568 / 360x640) Ergonomics, Sticky Modal Footers &
+   Instant Kickoff / Chemistry Link Payoff Badges
+   ========================================================================== */
+
+.ahwa-setup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ahwa-setup-start-btn {
+  flex: 1 1 170px;
+}
+.ahwa-instant-kickoff-btn {
+  flex: 1 1 140px;
+  min-height: 48px;
+  font-size: 0.94rem;
+  font-weight: 900;
+}
+
+/* Sticky modal footers so Kick Off Match & Resume 2nd Half stay reachable on short screens */
+.expert-modal-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  background: var(--bg-card);
+  padding-top: 10px;
+  border-top: 2px solid var(--border-ink);
+  flex-shrink: 0;
+}
+
+@media (max-height: 680px) {
+  .expert-modal-backdrop {
+    align-items: flex-start;
+    padding: 0.45rem;
+  }
+  .expert-modal-card {
+    max-height: calc(100vh - 0.9rem);
+    max-height: calc(100dvh - 0.9rem);
+  }
+  .expert-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .expert-modal-foot {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-card);
+    padding: 10px 0.85rem calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Keep Arabic team names connected in Victory/Defeat modal; monospace only on numeric score */
+[dir="rtl"] .result-outcome-team,
+[dir="rtl"] .result-outcome-score,
+[dir="rtl"] .outcome-score-vs {
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif) !important;
+  letter-spacing: 0 !important;
+}
+[dir="rtl"] .result-outcome-score .mono {
+  font-family: var(--font-mono) !important;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@media (max-width: 380px) {
+  .result-outcome-next-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center;
+    gap: 0.4rem !important;
+  }
+  .result-outcome-next-row .btn {
+    flex: 1 1 calc(50% - 0.4rem);
+    width: auto;
+    min-width: 0;
+    font-size: 0.78rem !important;
+    padding: 8px 6px !important;
+    white-space: normal !important;
+    line-height: 1.22;
+  }
+  .result-outcome-actions-row {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .result-outcome-actions-row .btn {
+    flex: 1 1 120px;
+    font-size: 0.78rem;
+    padding: 8px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  #draftBanQuickPicks {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  #draftBanQuickPicks .ban-pick-chip {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-start;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 8px 7px;
+  }
+  .pk-preset-row,
+  .ahwa-setup-pills,
+  .theater-speed-group,
+  .theater-controls {
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+  }
+  .theater-speed-group {
+    border: 0;
+    background: transparent;
+  }
+  .theater-speed-btn {
+    border: 1.5px solid var(--border-ink) !important;
+    border-radius: var(--radius-sm) !important;
+    min-height: 38px;
+    padding: 0 12px;
+  }
+}
+
+/* Live Match Chemistry Payoff Badge inside event cards & drama popups */
+.ev-chem-pill,
+.drama-popup-chem-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.35rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-ink);
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  font-size: 0.72rem;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.ev-chem-pill.is-club,
+.drama-popup-chem-pill.is-club,
+.ev-chem-pill.is-country,
+.drama-popup-chem-pill.is-country {
+  background: var(--bg-inset);
+  color: var(--turf-primary);
+  border-color: var(--turf-primary);
+}
+[dir="rtl"] .ev-chem-pill,
+[dir="rtl"] .drama-popup-chem-pill {
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif);
+  letter-spacing: 0;
+}
+
+

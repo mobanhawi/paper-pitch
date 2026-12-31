@@ -1,9 +1,7 @@
-/* El Tashkeela · Daily Tashkeela, Club Allegiance Badge, Ahwa Pass-and-Play & AR Name Helper */
-
-(function () {
+(function() {
+  var _a;
   const DAILY_STORAGE_KEY = "eltashkeela_daily_v1";
   const CLUB_STORAGE_KEY = "eltashkeela_club_v1";
-
   const DAILY_EN = {
     dailyTriggerLabel: "Daily Tashkeela",
     dailyTriggerSub: "Daily XI · Daily pool & cap · Streak",
@@ -41,9 +39,8 @@
     dailyAttDef: "ATT {att} · DEF {def}",
     dailyCompletedBanner: "Daily Tashkeela complete! Check your Wordle grid & share card above.",
     dailyPoolChip: "{pool}",
-    dailyBudgetChip: "{cap}M",
+    dailyBudgetChip: "{cap}M"
   };
-
   const DAILY_AR = {
     dailyTriggerLabel: "تشكيلة اليوم",
     dailyTriggerSub: "تحدي يومي · ميزانية النهارده · سلسلة",
@@ -81,26 +78,25 @@
     dailyAttDef: "هجوم {att} · دفاع {def}",
     dailyCompletedBanner: "مبروك خلصت تشكيلة اليوم! شوف شبكة النتائج وشاركها فوق.",
     dailyPoolChip: "{pool}",
-    dailyBudgetChip: "ميزانية {cap}م",
+    dailyBudgetChip: "ميزانية {cap}م"
   };
-
-  if (window.ElTashkeelaI18n?.registerStrings) {
+  if ((_a = window.ElTashkeelaI18n) == null ? void 0 : _a.registerStrings) {
     window.ElTashkeelaI18n.registerStrings(DAILY_EN, DAILY_AR);
   }
-
   function getLang() {
-    const l = window.ElTashkeelaI18n?.getLang?.() || document.documentElement.lang || "en";
+    var _a2, _b;
+    const l = ((_b = (_a2 = window.ElTashkeelaI18n) == null ? void 0 : _a2.getLang) == null ? void 0 : _b.call(_a2)) || document.documentElement.lang || "en";
     return l === "ar" ? "ar" : "en";
   }
-
   function tr(key, vars) {
+    var _a2, _b, _c;
     let val;
-    if (window.ElTashkeelaI18n?.t) {
+    if ((_a2 = window.ElTashkeelaI18n) == null ? void 0 : _a2.t) {
       const candidate = window.ElTashkeelaI18n.t(key, vars);
       if (candidate !== key) return candidate;
     }
     const dict = getLang() === "ar" ? DAILY_AR : DAILY_EN;
-    val = dict[key] ?? DAILY_EN[key] ?? key;
+    val = (_c = (_b = dict[key]) != null ? _b : DAILY_EN[key]) != null ? _c : key;
     if (vars && typeof vars === "object") {
       for (const [k, v] of Object.entries(vars)) {
         val = val.replaceAll(`{${k}}`, String(v));
@@ -108,16 +104,9 @@
     }
     return val;
   }
-
   function esc(str) {
-    return String(str ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(str != null ? str : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-
   const CLUB_BADGES = [
     { id: "ahly", labelEn: "Al Ahly", labelAr: "أهلاوي", color: "#c81d25" },
     { id: "zamalek", labelEn: "Zamalek", labelAr: "زملكاوي", color: "#121417" },
@@ -129,9 +118,8 @@
     { id: "liverpool", labelEn: "Liverpool", labelAr: "ليفربول", color: "#b91c1c" },
     { id: "arsenal", labelEn: "Arsenal", labelAr: "أرسنال", color: "#dc2626" },
     { id: "mancity", labelEn: "Man City", labelAr: "السيتي", color: "#0284c7" },
-    { id: "neutral", labelEn: "Neutral", labelAr: "محايد", color: "#1b499b" },
+    { id: "neutral", labelEn: "Neutral", labelAr: "محايد", color: "#1b499b" }
   ];
-
   const VALID_POOLS = [
     "all",
     "egypt",
@@ -140,7 +128,7 @@
     "premier_league",
     "champions_league",
     "la_liga",
-    "modern",
+    "modern"
   ];
   const DAILY_POOL_CANDIDATES = [
     "all",
@@ -149,32 +137,110 @@
     "premier_league",
     "champions_league",
     "la_liga",
-    "modern",
+    "modern"
   ];
-  const PL_CLUBS = new Set([
-    "arsenal", "arsenal legends", "aston villa", "bournemouth", "brentford", "brighton",
-    "burnley", "chelsea", "chelsea legends", "crystal palace", "everton", "fulham",
-    "ipswich town", "leeds united", "leicester city", "liverpool", "liverpool legends",
-    "manchester city", "manchester city legends", "manchester united", "manchester united legends",
-    "newcastle united", "newcastle legends", "nottingham forest", "southampton", "sunderland",
-    "tottenham", "west ham", "wolves",
+  const PL_CLUBS = /* @__PURE__ */ new Set([
+    "arsenal",
+    "arsenal legends",
+    "aston villa",
+    "bournemouth",
+    "brentford",
+    "brighton",
+    "burnley",
+    "chelsea",
+    "chelsea legends",
+    "crystal palace",
+    "everton",
+    "fulham",
+    "ipswich town",
+    "leeds united",
+    "leicester city",
+    "liverpool",
+    "liverpool legends",
+    "manchester city",
+    "manchester city legends",
+    "manchester united",
+    "manchester united legends",
+    "newcastle united",
+    "newcastle legends",
+    "nottingham forest",
+    "southampton",
+    "sunderland",
+    "tottenham",
+    "west ham",
+    "wolves"
   ]);
-  const LA_LIGA_CLUBS = new Set([
-    "real madrid", "real madrid legends", "barcelona", "barcelona legends",
-    "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
-    "sevilla", "villarreal", "valencia", "real betis", "girona", "celta vigo",
-    "osasuna", "mallorca", "getafe", "rayo vallecano", "espanyol", "alavés", "alaves",
-    "las palmas", "levante", "elche", "real oviedo",
+  const LA_LIGA_CLUBS = /* @__PURE__ */ new Set([
+    "real madrid",
+    "real madrid legends",
+    "barcelona",
+    "barcelona legends",
+    "atlético madrid",
+    "atletico madrid",
+    "athletic bilbao",
+    "real sociedad",
+    "sevilla",
+    "villarreal",
+    "valencia",
+    "real betis",
+    "girona",
+    "celta vigo",
+    "osasuna",
+    "mallorca",
+    "getafe",
+    "rayo vallecano",
+    "espanyol",
+    "alavés",
+    "alaves",
+    "las palmas",
+    "levante",
+    "elche",
+    "real oviedo"
   ]);
-  const UCL_EXTRA_CLUBS = new Set([
-    "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
-    "rb leipzig", "eintracht frankfurt", "vfb stuttgart", "psg", "as monaco", "lille",
-    "olympique marseille", "olympique lyon", "brest", "inter milan", "inter milan legends",
-    "ac milan", "ac milan legends", "juventus", "juventus legends", "napoli", "as roma",
-    "as roma legends", "atalanta", "bologna", "lazio", "fiorentina", "ajax", "ajax legends",
-    "psv eindhoven", "feyenoord", "benfica", "fc porto", "sporting cp", "galatasaray",
-    "fenerbahçe", "fenerbahce", "beşiktaş", "besiktas", "club brugge", "celtic", "rangers",
-    "rb salzburg", "shakhtar donetsk",
+  const UCL_EXTRA_CLUBS = /* @__PURE__ */ new Set([
+    "bayern munich",
+    "bayern munich legends",
+    "borussia dortmund",
+    "bayer leverkusen",
+    "rb leipzig",
+    "eintracht frankfurt",
+    "vfb stuttgart",
+    "psg",
+    "as monaco",
+    "lille",
+    "olympique marseille",
+    "olympique lyon",
+    "brest",
+    "inter milan",
+    "inter milan legends",
+    "ac milan",
+    "ac milan legends",
+    "juventus",
+    "juventus legends",
+    "napoli",
+    "as roma",
+    "as roma legends",
+    "atalanta",
+    "bologna",
+    "lazio",
+    "fiorentina",
+    "ajax",
+    "ajax legends",
+    "psv eindhoven",
+    "feyenoord",
+    "benfica",
+    "fc porto",
+    "sporting cp",
+    "galatasaray",
+    "fenerbahçe",
+    "fenerbahce",
+    "beşiktaş",
+    "besiktas",
+    "club brugge",
+    "celtic",
+    "rangers",
+    "rb salzburg",
+    "shakhtar donetsk"
   ]);
   const POOL_LABELS = {
     all: { en: "All Stars", ar: "كل النجوم" },
@@ -184,15 +250,13 @@
     premier_league: { en: "Premier League", ar: "الدوري الإنجليزي" },
     champions_league: { en: "Champions League", ar: "دوري الأبطال" },
     la_liga: { en: "La Liga", ar: "الدوري الإسباني" },
-    modern: { en: "Current Stars", ar: "نجوم دلوقتي" },
+    modern: { en: "Current Stars", ar: "نجوم دلوقتي" }
   };
-
   function isLegendPlayer(p) {
     if (!p) return false;
     const era = String(p.era || "").trim().toLowerCase();
-    return Boolean((era && era !== "modern") || /legend/i.test(p.club || ""));
+    return Boolean(era && era !== "modern" || /legend/i.test(p.club || ""));
   }
-
   function playerMatchesPool(p, poolKey) {
     const key = String(poolKey || "all").trim().toLowerCase();
     if (!key || key === "all") return true;
@@ -201,7 +265,7 @@
     const nation = String(p.nation || p.country || "").trim().toLowerCase();
     const era = String(p.era || "").trim().toLowerCase();
     const hasLegendClub = /legend/i.test(club);
-    const isLeg = Boolean((era && era !== "modern") || hasLegendClub);
+    const isLeg = Boolean(era && era !== "modern" || hasLegendClub);
     if (key === "egypt") return nation === "egypt";
     if (key === "egypt_legends") return nation === "egypt" && isLeg;
     if (key === "legends") return isLeg;
@@ -213,13 +277,11 @@
     if (key === "modern") return (!era || era === "modern") && !hasLegendClub;
     return false;
   }
-
   function getPoolLabel(poolKey, langOverride) {
     const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
     const entry = POOL_LABELS[poolKey] || POOL_LABELS.all;
     return lang === "ar" ? entry.ar : entry.en;
   }
-
   function getPlayerBudgetPrice(ovr) {
     const r = Number(ovr) || 75;
     if (r >= 95) return 26;
@@ -242,27 +304,25 @@
     if (r >= 75) return 2;
     return 1;
   }
-
   const DAILY_TACTICS = [
     "balanced",
     "park_the_bus",
     "counter_attack",
     "high_press",
-    "all_out_attack",
+    "all_out_attack"
   ];
   const TACTIC_LABELS = {
     balanced: { icon: "⚖", en: "Balanced", ar: "متوازن" },
     park_the_bus: { icon: "🚌", en: "Park the Bus", ar: "ركن الأتوبيس" },
     counter_attack: { icon: "⚡", en: "Counter", ar: "المرتدات" },
     high_press: { icon: "🔥", en: "High Press", ar: "ضغط عالي" },
-    all_out_attack: { icon: "⚔", en: "All-Out Attack", ar: "هجوم كاسح" },
+    all_out_attack: { icon: "⚔", en: "All-Out Attack", ar: "هجوم كاسح" }
   };
   function getTacticLabel(tactic, langOverride) {
     const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
     const entry = TACTIC_LABELS[tactic] || TACTIC_LABELS.balanced;
     return `${entry.icon} ${lang === "ar" ? entry.ar : entry.en}`;
   }
-
   const DAILY_FORMATION_KEYS = ["4-3-3", "4-4-2", "3-5-2", "4-2-3-1", "5-3-2"];
   const DAILY_FORMATIONS = {
     "4-3-3": [
@@ -276,7 +336,7 @@
       { pos: "CAM", role: "MID", x: 75, y: 31 },
       { pos: "LW", role: "FWD", x: 16, y: 42 },
       { pos: "RW", role: "FWD", x: 84, y: 42 },
-      { pos: "ST", role: "FWD", x: 50, y: 42 },
+      { pos: "ST", role: "FWD", x: 50, y: 42 }
     ],
     "4-4-2": [
       { pos: "GK", role: "GK", x: 50, y: 8 },
@@ -289,7 +349,7 @@
       { pos: "CM", role: "MID", x: 62, y: 31 },
       { pos: "RM", role: "MID", x: 86, y: 31 },
       { pos: "ST", role: "FWD", x: 36, y: 42 },
-      { pos: "ST", role: "FWD", x: 64, y: 42 },
+      { pos: "ST", role: "FWD", x: 64, y: 42 }
     ],
     "3-5-2": [
       { pos: "GK", role: "GK", x: 50, y: 8 },
@@ -302,7 +362,7 @@
       { pos: "CM", role: "MID", x: 66, y: 29 },
       { pos: "RM", role: "MID", x: 88, y: 31 },
       { pos: "ST", role: "FWD", x: 36, y: 42 },
-      { pos: "ST", role: "FWD", x: 64, y: 42 },
+      { pos: "ST", role: "FWD", x: 64, y: 42 }
     ],
     "4-2-3-1": [
       { pos: "GK", role: "GK", x: 50, y: 8 },
@@ -315,7 +375,7 @@
       { pos: "LW", role: "FWD", x: 18, y: 36 },
       { pos: "CAM", role: "MID", x: 50, y: 35 },
       { pos: "RW", role: "FWD", x: 82, y: 36 },
-      { pos: "ST", role: "FWD", x: 50, y: 43 },
+      { pos: "ST", role: "FWD", x: 50, y: 43 }
     ],
     "5-3-2": [
       { pos: "GK", role: "GK", x: 50, y: 8 },
@@ -328,38 +388,90 @@
       { pos: "CDM", role: "MID", x: 50, y: 30 },
       { pos: "CM", role: "MID", x: 74, y: 31 },
       { pos: "ST", role: "FWD", x: 36, y: 42 },
-      { pos: "ST", role: "FWD", x: 64, y: 42 },
-    ],
+      { pos: "ST", role: "FWD", x: 64, y: 42 }
+    ]
   };
-
-  const DERBY_CLUBS = new Set([
-    "al ahly", "al ahly legends", "zamalek", "zamalek legends", "ismaily", "ismaily legends",
-    "real madrid", "real madrid legends", "barcelona", "barcelona legends",
-    "ac milan", "ac milan legends", "inter milan", "inter milan legends",
-    "liverpool", "liverpool legends", "manchester united", "manchester united legends",
-    "arsenal", "arsenal legends", "tottenham", "bayern munich", "bayern munich legends",
+  const DERBY_CLUBS = /* @__PURE__ */ new Set([
+    "al ahly",
+    "al ahly legends",
+    "zamalek",
+    "zamalek legends",
+    "ismaily",
+    "ismaily legends",
+    "real madrid",
+    "real madrid legends",
+    "barcelona",
+    "barcelona legends",
+    "ac milan",
+    "ac milan legends",
+    "inter milan",
+    "inter milan legends",
+    "liverpool",
+    "liverpool legends",
+    "manchester united",
+    "manchester united legends",
+    "arsenal",
+    "arsenal legends",
+    "tottenham",
+    "bayern munich",
+    "bayern munich legends",
+    "borussia dortmund"
+  ]);
+  const WC_NATIONS = /* @__PURE__ */ new Set(["brazil", "argentina", "france", "germany", "italy", "spain", "england", "uruguay"]);
+  const MED_NATIONS = /* @__PURE__ */ new Set([
+    "egypt",
+    "morocco",
+    "algeria",
+    "tunisia",
+    "libya",
+    "italy",
+    "spain",
+    "france",
+    "greece",
+    "turkey",
+    "croatia",
+    "serbia",
+    "bosnia",
+    "bosnia and herzegovina",
+    "slovenia",
+    "montenegro",
+    "albania",
+    "palestine"
+  ]);
+  const CHAMPIONS_CLUBS = /* @__PURE__ */ new Set([
+    "real madrid",
+    "barcelona",
+    "ac milan",
+    "inter milan",
+    "juventus",
+    "bayern munich",
+    "liverpool",
+    "manchester united",
+    "chelsea",
+    "ajax",
+    "manchester city",
+    "psg",
+    "paris saint-germain",
     "borussia dortmund",
-  ]);
-  const WC_NATIONS = new Set(["brazil", "argentina", "france", "germany", "italy", "spain", "england", "uruguay"]);
-  const MED_NATIONS = new Set([
-    "egypt", "morocco", "algeria", "tunisia", "libya", "italy", "spain", "france",
-    "greece", "turkey", "croatia", "serbia", "bosnia", "bosnia and herzegovina",
-    "slovenia", "montenegro", "albania", "palestine",
-  ]);
-  const CHAMPIONS_CLUBS = new Set([
-    "real madrid", "barcelona", "ac milan", "inter milan", "juventus", "bayern munich",
-    "liverpool", "manchester united", "chelsea", "ajax", "manchester city", "psg",
-    "paris saint-germain", "borussia dortmund", "arsenal", "fc porto", "benfica", "as roma",
+    "arsenal",
+    "fc porto",
+    "benfica",
+    "as roma"
   ]);
   const isChampionsClub = (c) => {
     const clean = String(c || "").trim().toLowerCase().replace(/\s+legends$/i, "");
     return CHAMPIONS_CLUBS.has(clean);
   };
-  const AHWA_CLUBS = new Set([
-    "al ahly", "al ahly legends", "zamalek", "zamalek legends", "pyramids", "pyramids fc",
-    "ismaily", "ismaily legends",
+  const AHWA_CLUBS = /* @__PURE__ */ new Set([
+    "al ahly",
+    "al ahly legends",
+    "zamalek",
+    "zamalek legends",
+    "pyramids",
+    "pyramids fc",
+    "ismaily",
+    "ismaily legends"
   ]);
-
   const DAILY_THEMES = [
     {
       id: "nile_legends",
@@ -371,7 +483,7 @@
       managerIds: ["hassan_shehata", "mahmoud_el_gohary", "manuel_jose", "hossam_hassan", "hector_cuper", "jesualdo_ferreira"],
       stadiumIds: ["borg_el_arab", "al_salam", "air_defense", "ismailia_stadium"],
       tactics: ["counter_attack", "park_the_bus", "high_press", "all_out_attack"],
-      matchFn: (p) => String(p.nation || "").toLowerCase() === "egypt" && isLegendPlayer(p),
+      matchFn: (p) => String(p.nation || "").toLowerCase() === "egypt" && isLegendPlayer(p)
     },
     {
       id: "derby_classics",
@@ -383,7 +495,7 @@
       managerIds: ["manuel_jose", "jesualdo_ferreira", "carlo_ancelotti", "zinedine_zidane", "johan_cruyff", "alex_ferguson", "jurgen_klopp", "arsene_wenger", "jose_mourinho", "arrigo_sacchi"],
       stadiumIds: ["borg_el_arab", "al_salam", "bernabeu", "camp_nou", "san_siro", "anfield", "old_trafford", "emirates", "allianz_arena", "signal_iduna"],
       tactics: ["high_press", "all_out_attack", "counter_attack", "park_the_bus"],
-      matchFn: (p) => DERBY_CLUBS.has(String(p.club || "").trim().toLowerCase()),
+      matchFn: (p) => DERBY_CLUBS.has(String(p.club || "").trim().toLowerCase())
     },
     {
       id: "world_cup_icons",
@@ -396,7 +508,7 @@
       managerIds: ["lionel_scaloni", "didier_deschamps", "vicente_del_bosque", "mario_zagallo", "fabio_capello", "luis_enrique"],
       stadiumIds: ["maracana", "monumental", "wembley", "parc_des_princes", "bernabeu", "san_siro", "allianz_arena"],
       tactics: ["balanced", "counter_attack", "all_out_attack", "high_press"],
-      matchFn: (p) => WC_NATIONS.has(String(p.nation || "").trim().toLowerCase()) && (isLegendPlayer(p) || (Number(p.ovr) || 0) >= 80),
+      matchFn: (p) => WC_NATIONS.has(String(p.nation || "").trim().toLowerCase()) && (isLegendPlayer(p) || (Number(p.ovr) || 0) >= 80)
     },
     {
       id: "golden_generation",
@@ -408,7 +520,7 @@
       managerIds: ["hassan_shehata", "manuel_jose", "alex_ferguson", "arsene_wenger", "jose_mourinho", "zinedine_zidane", "vicente_del_bosque", "jupp_heynckes", "arrigo_sacchi", "fabio_capello"],
       stadiumIds: ["borg_el_arab", "old_trafford", "bernabeu", "camp_nou", "san_siro", "anfield", "allianz_arena"],
       tactics: ["balanced", "counter_attack", "all_out_attack", "park_the_bus"],
-      matchFn: (p) => ["90s", "2000s", "2010s"].includes(String(p.era || "").trim().toLowerCase()),
+      matchFn: (p) => ["90s", "2000s", "2010s"].includes(String(p.era || "").trim().toLowerCase())
     },
     {
       id: "ahwa_night",
@@ -420,7 +532,7 @@
       managerIds: ["manuel_jose", "marcel_koller", "hassan_shehata", "pep_guardiola", "jurgen_klopp", "carlo_ancelotti", "zinedine_zidane", "jose_mourinho"],
       stadiumIds: ["borg_el_arab", "al_salam", "anfield", "etihad", "bernabeu", "camp_nou", "san_siro", "old_trafford"],
       tactics: ["high_press", "all_out_attack", "counter_attack", "balanced"],
-      matchFn: (p) => (String(p.nation || "").toLowerCase() === "egypt" || AHWA_CLUBS.has(String(p.club || "").trim().toLowerCase()) || isChampionsClub(p.club)) && (Number(p.ovr) || 0) >= 78,
+      matchFn: (p) => (String(p.nation || "").toLowerCase() === "egypt" || AHWA_CLUBS.has(String(p.club || "").trim().toLowerCase()) || isChampionsClub(p.club)) && (Number(p.ovr) || 0) >= 78
     },
     {
       id: "mediterranean",
@@ -432,7 +544,7 @@
       managerIds: ["carlo_ancelotti", "luis_enrique", "didier_deschamps", "simone_inzaghi", "massimiliano_allegri", "hassan_shehata", "hossam_hassan", "xabi_alonso"],
       stadiumIds: ["camp_nou", "bernabeu", "san_siro", "stadio_maradona", "borg_el_arab", "parc_des_princes", "ismailia_stadium"],
       tactics: ["balanced", "high_press", "counter_attack", "park_the_bus"],
-      matchFn: (p) => MED_NATIONS.has(String(p.nation || "").trim().toLowerCase()),
+      matchFn: (p) => MED_NATIONS.has(String(p.nation || "").trim().toLowerCase())
     },
     {
       id: "champions_era",
@@ -445,13 +557,12 @@
       managerIds: ["carlo_ancelotti", "pep_guardiola", "hansi_flick", "jupp_heynckes", "zinedine_zidane", "jurgen_klopp", "jose_mourinho", "simone_inzaghi", "mikel_arteta", "arne_slot"],
       stadiumIds: ["bernabeu", "camp_nou", "allianz_arena", "san_siro", "anfield", "old_trafford", "etihad", "stamford_bridge", "emirates", "signal_iduna", "parc_des_princes", "allianz_turin"],
       tactics: ["high_press", "all_out_attack", "balanced", "counter_attack"],
-      matchFn: (p) => isChampionsClub(p.club),
-    },
+      matchFn: (p) => isChampionsClub(p.club)
+    }
   ];
-
   const ROLE_BUDGET_SHARES_11V11 = { FWD: 0.38, MID: 0.29, DEF: 0.24, GK: 0.09 };
   function computeRoleSlotCap(cap, spent, slot, remainingSlotsForTeam, shares = ROLE_BUDGET_SHARES_11V11) {
-    const openAll = [slot, ...(Array.isArray(remainingSlotsForTeam) ? remainingSlotsForTeam : [])];
+    const openAll = [slot, ...Array.isArray(remainingSlotsForTeam) ? remainingSlotsForTeam : []];
     const roleCounts = {};
     for (const s of openAll) {
       const r = s.role || getRoleForPos(s.pos);
@@ -462,28 +573,24 @@
       return sum + (shares[r] || 0.25) / Math.max(1, roleCounts[r]);
     }, 0);
     const slotRole = slot.role || getRoleForPos(slot.pos);
-    const slotWeight = ((shares[slotRole] || 0.25) / Math.max(1, roleCounts[slotRole])) / (weightSum || 1);
+    const slotWeight = (shares[slotRole] || 0.25) / Math.max(1, roleCounts[slotRole]) / (weightSum || 1);
     const remBudget = Math.max(0, cap - spent);
     const remainingCount = Array.isArray(remainingSlotsForTeam) ? remainingSlotsForTeam.length : 0;
     const reserve = remainingCount * 1.5;
     const maxLegal = Math.max(0, Math.round((remBudget - reserve) * 10) / 10);
-    const target = Math.min(maxLegal, Math.max(1.0, Math.round(remBudget * slotWeight * 10) / 10));
+    const target = Math.min(maxLegal, Math.max(1, Math.round(remBudget * slotWeight * 10) / 10));
     return { target, maxLegal };
   }
-
   let dailyActive = false;
   let passAndPlayEnabled = true;
   let activeDailyDateKey = "";
   let currentDailySpec = null;
   let currentDailyOpponent = null;
   let dailyPanelOpen = false;
-
-  // --- Deterministic Hashing & Seeded PRNG (Pure UTC) ---
-  function getDailyDateKey(now = new Date()) {
+  function getDailyDateKey(now = /* @__PURE__ */ new Date()) {
     const dt = now instanceof Date ? now : new Date(now);
     return dt.toISOString().slice(0, 10);
   }
-
   function shiftDateKey(dateKey, deltaDays) {
     const parts = String(dateKey || "").split("-").map(Number);
     if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return "";
@@ -491,33 +598,29 @@
     d.setUTCDate(d.getUTCDate() + deltaDays);
     return d.toISOString().slice(0, 10);
   }
-
   function fnv1aHash(str) {
-    let h = 0x811c9dc5;
+    let h = 2166136261;
     const s = String(str || "");
     for (let i = 0; i < s.length; i++) {
       h ^= s.charCodeAt(i);
-      h = Math.imul(h, 0x01000193);
+      h = Math.imul(h, 16777619);
     }
     return h >>> 0;
   }
-
   function hashSeed(str) {
     const h = fnv1aHash(str);
-    return (h % 2000000000) + 1;
+    return h % 2e9 + 1;
   }
-
   function mulberry32(seed) {
     let a = seed >>> 0;
-    return function () {
+    return function() {
       a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      a = a + 1831565813 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-
   function seededShuffle(items, rng) {
     const arr = items.slice();
     for (let i = arr.length - 1; i > 0; i--) {
@@ -526,8 +629,6 @@
     }
     return arr;
   }
-
-  // --- Display Name Helper (Shared Global Contract) ---
   function getDisplayName(player, lang) {
     if (!player) return "";
     const targetLang = lang || getLang();
@@ -535,8 +636,6 @@
     if (targetLang === "ar" && ar) return ar;
     return String(player.name || player.rawName || "");
   }
-
-  // --- Local Storage: Daily Streak & History ---
   function readDailyStore() {
     try {
       const raw = localStorage.getItem(DAILY_STORAGE_KEY);
@@ -547,24 +646,20 @@
             lastDate: typeof parsed.lastDate === "string" ? parsed.lastDate : "",
             streak: Number(parsed.streak) || 0,
             bestStreak: Number(parsed.bestStreak) || 0,
-            history: parsed.history && typeof parsed.history === "object" ? parsed.history : {},
+            history: parsed.history && typeof parsed.history === "object" ? parsed.history : {}
           };
         }
       }
-    } catch {
-      // Ignore storage errors
+    } catch (e) {
     }
     return { lastDate: "", streak: 0, bestStreak: 0, history: {} };
   }
-
   function writeDailyStore(store) {
     try {
       localStorage.setItem(DAILY_STORAGE_KEY, JSON.stringify(store));
-    } catch {
-      // Ignore storage errors
+    } catch (e) {
     }
   }
-
   function recordDailyCompletion(dateKey, entry) {
     const store = readDailyStore();
     const alreadyDoneToday = Boolean(store.history[dateKey]);
@@ -579,21 +674,17 @@
     return {
       store,
       alreadyDoneToday,
-      saved: store.history[dateKey] || entry,
+      saved: store.history[dateKey] || entry
     };
   }
-
-  // --- Local Storage: Club Allegiance Badge ---
   function readClubId() {
     try {
       const val = localStorage.getItem(CLUB_STORAGE_KEY);
       if (CLUB_BADGES.some((b) => b.id === val)) return val;
-    } catch {
-      // Ignore
+    } catch (e) {
     }
     return null;
   }
-
   function setClubId(id) {
     const cur = readClubId();
     const next = cur === id ? null : id;
@@ -603,25 +694,22 @@
       } else {
         localStorage.removeItem(CLUB_STORAGE_KEY);
       }
-    } catch {
-      // Ignore
+    } catch (e) {
     }
     renderClubBadgeBar();
     window.dispatchEvent(
       new CustomEvent("eltashkeela:clubchange", { detail: { club: getClubBadge() } })
     );
   }
-
   function getClubBadge() {
     const id = readClubId();
     if (!id) return null;
     const found = CLUB_BADGES.find((b) => b.id === id);
     return found ? { ...found } : null;
   }
-
-  // --- Telemetry Proxy ---
   function emitTelemetry(event, meta = {}) {
-    if (window.ElTashkeelaApp?.trackTelemetry) {
+    var _a2;
+    if ((_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.trackTelemetry) {
       window.ElTashkeelaApp.trackTelemetry(event, meta);
       return;
     }
@@ -630,18 +718,15 @@
         event,
         mode: meta.mode || "daily",
         lang: getLang(),
-        ...(meta.date ? { date: meta.date } : {}),
-        ...(typeof meta.streak === "number" ? { streak: meta.streak } : {}),
+        ...meta.date ? { date: meta.date } : {},
+        ...typeof meta.streak === "number" ? { streak: meta.streak } : {}
       });
       if (navigator.sendBeacon) {
         navigator.sendBeacon("/api/telemetry", new Blob([payload], { type: "application/json" }));
       }
-    } catch {
-      // Best effort
+    } catch (e) {
     }
   }
-
-  // --- Deterministic Daily Opponent XI Generator ---
   function getRoleForPos(pos) {
     const p = String(pos || "CM").toUpperCase();
     if (p === "GK") return "GK";
@@ -649,11 +734,9 @@
     if (["ST", "CF", "LW", "RW", "LF", "RF", "SS"].includes(p)) return "FWD";
     return "MID";
   }
-
   function uniqueHumanKey(p) {
-    return String(p?.wiki || p?.id || p?.name || "").trim().toLowerCase();
+    return String((p == null ? void 0 : p.wiki) || (p == null ? void 0 : p.id) || (p == null ? void 0 : p.name) || "").trim().toLowerCase();
   }
-
   function computeCheapestXI(poolPlayers, slots) {
     const byRole = { GK: [], DEF: [], MID: [], FWD: [] };
     for (const p of poolPlayers) {
@@ -663,15 +746,13 @@
     for (const r of Object.keys(byRole)) {
       byRole[r].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || String(a.id).localeCompare(String(b.id)));
     }
-    const used = new Set();
+    const used = /* @__PURE__ */ new Set();
     let cost = 0;
     for (const slot of slots) {
       const list = byRole[slot.role] || [];
       let chosen = list.find((p) => !used.has(uniqueHumanKey(p)));
       if (!chosen) {
-        chosen = poolPlayers
-          .filter((p) => !used.has(uniqueHumanKey(p)))
-          .sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || String(a.id).localeCompare(String(b.id)))[0];
+        chosen = poolPlayers.filter((p) => !used.has(uniqueHumanKey(p))).sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || String(a.id).localeCompare(String(b.id)))[0];
       }
       if (chosen) {
         used.add(uniqueHumanKey(chosen));
@@ -680,9 +761,8 @@
     }
     return Math.round(cost * 10) / 10;
   }
-
   function computeRemainingMinCost(available, remainingSlots) {
-    const used = new Set();
+    const used = /* @__PURE__ */ new Set();
     let cost = 0;
     for (const slot of remainingSlots) {
       const sameRole = available.filter(
@@ -696,8 +776,8 @@
     }
     return Math.round(cost * 10) / 10;
   }
-
   function buildDailyOpponent(catalog, dateKey, specOpts = {}) {
+    var _a2, _b, _c, _d, _e, _f;
     const list = Array.isArray(catalog) ? catalog : [];
     const poolKey = specOpts.pool || "all";
     const poolPlayers = list.filter((p) => playerMatchesPool(p, poolKey));
@@ -705,31 +785,20 @@
     const oppTactic = specOpts.oppTactic && DAILY_TACTICS.includes(specOpts.oppTactic) ? specOpts.oppTactic : "balanced";
     const oppSlots = DAILY_FORMATIONS[oppFormation];
     const budgetCap = Number.isFinite(specOpts.budgetCap) ? Number(specOpts.budgetCap) : 120;
-
     const rng = mulberry32(fnv1aHash(`eltashkeela-daily-xi-v2:${dateKey}:${poolKey}`));
     const compatThemes = DAILY_THEMES.filter((th) => !th.poolCompat || th.poolCompat.includes(poolKey));
-    const theme =
-      specOpts.theme && DAILY_THEMES.some((th) => th.id === specOpts.theme.id)
-        ? specOpts.theme
-        : (compatThemes.length ? compatThemes : DAILY_THEMES)[
-            fnv1aHash(`daily-theme:${dateKey}:${poolKey}`) % (compatThemes.length || DAILY_THEMES.length)
-          ];
+    const theme = specOpts.theme && DAILY_THEMES.some((th) => th.id === specOpts.theme.id) ? specOpts.theme : (compatThemes.length ? compatThemes : DAILY_THEMES)[fnv1aHash(`daily-theme:${dateKey}:${poolKey}`) % (compatThemes.length || DAILY_THEMES.length)];
     const themePool = typeof theme.matchFn === "function" ? poolPlayers.filter((p) => theme.matchFn(p)) : poolPlayers;
     const activeThemePool = themePool.length >= 22 ? themePool : poolPlayers;
-    const resolvedOppTactic =
-      specOpts.oppTactic && DAILY_TACTICS.includes(specOpts.oppTactic)
-        ? specOpts.oppTactic
-        : (theme.tactics || DAILY_TACTICS)[Math.floor(rng() * (theme.tactics || DAILY_TACTICS).length)];
-    const usedKeys = new Set();
+    const resolvedOppTactic = specOpts.oppTactic && DAILY_TACTICS.includes(specOpts.oppTactic) ? specOpts.oppTactic : (theme.tactics || DAILY_TACTICS)[Math.floor(rng() * (theme.tactics || DAILY_TACTICS).length)];
+    const usedKeys = /* @__PURE__ */ new Set();
     const players = [];
     let spent = 0;
-
     for (let i = 0; i < oppSlots.length; i++) {
       const slot = oppSlots[i];
       const remainingSlots = oppSlots.slice(i + 1);
       const avail = poolPlayers.filter((p) => !usedKeys.has(uniqueHumanKey(p)));
       if (!avail.length) break;
-
       const themeAvail = activeThemePool.filter((p) => !usedKeys.has(uniqueHumanKey(p)));
       const { target: roleTarget, maxLegal: roleMaxLegal } = computeRoleSlotCap(
         budgetCap,
@@ -740,20 +809,16 @@
       );
       const remMinCost = computeRemainingMinCost(avail, remainingSlots);
       const maxSpendable = Math.min(roleMaxLegal || budgetCap, Math.round((budgetCap - spent - remMinCost) * 10) / 10);
-
       const pickSource = themeAvail.length >= remainingSlots.length + 1 ? themeAvail : avail;
       const affordable = pickSource.filter((p) => getPlayerBudgetPrice(p.ovr) <= Math.max(1, maxSpendable) + 1e-6);
       const exactAff = affordable.filter((p) => p.pos === slot.pos);
       const roleAff = affordable.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
-
       let candidates = exactAff.length ? exactAff : roleAff.length ? roleAff : affordable;
       if (!candidates.length) {
         const fbAff = avail.filter((p) => getPlayerBudgetPrice(p.ovr) <= Math.max(1, maxSpendable) + 1e-6);
         const fbRole = fbAff.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
         candidates = fbRole.length ? fbRole : fbAff.length ? fbAff : avail.slice().sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
       }
-
-      // Score by role budget target fit + chemistry links + theme match + OVR (with legend preference for World Cup / Champions Era)
       const scored = candidates.map((p) => {
         const price = getPlayerBudgetPrice(p.ovr);
         let chem = 0;
@@ -770,13 +835,11 @@
         const budgetDist = Math.abs(price - roleTarget) * 1.65;
         return {
           p,
-          score: (Number(p.ovr) || 75) * 0.72 + chem * 0.55 + themeBonus + legendBonus - budgetDist + rng() * 2.2,
+          score: (Number(p.ovr) || 75) * 0.72 + chem * 0.55 + themeBonus + legendBonus - budgetDist + rng() * 2.2
         };
       });
       scored.sort((a, b) => b.score - a.score);
       const topWindow = scored.slice(0, Math.min(scored.length, 4));
-
-      // Double-check cheapest user 4-3-3 can still fit inside budgetCap on tight pools
       const userSlots = DAILY_FORMATIONS["4-3-3"];
       let picked = topWindow[Math.floor(rng() * topWindow.length)].p;
       if (poolPlayers.length <= 90) {
@@ -793,7 +856,6 @@
           }
         }
       }
-
       usedKeys.add(uniqueHumanKey(picked));
       spent = Math.round((spent + getPlayerBudgetPrice(picked.ovr)) * 10) / 10;
       players.push({
@@ -810,11 +872,9 @@
         nation: picked.nation,
         era: picked.era || "",
         wiki: picked.wiki || "",
-        isCaptain: false,
+        isCaptain: false
       });
     }
-
-    // Award captain armband (C) to highest-OVR starter
     let captainId = "";
     if (players.length) {
       let capIdx = 0;
@@ -824,69 +884,34 @@
       players[capIdx].isCaptain = true;
       captainId = players[capIdx].id;
     }
-
-    // Deterministically pick an authentic Coach & Home Stadium matching today's theme & tactic
     let oppManager = "";
     let oppStadium = "";
     try {
-      const managersRaw = window.PaperSoccerSim?.getManagers?.();
-      const managers = Array.isArray(managersRaw)
-        ? managersRaw
-        : typeof managersRaw === "string"
-        ? JSON.parse(managersRaw)
-        : [];
+      const managersRaw = (_b = (_a2 = window.PaperSoccerSim) == null ? void 0 : _a2.getManagers) == null ? void 0 : _b.call(_a2);
+      const managers = Array.isArray(managersRaw) ? managersRaw : typeof managersRaw === "string" ? JSON.parse(managersRaw) : [];
       if (managers.length) {
-        const themeMgrs = Array.isArray(theme.managerIds)
-          ? managers.filter((m) => theme.managerIds.includes(m.id))
-          : [];
+        const themeMgrs = Array.isArray(theme.managerIds) ? managers.filter((m) => theme.managerIds.includes(m.id)) : [];
         const styleMatched = themeMgrs.filter((m) => m.signatureStyle === resolvedOppTactic);
         const globalStyle = managers.filter((m) => m.signatureStyle === resolvedOppTactic);
-        const mgrCandidates = styleMatched.length
-          ? styleMatched
-          : themeMgrs.length
-          ? themeMgrs
-          : globalStyle.length
-          ? globalStyle
-          : managers;
-        oppManager = mgrCandidates[Math.floor(rng() * mgrCandidates.length)]?.id || "";
+        const mgrCandidates = styleMatched.length ? styleMatched : themeMgrs.length ? themeMgrs : globalStyle.length ? globalStyle : managers;
+        oppManager = ((_c = mgrCandidates[Math.floor(rng() * mgrCandidates.length)]) == null ? void 0 : _c.id) || "";
       }
-      const stadiumsRaw = window.PaperSoccerSim?.getStadiums?.();
-      const stadiums = Array.isArray(stadiumsRaw)
-        ? stadiumsRaw
-        : typeof stadiumsRaw === "string"
-        ? JSON.parse(stadiumsRaw)
-        : [];
+      const stadiumsRaw = (_e = (_d = window.PaperSoccerSim) == null ? void 0 : _d.getStadiums) == null ? void 0 : _e.call(_d);
+      const stadiums = Array.isArray(stadiumsRaw) ? stadiumsRaw : typeof stadiumsRaw === "string" ? JSON.parse(stadiumsRaw) : [];
       if (stadiums.length) {
-        const themeStds = Array.isArray(theme.stadiumIds)
-          ? stadiums.filter((s) => theme.stadiumIds.includes(s.id))
-          : [];
+        const themeStds = Array.isArray(theme.stadiumIds) ? stadiums.filter((s) => theme.stadiumIds.includes(s.id)) : [];
         const stdCandidates = themeStds.length ? themeStds : stadiums;
-        oppStadium = stdCandidates[Math.floor(rng() * stdCandidates.length)]?.id || "";
+        oppStadium = ((_f = stdCandidates[Math.floor(rng() * stdCandidates.length)]) == null ? void 0 : _f.id) || "";
       }
-    } catch {
-      // Fallback cleanly if WASM not initialized yet
+    } catch (e) {
     }
-
-    const avgOvr = players.length
-      ? Math.round(players.reduce((s, p) => s + (p.ovr || 80), 0) / players.length)
-      : 85;
-    const avgAtt = players.length
-      ? Math.round(
-          players
-            .filter((p) => p.role === "FWD" || p.role === "MID")
-            .reduce((s, p) => s + (p.ovr || 82), 0) /
-            Math.max(1, players.filter((p) => p.role === "FWD" || p.role === "MID").length)
-        )
-      : avgOvr;
-    const avgDef = players.length
-      ? Math.round(
-          players
-            .filter((p) => p.role === "DEF" || p.role === "GK")
-            .reduce((s, p) => s + (p.ovr || 82), 0) /
-            Math.max(1, players.filter((p) => p.role === "DEF" || p.role === "GK").length)
-        )
-      : avgOvr;
-
+    const avgOvr = players.length ? Math.round(players.reduce((s, p) => s + (p.ovr || 80), 0) / players.length) : 85;
+    const avgAtt = players.length ? Math.round(
+      players.filter((p) => p.role === "FWD" || p.role === "MID").reduce((s, p) => s + (p.ovr || 82), 0) / Math.max(1, players.filter((p) => p.role === "FWD" || p.role === "MID").length)
+    ) : avgOvr;
+    const avgDef = players.length ? Math.round(
+      players.filter((p) => p.role === "DEF" || p.role === "GK").reduce((s, p) => s + (p.ovr || 82), 0) / Math.max(1, players.filter((p) => p.role === "DEF" || p.role === "GK").length)
+    ) : avgOvr;
     return {
       dateKey,
       pool: poolKey,
@@ -906,19 +931,13 @@
       att: avgAtt,
       def: avgDef,
       players,
-      topStars: players
-        .slice()
-        .sort((a, b) => (b.ovr || 0) - (a.ovr || 0))
-        .slice(0, 3),
+      topStars: players.slice().sort((a, b) => (b.ovr || 0) - (a.ovr || 0)).slice(0, 3)
     };
   }
-
   function buildDailyChallengeSpec(catalog, dateKey = getDailyDateKey()) {
     const list = Array.isArray(catalog) ? catalog : [];
     const rng = mulberry32(fnv1aHash(`eltashkeela-daily-v2:${dateKey}`));
     const seed = hashSeed(`eltashkeela-daily-sim:${dateKey}`);
-
-    // 1. Eligible pools with full positional depth (>=1 GK, >=8 DEF, >=6 MID, >=6 FWD)
     const eligiblePools = DAILY_POOL_CANDIDATES.filter((poolKey) => {
       const sub = list.filter((p) => playerMatchesPool(p, poolKey));
       let gk = 0;
@@ -934,11 +953,7 @@
       }
       return gk >= 1 && def >= 8 && mid >= 6 && fwd >= 6;
     });
-    const pool = eligiblePools.length
-      ? eligiblePools[Math.floor(rng() * eligiblePools.length)]
-      : "all";
-
-    // 2. Compatible theme, formation & tactic
+    const pool = eligiblePools.length ? eligiblePools[Math.floor(rng() * eligiblePools.length)] : "all";
     const compatThemes = DAILY_THEMES.filter((th) => !th.poolCompat || th.poolCompat.includes(pool));
     const themePoolList = compatThemes.length ? compatThemes : DAILY_THEMES;
     const theme = themePoolList[Math.floor(rng() * themePoolList.length)];
@@ -946,8 +961,6 @@
     const tacticList = Array.isArray(theme.tactics) && theme.tactics.length ? theme.tactics : DAILY_TACTICS;
     const oppTactic = tacticList[Math.floor(rng() * tacticList.length)];
     const oppSlots = DAILY_FORMATIONS[oppFormation];
-
-    // 3. Budget cap clamped to theme safe range & pool solvability (60M-180M, 5M increments)
     const poolPlayers = list.filter((p) => playerMatchesPool(p, pool));
     const minC = theme.capMin || 60;
     const maxC = theme.capMax || 180;
@@ -957,16 +970,13 @@
     const oppMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, oppSlots) : 48;
     const minSafePoolCost = Math.ceil((Math.max(userMin11, oppMin11) + 12) / 5) * 5;
     const budgetCap = Math.min(180, Math.max(60, rawCap, minSafePoolCost));
-
-    // 4. Deterministic theme-true opponent XI inside pool & budgetCap
     const opponent = buildDailyOpponent(list, dateKey, {
       pool,
       budgetCap,
       oppFormation,
       oppTactic,
-      theme,
+      theme
     });
-
     return {
       dateKey,
       seed,
@@ -977,27 +987,20 @@
       oppTactic,
       oppFormation,
       oppSlots,
-      opponent,
+      opponent
     };
   }
-
-  // --- Deterministic 5-Card Tray Provider for Daily Draft (Pool + Budget Safe) ---
   function getDailyTrayForSlot(slot, availablePool, budgetCtx = null) {
     if (!dailyActive || !slot || !Array.isArray(availablePool) || !availablePool.length) {
       return null;
     }
     const dateKey = activeDailyDateKey || getDailyDateKey();
-    const activePool = currentDailySpec?.pool || "all";
+    const activePool = (currentDailySpec == null ? void 0 : currentDailySpec.pool) || "all";
     const poolFiltered = availablePool.filter((p) => playerMatchesPool(p, activePool));
     const sourcePool = poolFiltered.length ? poolFiltered : availablePool;
-    const slotKey = slot.slotIdx !== undefined ? String(slot.slotIdx) : slot.pos;
+    const slotKey = slot.slotIdx !== void 0 ? String(slot.slotIdx) : slot.pos;
     const rng = mulberry32(fnv1aHash(`eltashkeela-tray:${dateKey}:${activePool}:${slotKey}:${slot.pos}`));
-
-    const maxSpendable =
-      budgetCtx && Number.isFinite(Number(budgetCtx.maxSpendable))
-        ? Number(budgetCtx.maxSpendable)
-        : Infinity;
-
+    const maxSpendable = budgetCtx && Number.isFinite(Number(budgetCtx.maxSpendable)) ? Number(budgetCtx.maxSpendable) : Infinity;
     const exact = sourcePool.filter((p) => p.pos === slot.pos);
     const sameRole = sourcePool.filter(
       (p) => p.pos !== slot.pos && (p.role || getRoleForPos(p.pos)) === slot.role
@@ -1005,9 +1008,8 @@
     const rest = sourcePool.filter(
       (p) => p.pos !== slot.pos && (p.role || getRoleForPos(p.pos)) !== slot.role
     );
-
     const picked = [];
-    const seen = new Set();
+    const seen = /* @__PURE__ */ new Set();
     const isAff = (p) => getPlayerBudgetPrice(p.ovr) <= maxSpendable + 1e-6;
     const takeFrom = (arr, limit) => {
       const shuffled = seededShuffle(arr, rng);
@@ -1022,8 +1024,6 @@
         }
       }
     };
-
-    // Guarantee at least 2 affordable cards when budget mode is active so players never soft-lock
     if (Number.isFinite(maxSpendable)) {
       const affExact = exact.filter(isAff);
       const affSameRole = sameRole.filter(isAff);
@@ -1032,48 +1032,40 @@
       if (picked.length < 2) takeFrom(affSameRole, 2 - picked.length);
       if (picked.length < 2) takeFrom(affRest, 2 - picked.length);
     }
-
     takeFrom(exact, 3 - picked.length > 0 ? 3 - picked.length : 0);
     takeFrom(sameRole, 5 - picked.length);
     takeFrom(exact, 5 - picked.length);
     takeFrom(rest, 5 - picked.length);
-
     return picked.slice(0, 5);
   }
-
-  // --- Wordle Grid & WhatsApp Share Text ---
   function computeComparisonTile(userVal, oppVal) {
     const diff = (Number(userVal) || 0) - (Number(oppVal) || 0);
     if (diff >= 1.5) return { emoji: "🟩", diff: `+${Math.round(diff)}` };
     if (diff <= -1.5) return { emoji: "⬛", diff: `${Math.round(diff)}` };
     return { emoji: "🟨", diff: diff >= 0 ? `+${Math.round(diff)}` : `${Math.round(diff)}` };
   }
-
   function buildDailyReceipt(res, dateKey) {
+    var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A;
     const opp = res.teams[0] || {};
     const usr = res.teams[1] || {};
-    const oppR = (Array.isArray(res._matchupRatings) && res._matchupRatings[0]) || opp.ratings || {};
-    const usrR = (Array.isArray(res._matchupRatings) && res._matchupRatings[1]) || usr.ratings || {};
-
+    const oppR = Array.isArray(res._matchupRatings) && res._matchupRatings[0] || opp.ratings || {};
+    const usrR = Array.isArray(res._matchupRatings) && res._matchupRatings[1] || usr.ratings || {};
     const sample = Array.isArray(res.sampleMatches) && res.sampleMatches.length ? res.sampleMatches[0] : null;
-    const scoreOpp = sample ? Number(sample.scoreA ?? opp.goalsFor ?? 0) : Number(opp.goalsFor ?? 0);
-    const scoreUsr = sample ? Number(sample.scoreB ?? usr.goalsFor ?? 0) : Number(usr.goalsFor ?? 0);
+    const scoreOpp = sample ? Number((_b = (_a2 = sample.scoreA) != null ? _a2 : opp.goalsFor) != null ? _b : 0) : Number((_c = opp.goalsFor) != null ? _c : 0);
+    const scoreUsr = sample ? Number((_e = (_d = sample.scoreB) != null ? _d : usr.goalsFor) != null ? _e : 0) : Number((_f = usr.goalsFor) != null ? _f : 0);
     const outcome = res.winnerIndex === 1 ? "W" : res.winnerIndex === 0 ? "L" : "D";
-
     const cells = [
-      { key: "ATT", ...computeComparisonTile(usrR.attack ?? usr.attack, oppR.attack ?? opp.attack) },
-      { key: "MID", ...computeComparisonTile(usrR.midfield ?? usr.midfield, oppR.midfield ?? opp.midfield) },
-      { key: "DEF", ...computeComparisonTile(usrR.defense ?? usr.defense, oppR.defense ?? opp.defense) },
-      { key: "GK", ...computeComparisonTile(usrR.keeper ?? usr.keeper, oppR.keeper ?? opp.keeper) },
-      { key: "CHM", ...computeComparisonTile(usr.chemistry ?? usrR.chemistry, opp.chemistry ?? oppR.chemistry) },
+      { key: "ATT", ...computeComparisonTile((_g = usrR.attack) != null ? _g : usr.attack, (_h = oppR.attack) != null ? _h : opp.attack) },
+      { key: "MID", ...computeComparisonTile((_i = usrR.midfield) != null ? _i : usr.midfield, (_j = oppR.midfield) != null ? _j : opp.midfield) },
+      { key: "DEF", ...computeComparisonTile((_k = usrR.defense) != null ? _k : usr.defense, (_l = oppR.defense) != null ? _l : opp.defense) },
+      { key: "GK", ...computeComparisonTile((_m = usrR.keeper) != null ? _m : usr.keeper, (_n = oppR.keeper) != null ? _n : opp.keeper) },
+      { key: "CHM", ...computeComparisonTile((_o = usr.chemistry) != null ? _o : usrR.chemistry, (_p = opp.chemistry) != null ? _p : oppR.chemistry) }
     ];
-
-    const attChem = Math.round(usrR.attChem ?? usr.attChem ?? usr.chemistry ?? usrR.chemistry ?? 0);
-    const defChem = Math.round(usrR.defChem ?? usr.defChem ?? usr.chemistry ?? usrR.chemistry ?? 0);
-    const wins = Number(usr.wins ?? 0);
-    const draws = Number(usr.draws ?? 0);
-    const losses = Number(usr.losses ?? 0);
-
+    const attChem = Math.round((_t = (_s = (_r = (_q = usrR.attChem) != null ? _q : usr.attChem) != null ? _r : usr.chemistry) != null ? _s : usrR.chemistry) != null ? _t : 0);
+    const defChem = Math.round((_x = (_w = (_v = (_u = usrR.defChem) != null ? _u : usr.defChem) != null ? _v : usr.chemistry) != null ? _w : usrR.chemistry) != null ? _x : 0);
+    const wins = Number((_y = usr.wins) != null ? _y : 0);
+    const draws = Number((_z = usr.draws) != null ? _z : 0);
+    const losses = Number((_A = usr.losses) != null ? _A : 0);
     return {
       dateKey,
       outcome,
@@ -1087,48 +1079,36 @@
       defChem,
       cells,
       gridLine: cells.map((c) => c.emoji).join(""),
-      oppName: opp.name || currentDailyOpponent?.name || "Daily XI",
+      oppName: opp.name || (currentDailyOpponent == null ? void 0 : currentDailyOpponent.name) || "Daily XI"
     };
   }
-
   function formatWhatsAppShareText(saved, streak) {
     const lang = getLang();
     const club = getClubBadge();
     const clubTag = club ? ` · ${lang === "ar" ? club.labelAr : club.labelEn}` : "";
-    const resultTag =
-      saved.numGames === 1
-        ? `${saved.outcome} ${saved.scoreUsr}-${saved.scoreOpp}`
-        : `${saved.outcome} (${saved.wins}W-${saved.draws}D-${saved.losses}L)`;
-    const header =
-      lang === "ar"
-        ? `التشكيلة · تشكيلة اليوم ${saved.dateKey}${clubTag}`
-        : `El Tashkeela · Daily ${saved.dateKey}${clubTag}`;
-    const meta =
-      lang === "ar"
-        ? `🔥 سلسلة: ${streak} | ${resultTag}`
-        : `🔥 Streak: ${streak} | ${resultTag}`;
-    const chem =
-      lang === "ar"
-        ? `هجوم ${saved.attChem} · دفاع ${saved.defChem}`
-        : `ATT ${saved.attChem} · DEF ${saved.defChem}`;
-    const cta =
-      lang === "ar"
-        ? `تقدر تكسب تشكيلة النهارده؟ https://eltashkeela.com/`
-        : `Beat today's XI: https://eltashkeela.com/`;
-    return `${header}\n${meta}\n${saved.gridLine} (ATT/MID/DEF/GK/CHM)\n${chem}\n${cta}`;
+    const resultTag = saved.numGames === 1 ? `${saved.outcome} ${saved.scoreUsr}-${saved.scoreOpp}` : `${saved.outcome} (${saved.wins}W-${saved.draws}D-${saved.losses}L)`;
+    const header = lang === "ar" ? `التشكيلة · تشكيلة اليوم ${saved.dateKey}${clubTag}` : `El Tashkeela · Daily ${saved.dateKey}${clubTag}`;
+    const meta = lang === "ar" ? `🔥 سلسلة: ${streak} | ${resultTag}` : `🔥 Streak: ${streak} | ${resultTag}`;
+    const chem = lang === "ar" ? `هجوم ${saved.attChem} · دفاع ${saved.defChem}` : `ATT ${saved.attChem} · DEF ${saved.defChem}`;
+    const cta = lang === "ar" ? `تقدر تكسب تشكيلة النهارده؟ https://eltashkeela.com/` : `Beat today's XI: https://eltashkeela.com/`;
+    return `${header}
+${meta}
+${saved.gridLine} (ATT/MID/DEF/GK/CHM)
+${chem}
+${cta}`;
   }
-
   function handleDailyMatchComplete(res) {
+    var _a2, _b, _c, _d, _e;
     const dateKey = activeDailyDateKey || getDailyDateKey();
     dailyActive = false;
-    window.ElTashkeelaApp?.restorePreDailySettings?.();
+    (_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.restorePreDailySettings) == null ? void 0 : _b.call(_a2);
     const receipt = buildDailyReceipt(res, dateKey);
     const { store, saved } = recordDailyCompletion(dateKey, receipt);
-    window.ElTashkeelaMindGames?.recordDailyScore?.(saved, store.streak || 1);
+    (_d = (_c = window.ElTashkeelaMindGames) == null ? void 0 : _c.recordDailyScore) == null ? void 0 : _d.call(_c, saved, store.streak || 1);
     emitTelemetry("daily_completed", {
       mode: "daily",
       date: dateKey,
-      streak: store.streak,
+      streak: store.streak
     });
     dailyPanelOpen = true;
     renderDailyTrigger();
@@ -1138,28 +1118,26 @@
       panel.classList.remove("hidden");
       panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
-    if (window.ElTashkeelaApp?.showBanner) {
+    if ((_e = window.ElTashkeelaApp) == null ? void 0 : _e.showBanner) {
       window.ElTashkeelaApp.showBanner(tr("dailyCompletedBanner"), "success");
     }
   }
-
-  // --- Launch Daily Challenge Draft ---
   function startDailyChallenge() {
+    var _a2, _b, _c;
     const app = window.ElTashkeelaApp;
-    if (!app || !app.isWasmReady?.() || !app.startDailyDraftWithSeed) {
-      if (app?.showBanner) app.showBanner(tr("dailyCloseWait"), "info");
+    if (!app || !((_a2 = app.isWasmReady) == null ? void 0 : _a2.call(app)) || !app.startDailyDraftWithSeed) {
+      if (app == null ? void 0 : app.showBanner) app.showBanner(tr("dailyCloseWait"), "info");
       return;
     }
     const dateKey = getDailyDateKey();
     activeDailyDateKey = dateKey;
-    const catalog = app.getCatalog?.() || [];
+    const catalog = ((_b = app.getCatalog) == null ? void 0 : _b.call(app)) || [];
     const spec = buildDailyChallengeSpec(catalog, dateKey);
     currentDailySpec = spec;
     currentDailyOpponent = spec.opponent;
     dailyActive = true;
     dailyPanelOpen = false;
-    document.getElementById("dailySection")?.classList.add("hidden");
-
+    (_c = document.getElementById("dailySection")) == null ? void 0 : _c.classList.add("hidden");
     app.startDailyDraftWithSeed({
       dateKey,
       seed: spec.seed,
@@ -1176,13 +1154,11 @@
         manager: spec.opponent.manager || "",
         stadium: spec.opponent.stadium || "",
         captainId: spec.opponent.captainId || "",
-        players: spec.opponent.players,
+        players: spec.opponent.players
       },
-      onComplete: handleDailyMatchComplete,
+      onComplete: handleDailyMatchComplete
     });
   }
-
-  // --- Render UI Components ---
   function renderDailyTrigger() {
     const btn = document.getElementById("btnOpenDaily");
     if (!btn) return;
@@ -1191,15 +1167,8 @@
     const doneToday = Boolean(store.history[dateKey]);
     const streak = store.streak || 0;
     const badgeText = doneToday ? `✓ 🔥${streak}` : streak > 0 ? `🔥${streak}` : dateKey.slice(5);
-    btn.innerHTML =
-      `<span class="mode-card-top">` +
-      `<span class="daily-trigger-kicker mode-card-kicker">${esc(tr("dailyKicker"))}</span>` +
-      `<span class="daily-trigger-streak mode-card-badge ${doneToday ? "is-done" : ""}">${esc(badgeText)}</span>` +
-      `</span>` +
-      `<span class="mode-card-title">${esc(tr("dailyTriggerLabel"))}</span>` +
-      `<span class="mode-card-sub">${esc(tr("dailyTriggerSub"))}</span>`;
+    btn.innerHTML = `<span class="mode-card-top"><span class="daily-trigger-kicker mode-card-kicker">${esc(tr("dailyKicker"))}</span><span class="daily-trigger-streak mode-card-badge ${doneToday ? "is-done" : ""}">${esc(badgeText)}</span></span><span class="mode-card-title">${esc(tr("dailyTriggerLabel"))}</span><span class="mode-card-sub">${esc(tr("dailyTriggerSub"))}</span>`;
   }
-
   function renderClubBadgeBar() {
     const bar = document.getElementById("clubBadgeBar");
     if (!bar) return;
@@ -1208,16 +1177,8 @@
     const pillsHtml = CLUB_BADGES.map((b) => {
       const active = b.id === activeId;
       const label = lang === "ar" ? b.labelAr : b.labelEn;
-      return (
-        `<button type="button" class="club-pill ${active ? "is-active" : ""}" ` +
-        `data-club-id="${esc(b.id)}" aria-pressed="${active ? "true" : "false"}" ` +
-        `style="--club-color:${esc(b.color)}">` +
-        `<span class="club-pill-dot" style="background:${esc(b.color)}" aria-hidden="true"></span>` +
-        `<span>${esc(label)}</span>` +
-        `</button>`
-      );
+      return `<button type="button" class="club-pill ${active ? "is-active" : ""}" data-club-id="${esc(b.id)}" aria-pressed="${active ? "true" : "false"}" style="--club-color:${esc(b.color)}"><span class="club-pill-dot" style="background:${esc(b.color)}" aria-hidden="true"></span><span>${esc(label)}</span></button>`;
     }).join("");
-
     bar.innerHTML = `<span class="club-badge-label">${esc(tr("clubBadgeLabel"))}</span>${pillsHtml}`;
     bar.querySelectorAll(".club-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1225,14 +1186,14 @@
       });
     });
   }
-
   function renderDailyPanel(overrideReceipt = null) {
+    var _a2, _b, _c, _d, _e, _f, _g, _h;
     const container = document.getElementById("dailySection");
     if (!container) return;
     const dateKey = getDailyDateKey();
     const store = readDailyStore();
     const receipt = overrideReceipt || store.history[dateKey] || null;
-    const catalog = window.ElTashkeelaApp?.getCatalog?.() || [];
+    const catalog = ((_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b.call(_a2)) || [];
     if (!currentDailySpec || currentDailySpec.dateKey !== dateKey) {
       if (catalog.length) {
         currentDailySpec = buildDailyChallengeSpec(catalog, dateKey);
@@ -1241,153 +1202,68 @@
     }
     const lang = getLang();
     const spec = currentDailySpec;
-    const opp = spec?.opponent || currentDailyOpponent;
-    const poolLabel = getPoolLabel(spec?.pool || "all", lang);
-    const budgetCap = spec?.budgetCap || 120;
-    const oppFormation = spec?.oppFormation || opp?.formation || "4-3-3";
-    const oppTacticLabel = getTacticLabel(spec?.oppTactic || opp?.tactic || "balanced", lang);
-    const oppTitle = opp ? (lang === "ar" ? opp.nameAr : opp.nameEn) : tr("dailyOppBadge");
-    const starsHtml = opp
-      ? opp.topStars
-          .map((p) => `<span class="daily-star-chip">${esc(getDisplayName(p, lang))} · ${p.ovr}</span>`)
-          .join("")
-      : "";
-
+    const opp = (spec == null ? void 0 : spec.opponent) || currentDailyOpponent;
+    const poolLabel = getPoolLabel((spec == null ? void 0 : spec.pool) || "all", lang);
+    const budgetCap = (spec == null ? void 0 : spec.budgetCap) || 120;
+    const oppFormation = (spec == null ? void 0 : spec.oppFormation) || (opp == null ? void 0 : opp.formation) || "4-3-3";
+    const oppTacticLabel = getTacticLabel((spec == null ? void 0 : spec.oppTactic) || (opp == null ? void 0 : opp.tactic) || "balanced", lang);
+    const oppTitle = opp ? lang === "ar" ? opp.nameAr : opp.nameEn : tr("dailyOppBadge");
+    const starsHtml = opp ? opp.topStars.map((p) => `<span class="daily-star-chip">${esc(getDisplayName(p, lang))} · ${p.ovr}</span>`).join("") : "";
     let receiptHtml = "";
     if (receipt) {
-      const outcomeCls =
-        receipt.outcome === "W" ? "is-win" : receipt.outcome === "L" ? "is-loss" : "is-draw";
-      const outcomeTxt =
-        receipt.outcome === "W"
-          ? tr("dailyWinStamp")
-          : receipt.outcome === "L"
-            ? tr("dailyLossStamp")
-            : tr("dailyDrawStamp");
-      const scoreText =
-        receipt.numGames === 1
-          ? `${receipt.scoreUsr} – ${receipt.scoreOpp}`
-          : `${receipt.wins}W–${receipt.draws}D–${receipt.losses}L`;
+      const outcomeCls = receipt.outcome === "W" ? "is-win" : receipt.outcome === "L" ? "is-loss" : "is-draw";
+      const outcomeTxt = receipt.outcome === "W" ? tr("dailyWinStamp") : receipt.outcome === "L" ? tr("dailyLossStamp") : tr("dailyDrawStamp");
+      const scoreText = receipt.numGames === 1 ? `${receipt.scoreUsr} – ${receipt.scoreOpp}` : `${receipt.wins}W–${receipt.draws}D–${receipt.losses}L`;
       const shareText = formatWhatsAppShareText(receipt, store.streak || 1);
       const waHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
-      const cellsHtml = (receipt.cells || [])
-        .map(
-          (c) =>
-            `<div class="daily-grid-cell">` +
-            `<span class="daily-grid-emoji" aria-hidden="true">${esc(c.emoji)}</span>` +
-            `<span class="daily-grid-label">${esc(c.key)}</span>` +
-            `<span class="daily-grid-diff">${esc(c.diff)}</span>` +
-            `</div>`
-        )
-        .join("");
-
-      receiptHtml =
-        `<div class="daily-receipt-card">` +
-        `<div class="daily-receipt-top">` +
-        `<span class="daily-outcome-stamp ${outcomeCls}">${esc(outcomeTxt)}</span>` +
-        `<span class="daily-scoreline">${esc(scoreText)}</span>` +
-        `</div>` +
-        `<div class="daily-emoji-grid" role="img" aria-label="${esc(receipt.gridLine)}">${cellsHtml}</div>` +
-        `<p class="daily-receipt-meta">🔥 ${esc(tr("dailyStreakLabel"))}: ${store.streak || 1} · ${esc(tr("dailyAttDef", { att: receipt.attChem, def: receipt.defChem }))}</p>` +
-        `<p class="daily-sub" style="margin-bottom:12px;">${esc(tr("dailyCompletedNote"))}</p>` +
-        `<div class="daily-receipt-actions">` +
-        `<button type="button" id="btnDailyCopyWa" class="daily-share-wa-btn">📋 ${esc(tr("dailyBtnCopyWa"))}</button>` +
-        `<a id="btnDailyOpenWa" class="daily-secondary-btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">${esc(tr("dailyBtnOpenWa"))} ↗</a>` +
-        `<button type="button" id="btnDailyReplay" class="daily-secondary-btn">${esc(tr("dailyBtnReplay"))}</button>` +
-        `</div>` +
-        `</div>`;
+      const cellsHtml = (receipt.cells || []).map(
+        (c) => `<div class="daily-grid-cell"><span class="daily-grid-emoji" aria-hidden="true">${esc(c.emoji)}</span><span class="daily-grid-label">${esc(c.key)}</span><span class="daily-grid-diff">${esc(c.diff)}</span></div>`
+      ).join("");
+      receiptHtml = `<div class="daily-receipt-card"><div class="daily-receipt-top"><span class="daily-outcome-stamp ${outcomeCls}">${esc(outcomeTxt)}</span><span class="daily-scoreline">${esc(scoreText)}</span></div><div class="daily-emoji-grid" role="img" aria-label="${esc(receipt.gridLine)}">${cellsHtml}</div><p class="daily-receipt-meta">🔥 ${esc(tr("dailyStreakLabel"))}: ${store.streak || 1} · ${esc(tr("dailyAttDef", { att: receipt.attChem, def: receipt.defChem }))}</p><p class="daily-sub" style="margin-bottom:12px;">${esc(tr("dailyCompletedNote"))}</p><div class="daily-receipt-actions"><button type="button" id="btnDailyCopyWa" class="daily-share-wa-btn">📋 ${esc(tr("dailyBtnCopyWa"))}</button><a id="btnDailyOpenWa" class="daily-secondary-btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">${esc(tr("dailyBtnOpenWa"))} ↗</a><button type="button" id="btnDailyReplay" class="daily-secondary-btn">${esc(tr("dailyBtnReplay"))}</button></div></div>`;
     }
-
-    const specsHtml =
-      `<div class="daily-specs-strip" role="list" aria-label="Daily challenge specs">` +
-      `<span class="daily-spec-pill" role="listitem">📅 ${esc(dateKey)}</span>` +
-      `<span class="daily-spec-pill" role="listitem">🏆 ${esc(poolLabel)}</span>` +
-      `<span class="daily-spec-pill is-budget" role="listitem">💰 ${esc(tr("dailyBudgetChip", { cap: budgetCap }))}</span>` +
-      `<span class="daily-spec-pill is-tactic" role="listitem">🧠 ${esc(oppTacticLabel)} (${esc(oppFormation)})</span>` +
-      `</div>`;
-
-    const previewHtml =
-      `<div class="daily-preview-card">` +
-      `<div>` +
-      `<div class="daily-kicker" style="background:var(--team-a,#1b499b);margin-bottom:6px;">${esc(tr("dailyOppBadge"))}</div>` +
-      `<h4 class="daily-opp-name">${esc(oppTitle)}</h4>` +
-      `<p class="daily-opp-meta">${esc(oppFormation)} · ${esc(oppTacticLabel)} · ${opp ? esc(tr("dailyAttDef", { att: opp.att, def: opp.def })) : "-"}</p>` +
-      `<div class="daily-opp-stars">${starsHtml}</div>` +
-      `</div>` +
-      `<button type="button" id="btnDailyStartDraft" class="daily-cta-btn">${esc(receipt ? tr("dailyBtnReplay") : tr("dailyBtnStart"))}</button>` +
-      `</div>`;
-
-    container.innerHTML =
-      `<div class="daily-panel">` +
-      `<div class="daily-panel-head">` +
-      `<div class="daily-masthead">` +
-      `<div class="daily-stamp-row">` +
-      `<span class="daily-kicker">${esc(tr("dailyKicker"))}</span>` +
-      `<span class="daily-date-chip">📅 ${esc(dateKey)}</span>` +
-      `</div>` +
-      `<h3 class="daily-title">${esc(tr("dailyTitle"))}</h3>` +
-      `<p class="daily-sub">${esc(tr("dailySubtitle"))}</p>` +
-      `</div>` +
-      `<button type="button" id="btnCloseDailyPanel" class="daily-panel-close" aria-label="${esc(tr("dailyBtnClose"))}">✕</button>` +
-      `</div>` +
-      `${specsHtml}` +
-      `<div class="daily-stats-strip">` +
-      `<div class="daily-stat-box"><span class="daily-stat-val">🔥 ${store.streak || 0}</span><span class="daily-stat-lbl">${esc(tr("dailyStreakLabel"))}</span></div>` +
-      `<div class="daily-stat-box"><span class="daily-stat-val">${store.bestStreak || 0}</span><span class="daily-stat-lbl">${esc(tr("dailyBestLabel"))}</span></div>` +
-      `<div class="daily-stat-box"><span class="daily-stat-val">${Object.keys(store.history || {}).length}</span><span class="daily-stat-lbl">${esc(tr("dailyPlayedLabel"))}</span></div>` +
-      `</div>` +
-      `<div class="daily-streak-share-row">` +
-      `<button type="button" id="btnDailyShareStreak" class="daily-share-streak-btn">🔥 ${esc(tr("dailyBtnShareStreak"))}</button>` +
-      `</div>` +
-      `${receipt ? receiptHtml : previewHtml}` +
-      `</div>`;
-
-    container.querySelector("#btnCloseDailyPanel")?.addEventListener("click", () => {
+    const specsHtml = `<div class="daily-specs-strip" role="list" aria-label="Daily challenge specs"><span class="daily-spec-pill" role="listitem">📅 ${esc(dateKey)}</span><span class="daily-spec-pill" role="listitem">🏆 ${esc(poolLabel)}</span><span class="daily-spec-pill is-budget" role="listitem">💰 ${esc(tr("dailyBudgetChip", { cap: budgetCap }))}</span><span class="daily-spec-pill is-tactic" role="listitem">🧠 ${esc(oppTacticLabel)} (${esc(oppFormation)})</span></div>`;
+    const previewHtml = `<div class="daily-preview-card"><div><div class="daily-kicker" style="background:var(--team-a,#1b499b);margin-bottom:6px;">${esc(tr("dailyOppBadge"))}</div><h4 class="daily-opp-name">${esc(oppTitle)}</h4><p class="daily-opp-meta">${esc(oppFormation)} · ${esc(oppTacticLabel)} · ${opp ? esc(tr("dailyAttDef", { att: opp.att, def: opp.def })) : "-"}</p><div class="daily-opp-stars">${starsHtml}</div></div><button type="button" id="btnDailyStartDraft" class="daily-cta-btn">${esc(receipt ? tr("dailyBtnReplay") : tr("dailyBtnStart"))}</button></div>`;
+    container.innerHTML = `<div class="daily-panel"><div class="daily-panel-head"><div class="daily-masthead"><div class="daily-stamp-row"><span class="daily-kicker">${esc(tr("dailyKicker"))}</span><span class="daily-date-chip">📅 ${esc(dateKey)}</span></div><h3 class="daily-title">${esc(tr("dailyTitle"))}</h3><p class="daily-sub">${esc(tr("dailySubtitle"))}</p></div><button type="button" id="btnCloseDailyPanel" class="daily-panel-close" aria-label="${esc(tr("dailyBtnClose"))}">✕</button></div>${specsHtml}<div class="daily-stats-strip"><div class="daily-stat-box"><span class="daily-stat-val">🔥 ${store.streak || 0}</span><span class="daily-stat-lbl">${esc(tr("dailyStreakLabel"))}</span></div><div class="daily-stat-box"><span class="daily-stat-val">${store.bestStreak || 0}</span><span class="daily-stat-lbl">${esc(tr("dailyBestLabel"))}</span></div><div class="daily-stat-box"><span class="daily-stat-val">${Object.keys(store.history || {}).length}</span><span class="daily-stat-lbl">${esc(tr("dailyPlayedLabel"))}</span></div></div><div class="daily-streak-share-row"><button type="button" id="btnDailyShareStreak" class="daily-share-streak-btn">🔥 ${esc(tr("dailyBtnShareStreak"))}</button></div>${receipt ? receiptHtml : previewHtml}</div>`;
+    (_c = container.querySelector("#btnCloseDailyPanel")) == null ? void 0 : _c.addEventListener("click", () => {
+      var _a3, _b2;
       dailyPanelOpen = false;
       container.classList.add("hidden");
       if (isDailyActive) {
-        window.ElTashkeelaApp?.resetModeSwitchState?.();
+        (_b2 = (_a3 = window.ElTashkeelaApp) == null ? void 0 : _a3.resetModeSwitchState) == null ? void 0 : _b2.call(_a3);
       }
     });
-    container.querySelector("#btnDailyStartDraft")?.addEventListener("click", startDailyChallenge);
-    container.querySelector("#btnDailyReplay")?.addEventListener("click", startDailyChallenge);
-
+    (_d = container.querySelector("#btnDailyStartDraft")) == null ? void 0 : _d.addEventListener("click", startDailyChallenge);
+    (_e = container.querySelector("#btnDailyReplay")) == null ? void 0 : _e.addEventListener("click", startDailyChallenge);
     const streakShareBtn = container.querySelector("#btnDailyShareStreak");
-    streakShareBtn?.addEventListener("click", async () => {
-      const rankInfo = window.ElTashkeelaTitles?.getCareerRank?.();
-      const rankBadge = rankInfo?.rank?.badge || "⚽";
-      const rankName =
-        lang === "ar"
-          ? rankInfo?.rank?.ar || "عويل"
-          : rankInfo?.rank?.en || "3aweel";
+    streakShareBtn == null ? void 0 : streakShareBtn.addEventListener("click", async () => {
+      var _a3, _b2, _c2, _d2, _e2, _f2, _g2, _h2;
+      const rankInfo = (_b2 = (_a3 = window.ElTashkeelaTitles) == null ? void 0 : _a3.getCareerRank) == null ? void 0 : _b2.call(_a3);
+      const rankBadge = ((_c2 = rankInfo == null ? void 0 : rankInfo.rank) == null ? void 0 : _c2.badge) || "⚽";
+      const rankName = lang === "ar" ? ((_d2 = rankInfo == null ? void 0 : rankInfo.rank) == null ? void 0 : _d2.ar) || "عويل" : ((_e2 = rankInfo == null ? void 0 : rankInfo.rank) == null ? void 0 : _e2.en) || "3aweel";
       const curStreak = store.streak || 0;
       const best = store.bestStreak || 0;
-      const shareText =
-        lang === "ar"
-          ? `🔥 سلسلتي في تشكيلة اليوم: ${curStreak} (أفضل سلسلة: ${best}) · ${rankBadge} ${rankName} · تقدر تكسب تشكيلة النهارده (${dateKey})؟ https://eltashkeela.com/`
-          : `🔥 El Tashkeela Daily Streak: ${curStreak} (Best: ${best}) · ${rankBadge} ${rankName} · Beat today's Daily XI (${dateKey}): https://eltashkeela.com/`;
+      const shareText = lang === "ar" ? `🔥 سلسلتي في تشكيلة اليوم: ${curStreak} (أفضل سلسلة: ${best}) · ${rankBadge} ${rankName} · تقدر تكسب تشكيلة النهارده (${dateKey})؟ https://eltashkeela.com/` : `🔥 El Tashkeela Daily Streak: ${curStreak} (Best: ${best}) · ${rankBadge} ${rankName} · Beat today's Daily XI (${dateKey}): https://eltashkeela.com/`;
       let shared = false;
       if (navigator.share) {
         try {
           await navigator.share({
             title: "El Tashkeela Daily Streak",
             text: shareText,
-            url: "https://eltashkeela.com/",
+            url: "https://eltashkeela.com/"
           });
           shared = true;
-        } catch {
-          // User cancelled or share failed; fall back to clipboard copy
+        } catch (e) {
         }
       }
       if (!shared) {
         try {
-          if (navigator.clipboard?.writeText) {
+          if ((_f2 = navigator.clipboard) == null ? void 0 : _f2.writeText) {
             await navigator.clipboard.writeText(shareText);
           }
-        } catch {
-          // Ignore clipboard restrictions; toast still shows text confirmation
+        } catch (e) {
         }
       }
-      window.ElTashkeelaApp?.showBanner?.(tr("dailyStreakCopied"), "success");
+      (_h2 = (_g2 = window.ElTashkeelaApp) == null ? void 0 : _g2.showBanner) == null ? void 0 : _h2.call(_g2, tr("dailyStreakCopied"), "success");
       const prev = streakShareBtn.textContent;
       streakShareBtn.textContent = `✓ ${tr("dailyStreakCopied")}`;
       setTimeout(() => {
@@ -1396,53 +1272,51 @@
       emitTelemetry("daily_shared", {
         mode: "daily",
         date: dateKey,
-        streak: curStreak,
+        streak: curStreak
       });
     });
-
     const copyBtn = container.querySelector("#btnDailyCopyWa");
-    copyBtn?.addEventListener("click", async () => {
+    copyBtn == null ? void 0 : copyBtn.addEventListener("click", async () => {
+      var _a3, _b2, _c2, _d2;
       if (!receipt) return;
       const shareText = formatWhatsAppShareText(receipt, store.streak || 1);
       try {
-        if (navigator.clipboard?.writeText) {
+        if ((_a3 = navigator.clipboard) == null ? void 0 : _a3.writeText) {
           await navigator.clipboard.writeText(shareText);
         }
-        window.ElTashkeelaApp?.showBanner?.(tr("dailyCopiedToast"), "success");
+        (_c2 = (_b2 = window.ElTashkeelaApp) == null ? void 0 : _b2.showBanner) == null ? void 0 : _c2.call(_b2, tr("dailyCopiedToast"), "success");
         const prev = copyBtn.textContent;
         copyBtn.textContent = `✓ ${tr("dailyCopiedToast")}`;
         setTimeout(() => {
           copyBtn.textContent = prev;
         }, 2200);
-      } catch {
-        if (window.ElTashkeelaApp?.showBanner) {
+      } catch (e) {
+        if ((_d2 = window.ElTashkeelaApp) == null ? void 0 : _d2.showBanner) {
           window.ElTashkeelaApp.showBanner(shareText, "info");
         }
       }
       emitTelemetry("daily_shared", {
         mode: "daily",
         date: receipt.dateKey,
-        streak: store.streak || 1,
+        streak: store.streak || 1
       });
     });
-
-    container.querySelector("#btnDailyOpenWa")?.addEventListener("click", () => {
+    (_f = container.querySelector("#btnDailyOpenWa")) == null ? void 0 : _f.addEventListener("click", () => {
       if (!receipt) return;
       emitTelemetry("daily_shared", {
         mode: "daily",
         date: receipt.dateKey,
-        streak: store.streak || 1,
+        streak: store.streak || 1
       });
     });
-
-    window.ElTashkeelaMindGames?.renderDailyLeaderboard?.(
+    (_h = (_g = window.ElTashkeelaMindGames) == null ? void 0 : _g.renderDailyLeaderboard) == null ? void 0 : _h.call(
+      _g,
       container,
       dateKey,
       receipt,
       store.streak || 0
     );
   }
-
   function openDailyChallenge() {
     const container = document.getElementById("dailySection");
     if (!container) return;
@@ -1451,8 +1325,6 @@
     container.classList.remove("hidden");
     container.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-
-  // --- Ahwa Pass-and-Play Toggle & Full-Screen Handoff Overlay ---
   function renderPassAndPlayButton() {
     const btn = document.getElementById("btnTogglePassAndPlay");
     if (!btn) return;
@@ -1460,7 +1332,6 @@
     btn.setAttribute("aria-pressed", passAndPlayEnabled ? "true" : "false");
     btn.textContent = passAndPlayEnabled ? tr("passPlayActiveBtn") : tr("passPlayBtn");
   }
-
   function showPassHandoffOverlay(nextTeamName, nextColor, onContinue) {
     let overlay = document.getElementById("passHandoffOverlay");
     if (!overlay) {
@@ -1471,24 +1342,9 @@
       overlay.setAttribute("aria-modal", "true");
       document.body.appendChild(overlay);
     }
-
-    const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(String(nextColor || ""))
-      ? String(nextColor)
-      : "#c81d25";
+    const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(String(nextColor || "")) ? String(nextColor) : "#c81d25";
     const safeName = String(nextTeamName || (getLang() === "ar" ? "الأحمر" : "Red Squad"));
-
-    overlay.innerHTML =
-      `<div class="pass-handoff-card" style="--handoff-color:${esc(safeColor)}">` +
-      `<div class="pass-handoff-band" aria-hidden="true"></div>` +
-      `<div class="pass-handoff-body">` +
-      `<span class="pass-handoff-kicker">${esc(tr("passHandoffKicker"))}</span>` +
-      `<div class="pass-handoff-icon" aria-hidden="true">📱</div>` +
-      `<h2 class="pass-handoff-title">${esc(tr("passHandoffTitle", { team: safeName }))}</h2>` +
-      `<p class="pass-handoff-sub">${esc(tr("passHandoffSub"))}</p>` +
-      `<button type="button" id="btnPassHandoffReady" class="pass-handoff-btn">${esc(tr("passHandoffReady"))}</button>` +
-      `</div>` +
-      `</div>`;
-
+    overlay.innerHTML = `<div class="pass-handoff-card" style="--handoff-color:${esc(safeColor)}"><div class="pass-handoff-band" aria-hidden="true"></div><div class="pass-handoff-body"><span class="pass-handoff-kicker">${esc(tr("passHandoffKicker"))}</span><div class="pass-handoff-icon" aria-hidden="true">📱</div><h2 class="pass-handoff-title">${esc(tr("passHandoffTitle", { team: safeName }))}</h2><p class="pass-handoff-sub">${esc(tr("passHandoffSub"))}</p><button type="button" id="btnPassHandoffReady" class="pass-handoff-btn">${esc(tr("passHandoffReady"))}</button></div></div>`;
     overlay.classList.remove("hidden");
     const readyBtn = overlay.querySelector("#btnPassHandoffReady");
     let finished = false;
@@ -1505,18 +1361,16 @@
         done();
       }
     };
-    readyBtn?.addEventListener("click", done, { once: true });
+    readyBtn == null ? void 0 : readyBtn.addEventListener("click", done, { once: true });
     document.addEventListener("keydown", onKey);
-    setTimeout(() => readyBtn?.focus(), 40);
+    setTimeout(() => readyBtn == null ? void 0 : readyBtn.focus(), 40);
   }
-
-  // --- Wire UI Events ---
   function initDom() {
+    var _a2, _b;
     renderDailyTrigger();
     renderClubBadgeBar();
     renderPassAndPlayButton();
-
-    document.getElementById("btnOpenDaily")?.addEventListener("click", () => {
+    (_a2 = document.getElementById("btnOpenDaily")) == null ? void 0 : _a2.addEventListener("click", () => {
       const container = document.getElementById("dailySection");
       if (dailyPanelOpen && container && !container.classList.contains("hidden")) {
         dailyPanelOpen = false;
@@ -1525,25 +1379,21 @@
         openDailyChallenge();
       }
     });
-
-    document.getElementById("btnTogglePassAndPlay")?.addEventListener("click", () => {
+    (_b = document.getElementById("btnTogglePassAndPlay")) == null ? void 0 : _b.addEventListener("click", () => {
       passAndPlayEnabled = !passAndPlayEnabled;
       renderPassAndPlayButton();
     });
-
     window.addEventListener("eltashkeela:langchange", () => {
       renderDailyTrigger();
       renderClubBadgeBar();
       renderPassAndPlayButton();
       if (dailyPanelOpen) renderDailyPanel();
     });
-
     window.addEventListener("eltashkeela:ready", () => {
       renderDailyTrigger();
       if (dailyPanelOpen) renderDailyPanel();
     });
   }
-
   window.ElTashkeelaDaily = {
     openDailyChallenge,
     isDailyActive: () => dailyActive,
@@ -1572,9 +1422,8 @@
     getPlayerBudgetPrice,
     ROLE_BUDGET_SHARES_11V11,
     computeRoleSlotCap,
-    DAILY_THEMES,
+    DAILY_THEMES
   };
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initDom);
   } else {

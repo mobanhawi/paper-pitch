@@ -1,12 +1,7 @@
-/* El Tashkeela (التشكيلة) · Competitive Draft Mind-Games, Live Egyptian Ahwa Commentator & Daily Leaderboard
- * Exports window.ElTashkeelaMindGames
- * 100% vanilla JS, zero external APIs, Cairo Matchday Print aesthetic, EN + Egyptian Arabic (RTL/LTR)
- */
-(function () {
+(function() {
   "use strict";
-
+  var _a;
   const DAILY_LB_KEY = "eltashkeela_daily_lb_v1";
-
   const MG_EN = {
     mgKicker: "MIND-GAMES",
     mgTokenLeft: "1 Token",
@@ -53,9 +48,8 @@
     dailyLeaderCardExported: "Daily Leader Card ready!",
     dailyLbEmpty: "No scores on today's board yet · finish today's XI to claim #1 and challenge your friends!",
     dailyLbInviteNudge: "You're #1 so far! Copy your Score Link and challenge your ahwa crew.",
-    dailyLbNoLeader: "No scores yet",
+    dailyLbNoLeader: "No scores yet"
   };
-
   const MG_AR = {
     mgKicker: "مناورات التشكيلة",
     mgTokenLeft: "١ مناورة",
@@ -102,26 +96,25 @@
     dailyLeaderCardExported: "كارت متصدر اليوم جاهز!",
     dailyLbEmpty: "مفيش نتايج النهارده لسه. خلّص تشكيلة اليوم، خد المركز الأول، وابعت الرابط لصحابك يتحدّوك!",
     dailyLbInviteNudge: "إنت الأول لحد دلوقتي! انسخ رابط نتيجتك وابعته للشلة يتحدّوك.",
-    dailyLbNoLeader: "مفيش نتايج لسه",
+    dailyLbNoLeader: "مفيش نتايج لسه"
   };
-
-  if (window.ElTashkeelaI18n?.registerStrings) {
+  if ((_a = window.ElTashkeelaI18n) == null ? void 0 : _a.registerStrings) {
     window.ElTashkeelaI18n.registerStrings(MG_EN, MG_AR);
   }
-
   function getLang() {
-    const l = window.ElTashkeelaI18n?.getLang?.() || document.documentElement.lang || "en";
+    var _a2, _b;
+    const l = ((_b = (_a2 = window.ElTashkeelaI18n) == null ? void 0 : _a2.getLang) == null ? void 0 : _b.call(_a2)) || document.documentElement.lang || "en";
     return l === "ar" ? "ar" : "en";
   }
-
   function tr(key, vars, langOverride) {
+    var _a2, _b, _c;
     const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
-    if (!langOverride && window.ElTashkeelaI18n?.t) {
+    if (!langOverride && ((_a2 = window.ElTashkeelaI18n) == null ? void 0 : _a2.t)) {
       const candidate = window.ElTashkeelaI18n.t(key, vars);
       if (candidate && candidate !== key) return candidate;
     }
     const dict = lang === "ar" ? MG_AR : MG_EN;
-    let val = dict[key] ?? MG_EN[key] ?? key;
+    let val = (_c = (_b = dict[key]) != null ? _b : MG_EN[key]) != null ? _c : key;
     if (vars && typeof vars === "object") {
       for (const [k, v] of Object.entries(vars)) {
         val = val.replaceAll(`{${k}}`, String(v));
@@ -129,61 +122,44 @@
     }
     return val;
   }
-
   function esc(str) {
-    return String(str ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(str != null ? str : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-
   function normKey(str) {
-    return String(str || "")
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+    return String(str || "").trim().toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
   }
-
   function fnv1a(str) {
-    let h = 0x811c9dc5;
+    let h = 2166136261;
     const s = String(str || "");
     for (let i = 0; i < s.length; i++) {
       h ^= s.charCodeAt(i);
-      h = Math.imul(h, 0x01000193);
+      h = Math.imul(h, 16777619);
     }
     return h >>> 0;
   }
-
   function mulberry32(seed) {
     let a = seed >>> 0;
-    return function () {
+    return function() {
       a |= 0;
-      a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      a = a + 1831565813 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-
   function getPlayerDisplay(p) {
+    var _a2;
     if (!p) return "";
-    if (window.ElTashkeelaDaily?.getDisplayName) {
+    if ((_a2 = window.ElTashkeelaDaily) == null ? void 0 : _a2.getDisplayName) {
       return window.ElTashkeelaDaily.getDisplayName(p, getLang());
     }
     return getLang() === "ar" && p.nameAr ? p.nameAr : String(p.name || p.rawName || "");
   }
-
-  // ==========================================================================
-  // 2. LIVE EGYPTIAN AHWA COMMENTATOR
-  // ==========================================================================
   const commentaryState = {
     draft: { key: "ahwaWelcome", vars: {}, tone: "default" },
     theater: { key: "ahwaSimKickoff", vars: {}, tone: "default" },
-    nudgeTimer: null,
+    nudgeTimer: null
   };
-
   function renderTickerEl(elId, entry) {
     const el = document.getElementById(elId);
     if (!el || !entry) return;
@@ -198,24 +174,20 @@
     void el.offsetWidth;
     el.classList.add("is-pop");
   }
-
   function sayDraft(key, vars = {}, tone = "default") {
     commentaryState.draft = { key, vars, tone };
     renderTickerEl("draftAhwaTicker", commentaryState.draft);
   }
-
   function sayTheater(key, vars = {}, tone = "default") {
     commentaryState.theater = { key, vars, tone };
     renderTickerEl("theaterAhwaTicker", commentaryState.theater);
   }
-
   function clearHesitationNudge() {
     if (commentaryState.nudgeTimer) {
       clearTimeout(commentaryState.nudgeTimer);
       commentaryState.nudgeTimer = null;
     }
   }
-
   function scheduleHesitationNudge(isActiveDraft) {
     clearHesitationNudge();
     if (!isActiveDraft) return;
@@ -225,13 +197,11 @@
       sayDraft("ahwaNudge", {}, "default");
     }, 12500);
   }
-
   function initTheaterCommentatorObserver() {
     const ticker = document.getElementById("theaterTicker");
     if (!ticker || ticker.dataset.ahwaObserved) return;
     ticker.dataset.ahwaObserved = "1";
     renderTickerEl("theaterAhwaTicker", commentaryState.theater);
-
     const obs = new MutationObserver(() => {
       const raw = (ticker.textContent || "").toLowerCase();
       if (!raw) return;
@@ -255,19 +225,14 @@
     });
     obs.observe(ticker, { childList: true, characterData: true, subtree: true });
   }
-
-  // ==========================================================================
-  // 1. WAR OF NERVES (حرب الأعصاب) · 8-CARD SHUFFLED TRUMP DECK (Ahwa + 1v1 Live)
-  // ==========================================================================
   const COUNTER_STYLE_TIPS = {
     park_the_bus: { en: "Counter with High Press or All-Out Attack", ar: "رد عليه بضغط عالي أو هجوم كاسح" },
     counter_attack: { en: "Counter with Park the Bus", ar: "رد عليه باركن الأتوبيس" },
     high_press: { en: "Counter with Counter Attack", ar: "رد عليه بمرتدات سريعة" },
     all_out_attack: { en: "Counter with Counter Attack or High Press", ar: "رد عليه بمرتدات أو ضغط عالي" },
     balanced: { en: "Punish with High Press or All-Out Attack", ar: "اضربه بضغط عالي أو هجوم كاسح" },
-    auto: { en: "Match your squad's top preferred style", ar: "اختار الخطة اللي تليق بلاعيبتك" },
+    auto: { en: "Match your squad's top preferred style", ar: "اختار الخطة اللي تليق بلاعيبتك" }
   };
-
   const TRUMP_CARDS = {
     daght: {
       id: "daght",
@@ -285,7 +250,7 @@
       howAr: "يقفل على {target} (أو بدّل لاعب لو التشكيلة اكتملت)",
       unlockEn: "Open or preview a player card first",
       unlockAr: "اختار أو افتح كارت لاعب الأول",
-      action: "block",
+      action: "block"
     },
     a3sabo: {
       id: "a3sabo",
@@ -303,7 +268,7 @@
       howAr: "دبّس خصمك في لاعب قليل التقييم",
       unlockEn: "Unlocks once opponent is in play",
       unlockAr: "يتفتح طول ما الماتش شغال",
-      action: "stick",
+      action: "stick"
     },
     khatf: {
       id: "khatf",
@@ -321,7 +286,7 @@
       howAr: "اخطف لاعب من خصمك لتشكيلتك",
       unlockEn: "Unlocks once opponent picks 1 player",
       unlockAr: "يتفتح لما خصمك يختار لاعب واحد على الأقل",
-      action: "steal",
+      action: "steal"
     },
     hakam: {
       id: "hakam",
@@ -339,7 +304,7 @@
       howAr: "اختار لاعب تديه ولاعب تاخده من خصمك",
       unlockEn: "Unlocks once both teams pick 1 player",
       unlockAr: "يتفتح لما الفريقين يختاروا لاعب واحد على الأقل",
-      action: "swap",
+      action: "swap"
     },
     spy: {
       id: "spy",
@@ -357,7 +322,7 @@
       howAr: "يكشفلك خطة خصمك ومدربه وملعبه وكابتنه في السر",
       unlockEn: "Playable anytime before kickoff",
       unlockAr: "متاح في أي وقت قبل الصفارة",
-      action: "spy",
+      action: "spy"
     },
     armband: {
       id: "armband",
@@ -375,7 +340,7 @@
       howAr: "يدي شارة الكابتن لأقل لاعب تقييم في تشكيلة خصمك",
       unlockEn: "Unlocks once opponent picks 2 players",
       unlockAr: "يتفتح لما خصمك يختار لاعبين على الأقل",
-      action: "armband",
+      action: "armband"
     },
     sack_coach: {
       id: "sack_coach",
@@ -393,7 +358,7 @@
       howAr: "يمشي مدرب خصمك ويجيب مدرب مش لايق عليه (أو دكة فاضية)",
       unlockEn: "Playable anytime before kickoff",
       unlockAr: "متاح في أي وقت قبل الصفارة",
-      action: "sack_coach",
+      action: "sack_coach"
     },
     neutral_ground: {
       id: "neutral_ground",
@@ -411,12 +376,10 @@
       howAr: "يلغي بونص ملعب خصمك وينقل الماتش لأرض محايدة",
       unlockEn: "Playable anytime before kickoff",
       unlockAr: "متاح في أي وقت قبل الصفارة",
-      action: "neutral_ground",
-    },
+      action: "neutral_ground"
+    }
   };
-
   const TRUMP_IDS = Object.keys(TRUMP_CARDS);
-
   function shuffleCards() {
     const arr = TRUMP_IDS.slice();
     for (let i = arr.length - 1; i > 0; i--) {
@@ -425,13 +388,16 @@
     }
     return arr.slice(0, 4);
   }
-
   const mgState = {
     decks: [shuffleCards(), shuffleCards()],
-    drawnCard: [null, null], // [Blue (0), Red (1)]
-    tokens: [1, 1], // 1 play per team per draft
-    lastPlayedByTeam: [null, null], // [{ cardId, detail } | null, ...]
-    spyIntelByTeam: [false, false], // [Blue spied Red, Red spied Blue]
+    drawnCard: [null, null],
+    // [Blue (0), Red (1)]
+    tokens: [1, 1],
+    // 1 play per team per draft
+    lastPlayedByTeam: [null, null],
+    // [{ cardId, detail } | null, ...]
+    spyIntelByTeam: [false, false],
+    // [Blue spied Red, Red spied Blue]
     justFlippedKey: "",
     selectedGiveId: "",
     selectedOppId: "",
@@ -439,12 +405,12 @@
     revealedForTurnKey: "",
     finalCallTeamIdx: 1,
     localBans: [],
-    activeMode: null, // null | "steal" | "stick" | "swap"
+    activeMode: null,
+    // null | "steal" | "stick" | "swap"
     lastCtx: null,
     lastLiveEventId: "",
-    slamTimer: null,
+    slamTimer: null
   };
-
   function resetForNewDraft() {
     mgState.decks = [shuffleCards(), shuffleCards()];
     mgState.drawnCard = [null, null];
@@ -474,12 +440,10 @@
     sayDraft("ahwaWelcome", {}, "default");
     scheduleHesitationNudge(true);
   }
-
   function isTeamRevealedByTrump(viewerTeamIdx, targetTeamIdx) {
     if (viewerTeamIdx === targetTeamIdx) return true;
     return Boolean(mgState.spyIntelByTeam[viewerTeamIdx]);
   }
-
   function isLocallyBanned(candidateName, candidateWiki = "") {
     if (!mgState.localBans.length) return null;
     const nName = normKey(candidateName);
@@ -490,8 +454,8 @@
     }
     return null;
   }
-
   function renderLocalBannedStrip() {
+    var _a2, _b;
     const strip = document.getElementById("draftBannedStrip");
     if (!strip) return;
     if (!mgState.localBans.length) {
@@ -500,19 +464,15 @@
       return;
     }
     strip.classList.remove("hidden");
-    const label = window.ElTashkeelaI18n?.t?.("bannedStripLabel") || "Banned:";
-    const chips = mgState.localBans
-      .map((b) => `<span class="banned-chip">🚫 ${esc(getPlayerDisplay(b))}</span>`)
-      .join("");
+    const label = ((_b = (_a2 = window.ElTashkeelaI18n) == null ? void 0 : _a2.t) == null ? void 0 : _b.call(_a2, "bannedStripLabel")) || "Banned:";
+    const chips = mgState.localBans.map((b) => `<span class="banned-chip">🚫 ${esc(getPlayerDisplay(b))}</span>`).join("");
     strip.innerHTML = `<span class="banned-strip-lbl">${esc(label)}</span>${chips}`;
   }
-
   function clearStealTargets() {
     document.querySelectorAll("#pitchPlayersLayer .pitch-token.is-steal-target").forEach((el) => {
       el.classList.remove("is-steal-target");
     });
   }
-
   function markStealTargets(activeTeamIdx) {
     clearStealTargets();
     if (mgState.activeMode !== "steal" && mgState.activeMode !== "swap") return;
@@ -521,20 +481,15 @@
       el.classList.add("is-steal-target");
     });
   }
-
   function pickTrapCandidates(ctx, oppNextSlot) {
-    const catalog = ctx.catalog || window.ElTashkeelaApp?.getCatalog?.() || [];
-    const activePool = ctx.activePool || (ctx.isLive ? ctx.liveRoom?.draftPool : null) || "all";
-    const matchesPool = ctx.matchesPool || window.ElTashkeelaDaily?.playerMatchesPool || null;
+    var _a2, _b, _c, _d;
+    const catalog = ctx.catalog || ((_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b.call(_a2)) || [];
+    const activePool = ctx.activePool || (ctx.isLive ? (_c = ctx.liveRoom) == null ? void 0 : _c.draftPool : null) || "all";
+    const matchesPool = ctx.matchesPool || ((_d = window.ElTashkeelaDaily) == null ? void 0 : _d.playerMatchesPool) || null;
     const available = catalog.filter(
-      (p) =>
-        p &&
-        (activePool === "all" || !matchesPool || matchesPool(p, activePool)) &&
-        !ctx.findPlayerClash(p.name, p.wiki) &&
-        !ctx.isPlayerBanned(p.name, p.wiki)
+      (p) => p && (activePool === "all" || !matchesPool || matchesPool(p, activePool)) && !ctx.findPlayerClash(p.name, p.wiki) && !ctx.isPlayerBanned(p.name, p.wiki)
     );
     if (!available.length) return [];
-
     const scored = available.map((p) => {
       const samePos = oppNextSlot && p.pos === oppNextSlot.pos ? 6 : 0;
       const sameRole = oppNextSlot && p.role === oppNextSlot.role ? 3 : 0;
@@ -542,12 +497,11 @@
       return { p, trapRank };
     });
     scored.sort((a, b) => a.trapRank - b.trapRank || String(a.p.id).localeCompare(String(b.p.id)));
-
     const pool = scored.slice(0, Math.min(24, scored.length)).map((x) => x.p);
-    const seed = fnv1a(`stick:${ctx.step || 0}:${oppNextSlot?.pos || "ANY"}:${mgState.localBans.length}`);
+    const seed = fnv1a(`stick:${ctx.step || 0}:${(oppNextSlot == null ? void 0 : oppNextSlot.pos) || "ANY"}:${mgState.localBans.length}`);
     const rng = mulberry32(seed);
     const chosen = [];
-    const seen = new Set();
+    const seen = /* @__PURE__ */ new Set();
     for (let i = 0; i < pool.length && chosen.length < 4; i++) {
       const idx = Math.floor(rng() * pool.length);
       const cand = pool[idx];
@@ -565,7 +519,6 @@
     }
     return chosen;
   }
-
   function dismissCardSlam() {
     clearTimeout(mgState.slamTimer);
     const existing = document.getElementById("mgSlamOverlay");
@@ -573,8 +526,8 @@
     existing.classList.add("is-leaving");
     setTimeout(() => existing.remove(), 220);
   }
-
   function showCardSlam({ cardId, casterTeamIdx, consequenceText }) {
+    var _a2, _b, _c;
     const card = TRUMP_CARDS[cardId];
     if (!card) return;
     const isAr = getLang() === "ar";
@@ -584,32 +537,16 @@
     const title = isAr ? card.nameAr : card.nameEn;
     const shortRule = isAr ? card.shortAr : card.shortEn;
     const stamp = isAr ? card.stampAr : card.stampEn;
-    const ribbonOwner = casterTeamIdx === 0 ? (isAr ? "الأزرق" : "BLUE") : (isAr ? "الأحمر" : "RED");
-
+    const ribbonOwner = casterTeamIdx === 0 ? isAr ? "الأزرق" : "BLUE" : isAr ? "الأحمر" : "RED";
     dismissCardSlam();
     const overlay = document.createElement("div");
     overlay.id = "mgSlamOverlay";
     overlay.className = "mg-slam-overlay";
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-live", "assertive");
-    overlay.innerHTML =
-      `<div class="mg-slam-stage">` +
-      `<div class="mg-slam-card ${teamCls}">` +
-      `<div class="mg-card-ribbon"><span>${esc(ribbonOwner)}</span><span>${card.badge}</span></div>` +
-      `<div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(card.art)}" alt="${esc(title)}" width="270" height="360" /></div>` +
-      `<div class="mg-card-caption">` +
-      `<div class="mg-card-caption-title">${esc(title)}</div>` +
-      `<div class="mg-card-caption-short">${esc(shortRule)}</div>` +
-      `</div>` +
-      `</div>` +
-      `<div class="mg-slam-stamp">${esc(stamp)}</div>` +
-      (consequenceText ? `<div class="mg-slam-consequence ${hitCls}">${esc(consequenceText)}</div>` : "") +
-      `<div class="mg-slam-dismiss-hint">${esc(isAr ? "اضغط في أي مكان للإغلاق" : "Tap anywhere to continue")}</div>` +
-      `</div>`;
+    overlay.innerHTML = `<div class="mg-slam-stage"><div class="mg-slam-card ${teamCls}"><div class="mg-card-ribbon"><span>${esc(ribbonOwner)}</span><span>${card.badge}</span></div><div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(card.art)}" alt="${esc(title)}" width="270" height="360" /></div><div class="mg-card-caption"><div class="mg-card-caption-title">${esc(title)}</div><div class="mg-card-caption-short">${esc(shortRule)}</div></div></div><div class="mg-slam-stamp">${esc(stamp)}</div>` + (consequenceText ? `<div class="mg-slam-consequence ${hitCls}">${esc(consequenceText)}</div>` : "") + `<div class="mg-slam-dismiss-hint">${esc(isAr ? "اضغط في أي مكان للإغلاق" : "Tap anywhere to continue")}</div></div>`;
     overlay.addEventListener("click", dismissCardSlam);
     document.body.appendChild(overlay);
-
-    // Impact shake + half-pitch flash on receiving team's side
     const pitch = document.getElementById("soccerPitch") || document.querySelector(".pitch-frame");
     if (pitch) {
       pitch.classList.remove("is-trump-hit", "is-hit-team-blue", "is-hit-team-red");
@@ -617,17 +554,16 @@
       pitch.classList.add("is-trump-hit", hitTeamIdx === 0 ? "is-hit-team-blue" : "is-hit-team-red");
       setTimeout(() => pitch.classList.remove("is-trump-hit", "is-hit-team-blue", "is-hit-team-red"), 520);
     }
-
-    if (typeof window.ElTashkeelaSfx?.playCardSlam === "function") {
+    if (typeof ((_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playCardSlam) === "function") {
       window.ElTashkeelaSfx.playCardSlam();
     } else {
-      window.ElTashkeelaSfx?.playWhistle?.();
+      (_c = (_b = window.ElTashkeelaSfx) == null ? void 0 : _b.playWhistle) == null ? void 0 : _c.call(_b);
     }
     mgState.slamTimer = setTimeout(dismissCardSlam, 2100);
   }
-
   function handleLiveTrumpEvent(room) {
-    const ev = room?.trumpState?.lastEvent;
+    var _a2, _b, _c;
+    const ev = (_a2 = room == null ? void 0 : room.trumpState) == null ? void 0 : _a2.lastEvent;
     if (!ev || !ev.id || ev.id === mgState.lastLiveEventId) return;
     mgState.lastLiveEventId = ev.id;
     const card = TRUMP_CARDS[ev.cardId];
@@ -638,18 +574,17 @@
     const detail = ev.detail || "";
     const toast = `${card.badge} ${cardTitle}! ${detail}`.trim();
     showCardSlam({ cardId: ev.cardId, casterTeamIdx, consequenceText: detail || cardTitle });
-    window.ElTashkeelaApp?.showBanner?.(toast, "info");
+    (_c = (_b = window.ElTashkeelaApp) == null ? void 0 : _b.showBanner) == null ? void 0 : _c.call(_b, toast, "info");
     if (ev.cardId === "daght") sayDraft("ahwaBlock", { name: detail }, "mindgame");
     else if (ev.cardId === "a3sabo") sayDraft("ahwaStick", { name: detail }, "mindgame");
     else sayDraft("ahwaSteal", { name: detail || cardTitle }, "mindgame");
   }
-
   function buildOppStatusHtml(isLive, isAr, liveRoom, oppTeamIdx) {
     let oppDrawn = false;
     let oppUsed = false;
     let oppCardId = null;
     if (isLive) {
-      const ts = liveRoom?.trumpState || {};
+      const ts = (liveRoom == null ? void 0 : liveRoom.trumpState) || {};
       oppDrawn = Boolean(ts.oppDrawn);
       oppUsed = Boolean(ts.oppUsed);
       oppCardId = ts.oppCardId || null;
@@ -657,44 +592,41 @@
       const played = mgState.lastPlayedByTeam[oppTeamIdx];
       oppDrawn = Boolean(mgState.drawnCard[oppTeamIdx]);
       oppUsed = Boolean(played);
-      oppCardId = played?.cardId || null;
+      oppCardId = (played == null ? void 0 : played.cardId) || null;
     }
     if (oppUsed && oppCardId && TRUMP_CARDS[oppCardId]) {
       const oc = TRUMP_CARDS[oppCardId];
       const oTitle = isAr ? oc.nameAr : oc.nameEn;
-      const txt = isAr
-        ? `خصمك لعب: ${oc.badge} ${oTitle}`
-        : `Opponent played: ${oc.badge} ${oTitle}`;
-      return `<span class="mg-opp-status is-used">${esc(txt)}</span>`;
+      const txt2 = isAr ? `خصمك لعب: ${oc.badge} ${oTitle}` : `Opponent played: ${oc.badge} ${oTitle}`;
+      return `<span class="mg-opp-status is-used">${esc(txt2)}</span>`;
     }
     if (oppDrawn) {
-      const txt = isAr ? "🔒 خصمك معاه كارت مخفي" : "🔒 Opponent card ready";
-      return `<span class="mg-opp-status is-ready">${esc(txt)}</span>`;
+      const txt2 = isAr ? "🔒 خصمك معاه كارت مخفي" : "🔒 Opponent card ready";
+      return `<span class="mg-opp-status is-ready">${esc(txt2)}</span>`;
     }
     const txt = isAr ? "الخصم: لسه مختارش كارت" : "Opponent: No card yet";
     return `<span class="mg-opp-status is-none">${esc(txt)}</span>`;
   }
-
   function pickDefaultGivePlayer(players) {
     if (!Array.isArray(players) || !players.length) return null;
     const nonGk = players.filter((p) => String(p.assignedPos || p.pos || "").toUpperCase() !== "GK");
     const pool = nonGk.length ? nonGk : players;
     return pool.slice().sort((a, b) => (Number(a.ovr) || 80) - (Number(b.ovr) || 80))[0] || players[0];
   }
-
   function buildSpyDossierHtml(isLive, activeTeamIdx, oppTeamIdx, matchup, liveRoom, isAr) {
+    var _a2, _b;
     let intel = null;
     if (isLive) {
-      intel = liveRoom?.trumpState?.spyIntel || null;
+      intel = ((_a2 = liveRoom == null ? void 0 : liveRoom.trumpState) == null ? void 0 : _a2.spyIntel) || null;
     } else if (mgState.spyIntelByTeam[activeTeamIdx]) {
-      const opp = matchup?.teams?.[oppTeamIdx];
+      const opp = (_b = matchup == null ? void 0 : matchup.teams) == null ? void 0 : _b[oppTeamIdx];
       if (opp) {
-        const cap = (opp.players || []).find((p) => p.isCaptain || (opp.captainId && p.id === opp.captainId));
+        const cap = (opp.players || []).find((p) => p.isCaptain || opp.captainId && p.id === opp.captainId);
         intel = {
           tactic: opp.tactic || "auto",
           manager: opp.manager || "",
           stadium: opp.stadium || "",
-          captainName: cap ? getPlayerDisplay(cap) : "",
+          captainName: cap ? getPlayerDisplay(cap) : ""
         };
       }
     }
@@ -705,62 +637,43 @@
       `<span class="mg-spy-chip">🎯 ${esc(tacticLabel)}</span>`,
       intel.manager ? `<span class="mg-spy-chip">👔 ${esc(intel.manager.replace(/_/g, " "))}</span>` : "",
       intel.stadium ? `<span class="mg-spy-chip">🏟️ ${esc(intel.stadium.replace(/_/g, " "))}</span>` : "",
-      intel.captainName ? `<span class="mg-spy-chip">©️ ${esc(intel.captainName)}</span>` : "",
+      intel.captainName ? `<span class="mg-spy-chip">©️ ${esc(intel.captainName)}</span>` : ""
     ].filter(Boolean).join("");
-    return (
-      `<div class="mg-spy-dossier">` +
-      `<div class="mg-spy-dossier-head"><span>🕵️ ${esc(isAr ? "ملف الجاسوس: أوضة لبس خصمك" : "SPY DOSSIER: OPPONENT SETUP")}</span></div>` +
-      `<div class="mg-spy-dossier-grid">${chips}</div>` +
-      `<div class="mg-spy-counter">💡 ${esc(isAr ? tipObj.ar : tipObj.en)}</div>` +
-      `</div>`
-    );
+    return `<div class="mg-spy-dossier"><div class="mg-spy-dossier-head"><span>🕵️ ${esc(isAr ? "ملف الجاسوس: أوضة لبس خصمك" : "SPY DOSSIER: OPPONENT SETUP")}</span></div><div class="mg-spy-dossier-grid">${chips}</div><div class="mg-spy-counter">💡 ${esc(isAr ? tipObj.ar : tipObj.en)}</div></div>`;
   }
-
   function renderMindGamesBar(ctx) {
+    var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C;
     mgState.lastCtx = ctx;
     const bar = document.getElementById("draftMindGamesBar");
     const ticker = document.getElementById("draftAhwaTicker");
     const isAr = getLang() === "ar";
-
-    const isLive = Boolean(ctx?.isLive && ctx?.liveRoom);
+    const isLive = Boolean((ctx == null ? void 0 : ctx.isLive) && (ctx == null ? void 0 : ctx.liveRoom));
     if (isLive) {
       handleLiveTrumpEvent(ctx.liveRoom);
     }
-
-    const liveRole = isLive ? ctx.liveRoom?.you?.role : null;
-    const livePhase = isLive ? ctx.liveRoom?.phase : null;
+    const liveRole = isLive ? (_b = (_a2 = ctx.liveRoom) == null ? void 0 : _a2.you) == null ? void 0 : _b.role : null;
+    const livePhase = isLive ? (_c = ctx.liveRoom) == null ? void 0 : _c.phase : null;
     const isSpectator = Boolean(isLive && liveRole === "spectator");
-
     const showTicker = Boolean(ctx && ctx.active && (ctx.slot || isLive));
     if (ticker) {
       ticker.classList.toggle("hidden", !showTicker);
       if (showTicker) renderTickerEl("draftAhwaTicker", commentaryState.draft);
     }
-
     if (!bar) return;
-
-    // Live Spectators see a slim read-only last-card ticker (zero deck/hand leaks!)
     if (isSpectator) {
-      const ev = ctx.liveRoom?.trumpState?.lastEvent;
+      const ev = (_e = (_d = ctx.liveRoom) == null ? void 0 : _d.trumpState) == null ? void 0 : _e.lastEvent;
       if (ev && TRUMP_CARDS[ev.cardId]) {
         const ec = TRUMP_CARDS[ev.cardId];
         const title = isAr ? ec.nameAr : ec.nameEn;
         bar.classList.remove("hidden", "is-team-blue", "is-team-red");
-        bar.innerHTML =
-          `<div class="mg-owner-row">` +
-          `<span class="mg-owner-pill">👁️ ${esc(isAr ? "متفرج ع الهوا" : "LIVE VIEWER")}</span>` +
-          `<span class="mg-opp-status is-used">${ec.badge} ${esc(title)}${ev.detail ? ` · ${esc(ev.detail)}` : ""}</span>` +
-          `</div>`;
+        bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">👁️ ${esc(isAr ? "متفرج ع الهوا" : "LIVE VIEWER")}</span><span class="mg-opp-status is-used">${ec.badge} ${esc(title)}${ev.detail ? ` · ${esc(ev.detail)}` : ""}</span></div>`;
       } else {
         bar.classList.add("hidden");
       }
       return;
     }
-
     const liveEligible = Boolean(
-      isLive &&
-      (liveRole === "red" || liveRole === "blue") &&
-      (livePhase === "drafting" || livePhase === "ready" || livePhase === "captain")
+      isLive && (liveRole === "red" || liveRole === "blue") && (livePhase === "drafting" || livePhase === "ready" || livePhase === "captain")
     );
     const isAhwaAi = Boolean(ctx && ctx.isAhwaAi && !ctx.isLive && !ctx.isGhost && !ctx.isDaily);
     if (ctx && ctx.warOfNerves === false && !ctx.isLive) {
@@ -771,35 +684,27 @@
       renderLocalBannedStrip();
       return;
     }
-    const hasUnusedSoloCard = isAhwaAi
-      ? (mgState.tokens[1] || 0) > 0
-      : ((mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0);
+    const hasUnusedSoloCard = isAhwaAi ? (mgState.tokens[1] || 0) > 0 : (mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0;
     const soloFinalCall = Boolean(
-      ctx && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && !ctx.slot &&
-      (ctx.matchup?.teams?.[0]?.players?.length || 0) > 0 &&
-      (ctx.matchup?.teams?.[1]?.players?.length || 0) > 0 &&
-      hasUnusedSoloCard
+      ctx && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && !ctx.slot && (((_i = (_h = (_g = (_f = ctx.matchup) == null ? void 0 : _f.teams) == null ? void 0 : _g[0]) == null ? void 0 : _h.players) == null ? void 0 : _i.length) || 0) > 0 && (((_m = (_l = (_k = (_j = ctx.matchup) == null ? void 0 : _j.teams) == null ? void 0 : _k[1]) == null ? void 0 : _l.players) == null ? void 0 : _m.length) || 0) > 0 && hasUnusedSoloCard
     );
     const soloEligible = Boolean(
-      (ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot && (!isAhwaAi || ctx.slot.teamIdx === 1)) || soloFinalCall
+      ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot && (!isAhwaAi || ctx.slot.teamIdx === 1) || soloFinalCall
     );
-
     if (!liveEligible && !soloEligible) {
       mgState.activeMode = null;
       clearStealTargets();
       bar.classList.remove("is-team-blue", "is-team-red");
       bar.classList.add("hidden");
-      if (!ctx?.isLive) {
+      if (!(ctx == null ? void 0 : ctx.isLive)) {
         renderLocalBannedStrip();
       }
       return;
     }
-
     if (!isLive) {
       renderLocalBannedStrip();
     }
     bar.classList.remove("hidden");
-
     if (soloFinalCall) {
       if (isAhwaAi) {
         mgState.finalCallTeamIdx = 1;
@@ -809,49 +714,20 @@
         mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
       }
     }
-
-    const activeTeamIdx = isLive
-      ? (liveRole === "blue" ? 0 : 1)
-      : isAhwaAi
-        ? 1
-        : soloFinalCall
-          ? mgState.finalCallTeamIdx
-          : ctx.slot.teamIdx;
+    const activeTeamIdx = isLive ? liveRole === "blue" ? 0 : 1 : isAhwaAi ? 1 : soloFinalCall ? mgState.finalCallTeamIdx : ctx.slot.teamIdx;
     const oppTeamIdx = activeTeamIdx === 1 ? 0 : 1;
     const teamCls = activeTeamIdx === 0 ? "is-team-blue" : "is-team-red";
-
     bar.classList.toggle("is-team-blue", activeTeamIdx === 0);
     bar.classList.toggle("is-team-red", activeTeamIdx === 1);
-
-    const cardId = isLive
-      ? (ctx.liveRoom?.trumpState?.yourCardId || null)
-      : (mgState.drawnCard[activeTeamIdx] || null);
-    const isUsed = isLive
-      ? Boolean(ctx.liveRoom?.trumpState?.yourUsed)
-      : ((mgState.tokens[activeTeamIdx] || 0) <= 0);
-
-    const ownerPillText = isLive
-      ? (isAr ? "🃏 كارتك السري" : "🃏 Your Secret Card")
-      : activeTeamIdx === 0
-        ? (isAr ? "🔵 كارت التشكيلة الزرقا" : "🔵 Blue Tashkeela Card")
-        : (isAr ? "🔴 كارت التشكيلة الحمرا" : "🔴 Red Tashkeela Card");
-
+    const cardId = isLive ? ((_o = (_n = ctx.liveRoom) == null ? void 0 : _n.trumpState) == null ? void 0 : _o.yourCardId) || null : mgState.drawnCard[activeTeamIdx] || null;
+    const isUsed = isLive ? Boolean((_q = (_p = ctx.liveRoom) == null ? void 0 : _p.trumpState) == null ? void 0 : _q.yourUsed) : (mgState.tokens[activeTeamIdx] || 0) <= 0;
+    const ownerPillText = isLive ? isAr ? "🃏 كارتك السري" : "🃏 Your Secret Card" : activeTeamIdx === 0 ? isAr ? "🔵 كارت التشكيلة الزرقا" : "🔵 Blue Tashkeela Card" : isAr ? "🔴 كارت التشكيلة الحمرا" : "🔴 Red Tashkeela Card";
     const oppBadge = buildOppStatusHtml(isLive, isAr, ctx.liveRoom, oppTeamIdx);
-    const kickerTitle = soloFinalCall
-      ? (isAr ? "حرب الأعصاب · آخر فرصة قبل الصفارة" : "WAR OF NERVES · FINAL PRE-KICKOFF PLAY")
-      : (isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD");
-    const turnKey = `${soloFinalCall ? "final" : (ctx.step ?? 0)}:${activeTeamIdx}`;
-    const showNudgePill = !isUsed && (soloFinalCall || Number(ctx.step || 0) >= 5 || (isLive && livePhase === "captain"));
-    const nudgePillHtml = showNudgePill
-      ? `<span class="mg-nudge-pill">${esc(isAr ? "🔥 العب كارتك قبل الصفارة!" : "🔥 Play your card before kickoff!")}</span>`
-      : "";
-    const finalTeamTabsHtml = soloFinalCall && !isAhwaAi
-      ? `<div class="mg-final-tabs">` +
-        `<button type="button" class="mg-final-tab ${activeTeamIdx === 0 ? "is-active is-blue" : ""}" data-mg-final-team="0">🔵 ${esc(isAr ? "الأزرق" : "Blue")}${(mgState.tokens[0] || 0) <= 0 ? " ✓" : ""}</button>` +
-        `<button type="button" class="mg-final-tab ${activeTeamIdx === 1 ? "is-active is-red" : ""}" data-mg-final-team="1">🔴 ${esc(isAr ? "الأحمر" : "Red")}${(mgState.tokens[1] || 0) <= 0 ? " ✓" : ""}</button>` +
-        `</div>`
-      : "";
-
+    const kickerTitle = soloFinalCall ? isAr ? "حرب الأعصاب · آخر فرصة قبل الصفارة" : "WAR OF NERVES · FINAL PRE-KICKOFF PLAY" : isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD";
+    const turnKey = `${soloFinalCall ? "final" : (_r = ctx.step) != null ? _r : 0}:${activeTeamIdx}`;
+    const showNudgePill = !isUsed && (soloFinalCall || Number(ctx.step || 0) >= 5 || isLive && livePhase === "captain");
+    const nudgePillHtml = showNudgePill ? `<span class="mg-nudge-pill">${esc(isAr ? "🔥 العب كارتك قبل الصفارة!" : "🔥 Play your card before kickoff!")}</span>` : "";
+    const finalTeamTabsHtml = soloFinalCall && !isAhwaAi ? `<div class="mg-final-tabs"><button type="button" class="mg-final-tab ${activeTeamIdx === 0 ? "is-active is-blue" : ""}" data-mg-final-team="0">🔵 ${esc(isAr ? "الأزرق" : "Blue")}${(mgState.tokens[0] || 0) <= 0 ? " ✓" : ""}</button><button type="button" class="mg-final-tab ${activeTeamIdx === 1 ? "is-active is-red" : ""}" data-mg-final-team="1">🔴 ${esc(isAr ? "الأحمر" : "Red")}${(mgState.tokens[1] || 0) <= 0 ? " ✓" : ""}</button></div>` : "";
     const bindFinalTeamTabs = () => {
       if (!soloFinalCall || isAhwaAi) return;
       bar.querySelectorAll("[data-mg-final-team]").forEach((btn) => {
@@ -865,58 +741,30 @@
         });
       });
     };
-
     const spyDossierHtml = buildSpyDossierHtml(isLive, activeTeamIdx, oppTeamIdx, ctx.matchup, ctx.liveRoom, isAr);
-
-    // Phase 1: 4 team-colored logo card backs dealt from the 8-card War of Nerves deck!
     if (!cardId) {
       mgState.activeMode = null;
       clearStealTargets();
-      const promptTxt = isAr
-        ? "اختار كارت واحد من الـ 4 (مخفي عن خصمك):"
-        : "Pick 1 of 4 face-down cards (secret from opponent):";
-      const backsHtml = [0, 1, 2, 3]
-        .map(
-          (i) =>
-            `<button type="button" class="mg-mystery-card ${teamCls}" data-mg-draw="${i}" aria-label="Pick secret card ${i + 1}">` +
-            `<span class="mg-card-back-brand">EL TASHKEELA</span>` +
-            `<span class="mg-card-back-crest"><img src="/assets/logo-crest-128.webp" alt="" width="30" height="30" /></span>` +
-            `<span class="mg-card-back-ar">التشكيلة</span>` +
-            `<span class="mg-mystery-lbl">${isAr ? "اختار" : "PICK"}</span>` +
-            `</button>`
-        )
-        .join("");
-
-      bar.innerHTML =
-        `<div class="mg-owner-row">` +
-        `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
-        finalTeamTabsHtml +
-        nudgePillHtml +
-        oppBadge +
-        `</div>` +
-        `<div class="mindgames-row">` +
-        `<div class="mindgames-meta">` +
-        `<span class="mindgames-kicker">🃏 ${esc(kickerTitle)}</span>` +
-        `<span class="mindgames-draw-hint">${esc(promptTxt)}</span>` +
-        `</div>` +
-        `</div>` +
-        `<div class="mg-mystery-grid">${backsHtml}</div>` +
-        spyDossierHtml;
-
+      const promptTxt = isAr ? "اختار كارت واحد من الـ 4 (مخفي عن خصمك):" : "Pick 1 of 4 face-down cards (secret from opponent):";
+      const backsHtml = [0, 1, 2, 3].map(
+        (i) => `<button type="button" class="mg-mystery-card ${teamCls}" data-mg-draw="${i}" aria-label="Pick secret card ${i + 1}"><span class="mg-card-back-brand">EL TASHKEELA</span><span class="mg-card-back-crest"><img src="/assets/logo-crest-128.webp" alt="" width="30" height="30" /></span><span class="mg-card-back-ar">التشكيلة</span><span class="mg-mystery-lbl">${isAr ? "اختار" : "PICK"}</span></button>`
+      ).join("");
+      bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + finalTeamTabsHtml + nudgePillHtml + oppBadge + `</div><div class="mindgames-row"><div class="mindgames-meta"><span class="mindgames-kicker">🃏 ${esc(kickerTitle)}</span><span class="mindgames-draw-hint">${esc(promptTxt)}</span></div></div><div class="mg-mystery-grid">${backsHtml}</div>` + spyDossierHtml;
       bindFinalTeamTabs();
       bar.querySelectorAll("[data-mg-draw]").forEach((btn) => {
         btn.addEventListener("click", () => {
+          var _a3, _b2, _c2, _d2;
           const slotIdx = Number(btn.getAttribute("data-mg-draw")) || 0;
-          if (typeof window.ElTashkeelaSfx?.playCardFlip === "function") {
+          if (typeof ((_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playCardFlip) === "function") {
             window.ElTashkeelaSfx.playCardFlip();
           } else {
-            window.ElTashkeelaSfx?.playPop?.();
+            (_c2 = (_b2 = window.ElTashkeelaSfx) == null ? void 0 : _b2.playPop) == null ? void 0 : _c2.call(_b2);
           }
           mgState.justFlippedKey = `${activeTeamIdx}:${Date.now()}`;
           if (isLive) {
-            ctx.sendLiveAction?.({ type: "draw_trump_card", slot: slotIdx });
+            (_d2 = ctx.sendLiveAction) == null ? void 0 : _d2.call(ctx, { type: "draw_trump_card", slot: slotIdx });
           } else {
-            const fullSafeDeck = soloFinalCall ? ["hakam", "spy", "armband", "neutral_ground"] : (mgState.decks[activeTeamIdx] || shuffleCards());
+            const fullSafeDeck = soloFinalCall ? ["hakam", "spy", "armband", "neutral_ground"] : mgState.decks[activeTeamIdx] || shuffleCards();
             mgState.drawnCard[activeTeamIdx] = fullSafeDeck[slotIdx % fullSafeDeck.length];
             mgState.revealedForTurnKey = turnKey;
             mgState.hiddenForTurnKey = "";
@@ -926,35 +774,16 @@
       });
       return;
     }
-
-    // Ahwa Pass & Play privacy mask
-    const isMasked =
-      !isLive &&
-      !isUsed &&
-      !soloFinalCall &&
-      (mgState.hiddenForTurnKey === turnKey || mgState.revealedForTurnKey !== turnKey);
-
+    const isMasked = !isLive && !isUsed && !soloFinalCall && (mgState.hiddenForTurnKey === turnKey || mgState.revealedForTurnKey !== turnKey);
     if (isMasked) {
       mgState.activeMode = null;
       clearStealTargets();
-      const maskMsg = isAr
-        ? "كارتك السري مخفي عشان صاحبك جنبك مايشوفهوش"
-        : "Your secret card is hidden so the friend next to you can't peek";
+      const maskMsg = isAr ? "كارتك السري مخفي عشان صاحبك جنبك مايشوفهوش" : "Your secret card is hidden so the friend next to you can't peek";
       const peekLabel = isAr ? "👁 اكشف الكارت" : "👁 Peek Card";
-      bar.innerHTML =
-        `<div class="mg-owner-row">` +
-        `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
-        nudgePillHtml +
-        oppBadge +
-        `</div>` +
-        `<div class="mg-privacy-mask">` +
-        `<span>🔒 ${esc(maskMsg)}</span>` +
-        `<button type="button" class="mg-privacy-peek-btn" data-mg-peek="1">${esc(peekLabel)}</button>` +
-        `</div>` +
-        spyDossierHtml;
-
-      bar.querySelector('[data-mg-peek="1"]')?.addEventListener("click", () => {
-        window.ElTashkeelaSfx?.playCardFlip?.();
+      bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + nudgePillHtml + oppBadge + `</div><div class="mg-privacy-mask"><span>🔒 ${esc(maskMsg)}</span><button type="button" class="mg-privacy-peek-btn" data-mg-peek="1">${esc(peekLabel)}</button></div>` + spyDossierHtml;
+      (_s = bar.querySelector('[data-mg-peek="1"]')) == null ? void 0 : _s.addEventListener("click", () => {
+        var _a3, _b2;
+        (_b2 = (_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playCardFlip) == null ? void 0 : _b2.call(_a3);
         mgState.revealedForTurnKey = turnKey;
         mgState.hiddenForTurnKey = "";
         mgState.justFlippedKey = `${activeTeamIdx}:${Date.now()}`;
@@ -962,26 +791,19 @@
       });
       return;
     }
-
-    // Phase 2: Face-up collectible Trump Card drawn with 3D edge-on flip!
     const cardDef = TRUMP_CARDS[cardId] || TRUMP_CARDS.daght;
     const cardTitle = isAr ? cardDef.nameAr : cardDef.nameEn;
     const shortRule = isAr ? cardDef.shortAr : cardDef.shortEn;
-
-    const myPlayers = ctx.matchup?.teams?.[activeTeamIdx]?.players || [];
-    const oppPlayers = ctx.matchup?.teams?.[oppTeamIdx]?.players || [];
+    const myPlayers = ((_v = (_u = (_t = ctx.matchup) == null ? void 0 : _t.teams) == null ? void 0 : _u[activeTeamIdx]) == null ? void 0 : _v.players) || [];
+    const oppPlayers = ((_y = (_x = (_w = ctx.matchup) == null ? void 0 : _w.teams) == null ? void 0 : _x[oppTeamIdx]) == null ? void 0 : _y.players) || [];
     const oppMaskedInAhwa = Boolean(!isLive && !ctx.ahwaRevealAll && !isTeamRevealedByTrump(activeTeamIdx, oppTeamIdx));
-    const oppOpenSlots = isLive
-      ? (oppPlayers.length < 11 ? [{ pos: "CM", teamIdx: oppTeamIdx }] : [])
-      : (ctx.remainingSlots || []).filter((s) => s.teamIdx === oppTeamIdx);
-
-    const blockTarget = ctx.previewCandidate || (ctx.rankedTray && ctx.rankedTray[0]?.player) || null;
+    const oppOpenSlots = isLive ? oppPlayers.length < 11 ? [{ pos: "CM", teamIdx: oppTeamIdx }] : [] : (ctx.remainingSlots || []).filter((s) => s.teamIdx === oppTeamIdx);
+    const blockTarget = ctx.previewCandidate || ctx.rankedTray && ((_z = ctx.rankedTray[0]) == null ? void 0 : _z.player) || null;
     const defaultGive = pickDefaultGivePlayer(myPlayers);
     if (!mgState.selectedGiveId || !myPlayers.some((p) => String(p.id) === String(mgState.selectedGiveId))) {
       mgState.selectedGiveId = defaultGive ? String(defaultGive.id) : "";
     }
     const chosenGivePlayer = myPlayers.find((p) => String(p.id) === String(mgState.selectedGiveId)) || defaultGive;
-
     let canPlay = !isUsed;
     let lockReason = "";
     let lateSwapFallback = false;
@@ -1026,140 +848,63 @@
         lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
       }
     }
-
     if (isUsed) mgState.activeMode = null;
-
     const rawHow = isAr ? cardDef.howAr : cardDef.howEn;
     let howText = rawHow;
     if (lateSwapFallback) {
-      howText = isAr
-        ? "الاختيارات خلصت. بدّل لاعب من عندك مع لاعب من خصمك قبل الصفارة!"
-        : "Picks complete. Swap 1 player with your opponent before kickoff!";
+      howText = isAr ? "الاختيارات خلصت. بدّل لاعب من عندك مع لاعب من خصمك قبل الصفارة!" : "Picks complete. Swap 1 player with your opponent before kickoff!";
     } else if (cardDef.action === "block") {
-      const targetName = blockTarget ? getPlayerDisplay(blockTarget) : (isAr ? "أقوى نجم" : "#1 star");
+      const targetName = blockTarget ? getPlayerDisplay(blockTarget) : isAr ? "أقوى نجم" : "#1 star";
       howText = rawHow.replaceAll("{target}", targetName);
     }
-
-    // Inline Give/Take Target Picker (fixes Hakam / Khatf mobile & post-draft usability!)
     let modeHtml = "";
     const needsSwapOrSteal = (mgState.activeMode === "steal" || mgState.activeMode === "swap") && canPlay;
     if (needsSwapOrSteal) {
       const isSwap = mgState.activeMode === "swap";
-      const giveHtml = isSwap
-        ? (
-          `<div class="mg-inline-picker-label">${esc(isAr ? "١. هتدي خصمك مين:" : "1. Give from your Tashkeela:")}</div>` +
-          `<div class="mg-inline-chip-row">` +
-          myPlayers.map((mp) => {
-            const sel = String(mp.id) === String(chosenGivePlayer?.id);
-            return `<button type="button" class="mg-inline-chip ${sel ? "is-selected" : ""}" data-mg-give-id="${esc(mp.id)}">${esc(mp.assignedPos || mp.pos)} · ${esc(getPlayerDisplay(mp))} (${mp.ovr})</button>`;
-          }).join("") +
-          `</div>`
-        )
-        : "";
-      const takeLabel = isSwap
-        ? (isAr ? "٢. هتاخد مين من خصمك (يتم فوراً):" : "2. Take from opponent (executes instantly):")
-        : (isAr ? "اختار مين تخطفه من خصمك (يتم فوراً):" : "Pick opponent player to hijack (executes instantly):");
+      const giveHtml = isSwap ? `<div class="mg-inline-picker-label">${esc(isAr ? "١. هتدي خصمك مين:" : "1. Give from your Tashkeela:")}</div><div class="mg-inline-chip-row">` + myPlayers.map((mp) => {
+        const sel = String(mp.id) === String(chosenGivePlayer == null ? void 0 : chosenGivePlayer.id);
+        return `<button type="button" class="mg-inline-chip ${sel ? "is-selected" : ""}" data-mg-give-id="${esc(mp.id)}">${esc(mp.assignedPos || mp.pos)} · ${esc(getPlayerDisplay(mp))} (${mp.ovr})</button>`;
+      }).join("") + `</div>` : "";
+      const takeLabel = isSwap ? isAr ? "٢. هتاخد مين من خصمك (يتم فوراً):" : "2. Take from opponent (executes instantly):" : isAr ? "اختار مين تخطفه من خصمك (يتم فوراً):" : "Pick opponent player to hijack (executes instantly):";
       const oppChipsHtml = oppPlayers.map((op, oi) => {
         if (oppMaskedInAhwa) {
           return `<button type="button" class="mg-inline-chip is-opp is-masked" data-mg-opp-idx="${oi}">🔒 ${esc(op.assignedPos || op.pos)}?</button>`;
         }
         return `<button type="button" class="mg-inline-chip is-opp" data-mg-opp-idx="${oi}">${esc(op.assignedPos || op.pos)} · ${esc(getPlayerDisplay(op))} (${op.ovr})</button>`;
       }).join("");
-      const blindNote = oppMaskedInAhwa
-        ? `<div class="mg-spy-counter">🎭 ${esc(isAr ? "خطف/تبديل أعمى: اللي هتضغط عليه هيتكشف ويتنفّذ فوراً!" : "Blind heist: whoever you tap reveals and executes immediately!")}</div>`
-        : "";
-      modeHtml =
-        `<div class="mg-inline-picker">` +
-        giveHtml +
-        `<div class="mg-inline-picker-label">${esc(takeLabel)}</div>` +
-        `<div class="mg-inline-chip-row">${oppChipsHtml}</div>` +
-        blindNote +
-        `<button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button>` +
-        `</div>`;
+      const blindNote = oppMaskedInAhwa ? `<div class="mg-spy-counter">🎭 ${esc(isAr ? "خطف/تبديل أعمى: اللي هتضغط عليه هيتكشف ويتنفّذ فوراً!" : "Blind heist: whoever you tap reveals and executes immediately!")}</div>` : "";
+      modeHtml = `<div class="mg-inline-picker">` + giveHtml + `<div class="mg-inline-picker-label">${esc(takeLabel)}</div><div class="mg-inline-chip-row">${oppChipsHtml}</div>` + blindNote + `<button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button></div>`;
     } else if (mgState.activeMode === "stick" && canPlay) {
       const oppNextSlot = oppOpenSlots[0];
       const traps = pickTrapCandidates(ctx, oppNextSlot);
-      const cardsHtml = traps
-        .map(
-          (p) =>
-            `<button type="button" class="mg-trap-card" data-mg-trap-id="${esc(p.id)}">` +
-            `<div class="mg-trap-top"><span class="mg-trap-pos">${esc(p.pos)}</span><span class="mg-trap-ovr">${p.ovr}</span></div>` +
-            `<div class="mg-trap-name">${esc(getPlayerDisplay(p))}</div>` +
-            `<div class="mg-trap-club">${esc(p.club || "")}</div>` +
-            `</button>`
-        )
-        .join("");
-      modeHtml =
-        `<div class="mg-mode-banner">` +
-        `<span>😵 ${esc(tr("mgStickPrompt"))} <strong>(${esc(oppNextSlot.pos)})</strong></span>` +
-        `<button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button>` +
-        `</div>` +
-        `<div class="mg-stick-tray">${cardsHtml}</div>`;
+      const cardsHtml = traps.map(
+        (p) => `<button type="button" class="mg-trap-card" data-mg-trap-id="${esc(p.id)}"><div class="mg-trap-top"><span class="mg-trap-pos">${esc(p.pos)}</span><span class="mg-trap-ovr">${p.ovr}</span></div><div class="mg-trap-name">${esc(getPlayerDisplay(p))}</div><div class="mg-trap-club">${esc(p.club || "")}</div></button>`
+      ).join("");
+      modeHtml = `<div class="mg-mode-banner"><span>😵 ${esc(tr("mgStickPrompt"))} <strong>(${esc(oppNextSlot.pos)})</strong></span><button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button></div><div class="mg-stick-tray">${cardsHtml}</div>`;
     }
-
-    const privacyToggleBtn = !isLive && !isUsed && !soloFinalCall
-      ? `<button type="button" class="mg-privacy-btn" data-mg-hide="1">${isAr ? "👁 اخفي" : "👁 Hide"}</button>`
-      : "";
-    const unlockHintHtml = !canPlay && !isUsed && lockReason
-      ? `<span class="mg-unlock-hint">🔒 ${esc(lockReason)}</span>`
-      : "";
-    const playBtnLabel = isUsed
-      ? (isAr ? "تم اللعب ✓" : "Played ✓")
-      : lateSwapFallback
-        ? (isAr ? "تبديل الدقيقة 90" : "Late Whistle Swap")
-        : (isAr ? `العب ${cardTitle}` : `Play ${cardTitle}`);
+    const privacyToggleBtn = !isLive && !isUsed && !soloFinalCall ? `<button type="button" class="mg-privacy-btn" data-mg-hide="1">${isAr ? "👁 اخفي" : "👁 Hide"}</button>` : "";
+    const unlockHintHtml = !canPlay && !isUsed && lockReason ? `<span class="mg-unlock-hint">🔒 ${esc(lockReason)}</span>` : "";
+    const playBtnLabel = isUsed ? isAr ? "تم اللعب ✓" : "Played ✓" : lateSwapFallback ? isAr ? "تبديل الدقيقة 90" : "Late Whistle Swap" : isAr ? `العب ${cardTitle}` : `Play ${cardTitle}`;
     const flipCls = mgState.justFlippedKey ? "is-just-flipped" : "";
     mgState.justFlippedKey = "";
-
-    bar.innerHTML =
-      `<div class="mg-owner-row">` +
-      `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
-      finalTeamTabsHtml +
-      nudgePillHtml +
-      `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div>` +
-      `</div>` +
-      `<div class="mg-drawn-layout">` +
-      `<div class="mg-card-face ${teamCls} ${isUsed ? "is-spent" : ""} ${flipCls}">` +
-      `<div class="mg-card-ribbon"><span>${activeTeamIdx === 0 ? (isAr ? "الأزرق" : "BLUE") : (isAr ? "الأحمر" : "RED")}</span><span>${cardDef.badge}</span></div>` +
-      `<div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(cardDef.art)}" alt="${esc(cardTitle)}" width="270" height="360" /></div>` +
-      `<div class="mg-card-caption">` +
-      `<div class="mg-card-caption-title">${esc(cardTitle)}</div>` +
-      `<div class="mg-card-caption-short">${esc(shortRule)}</div>` +
-      `</div>` +
-      `</div>` +
-      `<div class="mg-drawn-controls">` +
-      `<div class="mindgames-meta">` +
-      `<span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span>` +
-      `<span class="mg-how-text">${esc(howText)}</span>` +
-      `</div>` +
-      `<div class="mindgames-pills">` +
-      `<button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${cardDef.badge} ${esc(playBtnLabel)}</button>` +
-      unlockHintHtml +
-      `</div>` +
-      `</div>` +
-      `</div>` +
-      modeHtml +
-      spyDossierHtml;
-
+    bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + finalTeamTabsHtml + nudgePillHtml + `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div></div><div class="mg-drawn-layout"><div class="mg-card-face ${teamCls} ${isUsed ? "is-spent" : ""} ${flipCls}"><div class="mg-card-ribbon"><span>${activeTeamIdx === 0 ? isAr ? "الأزرق" : "BLUE" : isAr ? "الأحمر" : "RED"}</span><span>${cardDef.badge}</span></div><div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(cardDef.art)}" alt="${esc(cardTitle)}" width="270" height="360" /></div><div class="mg-card-caption"><div class="mg-card-caption-title">${esc(cardTitle)}</div><div class="mg-card-caption-short">${esc(shortRule)}</div></div></div><div class="mg-drawn-controls"><div class="mindgames-meta"><span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span><span class="mg-how-text">${esc(howText)}</span></div><div class="mindgames-pills"><button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${cardDef.badge} ${esc(playBtnLabel)}</button>` + unlockHintHtml + `</div></div></div>` + modeHtml + spyDossierHtml;
     bindFinalTeamTabs();
     markStealTargets(activeTeamIdx);
-
-    bar.querySelector('[data-mg-hide="1"]')?.addEventListener("click", () => {
+    (_A = bar.querySelector('[data-mg-hide="1"]')) == null ? void 0 : _A.addEventListener("click", () => {
       mgState.activeMode = null;
       clearStealTargets();
       mgState.hiddenForTurnKey = turnKey;
       mgState.revealedForTurnKey = "";
       renderMindGamesBar(ctx);
     });
-
     bar.querySelectorAll("[data-mg-give-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        var _a3, _b2;
         mgState.selectedGiveId = String(btn.getAttribute("data-mg-give-id") || "");
-        window.ElTashkeelaSfx?.playPop?.();
+        (_b2 = (_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playPop) == null ? void 0 : _b2.call(_a3);
         renderMindGamesBar(ctx);
       });
     });
-
     bar.querySelectorAll("[data-mg-opp-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const oi = Number(btn.getAttribute("data-mg-opp-idx"));
@@ -1167,20 +912,20 @@
         executeTargetTap(ctx, activeTeamIdx, oppTeamIdx, oi);
       });
     });
-
-    bar.querySelector('[data-mg-play="1"]')?.addEventListener("click", () => {
+    (_B = bar.querySelector('[data-mg-play="1"]')) == null ? void 0 : _B.addEventListener("click", () => {
+      var _a3, _b2, _c2, _d2, _e2, _f2, _g2, _h2, _i2, _j2, _k2;
       if (!canPlay) return;
       if (lateSwapFallback) {
         mgState.activeMode = mgState.activeMode === "swap" ? null : "swap";
         renderMindGamesBar(ctx);
-        if (mgState.activeMode) window.ElTashkeelaSfx?.playPop?.();
+        if (mgState.activeMode) (_b2 = (_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playPop) == null ? void 0 : _b2.call(_a3);
         return;
       }
       if (cardDef.action === "block" && blockTarget) {
         if (isLive) {
-          ctx.sendLiveAction?.({
+          (_c2 = ctx.sendLiveAction) == null ? void 0 : _c2.call(ctx, {
             type: "play_trump_card",
-            player: { name: blockTarget.name, pos: blockTarget.pos, ovr: blockTarget.ovr, wiki: blockTarget.wiki || "" },
+            player: { name: blockTarget.name, pos: blockTarget.pos, ovr: blockTarget.ovr, wiki: blockTarget.wiki || "" }
           });
         } else {
           executeBlock(ctx, activeTeamIdx, blockTarget);
@@ -1188,52 +933,51 @@
       } else if (cardDef.action === "steal" || cardDef.action === "swap") {
         mgState.activeMode = mgState.activeMode === cardDef.action ? null : cardDef.action;
         renderMindGamesBar(ctx);
-        if (mgState.activeMode) window.ElTashkeelaSfx?.playPop?.();
+        if (mgState.activeMode) (_e2 = (_d2 = window.ElTashkeelaSfx) == null ? void 0 : _d2.playPop) == null ? void 0 : _e2.call(_d2);
       } else if (cardDef.action === "stick") {
         mgState.activeMode = mgState.activeMode === "stick" ? null : "stick";
         renderMindGamesBar(ctx);
-        if (mgState.activeMode) window.ElTashkeelaSfx?.playPop?.();
+        if (mgState.activeMode) (_g2 = (_f2 = window.ElTashkeelaSfx) == null ? void 0 : _f2.playPop) == null ? void 0 : _g2.call(_f2);
       } else if (cardDef.action === "spy") {
         if (isLive) {
-          ctx.sendLiveAction?.({ type: "play_trump_card" });
+          (_h2 = ctx.sendLiveAction) == null ? void 0 : _h2.call(ctx, { type: "play_trump_card" });
         } else {
           executeSpy(ctx, activeTeamIdx, oppTeamIdx);
         }
       } else if (cardDef.action === "armband") {
         if (isLive) {
-          ctx.sendLiveAction?.({ type: "play_trump_card" });
+          (_i2 = ctx.sendLiveAction) == null ? void 0 : _i2.call(ctx, { type: "play_trump_card" });
         } else {
           executeArmband(ctx, activeTeamIdx, oppTeamIdx);
         }
       } else if (cardDef.action === "sack_coach") {
         if (isLive) {
-          ctx.sendLiveAction?.({ type: "play_trump_card" });
+          (_j2 = ctx.sendLiveAction) == null ? void 0 : _j2.call(ctx, { type: "play_trump_card" });
         } else {
           executeSackCoach(ctx, activeTeamIdx, oppTeamIdx);
         }
       } else if (cardDef.action === "neutral_ground") {
         if (isLive) {
-          ctx.sendLiveAction?.({ type: "play_trump_card" });
+          (_k2 = ctx.sendLiveAction) == null ? void 0 : _k2.call(ctx, { type: "play_trump_card" });
         } else {
           executeNeutralGround(ctx, activeTeamIdx, oppTeamIdx);
         }
       }
     });
-
-    bar.querySelector('[data-mg-cancel="1"]')?.addEventListener("click", () => {
+    (_C = bar.querySelector('[data-mg-cancel="1"]')) == null ? void 0 : _C.addEventListener("click", () => {
       mgState.activeMode = null;
       renderMindGamesBar(ctx);
     });
-
     bar.querySelectorAll("[data-mg-trap-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        var _a3, _b2, _c2;
         const pid = btn.dataset.mgTrapId;
-        const catalog = ctx.catalog || window.ElTashkeelaApp?.getCatalog?.() || [];
+        const catalog = ctx.catalog || ((_b2 = (_a3 = window.ElTashkeelaApp) == null ? void 0 : _a3.getCatalog) == null ? void 0 : _b2.call(_a3)) || [];
         const trapPlayer = catalog.find((p) => String(p.id) === String(pid));
         if (!trapPlayer || !oppOpenSlots.length) return;
         if (isLive) {
           mgState.activeMode = null;
-          ctx.sendLiveAction?.({
+          (_c2 = ctx.sendLiveAction) == null ? void 0 : _c2.call(ctx, {
             type: "play_trump_card",
             player: {
               name: trapPlayer.name,
@@ -1242,8 +986,8 @@
               club: trapPlayer.club || "",
               nation: trapPlayer.nation || trapPlayer.country || "",
               era: trapPlayer.era || "modern",
-              wiki: trapPlayer.wiki || "",
-            },
+              wiki: trapPlayer.wiki || ""
+            }
           });
         } else {
           executeStickEm(ctx, activeTeamIdx, oppOpenSlots[0], trapPlayer);
@@ -1251,8 +995,8 @@
       });
     });
   }
-
   function executeBlock(ctx, activeTeamIdx, targetPlayer) {
+    var _a2, _b;
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
     const displayName = getPlayerDisplay(targetPlayer);
@@ -1262,17 +1006,17 @@
       name: targetPlayer.name,
       nameAr: targetPlayer.nameAr || "",
       wiki: targetPlayer.wiki || "",
-      byTeamIdx: activeTeamIdx,
+      byTeamIdx: activeTeamIdx
     });
     showCardSlam({ cardId: "daght", casterTeamIdx: activeTeamIdx, consequenceText: displayName });
     sayDraft("ahwaBlock", { name: displayName }, "mindgame");
-    window.ElTashkeelaApp?.showBanner?.(tr("mgBlockedToast", { name: displayName }), "info");
+    (_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.showBanner) == null ? void 0 : _b.call(_a2, tr("mgBlockedToast", { name: displayName }), "info");
     if (typeof ctx.onMutated === "function") {
       ctx.onMutated({ clearPreview: true });
     }
   }
-
   function executeStickEm(ctx, activeTeamIdx, oppSlot, trapPlayer) {
+    var _a2, _b;
     if (typeof ctx.forcePickForSlot !== "function") return;
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
@@ -1282,12 +1026,12 @@
     mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "a3sabo", detail: displayName };
     showCardSlam({ cardId: "a3sabo", casterTeamIdx: activeTeamIdx, consequenceText: `${displayName} (${oppSlot.pos})` });
     sayDraft("ahwaStick", { name: displayName }, "mindgame");
-    window.ElTashkeelaApp?.showBanner?.(
+    (_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.showBanner) == null ? void 0 : _b.call(
+      _a2,
       tr("mgStuckToast", { name: displayName, pos: oppSlot.pos }),
       "info"
     );
   }
-
   function executeSpy(ctx, activeTeamIdx, oppTeamIdx) {
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.spyIntelByTeam[activeTeamIdx] = true;
@@ -1299,14 +1043,16 @@
     sayDraft("ahwaSteal", { name: detail }, "mindgame");
     if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: false });
   }
-
   function executeArmband(ctx, activeTeamIdx, oppTeamIdx) {
-    const opp = ctx.matchup?.teams?.[oppTeamIdx];
+    var _a2, _b;
+    const opp = (_b = (_a2 = ctx.matchup) == null ? void 0 : _a2.teams) == null ? void 0 : _b[oppTeamIdx];
     if (!opp || (opp.players || []).length < 2) return;
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
     const lowest = opp.players.slice().sort((a, b) => (Number(a.ovr) || 80) - (Number(b.ovr) || 80))[0];
-    opp.players.forEach((p) => { p.isCaptain = String(p.id) === String(lowest.id); });
+    opp.players.forEach((p) => {
+      p.isCaptain = String(p.id) === String(lowest.id);
+    });
     opp.captainId = lowest.id;
     opp.captainLocked = true;
     const detail = `${getPlayerDisplay(lowest)} (${lowest.ovr})`;
@@ -1315,9 +1061,9 @@
     sayDraft("ahwaBlock", { name: getPlayerDisplay(lowest) }, "mindgame");
     if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: false });
   }
-
   function executeSackCoach(ctx, activeTeamIdx, oppTeamIdx) {
-    const opp = ctx.matchup?.teams?.[oppTeamIdx];
+    var _a2, _b, _c, _d, _e, _f;
+    const opp = (_b = (_a2 = ctx.matchup) == null ? void 0 : _a2.teams) == null ? void 0 : _b[oppTeamIdx];
     if (!opp) return;
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
@@ -1328,15 +1074,15 @@
       opp.managerLocked = true;
       detail = isAr ? "دكة فاضية بدون مدرب" : "Caretaker Bench (No Coach)";
     } else {
-      const managers = window.ElTashkeelaCatalogs?.MANAGERS || [];
-      const myMgr = ctx.matchup?.teams?.[activeTeamIdx]?.manager || "";
+      const managers = ((_c = window.ElTashkeelaCatalogs) == null ? void 0 : _c.MANAGERS) || [];
+      const myMgr = ((_f = (_e = (_d = ctx.matchup) == null ? void 0 : _d.teams) == null ? void 0 : _e[activeTeamIdx]) == null ? void 0 : _f.manager) || "";
       const oppTac = opp.tactic || "auto";
       const clashing = managers.filter((m) => m.id !== opp.manager && m.id !== myMgr && m.signatureStyle !== oppTac);
       const pool = clashing.length ? clashing : managers.filter((m) => m.id !== opp.manager);
       if (pool.length) {
         const picked = pool[Math.floor(Math.random() * pool.length)];
         opp.manager = picked.id;
-        detail = isAr ? (picked.nameAr || picked.name) : picked.name;
+        detail = isAr ? picked.nameAr || picked.name : picked.name;
       } else {
         opp.manager = "";
         detail = isAr ? "دكة فاضية" : "Caretaker Bench";
@@ -1348,9 +1094,9 @@
     sayDraft("ahwaBlock", { name: detail }, "mindgame");
     if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: false });
   }
-
   function executeNeutralGround(ctx, activeTeamIdx, oppTeamIdx) {
-    const opp = ctx.matchup?.teams?.[oppTeamIdx];
+    var _a2, _b;
+    const opp = (_b = (_a2 = ctx.matchup) == null ? void 0 : _a2.teams) == null ? void 0 : _b[oppTeamIdx];
     if (!opp) return;
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
@@ -1364,35 +1110,32 @@
     sayDraft("ahwaBlock", { name: detail }, "mindgame");
     if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: false });
   }
-
   function executeTargetTap(ctx, activeTeamIdx, targetTeamIdx, targetPlayerIdx) {
+    var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
     const isLive = Boolean(ctx.isLive && ctx.liveRoom);
-    const oppPlayer = ctx.matchup?.teams?.[targetTeamIdx]?.players?.[targetPlayerIdx];
+    const oppPlayer = (_d = (_c = (_b = (_a2 = ctx.matchup) == null ? void 0 : _a2.teams) == null ? void 0 : _b[targetTeamIdx]) == null ? void 0 : _c.players) == null ? void 0 : _d[targetPlayerIdx];
     if (!oppPlayer) return false;
-
     if (mgState.activeMode === "swap") {
-      const myPlayers = ctx.matchup?.teams?.[activeTeamIdx]?.players || [];
+      const myPlayers = ((_g = (_f = (_e = ctx.matchup) == null ? void 0 : _e.teams) == null ? void 0 : _f[activeTeamIdx]) == null ? void 0 : _g.players) || [];
       const chosen = myPlayers.find((p) => String(p.id) === String(mgState.selectedGiveId)) || pickDefaultGivePlayer(myPlayers);
       if (!chosen) return false;
       const myIdx = myPlayers.indexOf(chosen);
-
       if (isLive) {
         mgState.activeMode = null;
         clearStealTargets();
-        ctx.sendLiveAction?.({
+        (_h = ctx.sendLiveAction) == null ? void 0 : _h.call(ctx, {
           type: "play_trump_card",
           myPlayerId: chosen.id,
-          targetPlayerId: oppPlayer.id,
+          targetPlayerId: oppPlayer.id
         });
         return true;
       }
-
       mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
       mgState.activeMode = null;
       clearStealTargets();
       if (typeof ctx.swapOpponentPlayer === "function") {
-        const ok = ctx.swapOpponentPlayer(activeTeamIdx, chosen.id, targetTeamIdx, targetPlayerIdx);
-        if (!ok) return false;
+        const ok2 = ctx.swapOpponentPlayer(activeTeamIdx, chosen.id, targetTeamIdx, targetPlayerIdx);
+        if (!ok2) return false;
       } else {
         const myX = chosen.x;
         const myY = chosen.y;
@@ -1412,66 +1155,55 @@
       mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "hakam", detail };
       showCardSlam({ cardId: "hakam", casterTeamIdx: activeTeamIdx, consequenceText: detail });
       sayDraft("ahwaSteal", { name: getPlayerDisplay(oppPlayer) }, "mindgame");
-      window.ElTashkeelaApp?.showBanner?.(`🏁 ${detail}`, "success");
+      (_j = (_i = window.ElTashkeelaApp) == null ? void 0 : _i.showBanner) == null ? void 0 : _j.call(_i, `🏁 ${detail}`, "success");
       return true;
     }
-
-    // Steal (Khatf fel 90)
     if (isLive) {
       mgState.activeMode = null;
       clearStealTargets();
-      ctx.sendLiveAction?.({
+      (_k = ctx.sendLiveAction) == null ? void 0 : _k.call(ctx, {
         type: "play_trump_card",
-        targetPlayerId: oppPlayer.id,
+        targetPlayerId: oppPlayer.id
       });
       return true;
     }
-
     if ((mgState.tokens[activeTeamIdx] || 0) <= 0) return false;
     if (typeof ctx.stealOpponentPlayer !== "function") return false;
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
     clearStealTargets();
-
     const ok = ctx.stealOpponentPlayer(targetTeamIdx, targetPlayerIdx, activeTeamIdx);
     if (!ok) return false;
-
     const displayName = getPlayerDisplay(oppPlayer);
     mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "khatf", detail: displayName };
     showCardSlam({ cardId: "khatf", casterTeamIdx: activeTeamIdx, consequenceText: displayName });
     sayDraft("ahwaSteal", { name: displayName }, "mindgame");
-    window.ElTashkeelaApp?.showBanner?.(tr("mgStolenToast", { name: displayName }), "success");
+    (_m = (_l = window.ElTashkeelaApp) == null ? void 0 : _l.showBanner) == null ? void 0 : _m.call(_l, tr("mgStolenToast", { name: displayName }), "success");
     return true;
   }
-
   function handlePitchTokenTap(targetTeamIdx, targetPlayerIdx) {
-    if ((mgState.activeMode !== "steal" && mgState.activeMode !== "swap") || !mgState.lastCtx) return false;
+    var _a2, _b;
+    if (mgState.activeMode !== "steal" && mgState.activeMode !== "swap" || !mgState.lastCtx) return false;
     const ctx = mgState.lastCtx;
     const isLive = Boolean(ctx.isLive && ctx.liveRoom);
-    // FIX: fallback to mgState.finalCallTeamIdx when ctx.slot is null (post-draft 22/22!)
-    const activeTeamIdx = isLive
-      ? (ctx.liveRoom?.you?.role === "blue" ? 0 : 1)
-      : (ctx.slot ? ctx.slot.teamIdx : mgState.finalCallTeamIdx);
-    if (activeTeamIdx === undefined || activeTeamIdx === null || targetTeamIdx === activeTeamIdx) return false;
+    const activeTeamIdx = isLive ? ((_b = (_a2 = ctx.liveRoom) == null ? void 0 : _a2.you) == null ? void 0 : _b.role) === "blue" ? 0 : 1 : ctx.slot ? ctx.slot.teamIdx : mgState.finalCallTeamIdx;
+    if (activeTeamIdx === void 0 || activeTeamIdx === null || targetTeamIdx === activeTeamIdx) return false;
     return executeTargetTap(ctx, activeTeamIdx, targetTeamIdx, targetPlayerIdx);
   }
-
   function onDraftPickComplete({ teamIdx, player, chemDelta, matchup, isDraftActive } = {}) {
+    var _a2, _b, _c, _d, _e, _f, _g, _h;
     mgState.activeMode = null;
     clearStealTargets();
     scheduleHesitationNudge(Boolean(isDraftActive));
-
-    if (window.ElTashkeelaApp?.isTeamMaskedInAhwa?.(teamIdx)) {
+    if ((_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.isTeamMaskedInAhwa) == null ? void 0 : _b.call(_a2, teamIdx)) {
       return;
     }
-
-    const team = matchup?.teams?.[teamIdx];
+    const team = (_c = matchup == null ? void 0 : matchup.teams) == null ? void 0 : _c[teamIdx];
     const displayName = getPlayerDisplay(player);
-    const defChem = Number(team?.ratings?.defChem ?? team?.ratings?.chemistry ?? 70);
-    const playerCount = team?.players?.length || 0;
-
+    const defChem = Number((_g = (_f = (_d = team == null ? void 0 : team.ratings) == null ? void 0 : _d.defChem) != null ? _f : (_e = team == null ? void 0 : team.ratings) == null ? void 0 : _e.chemistry) != null ? _g : 70);
+    const playerCount = ((_h = team == null ? void 0 : team.players) == null ? void 0 : _h.length) || 0;
     if ((chemDelta || 0) >= 4) {
-      const key = (playerCount % 2 === 0) ? "ahwaChemFire" : "ahwaChemAlt";
+      const key = playerCount % 2 === 0 ? "ahwaChemFire" : "ahwaChemAlt";
       sayDraft(key, { name: displayName }, "hype");
     } else if (playerCount >= 3 && defChem < 52) {
       sayDraft("ahwaDefWarn", {}, "warn");
@@ -1479,10 +1211,6 @@
       sayDraft("ahwaWelcome", {}, "default");
     }
   }
-
-  // ==========================================================================
-  // 3. DAILY TASHKEELA SCORE (0–1000) & FRIENDS LEADERBOARD (REAL SCORES ONLY)
-  // ==========================================================================
   function computeDailyScore(receipt, streak = 1) {
     if (!receipt) return 0;
     const base = receipt.outcome === "W" ? 460 : receipt.outcome === "D" ? 260 : 120;
@@ -1493,14 +1221,13 @@
     } else {
       const total = Math.max(1, Number(receipt.numGames) || 1);
       const net = (Number(receipt.wins) || 0) - (Number(receipt.losses) || 0);
-      marginBonus = Math.max(-70, Math.min(200, Math.round((net / total) * 200)));
+      marginBonus = Math.max(-70, Math.min(200, Math.round(net / total * 200)));
     }
     const avgChem = ((Number(receipt.attChem) || 0) + (Number(receipt.defChem) || 0)) / 2;
     const chemBonus = Math.max(0, Math.min(220, Math.round(avgChem * 2.2)));
     const streakBonus = Math.max(0, Math.min(120, Math.max(1, Number(streak) || 1) * 20));
-    return Math.max(0, Math.min(1000, Math.round(base + marginBonus + chemBonus + streakBonus)));
+    return Math.max(0, Math.min(1e3, Math.round(base + marginBonus + chemBonus + streakBonus)));
   }
-
   function readLbStore() {
     try {
       const raw = localStorage.getItem(DAILY_LB_KEY);
@@ -1508,20 +1235,16 @@
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") return parsed;
       }
-    } catch {
-      // Ignore storage errors
+    } catch (e) {
     }
     return {};
   }
-
   function writeLbStore(store) {
     try {
       localStorage.setItem(DAILY_LB_KEY, JSON.stringify(store));
-    } catch {
-      // Ignore storage errors
+    } catch (e) {
     }
   }
-
   function getOrInitDayBoard(dateKey) {
     const store = readLbStore();
     let dirty = false;
@@ -1538,33 +1261,32 @@
     if (dirty) writeLbStore(store);
     return { store, entries: store[dateKey] };
   }
-
   function getUserRankMeta() {
-    const info = window.ElTashkeelaTitles?.getCareerRank?.();
-    if (info?.rank) {
+    var _a2, _b;
+    const info = (_b = (_a2 = window.ElTashkeelaTitles) == null ? void 0 : _a2.getCareerRank) == null ? void 0 : _b.call(_a2);
+    if (info == null ? void 0 : info.rank) {
       return {
         rankId: info.rank.id || "street",
         rankEn: info.rank.en || "3aweel",
         rankAr: info.rank.ar || "عويل",
-        rankBadge: info.rank.badge || "⚽",
+        rankBadge: info.rank.badge || "⚽"
       };
     }
     return {
       rankId: "street",
       rankEn: "3aweel",
       rankAr: "عويل",
-      rankBadge: "⚽",
+      rankBadge: "⚽"
     };
   }
-
   function recordDailyScore(receipt, streak = 1) {
+    var _a2, _b;
     if (!receipt || !receipt.dateKey) return null;
     const dateKey = receipt.dateKey;
     const score = computeDailyScore(receipt, streak);
     const { store, entries } = getOrInitDayBoard(dateKey);
     const rankMeta = getUserRankMeta();
-    const club = window.ElTashkeelaDaily?.getClubBadge?.();
-
+    const club = (_b = (_a2 = window.ElTashkeelaDaily) == null ? void 0 : _a2.getClubBadge) == null ? void 0 : _b.call(_a2);
     const userEntry = {
       id: "you",
       isYou: true,
@@ -1576,41 +1298,35 @@
       rankEn: rankMeta.rankEn,
       rankAr: rankMeta.rankAr,
       rankBadge: rankMeta.rankBadge,
-      outcome: receipt.outcome,
+      outcome: receipt.outcome
     };
-
     const filtered = entries.filter((e) => !e.isYou);
     filtered.push(userEntry);
     filtered.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
     store[dateKey] = filtered.slice(0, 20);
     writeLbStore(store);
-
     const userRank = filtered.findIndex((e) => e.isYou) + 1;
     return {
       score,
       entries: filtered,
       userRank,
-      leader: filtered[0] || userEntry,
+      leader: filtered[0] || userEntry
     };
   }
-
   function getDayStandings(dateKey, receipt = null, streak = 1) {
     if (receipt) {
       return recordDailyScore(receipt, streak);
     }
     const { entries } = getOrInitDayBoard(dateKey);
-    const sorted = entries
-      .slice()
-      .sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
+    const sorted = entries.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
     const you = sorted.find((e) => e.isYou);
     return {
       score: you ? you.score : null,
       entries: sorted,
       userRank: you ? sorted.findIndex((e) => e.isYou) + 1 : null,
-      leader: sorted[0] || null,
+      leader: sorted[0] || null
     };
   }
-
   function encodeBase64Url(obj) {
     const json = JSON.stringify(obj);
     const bytes = new TextEncoder().encode(json);
@@ -1618,34 +1334,33 @@
     for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   }
-
   function decodeBase64Url(token) {
     const padded = String(token || "").replace(/-/g, "+").replace(/_/g, "/");
-    const pad = padded.length % 4 ? "=".repeat(4 - (padded.length % 4)) : "";
+    const pad = padded.length % 4 ? "=".repeat(4 - padded.length % 4) : "";
     const bin = atob(padded + pad);
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return JSON.parse(new TextDecoder().decode(bytes));
   }
-
   function buildFriendChallengeUrl(dateKey, score, streak, gridLine) {
+    var _a2, _b;
     const rankMeta = getUserRankMeta();
-    const club = window.ElTashkeelaDaily?.getClubBadge?.();
+    const club = (_b = (_a2 = window.ElTashkeelaDaily) == null ? void 0 : _a2.getClubBadge) == null ? void 0 : _b.call(_a2);
     const payload = {
       d: dateKey,
-      n: club ? (getLang() === "ar" ? club.labelAr : club.labelEn) : (getLang() === "ar" ? "صاحبك" : "Ahwa Friend"),
-      s: Math.max(0, Math.min(1000, Number(score) || 0)),
+      n: club ? getLang() === "ar" ? club.labelAr : club.labelEn : getLang() === "ar" ? "صاحبك" : "Ahwa Friend",
+      s: Math.max(0, Math.min(1e3, Number(score) || 0)),
       k: Math.max(1, Number(streak) || 1),
       g: String(gridLine || "🟨🟨🟨🟨🟨").slice(0, 16),
       rb: rankMeta.rankBadge,
       re: rankMeta.rankEn,
-      ra: rankMeta.rankAr,
+      ra: rankMeta.rankAr
     };
     const token = encodeBase64Url(payload);
     return `${window.location.origin}/#d=${token}`;
   }
-
   function tryImportDailyScoreFromUrl() {
+    var _a2, _b, _c, _d;
     let token = "";
     const hash = window.location.hash || "";
     const hashMatch = hash.match(/[#&]d=([A-Za-z0-9_-]{8,600})/);
@@ -1655,21 +1370,19 @@
       try {
         const params = new URLSearchParams(window.location.search);
         token = params.get("daily") || "";
-      } catch {
+      } catch (e) {
         token = "";
       }
     }
     if (!token) return false;
-
     try {
       const data = decodeBase64Url(token);
       if (!data || typeof data !== "object") return false;
       const dateKey = String(data.d || "").trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
-      const score = Math.max(0, Math.min(1000, Math.round(Number(data.s) || 0)));
+      const score = Math.max(0, Math.min(1e3, Math.round(Number(data.s) || 0)));
       const streak = Math.max(1, Math.min(999, Math.round(Number(data.k) || 1)));
       const friendName = String(data.n || "Friend").trim().slice(0, 24) || "Friend";
-
       const { store, entries } = getOrInitDayBoard(dateKey);
       const friendId = `friend_${fnv1a(`${friendName}:${score}:${streak}`)}`;
       const filtered = entries.filter((e) => e.id !== friendId);
@@ -1683,37 +1396,30 @@
         gridLine: String(data.g || "🟨🟨🟨🟨🟨").slice(0, 16),
         rankBadge: String(data.rb || "⚽").slice(0, 4),
         rankEn: String(data.re || "Ahwa Rival").slice(0, 24),
-        rankAr: String(data.ra || "منافس القهوة").slice(0, 24),
+        rankAr: String(data.ra || "منافس القهوة").slice(0, 24)
       });
       filtered.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
       store[dateKey] = filtered.slice(0, 20);
       writeLbStore(store);
-
-      // Clean hash so reload doesn't re-toast
       try {
-        if (window.history?.replaceState && hashMatch) {
+        if (((_a2 = window.history) == null ? void 0 : _a2.replaceState) && hashMatch) {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
         }
-      } catch {
-        // Ignore
+      } catch (e) {
       }
-
-      if (window.ElTashkeelaDaily?.openDailyChallenge) {
+      if ((_b = window.ElTashkeelaDaily) == null ? void 0 : _b.openDailyChallenge) {
         window.ElTashkeelaDaily.openDailyChallenge();
       }
-      window.ElTashkeelaApp?.showBanner?.(
+      (_d = (_c = window.ElTashkeelaApp) == null ? void 0 : _c.showBanner) == null ? void 0 : _d.call(
+        _c,
         tr("dailyFriendImported", { name: friendName, score }),
         "success"
       );
       return true;
-    } catch {
+    } catch (e) {
       return false;
     }
   }
-
-  // ==========================================================================
-  // 4. 1080×1350 (4:5 INSTAGRAM PORTRAIT) CAIRO MATCHDAY PRINT DAILY LEADER CARD
-  // ==========================================================================
   function drawPrintBox(ctx, x, y, w, h, fill, shadowOffset = 6, strokeW = 3.5) {
     if (shadowOffset > 0) {
       ctx.fillStyle = "#121417";
@@ -1725,7 +1431,6 @@
     ctx.lineWidth = strokeW;
     ctx.strokeRect(x, y, w, h);
   }
-
   function drawHalftone(ctx, x, y, w, h, color) {
     ctx.save();
     ctx.fillStyle = color;
@@ -1743,7 +1448,6 @@
     }
     ctx.restore();
   }
-
   function drawBarcode(ctx, x, y, w, h) {
     ctx.save();
     ctx.fillStyle = "#121417";
@@ -1758,35 +1462,29 @@
     }
     ctx.restore();
   }
-
   async function exportDailyLeaderCardPng(dateKey, receipt, streak = 1) {
+    var _a2, _b;
     if (document.fonts && document.fonts.ready) {
       try {
         await document.fonts.ready;
-      } catch {
-        // Proceed with fallback fonts
+      } catch (e) {
       }
     }
-
     const standings = getDayStandings(dateKey, receipt, streak);
     const entries = standings.entries.slice(0, 5);
     const leader = standings.leader || entries[0];
     const you = standings.entries.find((e) => e.isYou);
     const rankMeta = getUserRankMeta();
     const lang = getLang();
-
     const W = 1080;
     const H = 1350;
     const canvas = document.createElement("canvas");
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
-
     const FONT_DISPLAY = "'Alexandria', 'IBM Plex Sans Arabic', 'Segoe UI', system-ui, sans-serif";
     const FONT_SANS = "'IBM Plex Sans Arabic', 'Alexandria', 'Segoe UI', system-ui, sans-serif";
     const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
-
-    // Outer ink frame + warm Cairo newsprint sheet
     ctx.fillStyle = "#121417";
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#f3ede0";
@@ -1794,48 +1492,34 @@
     ctx.strokeStyle = "#121417";
     ctx.lineWidth = 6;
     ctx.strokeRect(28, 28, W - 56, H - 56);
-
-    // Top turf masthead band with halftone
     ctx.fillStyle = "#0e6334";
     ctx.fillRect(31, 31, W - 62, 178);
     drawHalftone(ctx, 31, 31, W - 62, 178, "rgba(255,255,255,0.12)");
     ctx.fillStyle = "#121417";
     ctx.fillRect(31, 209, W - 62, 6);
-
-    // Masthead typography
     ctx.textAlign = "center";
     ctx.fillStyle = "#eab308";
     ctx.font = `900 22px ${FONT_MONO}`;
     ctx.fillText(`DAILY TASHKEELA · ${dateKey} · ترتيب تشكيلة اليوم`, W / 2, 78);
-
     ctx.fillStyle = "#fcf9f2";
     ctx.font = `900 58px ${FONT_DISPLAY}`;
     ctx.fillText("EL TASHKEELA  ·  التشكيلة", W / 2, 150);
-
     ctx.fillStyle = "#fef3c7";
     ctx.font = `700 22px ${FONT_SANS}`;
     ctx.fillText("EL TASHKEELA · DAILY LEADERBOARD", W / 2, 190);
-
-    // Daily Leader Spotlight Box
     drawPrintBox(ctx, 68, 244, W - 136, 176, "#fef3c7", 8, 4);
     ctx.textAlign = "left";
     ctx.fillStyle = "#0e6334";
     ctx.font = `900 22px ${FONT_MONO}`;
     ctx.fillText("👑 TODAY'S #1 DAILY LEADER · متصدر النهارده", 98, 288);
-
-    const leaderName = leader ? (lang === "ar" ? leader.nameAr : leader.nameEn) : "-";
+    const leaderName = leader ? lang === "ar" ? leader.nameAr : leader.nameEn : "-";
     ctx.fillStyle = "#121417";
     ctx.font = `900 44px ${FONT_DISPLAY}`;
     ctx.fillText(leaderName, 98, 352);
-
     ctx.fillStyle = "#3b4048";
     ctx.font = `700 22px ${FONT_SANS}`;
-    const leaderSub = leader
-      ? `${leader.rankBadge || "👑"} ${lang === "ar" ? leader.rankAr : leader.rankEn} · 🔥 ${leader.streak || 1}`
-      : "";
+    const leaderSub = leader ? `${leader.rankBadge || "👑"} ${lang === "ar" ? leader.rankAr : leader.rankEn} · 🔥 ${leader.streak || 1}` : "";
     ctx.fillText(leaderSub, 98, 394);
-
-    // Leader Score Stamp on right
     drawPrintBox(ctx, W - 310, 272, 214, 118, "#121417", 0, 3);
     ctx.textAlign = "center";
     ctx.fillStyle = "#eab308";
@@ -1844,8 +1528,6 @@
     ctx.fillStyle = "#fcf9f2";
     ctx.font = `800 18px ${FONT_MONO}`;
     ctx.fillText("OUT OF 1000 PTS", W - 203, 374);
-
-    // Your Stats Strip (Score + Streak + El3alamy Rank)
     const boxY = 450;
     const boxW = (W - 136 - 32) / 3;
     const statCards = [
@@ -1853,20 +1535,20 @@
         label: "YOUR SCORE",
         val: you ? `${you.score} PTS` : "-",
         sub: standings.userRank ? `RANK #${standings.userRank}` : "PLAY TODAY",
-        fill: "#fcf9f2",
+        fill: "#fcf9f2"
       },
       {
         label: "STREAK",
         val: `🔥 ${Math.max(0, Number(streak) || 0)}`,
         sub: lang === "ar" ? "السلسلة اليومية" : "DAILY STREAK",
-        fill: "#fcf9f2",
+        fill: "#fcf9f2"
       },
       {
         label: "EL3ALAMY RANK",
         val: `${rankMeta.rankBadge} ${rankMeta.rankEn}`,
         sub: rankMeta.rankAr,
-        fill: "#e6eefc",
-      },
+        fill: "#e6eefc"
+      }
     ];
     statCards.forEach((sc, i) => {
       const bx = 68 + i * (boxW + 16);
@@ -1882,26 +1564,24 @@
       ctx.font = `700 18px ${FONT_SANS}`;
       ctx.fillText(sc.sub, bx + boxW / 2, boxY + 108);
     });
-
-    // Wordle 5-Tile Grid Box
     const gridY = 608;
     drawPrintBox(ctx, 68, gridY, W - 136, 152, "#fcf9f2", 6, 3.5);
     ctx.textAlign = "center";
     ctx.fillStyle = "#121417";
     ctx.font = `900 20px ${FONT_MONO}`;
     ctx.fillText("MATCHDAY COMPARISON GRID (ATT · MID · DEF · GK · CHM)", W / 2, gridY + 36);
-
-    const cells = receipt?.cells || [
+    const cells = (receipt == null ? void 0 : receipt.cells) || [
       { key: "ATT", emoji: "🟨", diff: "0" },
       { key: "MID", emoji: "🟨", diff: "0" },
       { key: "DEF", emoji: "🟨", diff: "0" },
       { key: "GK", emoji: "🟨", diff: "0" },
-      { key: "CHM", emoji: "🟨", diff: "0" },
+      { key: "CHM", emoji: "🟨", diff: "0" }
     ];
     const tileW = 148;
     const tileGap = 24;
     const startX = (W - (cells.length * tileW + (cells.length - 1) * tileGap)) / 2;
     cells.forEach((c, idx) => {
+      var _a3;
       const tx = startX + idx * (tileW + tileGap);
       const fill = c.emoji === "🟩" ? "#0e6334" : c.emoji === "⬛" ? "#1f242c" : "#eab308";
       const fg = c.emoji === "🟨" ? "#121417" : "#fcf9f2";
@@ -1910,17 +1590,14 @@
       ctx.font = `900 26px ${FONT_MONO}`;
       ctx.fillText(c.key, tx + tileW / 2, gridY + 89);
       ctx.font = `800 20px ${FONT_MONO}`;
-      ctx.fillText(String(c.diff ?? ""), tx + tileW / 2, gridY + 118);
+      ctx.fillText(String((_a3 = c.diff) != null ? _a3 : ""), tx + tileW / 2, gridY + 118);
     });
-
-    // Top 5 Ahwa Leaderboard Table
     const lbY = 792;
     drawPrintBox(ctx, 68, lbY, W - 136, 366, "#fcf9f2", 6, 3.5);
     ctx.textAlign = "left";
     ctx.fillStyle = "#121417";
     ctx.font = `900 22px ${FONT_MONO}`;
     ctx.fillText("TOP AHWA STANDINGS · ترتيب القهوة", 96, lbY + 40);
-
     entries.forEach((e, idx) => {
       const ry = lbY + 58 + idx * 58;
       if (e.isYou) {
@@ -1937,24 +1614,19 @@
         ctx.lineTo(W - 96, ry);
         ctx.stroke();
       }
-
       ctx.textAlign = "left";
       ctx.fillStyle = idx === 0 ? "#b45309" : "#121417";
       ctx.font = `900 24px ${FONT_MONO}`;
       ctx.fillText(`#${idx + 1}`, 106, ry + 34);
-
       const displayName = lang === "ar" ? e.nameAr : e.nameEn;
       ctx.fillStyle = "#121417";
       ctx.font = `800 24px ${FONT_SANS}`;
       ctx.fillText(`${e.rankBadge || "⚽"} ${displayName}`, 172, ry + 34);
-
       ctx.textAlign = "right";
       ctx.fillStyle = "#0e6334";
       ctx.font = `900 26px ${FONT_MONO}`;
       ctx.fillText(`${e.score} PTS`, W - 106, ry + 34);
     });
-
-    // Ticket Perforation & Footer
     const footY = 1194;
     ctx.save();
     ctx.strokeStyle = "#121417";
@@ -1965,7 +1637,6 @@
     ctx.lineTo(W - 68, footY);
     ctx.stroke();
     ctx.restore();
-
     drawBarcode(ctx, 74, 1226, 240, 54);
     ctx.textAlign = "center";
     ctx.fillStyle = "#121417";
@@ -1974,13 +1645,10 @@
     ctx.fillStyle = "#0e6334";
     ctx.font = `800 22px ${FONT_SANS}`;
     ctx.fillText("تقدر تعدّي النتيجة دي النهارده؟", W / 2 + 40, 1280);
-
     ctx.textAlign = "right";
     ctx.fillStyle = "#121417";
     ctx.font = `800 24px ${FONT_MONO}`;
     ctx.fillText("eltashkeela.com", W - 74, 1264);
-
-    // Export via Web Share API or PNG download fallback
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     const filename = `eltashkeela-daily-leader-${dateKey}.png`;
     let shared = false;
@@ -1991,12 +1659,11 @@
           await navigator.share({
             files: [file],
             title: `El Tashkeela Daily Leaderboard · ${dateKey}`,
-            text: `Today's Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} · https://eltashkeela.com/`,
+            text: `Today's Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} · https://eltashkeela.com/`
           });
           shared = true;
         }
-      } catch {
-        // Fallback to download
+      } catch (e) {
       }
     }
     if (!shared) {
@@ -2005,93 +1672,50 @@
       a.href = canvas.toDataURL("image/png");
       a.click();
     }
-    window.ElTashkeelaApp?.showBanner?.(tr("dailyLeaderCardExported"), "success");
+    (_b = (_a2 = window.ElTashkeelaApp) == null ? void 0 : _a2.showBanner) == null ? void 0 : _b.call(_a2, tr("dailyLeaderCardExported"), "success");
   }
-
   function renderDailyLeaderboard(container, dateKey, receipt = null, streak = 0) {
+    var _a2;
     if (!container || !dateKey) return;
     const panel = container.querySelector(".daily-panel") || container;
     const existing = panel.querySelector("#dailyLeaderboard");
     if (existing) existing.remove();
-
     const standings = getDayStandings(dateKey, receipt, streak);
     const lang = getLang();
     const you = standings.entries.find((e) => e.isYou);
     const onlyYou = standings.entries.length === 1 && Boolean(you);
-
     let listHtml = "";
     if (!standings.entries.length) {
-      listHtml =
-        `<div class="daily-lb-empty">` +
-        `<span class="daily-lb-empty-icon" aria-hidden="true">🏟️</span>` +
-        `<p class="daily-lb-empty-text">${esc(tr("dailyLbEmpty"))}</p>` +
-        `</div>`;
+      listHtml = `<div class="daily-lb-empty"><span class="daily-lb-empty-icon" aria-hidden="true">🏟️</span><p class="daily-lb-empty-text">${esc(tr("dailyLbEmpty"))}</p></div>`;
     } else {
-      const rowsHtml = standings.entries
-        .slice(0, 8)
-        .map((entry, idx) => {
-          const rankNum = idx + 1;
-          const rankCls = rankNum <= 3 ? `rank-${rankNum}` : "";
-          const rowCls = entry.isYou ? "is-you" : entry.isFriend ? "is-friend" : "";
-          const name = lang === "ar" ? entry.nameAr : entry.nameEn;
-          const rankTitle = lang === "ar" ? entry.rankAr : entry.rankEn;
-          const friendTag = entry.isFriend ? ` · ${tr("dailyLbFriendTag")}` : "";
-          return (
-            `<div class="daily-lb-row ${rowCls}">` +
-            `<span class="daily-lb-rank ${rankCls}">#${rankNum}</span>` +
-            `<div class="daily-lb-who">` +
-            `<span class="daily-lb-name">${esc(name)}</span>` +
-            `<span class="daily-lb-sub">${esc(entry.rankBadge || "⚽")} ${esc(rankTitle)} · 🔥 ${entry.streak || 1}${esc(friendTag)}</span>` +
-            `</div>` +
-            `<span class="daily-lb-grid" aria-hidden="true">${esc(entry.gridLine || "")}</span>` +
-            `<span class="daily-lb-pts">${entry.score} <small>${esc(tr("dailyLbScoreUnit"))}</small></span>` +
-            `</div>`
-          );
-        })
-        .join("");
-      const inviteNudgeHtml = onlyYou
-        ? `<p class="daily-lb-invite-nudge">🤝 ${esc(tr("dailyLbInviteNudge"))}</p>`
-        : "";
+      const rowsHtml = standings.entries.slice(0, 8).map((entry, idx) => {
+        const rankNum = idx + 1;
+        const rankCls = rankNum <= 3 ? `rank-${rankNum}` : "";
+        const rowCls = entry.isYou ? "is-you" : entry.isFriend ? "is-friend" : "";
+        const name = lang === "ar" ? entry.nameAr : entry.nameEn;
+        const rankTitle = lang === "ar" ? entry.rankAr : entry.rankEn;
+        const friendTag = entry.isFriend ? ` · ${tr("dailyLbFriendTag")}` : "";
+        return `<div class="daily-lb-row ${rowCls}"><span class="daily-lb-rank ${rankCls}">#${rankNum}</span><div class="daily-lb-who"><span class="daily-lb-name">${esc(name)}</span><span class="daily-lb-sub">${esc(entry.rankBadge || "⚽")} ${esc(rankTitle)} · 🔥 ${entry.streak || 1}${esc(friendTag)}</span></div><span class="daily-lb-grid" aria-hidden="true">${esc(entry.gridLine || "")}</span><span class="daily-lb-pts">${entry.score} <small>${esc(tr("dailyLbScoreUnit"))}</small></span></div>`;
+      }).join("");
+      const inviteNudgeHtml = onlyYou ? `<p class="daily-lb-invite-nudge">🤝 ${esc(tr("dailyLbInviteNudge"))}</p>` : "";
       listHtml = `<div class="daily-lb-list">${rowsHtml}</div>${inviteNudgeHtml}`;
     }
-
-    const scorePillHtml = you
-      ? `<span class="daily-score-badge">🏆 ${you.score} / 1000</span>`
-      : `<span class="daily-score-badge">🎯 ${esc(tr("dailyLbPlayPrompt"))}</span>`;
-
+    const scorePillHtml = you ? `<span class="daily-score-badge">🏆 ${you.score} / 1000</span>` : `<span class="daily-score-badge">🎯 ${esc(tr("dailyLbPlayPrompt"))}</span>`;
     const wrap = document.createElement("div");
     wrap.id = "dailyLeaderboard";
     wrap.className = "daily-lb-wrap";
-    wrap.innerHTML =
-      `<div class="daily-lb-head">` +
-      `<div class="daily-lb-title-group">` +
-      `<span class="daily-lb-kicker">${esc(tr("dailyLbKicker"))}</span>` +
-      `<h4 class="daily-lb-title">${esc(tr("dailyLbTitle"))}</h4>` +
-      `</div>` +
-      scorePillHtml +
-      `</div>` +
-      `${listHtml}` +
-      `<div class="daily-lb-actions">` +
-      (standings.entries.length
-        ? `<button type="button" id="btnDailyLeaderCard" class="daily-leader-card-btn">🏆 ${esc(tr("dailyBtnLeaderCard"))}</button>`
-        : "") +
-      (you
-        ? `<button type="button" id="btnDailyChallengeLink" class="daily-challenge-link-btn">🔗 ${esc(tr("dailyBtnFriendLink"))}</button>`
-        : "") +
-      `</div>`;
-
+    wrap.innerHTML = `<div class="daily-lb-head"><div class="daily-lb-title-group"><span class="daily-lb-kicker">${esc(tr("dailyLbKicker"))}</span><h4 class="daily-lb-title">${esc(tr("dailyLbTitle"))}</h4></div>` + scorePillHtml + `</div>${listHtml}<div class="daily-lb-actions">` + (standings.entries.length ? `<button type="button" id="btnDailyLeaderCard" class="daily-leader-card-btn">🏆 ${esc(tr("dailyBtnLeaderCard"))}</button>` : "") + (you ? `<button type="button" id="btnDailyChallengeLink" class="daily-challenge-link-btn">🔗 ${esc(tr("dailyBtnFriendLink"))}</button>` : "") + `</div>`;
     panel.appendChild(wrap);
-
-    wrap.querySelector("#btnDailyLeaderCard")?.addEventListener("click", () => {
+    (_a2 = wrap.querySelector("#btnDailyLeaderCard")) == null ? void 0 : _a2.addEventListener("click", () => {
       exportDailyLeaderCardPng(dateKey, receipt, Math.max(1, Number(streak) || 1));
     });
-
     const linkBtn = wrap.querySelector("#btnDailyChallengeLink");
-    linkBtn?.addEventListener("click", async () => {
+    linkBtn == null ? void 0 : linkBtn.addEventListener("click", async () => {
+      var _a3, _b, _c;
       if (!you) return;
       const url = buildFriendChallengeUrl(dateKey, you.score, you.streak, you.gridLine);
       try {
-        if (navigator.clipboard?.writeText) {
+        if ((_a3 = navigator.clipboard) == null ? void 0 : _a3.writeText) {
           await navigator.clipboard.writeText(url);
         }
         const prev = linkBtn.textContent;
@@ -2099,13 +1723,11 @@
         setTimeout(() => {
           linkBtn.textContent = prev;
         }, 2400);
-      } catch {
-        window.ElTashkeelaApp?.showBanner?.(url, "info");
+      } catch (e) {
+        (_c = (_b = window.ElTashkeelaApp) == null ? void 0 : _b.showBanner) == null ? void 0 : _c.call(_b, url, "info");
       }
     });
   }
-
-  // --- Lifecycle & Language Sync ---
   function init() {
     initTheaterCommentatorObserver();
     window.addEventListener("eltashkeela:langchange", () => {
@@ -2122,32 +1744,30 @@
       tryImportDailyScoreFromUrl();
     });
   }
-
   function setPreviewCandidate(candidate) {
     if (mgState.lastCtx) {
       mgState.lastCtx.previewCandidate = candidate || null;
       renderMindGamesBar(mgState.lastCtx);
     }
   }
-
   function getPreKickoffStatus(liveRoom, isDaily) {
+    var _a2, _b;
     if (isDaily) {
       return {
         offInDaily: true,
         trumps: [
           { state: "off", labelEn: "Off in Daily", labelAr: "مفيش في تحدي اليوم" },
-          { state: "off", labelEn: "Off in Daily", labelAr: "مفيش في تحدي اليوم" },
+          { state: "off", labelEn: "Off in Daily", labelAr: "مفيش في تحدي اليوم" }
         ],
-        bans: [],
+        bans: []
       };
     }
-
     if (liveRoom) {
       const ts = liveRoom.trumpState || {};
-      const myIdx = liveRoom.you?.teamIdx;
-      const isSpec = liveRoom.you?.role === "spectator";
+      const myIdx = (_a2 = liveRoom.you) == null ? void 0 : _a2.teamIdx;
+      const isSpec = ((_b = liveRoom.you) == null ? void 0 : _b.role) === "spectator";
       const isFinished = liveRoom.phase === "finished";
-      const trumps = [0, 1].map((idx) => {
+      const trumps2 = [0, 1].map((idx) => {
         if (!isSpec && idx === myIdx) {
           if (ts.yourUsed && ts.yourCardId && TRUMP_CARDS[ts.yourCardId]) {
             const c = TRUMP_CARDS[ts.yourCardId];
@@ -2165,23 +1785,20 @@
         if (ts.oppUsed) {
           return { state: "played", badge: "🃏", nameEn: "Played", nameAr: "اتلعب" };
         }
-        if (ts.oppDrawn || (!isFinished && liveRoom.phase !== "lobby")) {
+        if (ts.oppDrawn || !isFinished && liveRoom.phase !== "lobby") {
           if (ts.oppDrawn) {
             return { state: "hidden_ready", labelEn: "🔒 Hidden card ready", labelAr: "🔒 كارت مستخبي جاهز" };
           }
         }
         return { state: "none", labelEn: "None yet", labelAr: "مفيش لسه" };
       });
-      const banList = Array.isArray(liveRoom.bans)
-        ? liveRoom.bans
-        : (Array.isArray(liveRoom.bannedPlayers) ? liveRoom.bannedPlayers : []);
-      const bans = banList.map((b) => ({
+      const banList = Array.isArray(liveRoom.bans) ? liveRoom.bans : Array.isArray(liveRoom.bannedPlayers) ? liveRoom.bannedPlayers : [];
+      const bans2 = banList.map((b) => ({
         name: b.name || "",
-        wiki: b.wiki || "",
+        wiki: b.wiki || ""
       }));
-      return { offInDaily: false, trumps, bans };
+      return { offInDaily: false, trumps: trumps2, bans: bans2 };
     }
-
     const trumps = [0, 1].map((idx) => {
       const played = mgState.lastPlayedByTeam[idx];
       if (played && played.cardId && TRUMP_CARDS[played.cardId]) {
@@ -2195,16 +1812,16 @@
     });
     const bans = mgState.localBans.map((b) => ({
       name: getPlayerDisplay(b),
-      wiki: b.wiki || "",
+      wiki: b.wiki || ""
     }));
     return { offInDaily: false, trumps, bans };
   }
-
   function getUnusedHumanTeams(liveRoom = null, isDaily = false, isGhost = false, isAiOpponent = false) {
+    var _a2;
     if (isDaily || isGhost) return [];
     if (liveRoom) {
       if (liveRoom.warOfNerves === false) return [];
-      const role = liveRoom.you?.role;
+      const role = (_a2 = liveRoom.you) == null ? void 0 : _a2.role;
       if (role !== "red" && role !== "blue") return [];
       const ts = liveRoom.trumpState || {};
       if (!ts.yourUsed) {
@@ -2217,7 +1834,6 @@
     if ((mgState.tokens[1] || 0) > 0) unused.push(1);
     return unused;
   }
-
   function focusPreKickoffTrumpBar(teamIdx = null) {
     if (teamIdx === 0 || teamIdx === 1) {
       mgState.finalCallTeamIdx = teamIdx;
@@ -2234,7 +1850,6 @@
       bar.classList.add("is-nudge-pulse");
     }
   }
-
   function addLocalBan(targetPlayer, byTeamIdx = 0) {
     if (!targetPlayer || !targetPlayer.name) return;
     if (isLocallyBanned(targetPlayer.name, targetPlayer.wiki || "")) return;
@@ -2243,33 +1858,26 @@
       name: targetPlayer.name,
       nameAr: targetPlayer.nameAr || "",
       wiki: targetPlayer.wiki || "",
-      byTeamIdx,
+      byTeamIdx
     });
     renderLocalBannedStrip();
   }
-
   function playAiTrumpTurn(ctx, aiTeamIdx, personaId = "el_mo3allem") {
+    var _a2, _b, _c;
     if (!ctx || !ctx.matchup) return null;
     if ((mgState.tokens[aiTeamIdx] || 0) <= 0) return null;
     const oppIdx = 1 - aiTeamIdx;
-    const aiTeam = ctx.matchup.teams?.[aiTeamIdx];
-    const oppTeam = ctx.matchup.teams?.[oppIdx];
+    const aiTeam = (_a2 = ctx.matchup.teams) == null ? void 0 : _a2[aiTeamIdx];
+    const oppTeam = (_b = ctx.matchup.teams) == null ? void 0 : _b[oppIdx];
     if (!aiTeam || !oppTeam) return null;
-
-    const preferredOrder =
-      personaId === "el_hafez"
-        ? ["neutral_ground", "daght", "armband", "a3sabo", "sack_coach", "hakam", "spy", "khatf"]
-        : personaId === "el3alamy"
-          ? ["khatf", "hakam", "daght", "sack_coach", "armband", "a3sabo", "neutral_ground", "spy"]
-          : ["sack_coach", "daght", "armband", "neutral_ground", "hakam", "spy", "khatf", "a3sabo"];
-
-    const deck = Array.isArray(mgState.decks[aiTeamIdx]) && mgState.decks[aiTeamIdx].length
-      ? mgState.decks[aiTeamIdx]
-      : preferredOrder;
+    const preferredOrder = personaId === "el_hafez" ? ["neutral_ground", "daght", "armband", "a3sabo", "sack_coach", "hakam", "spy", "khatf"] : personaId === "el3alamy" ? ["khatf", "hakam", "daght", "sack_coach", "armband", "a3sabo", "neutral_ground", "spy"] : ["sack_coach", "daght", "armband", "neutral_ground", "hakam", "spy", "khatf", "a3sabo"];
+    const deck = Array.isArray(mgState.decks[aiTeamIdx]) && mgState.decks[aiTeamIdx].length ? mgState.decks[aiTeamIdx] : preferredOrder;
     const chosenId = preferredOrder.find((id) => deck.includes(id)) || deck[0] || "daght";
-
     if (chosenId === "daght") {
-      const target = (ctx.rankedTray || []).find((p) => p && !ctx.findPlayerClash?.(p.name, p.wiki) && !ctx.isPlayerBanned?.(p.name, p.wiki));
+      const target = (ctx.rankedTray || []).find((p) => {
+        var _a3, _b2;
+        return p && !((_a3 = ctx.findPlayerClash) == null ? void 0 : _a3.call(ctx, p.name, p.wiki)) && !((_b2 = ctx.isPlayerBanned) == null ? void 0 : _b2.call(ctx, p.name, p.wiki));
+      });
       if (target) {
         executeBlock(ctx, aiTeamIdx, target);
         return chosenId;
@@ -2298,14 +1906,21 @@
         mgState.activeMode = "swap";
         executeTargetTap({ ...ctx, isLive: false }, aiTeamIdx, oppIdx, takeIdx);
         mgState.activeMode = null;
-        if (mgState.lastPlayedByTeam[aiTeamIdx]?.cardId === "hakam") return chosenId;
-        // Fallback direct state swap if executeTargetTap needed UI state
+        if (((_c = mgState.lastPlayedByTeam[aiTeamIdx]) == null ? void 0 : _c.cardId) === "hakam") return chosenId;
         if (giveIdx >= 0 && takeIdx >= 0) {
           const mp = aiTeam.players[giveIdx];
           const op = oppTeam.players[takeIdx];
           const mx = mp.x, my = mp.y, mpos = mp.assignedPos, mrole = mp.role;
-          mp.x = op.x; mp.y = op.y; mp.assignedPos = op.assignedPos; mp.role = op.role; mp.isCaptain = false;
-          op.x = mx; op.y = my; op.assignedPos = mpos; op.role = mrole; op.isCaptain = false;
+          mp.x = op.x;
+          mp.y = op.y;
+          mp.assignedPos = op.assignedPos;
+          mp.role = op.role;
+          mp.isCaptain = false;
+          op.x = mx;
+          op.y = my;
+          op.assignedPos = mpos;
+          op.role = mrole;
+          op.isCaptain = false;
           aiTeam.players[giveIdx] = op;
           oppTeam.players[takeIdx] = mp;
           const detail = `${getPlayerDisplay(op)} ↔ ${getPlayerDisplay(mp)}`;
@@ -2324,8 +1939,9 @@
       const oppOpen = ctx.remainingSlots.filter((s) => s.teamIdx === oppIdx);
       if (oppOpen.length) {
         const pool = (ctx.catalog || []).filter((p) => {
+          var _a3, _b2;
           if (ctx.activePool && ctx.activePool !== "all" && ctx.matchesPool && !ctx.matchesPool(p, ctx.activePool)) return false;
-          if (ctx.findPlayerClash?.(p.name, p.wiki) || ctx.isPlayerBanned?.(p.name, p.wiki)) return false;
+          if (((_a3 = ctx.findPlayerClash) == null ? void 0 : _a3.call(ctx, p.name, p.wiki)) || ((_b2 = ctx.isPlayerBanned) == null ? void 0 : _b2.call(ctx, p.name, p.wiki))) return false;
           return true;
         });
         pool.sort((a, b) => (Number(a.ovr) || 75) - (Number(b.ovr) || 75));
@@ -2335,11 +1951,9 @@
         }
       }
     }
-    // Ultimate zero-fail fallback: Neutral Ground
     executeNeutralGround(ctx, aiTeamIdx, oppIdx);
     return "neutral_ground";
   }
-
   window.ElTashkeelaMindGames = {
     TRUMP_CARDS,
     resetForNewDraft,
@@ -2363,9 +1977,8 @@
     recordDailyScore,
     renderDailyLeaderboard,
     exportDailyLeaderCardPng,
-    tryImportDailyScoreFromUrl,
+    tryImportDailyScoreFromUrl
   };
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {

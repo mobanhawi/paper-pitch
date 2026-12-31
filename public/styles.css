@@ -65,6 +65,10 @@ body {
 body::before {
   content: "";
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 0;
@@ -1124,6 +1128,10 @@ h3 {
 /* Ghost Slot Marker on Pitch during Draft */
 .pitch-ghost-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 4;
@@ -1377,6 +1385,10 @@ h3 {
 
 .pitch-markings {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -1410,6 +1422,10 @@ h3 {
 
 .pitch-players-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
 }
 
@@ -2482,6 +2498,10 @@ h3 {
 
 .pitch-chem-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -4723,3 +4743,32 @@ html[dir="rtl"] .entry-actions .icon {
   text-align: end;
 }
 
+
+/* Preserve connected Arabic cursive ligatures in RTL across buttons, badges, pills, and kickers */
+[dir="rtl"] .btn,
+[dir="rtl"] .kicker,
+[dir="rtl"] .mode-card-kicker,
+[dir="rtl"] .mode-card-badge,
+[dir="rtl"] .draft-step-pill,
+[dir="rtl"] .draft-theme-label,
+[dir="rtl"] .theme-pill,
+[dir="rtl"] .budget-toggle-pill,
+[dir="rtl"] .ahwa-opp-pill,
+[dir="rtl"] .ahwa-persona-pill,
+[dir="rtl"] .flow-step-chip,
+[dir="rtl"] .series-fmt-btn,
+[dir="rtl"] .mobile-pitch-view-btn,
+[dir="rtl"] .elo-unit,
+[dir="rtl"] .chem-pill,
+[dir="rtl"] .fit-pill,
+[dir="rtl"] .tactic-pill,
+[dir="rtl"] .pk-kicker,
+[dir="rtl"] .pk-item-lbl,
+[dir="rtl"] .cap-prompt-kicker,
+[dir="rtl"] .ea-kicker,
+[dir="rtl"] .badge,
+[dir="rtl"] .top-nav-link,
+[dir="rtl"] .btn-tip-footer {
+  letter-spacing: 0 !important;
+  text-transform: none;
+}

@@ -10,7 +10,7 @@
   <meta property="og:site_name" content="El Tashkeela" />
   <meta property="og:title" content="Privacy Policy | El Tashkeela (التشكيلة)" />
   <meta property="og:description" content="Simple, transparent privacy policy for El Tashkeela: no accounts required and temporary game rooms." />
-  <meta property="og:image" content="https://eltashkeela.com/assets/banner.webp" />
+  <meta property="og:image" content="https://eltashkeela.com/assets/banner.jpg" />
   <meta property="og:url" content="https://eltashkeela.com/privacy" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/assets/favicon.ico" sizes="any" />
@@ -25,7 +25,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a href="/" class="brand brand-link">
-        <img src="/assets/logo.webp" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" />
+        <picture><source srcset="/assets/logo.webp" type="image/webp" /><img src="/assets/logo.png" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" /></picture>
         <div class="brand-text">
           <h1 data-i18n="brandName">El Tashkeela</h1>
           <p class="subtitle" data-i18n="brandSubtitle">Pick your XI. Challenge a friend. Play it!</p>
@@ -121,17 +121,16 @@
           <a href="/faq" data-i18n="navFaq">FAQ</a>
           <a href="/privacy" data-i18n="navPrivacy">Privacy</a>
         </nav>
-        <button id="btnFooterTipJar" class="btn-tip-footer" type="button" data-tip-trigger><span dir="ltr" data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+        <button id="btnFooterTipJar" class="btn-tip-footer" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
       </div>
     </div>
   </footer>
 
+  <script src="/compat.js"></script>
   <script src="/i18n.js"></script>
   <script src="/tipjar.js"></script>
   <script>
-    document.getElementById("btnLangToggle")?.addEventListener("click", () => {
-      window.ElTashkeelaI18n?.toggleLang?.();
-    });
+    var _lt = document.getElementById("btnLangToggle"); if (_lt) { _lt.addEventListener("click", function () { if (window.ElTashkeelaI18n && window.ElTashkeelaI18n.toggleLang) window.ElTashkeelaI18n.toggleLang(); }); }
   </script>
 </body>
 </html>

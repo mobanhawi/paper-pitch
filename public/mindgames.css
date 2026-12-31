@@ -828,6 +828,10 @@
 .mg-mystery-card::before {
   content: "";
   position: absolute;
+  top: 5px;
+  right: 5px;
+  bottom: 5px;
+  left: 5px;
   inset: 5px;
   border: 1.5px solid rgba(234, 179, 8, 0.72);
   border-radius: 6px;
@@ -837,6 +841,10 @@
 .mg-mystery-card::after {
   content: "";
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   background:
     radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.16) 0%, transparent 56%),
@@ -1194,6 +1202,10 @@ html[dir="rtl"] .mg-inline-picker-label {
 /* Dramatic Animated Card Slam & Receiving-Team Consequence Overlay */
 .mg-slam-overlay {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 1300;
   display: flex;
@@ -1372,6 +1384,10 @@ html[dir="rtl"] .mg-slam-stamp {
 .pitch-frame.is-trump-hit::after {
   content: "";
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   border-radius: inherit;

@@ -1,8 +1,5 @@
-/* El Tashkeela · English & Egyptian Arabic (RTL/LTR) i18n */
-
-(function () {
+(function() {
   const STORAGE_KEY = "eltashkeela_lang";
-
   const TRANSLATIONS = {
     en: {
       brandName: "El Tashkeela",
@@ -26,8 +23,7 @@
       mastheadSubBrand: "التشكيلة",
       mastheadTagline: "Build Your XI · No Login",
       heroTitle: "Build Your XI. Beat Your Friends.",
-      heroLead:
-        "Pick icons & friends, draft live or pass the phone, and simulate the cup.",
+      heroLead: "Pick icons & friends, draft live or pass the phone, and simulate the cup.",
       modeTagSolo: "LOCAL",
       modeTagLive: "LIVE",
       modeTagLeague: "5 PLAYERS",
@@ -86,7 +82,7 @@
       draftCompleteMsg: "All 22 players drafted · both squads are locked and ready!",
       btnDraftUndo: "Undo",
       btnDraftAutoFill: "Quick Fill Rest",
-      btnDraftClose: "Done",
+      btnDraftClose: "Hide",
       btnDraftKickoff: "Go to Kick Off",
       btnReadyEarly: "Ready to Kick Off",
       btnUnready: "Ready ✓ (Waiting…)",
@@ -196,16 +192,12 @@
       infoSectionKicker: "MATCHDAY DESK",
       infoSectionTitle: "Inside El Tashkeela",
       infoCard1Title: "Ahwa & Live Drafts",
-      infoCard1Body:
-        "Pass one phone on the ahwa, open a 1v1 room with a friend, or launch a 5-player league · every pick locks onto the pitch in seconds.",
+      infoCard1Body: "Pass one phone on the ahwa, open a 1v1 room with a friend, or launch a 5-player league · every pick locks onto the pitch in seconds.",
       infoCard2Title: "Chemistry & Heart",
-      infoCard2Body:
-        "Club links, national team bonds, classic eras, and the captain's armband light up the pitch before a single ball is kicked.",
+      infoCard2Body: "Club links, national team bonds, classic eras, and the captain's armband light up the pitch before a single ball is kicked.",
       infoCard3Title: "Same Drama, Every Screen",
-      infoCard3Body:
-        "Every goal, hat-trick, red card, and last-minute winner plays out identically for you and your friends · ready to brag about on WhatsApp.",
-      footerCredit:
-        "Made for ahwa debates, friends, and lifelong football nostalgia · free forever, no login.",
+      infoCard3Body: "Every goal, hat-trick, red card, and last-minute winner plays out identically for you and your friends · ready to brag about on WhatsApp.",
+      footerCredit: "Made for ahwa debates, friends, and lifelong football nostalgia · free forever, no login.",
       footerRights: "El Tashkeela (التشكيلة) · Matchday Draft",
       poolLabel: "Draft Pool:",
       themeAll: "All Stars",
@@ -319,14 +311,12 @@
       tipJarResultsText: "Enjoyed the match? Support the dev if you'd like!",
       tipJarModalKicker: "FREE FOREVER",
       tipJarModalTitle: "☕ Buy me coffee",
-      tipJarModalBody:
-        "El Tashkeela is 100% free forever · zero login, zero paywalls. If a match made your ahwa night, your support keeps the pitch rolling!",
+      tipJarModalBody: "El Tashkeela is 100% free forever · zero login, zero paywalls. If a match made your ahwa night, your support keeps the pitch rolling!",
       tipJarOptionKofi: "Ko-fi",
       tipJarOptionBmc: "Buy Me a Coffee",
       tipJarOptionInstapay: "InstaPay",
       tipJarComingSoon: "Coming soon",
-      tipJarPendingNote:
-        "Tip links aren't switched on yet · just playing and sharing matches is huge support! (Owner: set data-tip-url to enable.)",
+      tipJarPendingNote: "Tip links aren't switched on yet · just playing and sharing matches is huge support! (Owner: set data-tip-url to enable.)",
       tipJarClose: "Close",
       khomasyHumansLabel: "Friends on phone",
       khomasyPoolLabel: "Shared League Filter",
@@ -341,7 +331,7 @@
       khomasyOptaKickoff: "Start 20-Match Season ▶",
       khomasyOptaDuels: "Top 3 Marquee 1v1 Duels",
       khomasyOptaVerdict: "{fav} enter as favorites ({pct}% title odds) while {dark} lurk as dark horses!",
-      tipJarAriaLabel: "Buy me coffee",
+      tipJarAriaLabel: "Buy me coffee"
     },
     ar: {
       brandName: "التشكيلة",
@@ -365,8 +355,7 @@
       mastheadSubBrand: "EL TASHKEELA",
       mastheadTagline: "اعمل تشكيلتك · بدون حساب",
       heroTitle: "اعمل تشكيلتك. اكسب صحابك.",
-      heroLead:
-        "اختار النجوم، العب ع الهوا أو على تليفون واحد، وعيش أجواء البطولة.",
+      heroLead: "اختار النجوم، العب ع الهوا أو على تليفون واحد، وعيش أجواء البطولة.",
       modeTagSolo: "محلي",
       modeTagLive: "ع الهوا",
       modeTagLeague: "٥ لاعبين",
@@ -425,7 +414,7 @@
       draftCompleteMsg: "تم اختيار الـ ٢٢ لاعب · الفريقين جاهزين لضربة البداية!",
       btnDraftUndo: "تراجع",
       btnDraftAutoFill: "تعبئة الباقي تلقائياً",
-      btnDraftClose: "تم",
+      btnDraftClose: "إخفاء",
       btnDraftKickoff: "انزل لضربة البداية",
       btnReadyEarly: "جاهز نبدأ الماتش",
       btnUnready: "جاهز ✓ (مستني الخصم…)",
@@ -535,16 +524,12 @@
       infoSectionKicker: "وراء الكواليس",
       infoSectionTitle: "عن التشكيلة",
       infoCard1Title: "القعدة واللعب ع الهوا",
-      infoCard1Body:
-        "مرر الموبايل في القعدة، أو افتح غرفة ١ ضد ١ مع صاحبك، أو ابدأ دوري ٥ لاعبين · كل اختيار بيتثبت على الملعب في ثواني.",
+      infoCard1Body: "مرر الموبايل في القعدة، أو افتح غرفة ١ ضد ١ مع صاحبك، أو ابدأ دوري ٥ لاعبين · كل اختيار بيتثبت على الملعب في ثواني.",
       infoCard2Title: "التناغم وروح الفريق",
-      infoCard2Body:
-        "روابط النادي والمنتخب والجيل الذهبي وشارة الكابتن بتنور الملعب قبل ما الكورة تتلعب.",
+      infoCard2Body: "روابط النادي والمنتخب والجيل الذهبي وشارة الكابتن بتنور الملعب قبل ما الكورة تتلعب.",
       infoCard3Title: "نفس الدراما على كل شاشة",
-      infoCard3Body:
-        "كل هدف وهاتريك وكارت أحمر وهدف قاتل بيحصل بنفس اللحظة عندك وعند صحابك · جاهز للمنافسة على واتساب.",
-      footerCredit:
-        "معمولة لماتشات القعدة ولمّة الصحاب · مجانية للأبد، من غير حساب.",
+      infoCard3Body: "كل هدف وهاتريك وكارت أحمر وهدف قاتل بيحصل بنفس اللحظة عندك وعند صحابك · جاهز للمنافسة على واتساب.",
+      footerCredit: "معمولة لماتشات القعدة ولمّة الصحاب · مجانية للأبد، من غير حساب.",
       footerRights: "التشكيلة · جريدة الكورة وتحديات الصحاب",
       poolLabel: "قائمة الاختيار:",
       themeAll: "كل النجوم",
@@ -654,18 +639,16 @@
       archSpeedster: "صاروخ",
       archBudgetGem: "لقطة",
       archIronLungs: "لياقة حديد",
-      tipJarBtn: "☕ Buy me coffee",
+      tipJarBtn: "☕ اعزمني على قهوة",
       tipJarResultsText: "الماتش عجبك؟ ادعم المطور لو حبيت",
       tipJarModalKicker: "ببلاش للأبد",
-      tipJarModalTitle: "☕ Buy me coffee",
-      tipJarModalBody:
-        "اللعبة ببلاش للأبد ومن غير تسجيل دخول ولا اشتراكات. لو الماتش عجبك وسخّن القعدة مع الشلة، دعمك بيفرق وبيخلينا نكمّل!",
+      tipJarModalTitle: "☕ اعزمني على قهوة",
+      tipJarModalBody: "اللعبة ببلاش للأبد ومن غير تسجيل دخول ولا اشتراكات. لو الماتش عجبك وسخّن القعدة مع الشلة، دعمك بيفرق وبيخلينا نكمّل!",
       tipJarOptionKofi: "Ko-fi",
       tipJarOptionBmc: "Buy Me a Coffee",
       tipJarOptionInstapay: "InstaPay",
       tipJarComingSoon: "قريب أوي",
-      tipJarPendingNote:
-        "روابط الدعم لسه متظبطتش دلوقتي. إنك بتلعب وتشارك الماتش مع صحابك ده أكبر دعم! (لصاحب الموقع: فعّل الرابط من data-tip-url.)",
+      tipJarPendingNote: "روابط الدعم لسه متظبطتش دلوقتي. إنك بتلعب وتشارك الماتش مع صحابك ده أكبر دعم! (لصاحب الموقع: فعّل الرابط من data-tip-url.)",
       tipJarClose: "تمام، اقفل",
       khomasyHumansLabel: "عدد الصحاب على الموبايل",
       khomasyPoolLabel: "مجموعة اللاعيبة المشتركة",
@@ -680,10 +663,9 @@
       khomasyOptaKickoff: "ابدأ موسم الـ ٢٠ ماتش ▶",
       khomasyOptaDuels: "أقوى ٣ مواجهات ١ ضد ١ في الدوري",
       khomasyOptaVerdict: "{fav} نازل مرشح أول ({pct}%) بس خد بالك من {dark} ممكن يعملها!",
-      tipJarAriaLabel: "Buy me coffee",
-    },
+      tipJarAriaLabel: "Buy me coffee"
+    }
   };
-
   Object.assign(TRANSLATIONS.en, {
     modalNameLabel: "Player Name (search official catalog)",
     modalOvrLabel: "Official Rating:",
@@ -739,9 +721,8 @@
     liveCardKicker: "ONLINE 1v1",
     liveCardTitle: "Challenge a Friend (Online 1v1)",
     liveCardHint: "Online 11v11 pick turns with a friend.",
-    btnCreateRoom: "Create Online 1v1 Room",
+    btnCreateRoom: "Create Online 1v1 Room"
   });
-
   Object.assign(TRANSLATIONS.ar, {
     modalNameLabel: "اسم اللاعب (ابحث في القائمة الرسمية)",
     modalOvrLabel: "التقييم الرسمي:",
@@ -797,9 +778,8 @@
     liveCardKicker: "تحدي ١ ضد ١ ع الهوا",
     liveCardTitle: "اتحدى صاحبك ع الهوا (١ ضد ١)",
     liveCardHint: "اختار ١١ ضد ١١ ع الهوا.",
-    btnCreateRoom: "اعمل غرفة ١ ضد ١ ع الهوا",
+    btnCreateRoom: "اعمل غرفة ١ ضد ١ ع الهوا"
   });
-
   const POS_LABELS_AR = {
     GK: "حارس مرمى",
     LB: "ظهير أيسر",
@@ -812,22 +792,20 @@
     RM: "جناح وسط أيمن",
     LW: "جناح أيسر",
     RW: "جناح أيمن",
-    ST: "مهاجم صريح",
+    ST: "مهاجم صريح"
   };
-
   let currentLang = "en";
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "ar" || saved === "en") {
       currentLang = saved;
     }
-  } catch {
-    // Ignore storage errors
+  } catch (e) {
   }
-
   function t(key, vars) {
+    var _a, _b;
     const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
-    let str = dict[key] ?? TRANSLATIONS.en[key] ?? key;
+    let str = (_b = (_a = dict[key]) != null ? _a : TRANSLATIONS.en[key]) != null ? _b : key;
     if (vars && typeof vars === "object") {
       for (const [k, v] of Object.entries(vars)) {
         str = str.replaceAll(`{${k}}`, String(v));
@@ -835,18 +813,16 @@
     }
     return str;
   }
-
   function posLabel(pos, fallbackEn) {
     if (currentLang === "ar") {
       return POS_LABELS_AR[pos] || fallbackEn || pos;
     }
     return fallbackEn || pos;
   }
-
   function applyDomTranslations() {
+    var _a, _b;
     document.documentElement.lang = currentLang;
     document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
-
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
       if (key) el.textContent = t(key);
@@ -859,24 +835,20 @@
       const blockLang = el.getAttribute("data-lang-block");
       el.classList.toggle("hidden", blockLang !== currentLang);
     });
-    window.ElTashkeelaSfx?.syncButton?.();
+    (_b = (_a = window.ElTashkeelaSfx) == null ? void 0 : _a.syncButton) == null ? void 0 : _b.call(_a);
   }
-
   function setLang(lang) {
     currentLang = lang === "ar" ? "ar" : "en";
     try {
       localStorage.setItem(STORAGE_KEY, currentLang);
-    } catch {
-      // Ignore
+    } catch (e) {
     }
     applyDomTranslations();
     window.dispatchEvent(new CustomEvent("eltashkeela:langchange", { detail: { lang: currentLang } }));
   }
-
   function toggleLang() {
     setLang(currentLang === "en" ? "ar" : "en");
   }
-
   function registerStrings(enMap, arMap, refresh = true) {
     if (enMap && typeof enMap === "object") {
       Object.assign(TRANSLATIONS.en, enMap);
@@ -888,7 +860,6 @@
       applyDomTranslations();
     }
   }
-
   window.ElTashkeelaI18n = {
     getLang: () => currentLang,
     setLang,
@@ -896,9 +867,8 @@
     t,
     posLabel,
     applyDomTranslations,
-    registerStrings,
+    registerStrings
   };
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", applyDomTranslations);
   } else {

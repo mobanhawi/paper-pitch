@@ -130,6 +130,10 @@ html[dir="rtl"] .soccer-pitch {
 /* ------------------------------------------------------------------ */
 .pitch-chem-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -207,6 +211,10 @@ html[dir="rtl"] .soccer-pitch {
 /* Midpoint Synergy Badge Layer */
 .pitch-chem-badges-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 6;

@@ -188,8 +188,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             banned_name = banned_label.split("\n")[0].strip()
             first_ban_chip.click()
             # Turn 2 (Red): Skip ban to reveal simultaneously and open Pick #1
-            page.wait_for_selector('#draftBanQuickPicks button.btn-outline', timeout=5_000)
-            page.locator('#draftBanQuickPicks button.btn-outline').first.click()
+            page.wait_for_selector("#btnLocalSkipAllBans", timeout=5_000)
+            page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftBannedStrip:not(.hidden)", timeout=5_000)
             self.assertIn(banned_name, page.locator("#draftBannedStrip").inner_text())
 
@@ -495,18 +495,16 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.keyboard.press("Escape")
             page.wait_for_selector("#tipJarModal.hidden", state="attached", timeout=5_000)
 
-            # Toggle to Arabic RTL and check untranslated '☕ Buy me coffee' + Masri modal copy + backdrop close
+            # Toggle to Arabic RTL and check translated '☕ اعزمني على قهوة' + Masri modal copy + backdrop close
             page.click("#btnLangToggle")
             page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
             footer_btn.scroll_into_view_if_needed()
-            self.assertEqual(footer_btn.inner_text().strip(), "☕ Buy me coffee")
-            self.assertEqual(footer_btn.locator("[dir='ltr']").count(), 1)
+            self.assertEqual(footer_btn.inner_text().strip(), "☕ اعزمني على قهوة")
             self.assertNotIn("اعزمني على شاي", page.content())
             self._assert_no_horizontal_overflow(page, "mobile-tipjar-footer-rtl")
             footer_btn.click()
             page.wait_for_selector("#tipJarModal:not(.hidden)", timeout=5_000)
-            self.assertEqual(page.locator("#tipJarModalTitle").inner_text().strip(), "☕ Buy me coffee")
-            self.assertEqual(page.locator("#tipJarModalTitle [dir='ltr']").count(), 1)
+            self.assertEqual(page.locator("#tipJarModalTitle").inner_text().strip(), "☕ اعزمني على قهوة")
             modal_text_ar = page.locator("#tipJarModal").inner_text()
             self.assertIn("ببلاش للأبد ومن غير تسجيل دخول", modal_text_ar)
             self.assertNotIn("اعزمني على شاي", modal_text_ar)
@@ -633,8 +631,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
             results_card.scroll_into_view_if_needed()
             self.assertIn("الماتش عجبك؟ ادعم المطور لو حبيت", results_card.inner_text())
-            self.assertEqual(page.locator("#btnResultsTipJar").inner_text().strip(), "☕ Buy me coffee")
-            self.assertEqual(page.locator("#btnOutcomeTipJar").inner_text().strip(), "☕ Buy me coffee")
+            self.assertEqual(page.locator("#btnResultsTipJar").inner_text().strip(), "☕ اعزمني على قهوة")
+            self.assertEqual(page.locator("#btnOutcomeTipJar").inner_text().strip(), "☕ اعزمني على قهوة")
             self._assert_no_horizontal_overflow(page, "mobile-tipjar-results-rtl")
 
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Tip Jar test: {page_errors}")
@@ -758,8 +756,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
             page.locator("#draftBanPanel .ban-pick-chip").first.click()
-            page.wait_for_selector("#draftBanQuickPicks button.btn-outline", timeout=5_000)
-            page.locator("#draftBanQuickPicks button.btn-outline").first.click()
+            page.wait_for_selector("#btnLocalSkipAllBans", timeout=5_000)
+            page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftBannedStrip:not(.hidden)", timeout=5_000)
 
             # 2. Enable budget cap on GK Pick #1 -> every quick pick card must still be a GK
@@ -808,7 +806,7 @@ class ElTashkeelaE2ETests(unittest.TestCase):
 
             # Wait for AI to finish Blue's ban turn automatically and hand ban Turn 2 to human
             page.wait_for_selector("#draftBanQuickPicks:not(.hidden) .ban-pick-chip", timeout=5_000)
-            page.locator("#draftBanQuickPicks button.btn-outline").first.click()
+            page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftQuickPicks .candidate-card, #draftWaitingOpponent:not(.hidden)", timeout=8_000)
 
             # Quick fill remaining draft -> verify AI Team 0 captain is auto-confirmed while human picks Red captain

@@ -1,16 +1,16 @@
 id,name,name_ar,club,nation,pos,comp_tier,minutes,apps,goals,assists,clean_sheets,aliases
-shenawy,Mohamed El-Shenawy,محمد الشناوي,Al Ahly,Egypt,GK,CAF_CL,2520,28,0,0,16,El-Shenawy|Shenawy|الشناوي|محمد الشناوي
+el_shenawy,Mohamed El-Shenawy,محمد الشناوي,Al Ahly,Egypt,GK,CAF_CL,2520,28,0,0,16,El-Shenawy|Shenawy|الشناوي|محمد الشناوي
 shobeir,Mostafa Shobeir,مصطفى شوبير,Al Ahly,Egypt,GK,CAF_CL,1260,14,0,0,9,Shobeir|شوبير|مصطفى شوبير
-hany,Mohamed Hany,محمد هاني,Al Ahly,Egypt,RB,CAF_CL,2160,25,1,5,12,Hany|هاني|محمد هاني
-rabia,Ramy Rabia,رامي ربيعة,Al Ahly,Egypt,CB,CAF_CL,2340,26,3,1,15,Rabia|ربيعة|رامي ربيعة
-yasser,Yasser Ibrahim,ياسر إبراهيم,Al Ahly,Egypt,CB,CAF_CL,2190,25,2,0,14,Yasser|ياسر ابراهيم
-dari,Achraf Dari,أشرف داري,Al Ahly,Egypt,CB,CAF_CL,1890,22,2,1,12,Dari|داري|اشرف داري
+mohamedhany,Mohamed Hany,محمد هاني,Al Ahly,Egypt,RB,CAF_CL,2160,25,1,5,12,Hany|هاني|محمد هاني
+rabia,Ramy Rabia,رامي ربيعة,Al Ahly,Egypt,CB,CAF_CL,2340,26,3,1,15,Rabia|Rami Rabia|ربيعة|رامي ربيعة
+yasseribrahim,Yasser Ibrahim,ياسر إبراهيم,Al Ahly,Egypt,CB,CAF_CL,2190,25,2,0,14,Yasser|ياسر ابراهيم
+dari,Achraf Dari,أشرف داري,Al Ahly,Morocco,CB,CAF_CL,1890,22,2,1,12,Dari|Ashraf Dari|داري|اشرف داري
 maaloul,Ali Maâloul,علي معلول,Al Ahly,Tunisia,LB,CAF_CL,1980,23,4,9,11,Maaloul|معلول|علي معلول
-attia,Marwan Attia,مروان عطية,Al Ahly,Egypt,CDM,CAF_CL,2430,27,2,5,14,Attia|Marwan|مروان عطية
+marwanattia,Marwan Attia,مروان عطية,Al Ahly,Egypt,CDM,CAF_CL,2430,27,2,5,14,Attia|Marwan|مروان عطية
 koka_ahly,Ahmed Nabil Koka,أحمد نبيل كوكا,Al Ahly,Egypt,CDM,CAF_CL,1710,21,2,4,10,Koka|كوكا|احمد نبيل كوكا
-emam,Emam Ashour,إمام عاشور,Al Ahly,Egypt,CM,CAF_CL,2410,28,11,9,0,Ashour|Emam|3ashour|إمام عاشور|عاشور
-afsha,Mohamed Magdy Afsha,محمد مجدي أفشة,Al Ahly,Egypt,CAM,CAF_CL,1920,26,7,10,0,Afsha|أفشة|افشه|القاضية
-shahat,Hussein El-Shahat,حسين الشحات,Al Ahly,Egypt,LW,CAF_CL,2100,26,9,8,0,El-Shahat|Shahat|الشحات|حسين الشحات
+emam_ashour,Emam Ashour,إمام عاشور,Al Ahly,Egypt,CM,CAF_CL,2410,28,11,9,0,Ashour|Emam|3ashour|إمام عاشور|عاشور
+afsha,Mohamed Magdy Afsha,محمد مجدي أفشة,Al Ahly,Egypt,CAM,CAF_CL,1920,26,7,10,0,Afsha|El-Qadeya|أفشة|افشه|القاضية
+el_shahat,Hussein El-Shahat,حسين الشحات,Al Ahly,Egypt,LW,CAF_CL,2100,26,9,8,0,El-Shahat|El Shahat|Shahat|الشحات|حسين الشحات
 taher,Taher Mohamed Taher,طاهر محمد طاهر,Al Ahly,Egypt,RW,CAF_CL,1840,24,7,6,0,Taher|طاهر
 wessam,Wessam Abou Ali,وسام أبو علي,Al Ahly,Palestine,ST,CAF_CL,2320,27,19,5,0,Abou Ali|Wessam|وسام ابو علي
 kahraba,Mahmoud Kahraba,محمود كهربا,Al Ahly,Egypt,ST,CAF_CL,1420,21,9,4,0,Kahraba|كهربا|محمود كهربا
@@ -23,15 +23,15 @@ mathlouthi,Hamza Mathlouthi,حمزة المثلوثي,Zamalek,Tunisia,CB,CAF_CC,
 hossam_abdelmaguid,Hossam Abdelmaguid,حسام عبد المجيد,Zamalek,Egypt,CB,CAF_CC,2280,26,3,1,11,Abdelmaguid|حسام عبد المجيد
 donga,Nabil Emad Donga,نبيل عماد دونجا,Zamalek,Egypt,CDM,CAF_CC,2340,27,3,4,11,Donga|دونجا|نبيل دونجا
 shehata_m,Mohamed Shehata,محمد شحاتة,Zamalek,Egypt,CM,CAF_CC,1920,24,4,6,0,Shehata|محمد شحاتة
-abdallah_said,Abdallah El-Said,عبد الله السعيد,Zamalek,Egypt,CAM,CAF_CC,2150,26,8,10,0,Abdallah Said|El-Said|عبد الله السعيد|السعيد
+abdallahelsaid,Abdallah El-Said,عبد الله السعيد,Zamalek,Egypt,CAM,CAF_CC,2150,26,8,10,0,Abdallah Said|El-Said|عبد الله السعيد|السعيد
 nasser_maher,Nasser Maher,ناصر ماهر,Zamalek,Egypt,CAM,CAF_CC,1860,24,6,8,0,Nasser Maher|ناصر ماهر
 zizo,Ahmed Sayed Zizo,أحمد سيد زيزو,Zamalek,Egypt,RW,CAF_CC,2460,28,15,12,0,Zizo|زيزو|احمد سيد زيزو
 mostafa_shalaby,Mostafa Shalaby,مصطفى شلبي,Zamalek,Egypt,LW,CAF_CC,1940,25,7,7,0,Shalaby|مصطفى شلبي
 jaziri,Seifeddine Jaziri,سيف الدين الجزيري,Zamalek,Tunisia,ST,CAF_CC,1980,25,13,4,0,Jaziri|الجزيري|سيف الجزيري
-nasser_mansy,Nasser Mansy,ناصر منسي,Zamalek,Egypt,ST,CAF_CC,1740,24,12,3,0,Mansy|ناصر منسي
-a_shenawy,Ahmed El-Shenawy,أحمد الشناوي,Pyramids FC,Egypt,GK,CAF_CL,2430,27,0,0,15,Ahmed Shenawy|احمد الشناوي
+nasser_mansy,Nasser Mansy,ناصر منسي,Zamalek,Egypt,ST,CAF_CC,1740,24,12,3,0,Mansy|Nasser Mansi|Mansi|ناصر منسي
+ahmedelshenawy,Ahmed El-Shenawy,أحمد الشناوي,Pyramids FC,Egypt,GK,CAF_CL,2430,27,0,0,15,Ahmed Shenawy|احمد الشناوي
 chibi,Mohamed Chibi,محمد الشيبي,Pyramids FC,Morocco,RB,CAF_CL,2360,27,4,11,13,Chibi|الشيبي|محمد الشيبي
-hamdy_m,Mohamed Hamdy,محمد حمدي,Pyramids FC,Egypt,LB,CAF_CL,2190,25,2,6,12,Mohamed Hamdy|محمد حمدي
+mohamedhamdy,Mohamed Hamdy,محمد حمدي,Pyramids FC,Egypt,LB,CAF_CL,2190,25,2,6,12,Mohamed Hamdy|محمد حمدي
 ali_gabr,Ali Gabr,علي جبر,Pyramids FC,Egypt,CB,CAF_CL,2250,26,3,0,13,Ali Gabr|علي جبر
 samy_a,Ahmed Samy,أحمد سامي,Pyramids FC,Egypt,CB,CAF_CL,2180,25,2,1,12,Ahmed Samy|احمد سامي
 toure_b,Blati Touré,بلاتي توريه,Pyramids FC,Burkina Faso,CDM,CAF_CL,2290,26,2,5,12,Blati Toure|بلاتي توريه

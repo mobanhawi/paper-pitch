@@ -1,9 +1,17 @@
 [
   {
-    "id": "khatib",
+    "id": "el_khatib",
     "name": "Mahmoud El-Khatib",
     "nameAr": "محمود الخطيب",
-    "aliases": ["Bibo", "El-Khatib", "Khatib", "بيبو", "الخطيب", "محمود الخطيب"],
+    "aliases": [
+      "Bibo",
+      "El-Khatib",
+      "El Khatib",
+      "Khatib",
+      "بيبو",
+      "الخطيب",
+      "محمود الخطيب"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "classic",
@@ -18,14 +26,24 @@
     "dri": 93,
     "phy": 76,
     "gk": 18,
-    "stats": { "g": 157, "a": 68, "apps": 266 },
+    "stats": {
+      "g": 157,
+      "a": 68,
+      "apps": 266
+    },
     "wiki": "Mahmoud_El_Khatib"
   },
   {
-    "id": "shehata",
+    "id": "hassanshehata",
     "name": "Hassan Shehata",
     "nameAr": "حسن شحاتة",
-    "aliases": ["El-Moallem", "Shehata", "المعلم", "حسن شحاتة"],
+    "aliases": [
+      "El-Moallem",
+      "Moallem",
+      "Shehata",
+      "المعلم",
+      "حسن شحاتة"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "classic",
@@ -40,14 +58,24 @@
     "dri": 91,
     "phy": 75,
     "gk": 18,
-    "stats": { "g": 102, "a": 74, "apps": 240 },
+    "stats": {
+      "g": 102,
+      "a": 74,
+      "apps": 240
+    },
     "wiki": "Hassan_Shehata"
   },
   {
-    "id": "saleh_selim",
+    "id": "salehselim",
     "name": "Saleh Selim",
     "nameAr": "صالح سليم",
-    "aliases": ["El-Maestro", "Saleh Selim", "المايسترو", "صالح سليم"],
+    "aliases": [
+      "El-Maestro",
+      "Maestro",
+      "Saleh Selim",
+      "المايسترو",
+      "صالح سليم"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "classic",
@@ -62,14 +90,24 @@
     "dri": 88,
     "phy": 78,
     "gk": 18,
-    "stats": { "g": 101, "a": 54, "apps": 212 },
+    "stats": {
+      "g": 101,
+      "a": 54,
+      "apps": 212
+    },
     "wiki": "Saleh_Selim"
   },
   {
-    "id": "farouk_gaafar",
+    "id": "faroukgaafar",
     "name": "Farouk Gaafar",
     "nameAr": "فاروق جعفر",
-    "aliases": ["El-Malek", "Gaafar", "ملك النص", "فاروق جعفر"],
+    "aliases": [
+      "El-Malek",
+      "Malek El-Nos",
+      "Gaafar",
+      "ملك النص",
+      "فاروق جعفر"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "classic",
@@ -84,14 +122,25 @@
     "dri": 89,
     "phy": 76,
     "gk": 18,
-    "stats": { "g": 64, "a": 88, "apps": 270 },
+    "stats": {
+      "g": 64,
+      "a": 88,
+      "apps": 270
+    },
     "wiki": "Farouk_Gaafar"
   },
   {
     "id": "hossam_hassan",
     "name": "Hossam Hassan",
     "nameAr": "حسام حسن",
-    "aliases": ["El-Ameed", "Hossam", "حسام حسن", "العميد"],
+    "aliases": [
+      "El-Ameed",
+      "3amid",
+      "3ameed",
+      "Hossam",
+      "حسام حسن",
+      "العميد"
+    ],
     "club": "Egypt Legends",
     "nation": "Egypt",
     "era": "90s",
@@ -106,14 +155,23 @@
     "dri": 84,
     "phy": 86,
     "gk": 18,
-    "stats": { "g": 168, "a": 49, "apps": 389 },
+    "stats": {
+      "g": 168,
+      "a": 49,
+      "apps": 389
+    },
     "wiki": "Hossam_Hassan"
   },
   {
     "id": "ibrahim_hassan",
     "name": "Ibrahim Hassan",
     "nameAr": "إبراهيم حسن",
-    "aliases": ["Ibrahim Hassan", "ابراهيم حسن"],
+    "aliases": [
+      "Ibrahim Hassan",
+      "ابراهيم حسن",
+      "هيمة",
+      "إبراهيم حسن"
+    ],
     "club": "Egypt Legends",
     "nation": "Egypt",
     "era": "90s",
@@ -128,14 +186,22 @@
     "dri": 80,
     "phy": 86,
     "gk": 20,
-    "stats": { "g": 28, "a": 62, "apps": 350 },
+    "stats": {
+      "g": 28,
+      "a": 62,
+      "apps": 350
+    },
     "wiki": "Ibrahim_Hassan"
   },
   {
     "id": "hany_ramzy",
     "name": "Hany Ramzy",
     "nameAr": "هاني رمزي",
-    "aliases": ["Ramzy", "Hany Ramzy", "هاني رمزي"],
+    "aliases": [
+      "Ramzy",
+      "Hany Ramzy",
+      "هاني رمزي"
+    ],
     "club": "Egypt Legends",
     "nation": "Egypt",
     "era": "90s",
@@ -150,14 +216,28 @@
     "dri": 75,
     "phy": 87,
     "gk": 20,
-    "stats": { "g": 24, "a": 19, "apps": 374 },
+    "stats": {
+      "g": 24,
+      "a": 19,
+      "apps": 374
+    },
     "wiki": "Hany_Ramzy"
   },
   {
     "id": "hazem_emam",
     "name": "Hazem Emam",
     "nameAr": "حازم إمام",
-    "aliases": ["El-Thaalab", "Hazem", "7azem", "Emam", "الثعلب", "حازم امام"],
+    "aliases": [
+      "El-Thaalab",
+      "Thaalab El-Sagheer",
+      "Hazem",
+      "7azem",
+      "Emam",
+      "الثعلب",
+      "الثعلب الصغير",
+      "حازم امام",
+      "حازم إمام"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "90s",
@@ -172,14 +252,24 @@
     "dri": 93,
     "phy": 72,
     "gk": 18,
-    "stats": { "g": 50, "a": 84, "apps": 258 },
+    "stats": {
+      "g": 50,
+      "a": 84,
+      "apps": 258
+    },
     "wiki": "Hazem_Emam"
   },
   {
-    "id": "magdy_abdelghani",
-    "name": "Magdy Abdelghani",
+    "id": "magdiabdelghani",
+    "name": "Magdi Abdelghani",
     "nameAr": "مجدي عبد الغني",
-    "aliases": ["Bulldozer", "Abdelghani", "البلدوزر", "مجدي عبد الغني"],
+    "aliases": [
+      "Magdy Abdelghani",
+      "Bulldozer",
+      "Abdelghani",
+      "البلدوزر",
+      "مجدي عبد الغني"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "90s",
@@ -194,14 +284,30 @@
     "dri": 77,
     "phy": 88,
     "gk": 20,
-    "stats": { "g": 31, "a": 38, "apps": 280 },
+    "stats": {
+      "g": 31,
+      "a": 38,
+      "apps": 280
+    },
     "wiki": "Magdi_Abdelghani"
   },
   {
     "id": "aboutrika",
     "name": "Mohamed Aboutrika",
     "nameAr": "محمد أبو تريكة",
-    "aliases": ["Aboutrika", "Trika", "Treka", "Abo Trika", "تريكة", "أبوتريكة", "الماجيكو"],
+    "aliases": [
+      "Aboutrika",
+      "Abu Trika",
+      "Abo Trika",
+      "Trika",
+      "Treka",
+      "El-Magico",
+      "Magico",
+      "تريكة",
+      "أبوتريكة",
+      "الماجيكو",
+      "محمد أبو تريكة"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -216,14 +322,26 @@
     "dri": 92,
     "phy": 78,
     "gk": 20,
-    "stats": { "g": 154, "a": 92, "apps": 329 },
+    "stats": {
+      "g": 154,
+      "a": 92,
+      "apps": 329
+    },
     "wiki": "Mohamed_Aboutrika"
   },
   {
-    "id": "hadary",
+    "id": "el_hadary",
     "name": "Essam El-Hadary",
     "nameAr": "عصام الحضري",
-    "aliases": ["El-Hadary", "Hadary", "7adary", "السد العالي", "الحضري", "عصام الحضري"],
+    "aliases": [
+      "El-Hadary",
+      "Hadary",
+      "7adary",
+      "El-Sad El-Aaly",
+      "السد العالي",
+      "الحضري",
+      "عصام الحضري"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -231,21 +349,32 @@
     "pos": "GK",
     "ovr": 88,
     "att": 44,
-    "def": 90,
+    "def": 52,
     "pac": 56,
     "sho": 40,
     "pas": 74,
     "dri": 58,
     "phy": 86,
     "gk": 91,
-    "stats": { "g": 2, "a": 3, "apps": 510 },
+    "stats": {
+      "g": 2,
+      "a": 3,
+      "apps": 510
+    },
     "wiki": "Essam_El-Hadary"
   },
   {
     "id": "wael_gomaa",
     "name": "Wael Gomaa",
     "nameAr": "وائل جمعة",
-    "aliases": ["Gomaa", "El-Sakhra", "الصخرة", "وائل جمعة"],
+    "aliases": [
+      "Gomaa",
+      "El-Sakhra",
+      "El-Sakra",
+      "Sakhra",
+      "الصخرة",
+      "وائل جمعة"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -260,14 +389,27 @@
     "dri": 68,
     "phy": 91,
     "gk": 22,
-    "stats": { "g": 19, "a": 11, "apps": 399 },
+    "stats": {
+      "g": 19,
+      "a": 11,
+      "apps": 399
+    },
     "wiki": "Wael_Gomaa"
   },
   {
     "id": "ahmed_hassan",
     "name": "Ahmed Hassan",
     "nameAr": "أحمد حسن",
-    "aliases": ["El-Sakr", "El-Ameed", "3ameed", "الصقر", "أحمد حسن"],
+    "aliases": [
+      "El-Sakr",
+      "El-Sakra",
+      "El-Ameed",
+      "3amid",
+      "3ameed",
+      "الصقر",
+      "العميد",
+      "أحمد حسن"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -282,14 +424,26 @@
     "dri": 86,
     "phy": 85,
     "gk": 20,
-    "stats": { "g": 94, "a": 81, "apps": 520 },
+    "stats": {
+      "g": 94,
+      "a": 81,
+      "apps": 520
+    },
     "wiki": "Ahmed_Hassan"
   },
   {
     "id": "barakat",
     "name": "Mohamed Barakat",
     "nameAr": "محمد بركات",
-    "aliases": ["El-Zebaky", "Barakat", "الزئبقي", "بركات"],
+    "aliases": [
+      "El-Zebaky",
+      "Zebaky",
+      "Barakat",
+      "الزئبقي",
+      "بركات",
+      "ملك الحركات",
+      "محمد بركات"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -304,14 +458,22 @@
     "dri": 90,
     "phy": 74,
     "gk": 18,
-    "stats": { "g": 82, "a": 76, "apps": 298 },
+    "stats": {
+      "g": 82,
+      "a": 76,
+      "apps": 298
+    },
     "wiki": "Mohamed_Barakat"
   },
   {
-    "id": "zidan_m",
+    "id": "zidan",
     "name": "Mohamed Zidan",
     "nameAr": "محمد زيدان",
-    "aliases": ["Zidan", "Zizou Egypt", "محمد زيدان"],
+    "aliases": [
+      "Zidan",
+      "Zizou Egypt",
+      "محمد زيدان"
+    ],
     "club": "Egypt Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -326,14 +488,25 @@
     "dri": 90,
     "phy": 74,
     "gk": 18,
-    "stats": { "g": 87, "a": 43, "apps": 252 },
+    "stats": {
+      "g": 87,
+      "a": 43,
+      "apps": 252
+    },
     "wiki": "Mohamed_Zidan"
   },
   {
-    "id": "meteb",
+    "id": "moteab",
     "name": "Emad Moteab",
     "nameAr": "عماد متعب",
-    "aliases": ["Moteab", "Meteb", "القناص", "عماد متعب", "متعب"],
+    "aliases": [
+      "Moteab",
+      "Meteb",
+      "El-Qannas",
+      "القناص",
+      "عماد متعب",
+      "متعب"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -348,14 +521,24 @@
     "dri": 83,
     "phy": 79,
     "gk": 18,
-    "stats": { "g": 124, "a": 34, "apps": 318 },
+    "stats": {
+      "g": 124,
+      "a": 34,
+      "apps": 318
+    },
     "wiki": "Emad_Moteab"
   },
   {
-    "id": "hosny_abdrabo",
+    "id": "hosnyabdrabo",
     "name": "Hosny Abd Rabo",
     "nameAr": "حسني عبد ربه",
-    "aliases": ["El-Qaysar", "Hosny", "القيصر", "حسني عبد ربه"],
+    "aliases": [
+      "El-Qaysar",
+      "Qaysar",
+      "Hosny",
+      "القيصر",
+      "حسني عبد ربه"
+    ],
     "club": "Ismaily Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -370,14 +553,24 @@
     "dri": 82,
     "phy": 86,
     "gk": 20,
-    "stats": { "g": 71, "a": 59, "apps": 345 },
+    "stats": {
+      "g": 71,
+      "a": 59,
+      "apps": 345
+    },
     "wiki": "Hosny_Abd_Rabo"
   },
   {
     "id": "amr_zaki",
     "name": "Amr Zaki",
     "nameAr": "عمرو زكي",
-    "aliases": ["El-Bulldozer", "Zaki", "عمرو زكي"],
+    "aliases": [
+      "El-Bulldozer",
+      "Bulldozer",
+      "Zaki",
+      "البلدوزر",
+      "عمرو زكي"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -392,14 +585,25 @@
     "dri": 80,
     "phy": 91,
     "gk": 18,
-    "stats": { "g": 95, "a": 26, "apps": 236 },
+    "stats": {
+      "g": 95,
+      "a": 26,
+      "apps": 236
+    },
     "wiki": "Amr_Zaki"
   },
   {
     "id": "mido",
     "name": "Mido",
     "nameAr": "ميدو",
-    "aliases": ["Ahmed Hossam Mido", "Mido", "ميدو", "احمد حسام ميدو"],
+    "aliases": [
+      "Ahmed Hossam Mido",
+      "Ahmed Hossam",
+      "Mido",
+      "العالمي",
+      "ميدو",
+      "احمد حسام ميدو"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -414,14 +618,24 @@
     "dri": 83,
     "phy": 89,
     "gk": 18,
-    "stats": { "g": 97, "a": 37, "apps": 284 },
+    "stats": {
+      "g": 97,
+      "a": 37,
+      "apps": 284
+    },
     "wiki": "Mido_(footballer)"
   },
   {
-    "id": "fathy_a",
+    "id": "ahmed_fathy",
     "name": "Ahmed Fathy",
     "nameAr": "أحمد فتحي",
-    "aliases": ["El-Joker", "Fathy", "الجوكر", "أحمد فتحي"],
+    "aliases": [
+      "El-Joker",
+      "Joker",
+      "Fathy",
+      "الجوكر",
+      "أحمد فتحي"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -436,14 +650,21 @@
     "dri": 78,
     "phy": 88,
     "gk": 20,
-    "stats": { "g": 31, "a": 65, "apps": 440 },
+    "stats": {
+      "g": 31,
+      "a": 65,
+      "apps": 440
+    },
     "wiki": "Ahmed_Fathy"
   },
   {
-    "id": "shawky",
+    "id": "mohamedshawky",
     "name": "Mohamed Shawky",
     "nameAr": "محمد شوقي",
-    "aliases": ["Shawky", "محمد شوقي"],
+    "aliases": [
+      "Shawky",
+      "محمد شوقي"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -458,14 +679,21 @@
     "dri": 78,
     "phy": 85,
     "gk": 20,
-    "stats": { "g": 22, "a": 31, "apps": 310 },
+    "stats": {
+      "g": 22,
+      "a": 31,
+      "apps": 310
+    },
     "wiki": "Mohamed_Shawky"
   },
   {
-    "id": "moawad",
+    "id": "sayed_moawad",
     "name": "Sayed Moawad",
     "nameAr": "سيد معوض",
-    "aliases": ["Moawad", "سيد معوض"],
+    "aliases": [
+      "Moawad",
+      "سيد معوض"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2000s",
@@ -480,14 +708,26 @@
     "dri": 82,
     "phy": 76,
     "gk": 20,
-    "stats": { "g": 12, "a": 54, "apps": 295 },
+    "stats": {
+      "g": 12,
+      "a": 54,
+      "apps": 295
+    },
     "wiki": "Sayed_Moawad"
   },
   {
     "id": "shikabala",
     "name": "Shikabala",
     "nameAr": "شيكابالا",
-    "aliases": ["Shika", "El-Abatche", "شيكا", "شيكابالا", "الأباتشي"],
+    "aliases": [
+      "Shika",
+      "El-Abatche",
+      "Apache",
+      "Mahmoud Abdelrazek",
+      "شيكا",
+      "شيكابالا",
+      "الأباتشي"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "2010s",
@@ -502,14 +742,23 @@
     "dri": 93,
     "phy": 69,
     "gk": 18,
-    "stats": { "g": 74, "a": 92, "apps": 396 },
+    "stats": {
+      "g": 74,
+      "a": 92,
+      "apps": 396
+    },
     "wiki": "Shikabala"
   },
   {
-    "id": "tarek_hamed",
+    "id": "tarekhamed",
     "name": "Tarek Hamed",
     "nameAr": "طارق حامد",
-    "aliases": ["Tarek Hamed", "طارق حامد", "المسمار"],
+    "aliases": [
+      "Tarek Hamed",
+      "El-Mesmar",
+      "طارق حامد",
+      "المسمار"
+    ],
     "club": "Zamalek Legends",
     "nation": "Egypt",
     "era": "2010s",
@@ -524,14 +773,23 @@
     "dri": 74,
     "phy": 90,
     "gk": 20,
-    "stats": { "g": 11, "a": 24, "apps": 360 },
+    "stats": {
+      "g": 11,
+      "a": 24,
+      "apps": 360
+    },
     "wiki": "Tarek_Hamed"
   },
   {
-    "id": "walid_soliman",
+    "id": "walidsoliman",
     "name": "Walid Soliman",
     "nameAr": "وليد سليمان",
-    "aliases": ["El-Hawi", "Walid Soliman", "الحاوي", "وليد سليمان"],
+    "aliases": [
+      "El-Hawi",
+      "Walid Soliman",
+      "الحاوي",
+      "وليد سليمان"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2010s",
@@ -546,14 +804,24 @@
     "dri": 88,
     "phy": 76,
     "gk": 18,
-    "stats": { "g": 78, "a": 64, "apps": 312 },
+    "stats": {
+      "g": 78,
+      "a": 64,
+      "apps": 312
+    },
     "wiki": "Walid_Soliman"
   },
   {
     "id": "hossam_ghaly",
     "name": "Hossam Ghaly",
     "nameAr": "حسام غالي",
-    "aliases": ["El-Capitano", "Ghaly", "الكابيتانو", "حسام غالي"],
+    "aliases": [
+      "El-Capitano",
+      "Capitano",
+      "Ghaly",
+      "الكابيتانو",
+      "حسام غالي"
+    ],
     "club": "Al Ahly Legends",
     "nation": "Egypt",
     "era": "2010s",
@@ -568,14 +836,23 @@
     "dri": 86,
     "phy": 82,
     "gk": 20,
-    "stats": { "g": 26, "a": 58, "apps": 355 },
+    "stats": {
+      "g": 26,
+      "a": 58,
+      "apps": 355
+    },
     "wiki": "Hossam_Ghaly"
   },
   {
     "id": "hegazi",
     "name": "Ahmed Hegazi",
     "nameAr": "أحمد حجازي",
-    "aliases": ["Hegazi", "Hegazy", "حجازي", "أحمد حجازي"],
+    "aliases": [
+      "Hegazi",
+      "Hegazy",
+      "حجازي",
+      "أحمد حجازي"
+    ],
     "club": "Neom SC",
     "nation": "Egypt",
     "era": "2010s",
@@ -590,18 +867,27 @@
     "dri": 66,
     "phy": 89,
     "gk": 20,
-    "stats": { "g": 21, "a": 8, "apps": 310 },
+    "stats": {
+      "g": 21,
+      "a": 8,
+      "apps": 310
+    },
     "wiki": "Ahmed_Hegazi"
   },
   {
     "id": "elneny",
     "name": "Mohamed Elneny",
     "nameAr": "محمد النني",
-    "aliases": ["Elneny", "النني", "محمد النني"],
+    "aliases": [
+      "Elneny",
+      "El-Neny",
+      "النني",
+      "محمد النني"
+    ],
     "club": "Al Jazira",
     "nation": "Egypt",
     "era": "2010s",
-    "scope": "Abroad",
+    "scope": "2010s / Abroad",
     "pos": "CDM",
     "ovr": 82,
     "att": 72,
@@ -612,14 +898,27 @@
     "dri": 77,
     "phy": 80,
     "gk": 20,
-    "stats": { "g": 24, "a": 32, "apps": 395 },
+    "stats": {
+      "g": 24,
+      "a": 32,
+      "apps": 395
+    },
     "wiki": "Mohamed_Elneny"
   },
   {
     "id": "salah",
     "name": "Mohamed Salah",
     "nameAr": "محمد صلاح",
-    "aliases": ["Mo Salah", "Salah", "Egyptian King", "صلاح", "محمد صلاح", "مو صلاح"],
+    "aliases": [
+      "Mo Salah",
+      "Salah",
+      "Egyptian King",
+      "Fakhr El-Arab",
+      "صلاح",
+      "محمد صلاح",
+      "مو صلاح",
+      "فخر العرب"
+    ],
     "club": "Liverpool",
     "nation": "Egypt",
     "era": "modern",
@@ -634,14 +933,22 @@
     "dri": 90,
     "phy": 78,
     "gk": 18,
-    "stats": { "g": 245, "a": 116, "apps": 398 },
+    "stats": {
+      "g": 245,
+      "a": 116,
+      "apps": 398
+    },
     "wiki": "Mohamed_Salah"
   },
   {
     "id": "marmoush",
     "name": "Omar Marmoush",
     "nameAr": "عمر مرموش",
-    "aliases": ["Marmoush", "مرموش", "عمر مرموش"],
+    "aliases": [
+      "Marmoush",
+      "مرموش",
+      "عمر مرموش"
+    ],
     "club": "Manchester City",
     "nation": "Egypt",
     "era": "modern",
@@ -656,14 +963,23 @@
     "dri": 88,
     "phy": 77,
     "gk": 18,
-    "stats": { "g": 54, "a": 27, "apps": 162 },
+    "stats": {
+      "g": 54,
+      "a": 27,
+      "apps": 162
+    },
     "wiki": "Omar_Marmoush"
   },
   {
     "id": "mostafa_mohamed",
     "name": "Mostafa Mohamed",
     "nameAr": "مصطفى محمد",
-    "aliases": ["Anaconda", "Mostafa Mohamed", "مصطفى محمد", "الأناكوندا"],
+    "aliases": [
+      "Anaconda",
+      "Mostafa Mohamed",
+      "مصطفى محمد",
+      "الأناكوندا"
+    ],
     "club": "Nantes",
     "nation": "Egypt",
     "era": "modern",
@@ -678,14 +994,25 @@
     "dri": 78,
     "phy": 86,
     "gk": 18,
-    "stats": { "g": 72, "a": 16, "apps": 225 },
+    "stats": {
+      "g": 72,
+      "a": 16,
+      "apps": 225
+    },
     "wiki": "Mostafa_Mohamed_(footballer)"
   },
   {
     "id": "abdelmonem",
     "name": "Mohamed Abdelmonem",
     "nameAr": "محمد عبد المنعم",
-    "aliases": ["Abdelmonem", "Monem", "3abdelmonem", "عبد المنعم", "منعم"],
+    "aliases": [
+      "Abdelmonem",
+      "Monem",
+      "3abdelmonem",
+      "عبد المنعم",
+      "منعم",
+      "محمد عبد المنعم"
+    ],
     "club": "OGC Nice",
     "nation": "Egypt",
     "era": "modern",
@@ -700,14 +1027,25 @@
     "dri": 75,
     "phy": 83,
     "gk": 20,
-    "stats": { "g": 10, "a": 4, "apps": 155 },
+    "stats": {
+      "g": 10,
+      "a": 4,
+      "apps": 155
+    },
     "wiki": "Mohamed_Abdelmonem"
   },
   {
     "id": "trezeguet",
     "name": "Mahmoud Trezeguet",
     "nameAr": "محمود تريزيجيه",
-    "aliases": ["Trezeguet", "تريزيجيه", "محمود تريزيجيه"],
+    "aliases": [
+      "Trezeguet",
+      "Trézéguet",
+      "Mahmoud Hassan Trezeguet",
+      "تريزيجيه",
+      "محمود تريزيجيه",
+      "محمود حسن تريزيجيه"
+    ],
     "club": "Al-Rayyan",
     "nation": "Egypt",
     "era": "modern",
@@ -722,14 +1060,21 @@
     "dri": 84,
     "phy": 78,
     "gk": 18,
-    "stats": { "g": 88, "a": 51, "apps": 340 },
+    "stats": {
+      "g": 88,
+      "a": 51,
+      "apps": 340
+    },
     "wiki": "Trézéguet_(Egyptian_footballer)"
   },
   {
     "id": "hamdy_fathy",
     "name": "Hamdy Fathy",
     "nameAr": "حمدي فتحي",
-    "aliases": ["Hamdy Fathy", "حمدي فتحي"],
+    "aliases": [
+      "Hamdy Fathy",
+      "حمدي فتحي"
+    ],
     "club": "Al-Wakrah",
     "nation": "Egypt",
     "era": "modern",
@@ -744,17 +1089,25 @@
     "dri": 74,
     "phy": 87,
     "gk": 20,
-    "stats": { "g": 23, "a": 14, "apps": 230 },
+    "stats": {
+      "g": 23,
+      "a": 14,
+      "apps": 230
+    },
     "wiki": "Hamdy_Fathy"
   },
   {
     "id": "sam_morsy",
     "name": "Sam Morsy",
     "nameAr": "سام مرسي",
-    "aliases": ["Morsy", "Sam Morsy", "سام مرسي"],
+    "aliases": [
+      "Morsy",
+      "Sam Morsy",
+      "سام مرسي"
+    ],
     "club": "Ipswich Town",
     "nation": "Egypt",
-    "era": "modern",
+    "era": "2010s",
     "scope": "Abroad · England",
     "pos": "CDM",
     "ovr": 80,
@@ -766,7 +1119,6870 @@
     "dri": 75,
     "phy": 84,
     "gk": 20,
-    "stats": { "g": 29, "a": 36, "apps": 470 },
+    "stats": {
+      "g": 29,
+      "a": 36,
+      "apps": 470
+    },
     "wiki": "Sam_Morsy"
+  },
+  {
+    "id": "mokhtareltetsh",
+    "name": "Mokhtar El-Tetsh",
+    "nameAr": "مختار التتش",
+    "aliases": [
+      "El Tetsh",
+      "Tetsh",
+      "مختار التتش",
+      "El-Tetsh",
+      "التتش"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 88,
+    "att": 87,
+    "def": 44,
+    "pac": 85,
+    "sho": 89,
+    "pas": 83,
+    "dri": 89,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 261,
+      "a": 113,
+      "apps": 462
+    },
+    "wiki": "Mokhtar_El_Tetsh"
+  },
+  {
+    "id": "eldhizui",
+    "name": "El-Sayed El-Dhizui",
+    "nameAr": "السيد الضظوي",
+    "aliases": [
+      "El Dhizui",
+      "Dhizui",
+      "السيد الضظوي",
+      "El-Dhizui",
+      "الضظوي"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 86,
+    "att": 84,
+    "def": 38,
+    "pac": 83,
+    "sho": 89,
+    "pas": 76,
+    "dri": 83,
+    "phy": 80,
+    "gk": 14,
+    "stats": {
+      "g": 229,
+      "a": 99,
+      "apps": 434
+    },
+    "wiki": "El-Sayed_El-Dhizui"
+  },
+  {
+    "id": "rifaatelfanagily",
+    "name": "Rifaat El-Fanagily",
+    "nameAr": "رفعت الفناجيلي",
+    "aliases": [
+      "El Fanagily",
+      "El Mohandes",
+      "رفعت الفناجيلي",
+      "El-Fanagily",
+      "Fanagily",
+      "المهندس"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CDM",
+    "ovr": 87,
+    "att": 81,
+    "def": 85,
+    "pac": 78,
+    "sho": 76,
+    "pas": 88,
+    "dri": 84,
+    "phy": 82,
+    "gk": 14,
+    "stats": {
+      "g": 97,
+      "a": 139,
+      "apps": 448
+    },
+    "wiki": "Rifaat_El-Fanagily"
+  },
+  {
+    "id": "adelheikal",
+    "name": "Adel Heikal",
+    "nameAr": "عادل هيكل",
+    "aliases": [
+      "Heikal",
+      "عادل هيكل"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 85,
+    "att": 57,
+    "def": 40,
+    "pac": 42,
+    "sho": 24,
+    "pas": 71,
+    "dri": 45,
+    "phy": 80,
+    "gk": 86,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 420
+    },
+    "wiki": "Adel_Heikal"
+  },
+  {
+    "id": "mahmoudelgohary",
+    "name": "Mahmoud El-Gohary",
+    "nameAr": "محمود الجوهري",
+    "aliases": [
+      "El Gohary",
+      "Gohary",
+      "El General",
+      "محمود الجوهري",
+      "El-Gohary",
+      "El-General",
+      "الجنرال"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 85,
+    "att": 83,
+    "def": 44,
+    "pac": 84,
+    "sho": 86,
+    "pas": 79,
+    "dri": 83,
+    "phy": 79,
+    "gk": 14,
+    "stats": {
+      "g": 214,
+      "a": 92,
+      "apps": 420
+    },
+    "wiki": "Mahmoud_El-Gohary"
+  },
+  {
+    "id": "tahaismail",
+    "name": "Taha Ismail",
+    "nameAr": "طه إسماعيل",
+    "aliases": [
+      "Sheikh Taha",
+      "El Sheikh Taha",
+      "طه إسماعيل",
+      "El-Sheikh",
+      "الشيخ طه"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CAM",
+    "ovr": 86,
+    "att": 85,
+    "def": 58,
+    "pac": 80,
+    "sho": 82,
+    "pas": 88,
+    "dri": 87,
+    "phy": 75,
+    "gk": 14,
+    "stats": {
+      "g": 90,
+      "a": 130,
+      "apps": 434
+    },
+    "wiki": "Taha_Ismail"
+  },
+  {
+    "id": "hassanelshazly",
+    "name": "Hassan El-Shazly",
+    "nameAr": "حسن الشاذلي",
+    "aliases": [
+      "El Shazly",
+      "Shazly",
+      "حسن الشاذلي",
+      "El-Shazly",
+      "الشاذلي"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 89,
+    "att": 86,
+    "def": 40,
+    "pac": 84,
+    "sho": 92,
+    "pas": 79,
+    "dri": 85,
+    "phy": 82,
+    "gk": 14,
+    "stats": {
+      "g": 277,
+      "a": 120,
+      "apps": 476
+    },
+    "wiki": "Hassan_El-Shazly"
+  },
+  {
+    "id": "moustafareyadh",
+    "name": "Moustafa Reyadh",
+    "nameAr": "مصطفى رياض",
+    "aliases": [
+      "Reyadh",
+      "Mustafa Riyad",
+      "مصطفى رياض"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 86,
+    "att": 84,
+    "def": 40,
+    "pac": 86,
+    "sho": 87,
+    "pas": 78,
+    "dri": 84,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 229,
+      "a": 99,
+      "apps": 434
+    },
+    "wiki": "Moustafa_Reyadh"
+  },
+  {
+    "id": "hamadaemam",
+    "name": "Hamada Emam",
+    "nameAr": "حمادة إمام",
+    "aliases": [
+      "El Thaalab",
+      "Thaalab",
+      "حمادة إمام",
+      "El-Thaalab El-Kabeer",
+      "الثعلب الكبير"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 87,
+    "att": 86,
+    "def": 40,
+    "pac": 85,
+    "sho": 88,
+    "pas": 80,
+    "dri": 87,
+    "phy": 76,
+    "gk": 14,
+    "stats": {
+      "g": 245,
+      "a": 106,
+      "apps": 448
+    },
+    "wiki": "Hamada_Emam"
+  },
+  {
+    "id": "aliabougreisha",
+    "name": "Ali Abou Greisha",
+    "nameAr": "علي أبو جريشة",
+    "aliases": [
+      "Abou Greisha",
+      "Fakihat El Kora",
+      "علي أبو جريشة",
+      "Fakhr El-Ismailia",
+      "فاكهة الكرة المصرية"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 88,
+    "att": 88,
+    "def": 42,
+    "pac": 85,
+    "sho": 88,
+    "pas": 84,
+    "dri": 90,
+    "phy": 76,
+    "gk": 14,
+    "stats": {
+      "g": 261,
+      "a": 113,
+      "apps": 462
+    },
+    "wiki": "Ali_Abou_Greisha"
+  },
+  {
+    "id": "tahabasry",
+    "name": "Taha Basry",
+    "nameAr": "طه بصري",
+    "aliases": [
+      "Basry",
+      "طه بصري"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CM",
+    "ovr": 86,
+    "att": 83,
+    "def": 72,
+    "pac": 77,
+    "sho": 80,
+    "pas": 88,
+    "dri": 86,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 90,
+      "a": 130,
+      "apps": 434
+    },
+    "wiki": "Taha_Basry"
+  },
+  {
+    "id": "mosaadnour",
+    "name": "Mosaad Nour",
+    "nameAr": "مسعد نور",
+    "aliases": [
+      "El Kastar",
+      "Nour",
+      "مسعد نور",
+      "El-Kastal"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 84,
+    "att": 83,
+    "def": 40,
+    "pac": 84,
+    "sho": 85,
+    "pas": 78,
+    "dri": 84,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 200,
+      "a": 86,
+      "apps": 406
+    },
+    "wiki": "Mosaad_Nour"
+  },
+  {
+    "id": "ekramyelshahat",
+    "name": "Ekramy El-Shahat",
+    "nameAr": "إكرامي الشحات",
+    "aliases": [
+      "Ekramy",
+      "Wahsh Afrikya",
+      "إكرامي الشحات",
+      "Wahsh Africa",
+      "وحش افريقيا"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 86,
+    "att": 59,
+    "def": 42,
+    "pac": 44,
+    "sho": 26,
+    "pas": 73,
+    "dri": 47,
+    "phy": 85,
+    "gk": 87,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 434
+    },
+    "wiki": "Ekramy_El-Shahat"
+  },
+  {
+    "id": "thabetelbatal",
+    "name": "Thabet El-Batal",
+    "nameAr": "ثابت البطل",
+    "aliases": [
+      "El Batal",
+      "Thabet",
+      "ثابت البطل"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 87,
+    "att": 60,
+    "def": 43,
+    "pac": 45,
+    "sho": 26,
+    "pas": 74,
+    "dri": 48,
+    "phy": 82,
+    "gk": 88,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 448
+    },
+    "wiki": "Thabet_El-Batal"
+  },
+  {
+    "id": "mostafaabdou",
+    "name": "Mostafa Abdou",
+    "nameAr": "مصطفى عبده",
+    "aliases": [
+      "El Magary",
+      "Abdou",
+      "مصطفى عبده",
+      "El-Magry",
+      "المجري"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "RW",
+    "ovr": 86,
+    "att": 85,
+    "def": 45,
+    "pac": 91,
+    "sho": 81,
+    "pas": 84,
+    "dri": 87,
+    "phy": 74,
+    "gk": 14,
+    "stats": {
+      "g": 229,
+      "a": 99,
+      "apps": 434
+    },
+    "wiki": "Moustafa_Abdou"
+  },
+  {
+    "id": "ibrahimyoussef",
+    "name": "Ibrahim Youssef",
+    "nameAr": "إبراهيم يوسف",
+    "aliases": [
+      "El Ghazal",
+      "Ghazal",
+      "إبراهيم يوسف",
+      "El-Ghazal",
+      "الغزال"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 88,
+    "att": 71,
+    "def": 90,
+    "pac": 82,
+    "sho": 58,
+    "pas": 80,
+    "dri": 78,
+    "phy": 88,
+    "gk": 15,
+    "stats": {
+      "g": 30,
+      "a": 14,
+      "apps": 462
+    },
+    "wiki": "Ibrahim_Youssef"
+  },
+  {
+    "id": "rabieyassin",
+    "name": "Rabie Yassin",
+    "nameAr": "ربيع ياسين",
+    "aliases": [
+      "Yassin",
+      "ربيع ياسين",
+      "Rabie"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "LB",
+    "ovr": 86,
+    "att": 75,
+    "def": 85,
+    "pac": 86,
+    "sho": 66,
+    "pas": 81,
+    "dri": 80,
+    "phy": 82,
+    "gk": 14,
+    "stats": {
+      "g": 25,
+      "a": 35,
+      "apps": 434
+    },
+    "wiki": "Rabie_Yassin"
+  },
+  {
+    "id": "taherabouzeid",
+    "name": "Taher Abouzeid",
+    "nameAr": "طاهر أبو زيد",
+    "aliases": [
+      "Abouzeid",
+      "Maradona El Nil",
+      "Maradona of the Nile",
+      "طاهر أبو زيد",
+      "Maradona El-Nil",
+      "مارادونا النيل",
+      "ابو زيد"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CAM",
+    "ovr": 88,
+    "att": 88,
+    "def": 48,
+    "pac": 84,
+    "sho": 89,
+    "pas": 86,
+    "dri": 90,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 103,
+      "a": 148,
+      "apps": 462
+    },
+    "wiki": "Taher_Abouzeid"
+  },
+  {
+    "id": "gamalabdelhamid",
+    "name": "Gamal Abdel-Hamid",
+    "nameAr": "جمال عبد الحميد",
+    "aliases": [
+      "Gamal Abdel Hamid",
+      "Abdel Hamid",
+      "جمال عبد الحميد",
+      "Gamal Abdelhamid",
+      "جمال عبدالحميد"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 86,
+    "att": 82,
+    "def": 44,
+    "pac": 81,
+    "sho": 87,
+    "pas": 76,
+    "dri": 81,
+    "phy": 85,
+    "gk": 14,
+    "stats": {
+      "g": 229,
+      "a": 99,
+      "apps": 434
+    },
+    "wiki": "Gamal_Abdel-Hamid"
+  },
+  {
+    "id": "hamadasedky",
+    "name": "Hamada Sedky",
+    "nameAr": "حمادة صدقي",
+    "aliases": [
+      "Sedky",
+      "حمادة صدقي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 84,
+    "att": 65,
+    "def": 86,
+    "pac": 75,
+    "sho": 54,
+    "pas": 74,
+    "dri": 69,
+    "phy": 84,
+    "gk": 14,
+    "stats": {
+      "g": 21,
+      "a": 12,
+      "apps": 406
+    },
+    "wiki": "Hamada_Sedky"
+  },
+  {
+    "id": "ashrafkasem",
+    "name": "Ashraf Kasem",
+    "nameAr": "أشرف قاسم",
+    "aliases": [
+      "Kasem",
+      "El Prince",
+      "أشرف قاسم",
+      "Prince El-Kora",
+      "برنس الكرة المصرية"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 86,
+    "att": 71,
+    "def": 87,
+    "pac": 79,
+    "sho": 58,
+    "pas": 81,
+    "dri": 77,
+    "phy": 83,
+    "gk": 15,
+    "stats": {
+      "g": 25,
+      "a": 13,
+      "apps": 434
+    },
+    "wiki": "Ashraf_Kasem"
+  },
+  {
+    "id": "shawkygharib",
+    "name": "Shawky Gharib",
+    "nameAr": "شوقي غريب",
+    "aliases": [
+      "Gharib",
+      "شوقي غريب"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CM",
+    "ovr": 84,
+    "att": 78,
+    "def": 80,
+    "pac": 78,
+    "sho": 74,
+    "pas": 83,
+    "dri": 80,
+    "phy": 82,
+    "gk": 14,
+    "stats": {
+      "g": 78,
+      "a": 114,
+      "apps": 406
+    },
+    "wiki": "Shawky_Gharib"
+  },
+  {
+    "id": "aymanyounis",
+    "name": "Ayman Younis",
+    "nameAr": "أيمن يونس",
+    "aliases": [
+      "Younis",
+      "El Faylasouf",
+      "أيمن يونس",
+      "El-Faylasouf",
+      "الفيلسوف"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CM",
+    "ovr": 84,
+    "att": 82,
+    "def": 64,
+    "pac": 76,
+    "sho": 78,
+    "pas": 86,
+    "dri": 85,
+    "phy": 73,
+    "gk": 14,
+    "stats": {
+      "g": 78,
+      "a": 114,
+      "apps": 406
+    },
+    "wiki": "Ayman_Younis"
+  },
+  {
+    "id": "ahmedshobeir",
+    "name": "Ahmed Shobeir",
+    "nameAr": "أحمد شوبير",
+    "aliases": [
+      "Shobeir",
+      "أحمد شوبير",
+      "Shobeir Sr"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 86,
+    "att": 60,
+    "def": 42,
+    "pac": 44,
+    "sho": 26,
+    "pas": 75,
+    "dri": 47,
+    "phy": 82,
+    "gk": 87,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 434
+    },
+    "wiki": "Ahmed_Shobeir"
+  },
+  {
+    "id": "ismailyoussef",
+    "name": "Ismail Youssef",
+    "nameAr": "إسماعيل يوسف",
+    "aliases": [
+      "Tigana",
+      "إسماعيل يوسف",
+      "Tegana",
+      "تيجانا"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CDM",
+    "ovr": 85,
+    "att": 77,
+    "def": 85,
+    "pac": 78,
+    "sho": 72,
+    "pas": 82,
+    "dri": 78,
+    "phy": 86,
+    "gk": 14,
+    "stats": {
+      "g": 84,
+      "a": 122,
+      "apps": 420
+    },
+    "wiki": "Ismail_Youssef"
+  },
+  {
+    "id": "heshamyakan",
+    "name": "Hesham Yakan",
+    "nameAr": "هشام يكن",
+    "aliases": [
+      "Yakan",
+      "هشام يكن"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "RB",
+    "ovr": 84,
+    "att": 72,
+    "def": 83,
+    "pac": 83,
+    "sho": 62,
+    "pas": 77,
+    "dri": 77,
+    "phy": 81,
+    "gk": 14,
+    "stats": {
+      "g": 21,
+      "a": 32,
+      "apps": 406
+    },
+    "wiki": "Hesham_Yakan"
+  },
+  {
+    "id": "ahmedelkass",
+    "name": "Ahmed El-Kass",
+    "nameAr": "أحمد الكاس",
+    "aliases": [
+      "El Kass",
+      "Kass",
+      "أحمد الكاس",
+      "El-Kass",
+      "الكاس"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "ST",
+    "ovr": 86,
+    "att": 85,
+    "def": 44,
+    "pac": 85,
+    "sho": 86,
+    "pas": 81,
+    "dri": 86,
+    "phy": 77,
+    "gk": 14,
+    "stats": {
+      "g": 229,
+      "a": 99,
+      "apps": 434
+    },
+    "wiki": "Ahmed_El-Kass"
+  },
+  {
+    "id": "abdelsattarsabry",
+    "name": "Abdel-Sattar Sabry",
+    "nameAr": "عبد الستار صبري",
+    "aliases": [
+      "Abdel Sattar Sabry",
+      "Sattar",
+      "عبد الستار صبري",
+      "Sabry",
+      "عبدالستار صبري"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "CAM",
+    "ovr": 85,
+    "att": 85,
+    "def": 45,
+    "pac": 84,
+    "sho": 81,
+    "pas": 85,
+    "dri": 89,
+    "phy": 70,
+    "gk": 14,
+    "stats": {
+      "g": 84,
+      "a": 122,
+      "apps": 420
+    },
+    "wiki": "Abdel_Sattar_Sabry"
+  },
+  {
+    "id": "yasserradwan",
+    "name": "Yasser Radwan",
+    "nameAr": "ياسر رضوان",
+    "aliases": [
+      "Radwan",
+      "ياسر رضوان"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "RB",
+    "ovr": 84,
+    "att": 76,
+    "def": 81,
+    "pac": 86,
+    "sho": 68,
+    "pas": 80,
+    "dri": 80,
+    "phy": 80,
+    "gk": 14,
+    "stats": {
+      "g": 21,
+      "a": 32,
+      "apps": 406
+    },
+    "wiki": "Yasser_Radwan"
+  },
+  {
+    "id": "hadykhashaba",
+    "name": "Hady Khashaba",
+    "nameAr": "هادي خشبة",
+    "aliases": [
+      "Khashaba",
+      "هادي خشبة"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CDM",
+    "ovr": 85,
+    "att": 77,
+    "def": 85,
+    "pac": 75,
+    "sho": 74,
+    "pas": 83,
+    "dri": 77,
+    "phy": 85,
+    "gk": 14,
+    "stats": {
+      "g": 84,
+      "a": 122,
+      "apps": 420
+    },
+    "wiki": "Hady_Khashaba"
+  },
+  {
+    "id": "mohamedemara",
+    "name": "Mohamed Emara",
+    "nameAr": "محمد عمارة",
+    "aliases": [
+      "Emara",
+      "محمد عمارة",
+      "عمارة"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "LB",
+    "ovr": 84,
+    "att": 76,
+    "def": 80,
+    "pac": 85,
+    "sho": 68,
+    "pas": 81,
+    "dri": 81,
+    "phy": 79,
+    "gk": 14,
+    "stats": {
+      "g": 21,
+      "a": 32,
+      "apps": 406
+    },
+    "wiki": "Mohamed_Emara"
+  },
+  {
+    "id": "medhatabdelhady",
+    "name": "Medhat Abdel-Hady",
+    "nameAr": "مدحت عبد الهادي",
+    "aliases": [
+      "Medhat Abdel Hady",
+      "مدحت عبد الهادي",
+      "Medhat",
+      "مدحت عبدالهادي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 64,
+    "def": 84,
+    "pac": 74,
+    "sho": 55,
+    "pas": 72,
+    "dri": 68,
+    "phy": 86,
+    "gk": 14,
+    "stats": {
+      "g": 19,
+      "a": 12,
+      "apps": 392
+    },
+    "wiki": "Medhat_Abdel-Hady"
+  },
+  {
+    "id": "naderelsayed",
+    "name": "Nader El-Sayed",
+    "nameAr": "نادر السيد",
+    "aliases": [
+      "Nader El Sayed",
+      "نادر السيد",
+      "Nader"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "GK",
+    "ovr": 85,
+    "att": 58,
+    "def": 42,
+    "pac": 44,
+    "sho": 26,
+    "pas": 72,
+    "dri": 46,
+    "phy": 80,
+    "gk": 86,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 420
+    },
+    "wiki": "Nader_El-Sayed"
+  },
+  {
+    "id": "khaledelghandour",
+    "name": "Khaled El-Ghandour",
+    "nameAr": "خالد الغندور",
+    "aliases": [
+      "Bondok",
+      "El Ghandour",
+      "خالد الغندور",
+      "بندق"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CM",
+    "ovr": 82,
+    "att": 79,
+    "def": 62,
+    "pac": 79,
+    "sho": 75,
+    "pas": 82,
+    "dri": 83,
+    "phy": 70,
+    "gk": 14,
+    "stats": {
+      "g": 67,
+      "a": 98,
+      "apps": 378
+    },
+    "wiki": "Khaled_El-Ghandour"
+  },
+  {
+    "id": "ahmedramzy",
+    "name": "Ahmed Ramzy",
+    "nameAr": "أحمد رمزي",
+    "aliases": [
+      "Ramzy",
+      "أحمد رمزي",
+      "Ramzy LB"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "LB",
+    "ovr": 84,
+    "att": 74,
+    "def": 82,
+    "pac": 84,
+    "sho": 66,
+    "pas": 78,
+    "dri": 78,
+    "phy": 82,
+    "gk": 14,
+    "stats": {
+      "g": 21,
+      "a": 32,
+      "apps": 406
+    },
+    "wiki": "Ahmed_Ramzy"
+  },
+  {
+    "id": "tarekmostafa",
+    "name": "Tarek Mostafa",
+    "nameAr": "طارق مصطفى",
+    "aliases": [
+      "Mostafa",
+      "طارق مصطفى",
+      "Tarek Mostafa"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "RM",
+    "ovr": 83,
+    "att": 80,
+    "def": 62,
+    "pac": 84,
+    "sho": 76,
+    "pas": 81,
+    "dri": 82,
+    "phy": 76,
+    "gk": 14,
+    "stats": {
+      "g": 72,
+      "a": 106,
+      "apps": 392
+    },
+    "wiki": "Tarek_Mostafa"
+  },
+  {
+    "id": "magdytolba",
+    "name": "Magdy Tolba",
+    "nameAr": "مجدي طلبة",
+    "aliases": [
+      "Tolba",
+      "مجدي طلبة"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "CM",
+    "ovr": 83,
+    "att": 79,
+    "def": 70,
+    "pac": 77,
+    "sho": 74,
+    "pas": 83,
+    "dri": 82,
+    "phy": 77,
+    "gk": 14,
+    "stats": {
+      "g": 72,
+      "a": 106,
+      "apps": 392
+    },
+    "wiki": "Magdy_Tolba"
+  },
+  {
+    "id": "abdelzaherelsaqqa",
+    "name": "Abdel-Zaher El-Saqqa",
+    "nameAr": "عبد الظاهر السقا",
+    "aliases": [
+      "El Saqqa",
+      "Saqqa",
+      "عبد الظاهر السقا",
+      "El-Saqqa",
+      "السقا"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "CB",
+    "ovr": 85,
+    "att": 67,
+    "def": 86,
+    "pac": 77,
+    "sho": 56,
+    "pas": 76,
+    "dri": 72,
+    "phy": 85,
+    "gk": 14,
+    "stats": {
+      "g": 23,
+      "a": 13,
+      "apps": 420
+    },
+    "wiki": "Abdel-Zaher_El-Saqqa"
+  },
+  {
+    "id": "abdelhalimali",
+    "name": "Abdel-Halim Ali",
+    "nameAr": "عبد الحليم علي",
+    "aliases": [
+      "Abdel Halim Ali",
+      "El Andaleeb",
+      "Andaleeb",
+      "عبد الحليم علي",
+      "El-Andaleeb",
+      "العندليب"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "ST",
+    "ovr": 84,
+    "att": 81,
+    "def": 38,
+    "pac": 82,
+    "sho": 86,
+    "pas": 73,
+    "dri": 80,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 200,
+      "a": 86,
+      "apps": 406
+    },
+    "wiki": "Abdel-Halim_Ali"
+  },
+  {
+    "id": "mohamedsabry",
+    "name": "Mohamed Sabry",
+    "nameAr": "محمد صبري",
+    "aliases": [
+      "Sabry",
+      "محمد صبري",
+      "El-Sawarikh",
+      "صبري"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "LW",
+    "ovr": 83,
+    "att": 83,
+    "def": 44,
+    "pac": 84,
+    "sho": 84,
+    "pas": 80,
+    "dri": 84,
+    "phy": 73,
+    "gk": 14,
+    "stats": {
+      "g": 186,
+      "a": 80,
+      "apps": 392
+    },
+    "wiki": "Mohamed_Sabry"
+  },
+  {
+    "id": "ahmedelmohamady",
+    "name": "Ahmed Elmohamady",
+    "nameAr": "أحمد المحمدي",
+    "aliases": [
+      "Elmohamady",
+      "Elmo",
+      "أحمد المحمدي",
+      "El-Mohamady",
+      "المحمدي"
+    ],
+    "club": "Aston Villa",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "RB",
+    "ovr": 83,
+    "att": 76,
+    "def": 79,
+    "pac": 84,
+    "sho": 68,
+    "pas": 82,
+    "dri": 79,
+    "phy": 80,
+    "gk": 14,
+    "stats": {
+      "g": 2,
+      "a": 3,
+      "apps": 40
+    },
+    "wiki": "Ahmed_Elmohamady"
+  },
+  {
+    "id": "aymanhefny",
+    "name": "Ayman Hefny",
+    "nameAr": "أيمن حفني",
+    "aliases": [
+      "Hefny",
+      "El Hawy",
+      "أيمن حفني",
+      "El-Hawi Zamalek",
+      "حفني"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CAM",
+    "ovr": 82,
+    "att": 81,
+    "def": 42,
+    "pac": 81,
+    "sho": 76,
+    "pas": 83,
+    "dri": 87,
+    "phy": 63,
+    "gk": 14,
+    "stats": {
+      "g": 67,
+      "a": 98,
+      "apps": 378
+    },
+    "wiki": "Ayman_Hefny"
+  },
+  {
+    "id": "gedo",
+    "name": "Mohamed Nagy Gedo",
+    "nameAr": "محمد ناجي جدو",
+    "aliases": [
+      "Gedo",
+      "Geddo",
+      "Mohamed Nagy",
+      "محمد ناجي جدو",
+      "جدو",
+      "ناجي جدو"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "ST",
+    "ovr": 84,
+    "att": 82,
+    "def": 42,
+    "pac": 86,
+    "sho": 85,
+    "pas": 75,
+    "dri": 82,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 200,
+      "a": 86,
+      "apps": 406
+    },
+    "wiki": "Gedo_(footballer)"
+  },
+  {
+    "id": "abdelwahedelsayed",
+    "name": "Abdel-Wahed El-Sayed",
+    "nameAr": "عبد الواحد السيد",
+    "aliases": [
+      "Abdel Wahed",
+      "Wahed",
+      "عبد الواحد السيد",
+      "Abdelwahed",
+      "عبدالواحد"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "GK",
+    "ovr": 84,
+    "att": 58,
+    "def": 41,
+    "pac": 43,
+    "sho": 25,
+    "pas": 72,
+    "dri": 46,
+    "phy": 81,
+    "gk": 85,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 406
+    },
+    "wiki": "Abdel-Wahed_El-Sayed"
+  },
+  {
+    "id": "hossamashour",
+    "name": "Hossam Ashour",
+    "nameAr": "حسام عاشور",
+    "aliases": [
+      "Ashour",
+      "El Mismar",
+      "حسام عاشور",
+      "El-Mesmar Ahly",
+      "عاشور"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CDM",
+    "ovr": 84,
+    "att": 72,
+    "def": 85,
+    "pac": 75,
+    "sho": 64,
+    "pas": 80,
+    "dri": 76,
+    "phy": 87,
+    "gk": 14,
+    "stats": {
+      "g": 78,
+      "a": 114,
+      "apps": 406
+    },
+    "wiki": "Hossam_Ashour"
+  },
+  {
+    "id": "hanysaid",
+    "name": "Hany Said",
+    "nameAr": "هاني سعيد",
+    "aliases": [
+      "Hani Said",
+      "هاني سعيد",
+      "Hany Said"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "CB",
+    "ovr": 84,
+    "att": 73,
+    "def": 85,
+    "pac": 76,
+    "sho": 64,
+    "pas": 81,
+    "dri": 77,
+    "phy": 82,
+    "gk": 14,
+    "stats": {
+      "g": 21,
+      "a": 12,
+      "apps": 406
+    },
+    "wiki": "Hany_Said"
+  },
+  {
+    "id": "shadymohamed",
+    "name": "Shady Mohamed",
+    "nameAr": "شادي محمد",
+    "aliases": [
+      "Shady",
+      "شادي محمد",
+      "شادي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 67,
+    "def": 84,
+    "pac": 74,
+    "sho": 60,
+    "pas": 74,
+    "dri": 69,
+    "phy": 84,
+    "gk": 14,
+    "stats": {
+      "g": 19,
+      "a": 12,
+      "apps": 392
+    },
+    "wiki": "Shady_Mohamed"
+  },
+  {
+    "id": "khaledbebo",
+    "name": "Khaled Bebo",
+    "nameAr": "خالد بيبو",
+    "aliases": [
+      "Bebo",
+      "Bibo",
+      "خالد بيبو",
+      "Bebo 6-1"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 83,
+    "att": 82,
+    "def": 38,
+    "pac": 87,
+    "sho": 83,
+    "pas": 75,
+    "dri": 83,
+    "phy": 74,
+    "gk": 14,
+    "stats": {
+      "g": 186,
+      "a": 80,
+      "apps": 392
+    },
+    "wiki": "Khaled_Bebo"
+  },
+  {
+    "id": "mohamedabdelshafy",
+    "name": "Mohamed Abdel-Shafy",
+    "nameAr": "محمد عبد الشافي",
+    "aliases": [
+      "Abdel Shafy",
+      "Shifo",
+      "محمد عبد الشافي",
+      "Shefo",
+      "شيفو"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "LB",
+    "ovr": 83,
+    "att": 73,
+    "def": 81,
+    "pac": 83,
+    "sho": 63,
+    "pas": 79,
+    "dri": 79,
+    "phy": 78,
+    "gk": 14,
+    "stats": {
+      "g": 19,
+      "a": 31,
+      "apps": 392
+    },
+    "wiki": "Mohamed_Abdel-Shafy"
+  },
+  {
+    "id": "mahmoudfathallah",
+    "name": "Mahmoud Fathallah",
+    "nameAr": "محمود فتح الله",
+    "aliases": [
+      "Fathallah",
+      "محمود فتح الله",
+      "فتح الله"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 66,
+    "def": 84,
+    "pac": 73,
+    "sho": 60,
+    "pas": 72,
+    "dri": 66,
+    "phy": 86,
+    "gk": 14,
+    "stats": {
+      "g": 19,
+      "a": 12,
+      "apps": 392
+    },
+    "wiki": "Mahmoud_Fathallah"
+  },
+  {
+    "id": "ahmedeidabdelmalek",
+    "name": "Ahmed Eid Abdel-Malek",
+    "nameAr": "أحمد عيد عبد الملك",
+    "aliases": [
+      "Ahmed Eid",
+      "أحمد عيد عبد الملك",
+      "Abdel-Malek",
+      "Abdel Malek"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CAM",
+    "ovr": 82,
+    "att": 81,
+    "def": 46,
+    "pac": 80,
+    "sho": 81,
+    "pas": 80,
+    "dri": 83,
+    "phy": 75,
+    "gk": 14,
+    "stats": {
+      "g": 67,
+      "a": 98,
+      "apps": 378
+    },
+    "wiki": "Ahmed_Eid_Abdel_Malek"
+  },
+  {
+    "id": "mohamedhomos",
+    "name": "Mohamed Homos",
+    "nameAr": "محمد حمص",
+    "aliases": [
+      "Homos",
+      "محمد حمص",
+      "حمص"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "CM",
+    "ovr": 83,
+    "att": 78,
+    "def": 77,
+    "pac": 76,
+    "sho": 75,
+    "pas": 84,
+    "dri": 80,
+    "phy": 80,
+    "gk": 14,
+    "stats": {
+      "g": 72,
+      "a": 106,
+      "apps": 392
+    },
+    "wiki": "Mohamed_Homos"
+  },
+  {
+    "id": "gamalhamza",
+    "name": "Gamal Hamza",
+    "nameAr": "جمال حمزة",
+    "aliases": [
+      "Hamza",
+      "جمال حمزة",
+      "Gamal Hamza"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 82,
+    "att": 82,
+    "def": 38,
+    "pac": 83,
+    "sho": 82,
+    "pas": 76,
+    "dri": 84,
+    "phy": 72,
+    "gk": 14,
+    "stats": {
+      "g": 172,
+      "a": 74,
+      "apps": 378
+    },
+    "wiki": "Gamal_Hamza"
+  },
+  {
+    "id": "zizo",
+    "name": "Ahmed Sayed Zizo",
+    "nameAr": "أحمد سيد زيزو",
+    "aliases": [
+      "Zizo",
+      "Ahmed Zizo",
+      "زيزو",
+      "احمد سيد زيزو",
+      "أحمد سيد زيزو",
+      "El-Ostora"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RW",
+    "ovr": 85,
+    "att": 85,
+    "def": 46,
+    "pac": 89,
+    "sho": 83,
+    "pas": 82,
+    "dri": 88,
+    "phy": 78,
+    "gk": 18,
+    "stats": {
+      "g": 15,
+      "a": 12,
+      "apps": 28
+    },
+    "wiki": "Zizo_(footballer)"
+  },
+  {
+    "id": "emam_ashour",
+    "name": "Emam Ashour",
+    "nameAr": "إمام عاشور",
+    "aliases": [
+      "Emam Ashour",
+      "Ashour",
+      "Emam",
+      "3ashour",
+      "إمام عاشور",
+      "عاشور"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CM",
+    "ovr": 85,
+    "att": 83,
+    "def": 77,
+    "pac": 82,
+    "sho": 80,
+    "pas": 87,
+    "dri": 85,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 11,
+      "a": 9,
+      "apps": 28
+    },
+    "wiki": "Emam_Ashour"
+  },
+  {
+    "id": "el_shenawy",
+    "name": "Mohamed El-Shenawy",
+    "nameAr": "محمد الشناوي",
+    "aliases": [
+      "El-Shenawy",
+      "El Shenawy",
+      "Shenawy",
+      "الشناوي",
+      "محمد الشناوي"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 83,
+    "att": 62,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 71,
+    "dri": 54,
+    "phy": 81,
+    "gk": 85,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 28
+    },
+    "wiki": "Mohamed_El_Shenawy"
+  },
+  {
+    "id": "wessam",
+    "name": "Wessam Abou Ali",
+    "nameAr": "وسام أبو علي",
+    "aliases": [
+      "Abou Ali",
+      "Wessam",
+      "وسام ابو علي",
+      "وسام أبو علي",
+      "وسام"
+    ],
+    "club": "Al Ahly",
+    "nation": "Palestine",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "ST",
+    "ovr": 83,
+    "att": 81,
+    "def": 42,
+    "pac": 83,
+    "sho": 85,
+    "pas": 73,
+    "dri": 80,
+    "phy": 84,
+    "gk": 18,
+    "stats": {
+      "g": 19,
+      "a": 5,
+      "apps": 27
+    }
+  },
+  {
+    "id": "maaloul",
+    "name": "Ali Maâloul",
+    "nameAr": "علي معلول",
+    "aliases": [
+      "Maaloul",
+      "معلول",
+      "علي معلول",
+      "Maloul",
+      "علولو"
+    ],
+    "club": "Al Ahly",
+    "nation": "Tunisia",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LB",
+    "ovr": 83,
+    "att": 77,
+    "def": 82,
+    "pac": 86,
+    "sho": 69,
+    "pas": 81,
+    "dri": 81,
+    "phy": 81,
+    "gk": 20,
+    "stats": {
+      "g": 4,
+      "a": 9,
+      "apps": 23
+    }
+  },
+  {
+    "id": "bencharki",
+    "name": "Achraf Bencharki",
+    "nameAr": "أشرف بن شرقي",
+    "aliases": [
+      "Bencharki",
+      "بن شرقي",
+      "اشرف بن شرقي",
+      "أشرف بن شرقي",
+      "Bencherki",
+      "بنشرقي"
+    ],
+    "club": "Al Ahly",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LW",
+    "ovr": 82,
+    "att": 82,
+    "def": 46,
+    "pac": 86,
+    "sho": 80,
+    "pas": 79,
+    "dri": 85,
+    "phy": 75,
+    "gk": 18,
+    "stats": {
+      "g": 10,
+      "a": 7,
+      "apps": 24
+    }
+  },
+  {
+    "id": "afsha",
+    "name": "Mohamed Magdy Afsha",
+    "nameAr": "محمد مجدي أفشة",
+    "aliases": [
+      "Afsha",
+      "Mohamed Magdy",
+      "أفشة",
+      "افشه",
+      "القاضية",
+      "محمد مجدي أفشة",
+      "El-Qadeya",
+      "القاضية ممكن"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CAM",
+    "ovr": 82,
+    "att": 82,
+    "def": 56,
+    "pac": 81,
+    "sho": 80,
+    "pas": 84,
+    "dri": 85,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 7,
+      "a": 10,
+      "apps": 26
+    },
+    "wiki": "Mohamed_Magdy"
+  },
+  {
+    "id": "abdallahelsaid",
+    "name": "Abdallah El-Said",
+    "nameAr": "عبد الله السعيد",
+    "aliases": [
+      "Abdallah El Said",
+      "El Said",
+      "Abdallah Said",
+      "El-Said",
+      "عبد الله السعيد",
+      "السعيد"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CAM",
+    "ovr": 82,
+    "att": 82,
+    "def": 56,
+    "pac": 81,
+    "sho": 80,
+    "pas": 84,
+    "dri": 85,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 8,
+      "a": 10,
+      "apps": 26
+    },
+    "wiki": "Abdallah_El_Said"
+  },
+  {
+    "id": "mayele",
+    "name": "Fiston Mayele",
+    "nameAr": "فيستون ماييلي",
+    "aliases": [
+      "Mayele",
+      "ماييلي",
+      "فيستون ماييلي"
+    ],
+    "club": "Pyramids FC",
+    "nation": "DR Congo",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "ST",
+    "ovr": 82,
+    "att": 80,
+    "def": 42,
+    "pac": 82,
+    "sho": 84,
+    "pas": 72,
+    "dri": 79,
+    "phy": 83,
+    "gk": 18,
+    "stats": {
+      "g": 18,
+      "a": 5,
+      "apps": 28
+    }
+  },
+  {
+    "id": "ibrahim_adel",
+    "name": "Ibrahim Adel",
+    "nameAr": "إبراهيم عادل",
+    "aliases": [
+      "Ibrahim Adel",
+      "ابراهيم عادل",
+      "إبراهيم عادل"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LW",
+    "ovr": 82,
+    "att": 82,
+    "def": 46,
+    "pac": 86,
+    "sho": 80,
+    "pas": 79,
+    "dri": 85,
+    "phy": 75,
+    "gk": 18,
+    "stats": {
+      "g": 13,
+      "a": 8,
+      "apps": 27
+    },
+    "wiki": "Ibrahim_Adel"
+  },
+  {
+    "id": "el_shahat",
+    "name": "Hussein El Shahat",
+    "nameAr": "حسين الشحات",
+    "aliases": [
+      "El Shahat",
+      "Shahat",
+      "El-Shahat",
+      "الشحات",
+      "حسين الشحات"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LW",
+    "ovr": 81,
+    "att": 81,
+    "def": 46,
+    "pac": 85,
+    "sho": 79,
+    "pas": 78,
+    "dri": 84,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 9,
+      "a": 8,
+      "apps": 26
+    },
+    "wiki": "Hussein_El_Shahat"
+  },
+  {
+    "id": "fathi_mostafa",
+    "name": "Mostafa Fathi",
+    "nameAr": "مصطفى فتحي",
+    "aliases": [
+      "Mostafa Fathi",
+      "مصطفى فتحي",
+      "Fathi"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RW",
+    "ovr": 81,
+    "att": 81,
+    "def": 46,
+    "pac": 85,
+    "sho": 79,
+    "pas": 78,
+    "dri": 84,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 11,
+      "a": 8,
+      "apps": 27
+    }
+  },
+  {
+    "id": "jaziri",
+    "name": "Seifeddine Jaziri",
+    "nameAr": "سيف الدين الجزيري",
+    "aliases": [
+      "Jaziri",
+      "الجزيري",
+      "سيف الجزيري",
+      "سيف الدين الجزيري",
+      "Seif Jaziri"
+    ],
+    "club": "Zamalek",
+    "nation": "Tunisia",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "ST",
+    "ovr": 80,
+    "att": 78,
+    "def": 42,
+    "pac": 80,
+    "sho": 82,
+    "pas": 70,
+    "dri": 77,
+    "phy": 81,
+    "gk": 18,
+    "stats": {
+      "g": 13,
+      "a": 4,
+      "apps": 25
+    }
+  },
+  {
+    "id": "el_karti",
+    "name": "Walid El-Karti",
+    "nameAr": "وليد الكرتي",
+    "aliases": [
+      "El-Karti",
+      "الكرتي",
+      "وليد الكرتي",
+      "Karti"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CAM",
+    "ovr": 80,
+    "att": 81,
+    "def": 54,
+    "pac": 79,
+    "sho": 78,
+    "pas": 82,
+    "dri": 83,
+    "phy": 72,
+    "gk": 18,
+    "stats": {
+      "g": 7,
+      "a": 9,
+      "apps": 26
+    }
+  },
+  {
+    "id": "chibi",
+    "name": "Mohamed Chibi",
+    "nameAr": "محمد الشيبي",
+    "aliases": [
+      "Chibi",
+      "الشيبي",
+      "محمد الشيبي",
+      "El-Chibi"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RB",
+    "ovr": 80,
+    "att": 74,
+    "def": 79,
+    "pac": 83,
+    "sho": 66,
+    "pas": 78,
+    "dri": 78,
+    "phy": 78,
+    "gk": 20,
+    "stats": {
+      "g": 4,
+      "a": 11,
+      "apps": 27
+    }
+  },
+  {
+    "id": "ramadan_sobhi",
+    "name": "Ramadan Sobhi",
+    "nameAr": "رمضان صبحي",
+    "aliases": [
+      "Ramadan Sobhi",
+      "Ramadona",
+      "Ramadan",
+      "رمضان صبحي",
+      "Sobhi"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LW",
+    "ovr": 80,
+    "att": 80,
+    "def": 46,
+    "pac": 84,
+    "sho": 78,
+    "pas": 77,
+    "dri": 83,
+    "phy": 73,
+    "gk": 18,
+    "stats": {
+      "g": 8,
+      "a": 7,
+      "apps": 24
+    },
+    "wiki": "Ramadan_Sobhi"
+  },
+  {
+    "id": "marwanattia",
+    "name": "Marwan Attia",
+    "nameAr": "مروان عطية",
+    "aliases": [
+      "Attia",
+      "Marwan",
+      "مروان عطية",
+      "Marwan Attia"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CDM",
+    "ovr": 80,
+    "att": 73,
+    "def": 82,
+    "pac": 74,
+    "sho": 68,
+    "pas": 79,
+    "dri": 75,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 2,
+      "a": 5,
+      "apps": 27
+    },
+    "wiki": "Marwan_Attia"
+  },
+  {
+    "id": "fatouh",
+    "name": "Ahmed Fatouh",
+    "nameAr": "أحمد فتوح",
+    "aliases": [
+      "Fatouh",
+      "فتوح",
+      "احمد فتوح",
+      "أحمد فتوح",
+      "Fattouh"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LB",
+    "ovr": 80,
+    "att": 74,
+    "def": 79,
+    "pac": 83,
+    "sho": 66,
+    "pas": 78,
+    "dri": 78,
+    "phy": 78,
+    "gk": 20,
+    "stats": {
+      "g": 2,
+      "a": 6,
+      "apps": 24
+    }
+  },
+  {
+    "id": "ahmedelshenawy",
+    "name": "Ahmed El-Shenawy",
+    "nameAr": "أحمد الشناوي",
+    "aliases": [
+      "Ahmed El Shenawy",
+      "Ahmed Shenawy",
+      "احمد الشناوي",
+      "أحمد الشناوي"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 80,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 68,
+    "dri": 54,
+    "phy": 78,
+    "gk": 82,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 27
+    },
+    "wiki": "Ahmed_El_Shenawy"
+  },
+  {
+    "id": "akramtawfik",
+    "name": "Akram Tawfik",
+    "nameAr": "أكرم توفيق",
+    "aliases": [
+      "Akram",
+      "أكرم توفيق",
+      "اكرم توفيق",
+      "المقاتل"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CDM",
+    "ovr": 80,
+    "att": 73,
+    "def": 82,
+    "pac": 74,
+    "sho": 68,
+    "pas": 79,
+    "dri": 75,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 6,
+      "a": 9,
+      "apps": 36
+    },
+    "wiki": "Akram_Tawfik"
+  },
+  {
+    "id": "shobeir",
+    "name": "Mostafa Shobeir",
+    "nameAr": "مصطفى شوبير",
+    "aliases": [
+      "Shobeir",
+      "Oufa",
+      "شوبير",
+      "مصطفى شوبير",
+      "Mostafa Shobeir"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 79,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 67,
+    "dri": 54,
+    "phy": 77,
+    "gk": 81,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 14
+    },
+    "wiki": "Mostafa_Shobeir"
+  },
+  {
+    "id": "kahraba",
+    "name": "Mahmoud Kahraba",
+    "nameAr": "محمود كهربا",
+    "aliases": [
+      "Kahraba",
+      "كهربا",
+      "محمود كهربا",
+      "فولت"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 9,
+      "a": 4,
+      "apps": 21
+    },
+    "wiki": "Mahmoud_Kahraba"
+  },
+  {
+    "id": "nasser_mansy",
+    "name": "Nasser Mansy",
+    "nameAr": "ناصر منسي",
+    "aliases": [
+      "Mansy",
+      "ناصر منسي",
+      "Nasser Mansi"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 12,
+      "a": 3,
+      "apps": 24
+    }
+  },
+  {
+    "id": "taher",
+    "name": "Taher Mohamed Taher",
+    "nameAr": "طاهر محمد طاهر",
+    "aliases": [
+      "Taher",
+      "طاهر",
+      "طاهر محمد طاهر"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RW",
+    "ovr": 79,
+    "att": 79,
+    "def": 46,
+    "pac": 83,
+    "sho": 77,
+    "pas": 76,
+    "dri": 82,
+    "phy": 72,
+    "gk": 18,
+    "stats": {
+      "g": 7,
+      "a": 6,
+      "apps": 24
+    }
+  },
+  {
+    "id": "nasser_maher",
+    "name": "Nasser Maher",
+    "nameAr": "ناصر ماهر",
+    "aliases": [
+      "Nasser Maher",
+      "ناصر ماهر"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CAM",
+    "ovr": 79,
+    "att": 80,
+    "def": 53,
+    "pac": 78,
+    "sho": 77,
+    "pas": 81,
+    "dri": 82,
+    "phy": 71,
+    "gk": 18,
+    "stats": {
+      "g": 6,
+      "a": 8,
+      "apps": 24
+    }
+  },
+  {
+    "id": "mohamedhany",
+    "name": "Mohamed Hany",
+    "nameAr": "محمد هاني",
+    "aliases": [
+      "Hany",
+      "هاني",
+      "محمد هاني"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 1,
+      "a": 5,
+      "apps": 25
+    },
+    "wiki": "Mohamed_Hany"
+  },
+  {
+    "id": "rabia",
+    "name": "Ramy Rabia",
+    "nameAr": "رامي ربيعة",
+    "aliases": [
+      "Rabia",
+      "ربيعة",
+      "رامي ربيعة",
+      "Rami Rabia",
+      "Ramy Rabia"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 3,
+      "a": 1,
+      "apps": 26
+    }
+  },
+  {
+    "id": "yasseribrahim",
+    "name": "Yasser Ibrahim",
+    "nameAr": "ياسر إبراهيم",
+    "aliases": [
+      "Yasser",
+      "ياسر ابراهيم",
+      "ياسر إبراهيم"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 2,
+      "a": 0,
+      "apps": 25
+    },
+    "wiki": "Yasser_Ibrahim"
+  },
+  {
+    "id": "dari",
+    "name": "Achraf Dari",
+    "nameAr": "أشرف داري",
+    "aliases": [
+      "Dari",
+      "داري",
+      "اشرف داري",
+      "أشرف داري",
+      "Achraf Dari",
+      "Ashraf Dari"
+    ],
+    "club": "Al Ahly",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 2,
+      "a": 1,
+      "apps": 22
+    }
+  },
+  {
+    "id": "shehata_m",
+    "name": "Mohamed Shehata",
+    "nameAr": "محمد شحاتة",
+    "aliases": [
+      "Shehata",
+      "محمد شحاتة",
+      "Mohamed Shehata",
+      "شحاتة"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CM",
+    "ovr": 79,
+    "att": 77,
+    "def": 71,
+    "pac": 76,
+    "sho": 74,
+    "pas": 81,
+    "dri": 79,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 4,
+      "a": 6,
+      "apps": 24
+    }
+  },
+  {
+    "id": "donga",
+    "name": "Nabil Emad Donga",
+    "nameAr": "نبيل عماد دونجا",
+    "aliases": [
+      "Donga",
+      "دونجا",
+      "نبيل دونجا",
+      "نبيل عماد دونجا"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CDM",
+    "ovr": 79,
+    "att": 72,
+    "def": 81,
+    "pac": 73,
+    "sho": 67,
+    "pas": 78,
+    "dri": 74,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 3,
+      "a": 4,
+      "apps": 27
+    }
+  },
+  {
+    "id": "awwad",
+    "name": "Mohamed Awwad",
+    "nameAr": "محمد عواد",
+    "aliases": [
+      "Awwad",
+      "عواد",
+      "محمد عواد"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 79,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 67,
+    "dri": 54,
+    "phy": 77,
+    "gk": 81,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 25
+    }
+  },
+  {
+    "id": "mohamedhamdy",
+    "name": "Mohamed Hamdy",
+    "nameAr": "محمد حمدي",
+    "aliases": [
+      "Hamdy",
+      "Mohamed Hamdy",
+      "محمد حمدي"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 2,
+      "a": 6,
+      "apps": 25
+    },
+    "wiki": "Mohamed_Hamdy_(footballer,_born_1995)"
+  },
+  {
+    "id": "lasheen",
+    "name": "Mohanad Lasheen",
+    "nameAr": "مهند لاشين",
+    "aliases": [
+      "Lasheen",
+      "مهند لاشين",
+      "لاشين"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CM",
+    "ovr": 79,
+    "att": 77,
+    "def": 71,
+    "pac": 76,
+    "sho": 74,
+    "pas": 81,
+    "dri": 79,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 3,
+      "a": 6,
+      "apps": 25
+    }
+  },
+  {
+    "id": "mostafa_younis",
+    "name": "Mostafa Younis",
+    "nameAr": "مصطفى يونس",
+    "aliases": [
+      "Mostafa Younis",
+      "Younis",
+      "مصطفى يونس"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 66,
+    "def": 85,
+    "pac": 77,
+    "sho": 55,
+    "pas": 75,
+    "dri": 69,
+    "phy": 86,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 10,
+      "apps": 290
+    }
+  },
+  {
+    "id": "alaa_mayhoub",
+    "name": "Alaa Mayhoub",
+    "nameAr": "علاء ميهوب",
+    "aliases": [
+      "Mayhoub",
+      "Alaa Mayhoub",
+      "علاء ميهوب"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CM",
+    "ovr": 84,
+    "att": 82,
+    "def": 76,
+    "pac": 81,
+    "sho": 79,
+    "pas": 86,
+    "dri": 84,
+    "phy": 81,
+    "gk": 20,
+    "stats": {
+      "g": 48,
+      "a": 52,
+      "apps": 260
+    }
+  },
+  {
+    "id": "adel_el_maamour",
+    "name": "Adel El-Maamour",
+    "nameAr": "عادل المأمور",
+    "aliases": [
+      "El-Maamour",
+      "Maamour",
+      "عادل المأمور"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 84,
+    "att": 62,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 72,
+    "dri": 54,
+    "phy": 82,
+    "gk": 86,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 240
+    }
+  },
+  {
+    "id": "hassan_mokhtar",
+    "name": "Hassan Mokhtar",
+    "nameAr": "حسن مختار",
+    "aliases": [
+      "Hassan Mokhtar",
+      "حسن مختار"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 83,
+    "att": 62,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 71,
+    "dri": 54,
+    "phy": 81,
+    "gk": 85,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 210
+    }
+  },
+  {
+    "id": "abdelrahman_fawzi",
+    "name": "Abdelrahman Fawzi",
+    "nameAr": "عبد الرحمن فوزي",
+    "aliases": [
+      "Fawzi",
+      "Abdelrahman Fawzy",
+      "عبدالرحمن فوزي",
+      "عبد الرحمن فوزي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "LW",
+    "ovr": 86,
+    "att": 86,
+    "def": 46,
+    "pac": 90,
+    "sho": 84,
+    "pas": 83,
+    "dri": 89,
+    "phy": 79,
+    "gk": 18,
+    "stats": {
+      "g": 82,
+      "a": 44,
+      "apps": 190
+    }
+  },
+  {
+    "id": "abdel_karim_sakr",
+    "name": "Abdel-Karim Sakr",
+    "nameAr": "عبد الكريم صقر",
+    "aliases": [
+      "Karim Sakr",
+      "Sakr",
+      "عبدالكريم صقر",
+      "عبد الكريم صقر"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 85,
+    "att": 83,
+    "def": 42,
+    "pac": 85,
+    "sho": 87,
+    "pas": 75,
+    "dri": 82,
+    "phy": 86,
+    "gk": 18,
+    "stats": {
+      "g": 112,
+      "a": 38,
+      "apps": 200
+    }
+  },
+  {
+    "id": "mohamed_latif",
+    "name": "Mohamed Latif",
+    "nameAr": "محمد لطيف",
+    "aliases": [
+      "Latif",
+      "El-Kora Gowan",
+      "محمد لطيف"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "RW",
+    "ovr": 84,
+    "att": 84,
+    "def": 46,
+    "pac": 88,
+    "sho": 82,
+    "pas": 81,
+    "dri": 87,
+    "phy": 77,
+    "gk": 18,
+    "stats": {
+      "g": 64,
+      "a": 48,
+      "apps": 175
+    }
+  },
+  {
+    "id": "mimi_el_sherbini",
+    "name": "Mimi El-Sherbini",
+    "nameAr": "ميمي الشربيني",
+    "aliases": [
+      "El-Sherbini",
+      "Mimi",
+      "ميمي الشربيني"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "LW",
+    "ovr": 83,
+    "att": 83,
+    "def": 46,
+    "pac": 87,
+    "sho": 81,
+    "pas": 80,
+    "dri": 86,
+    "phy": 76,
+    "gk": 18,
+    "stats": {
+      "g": 44,
+      "a": 52,
+      "apps": 225
+    }
+  },
+  {
+    "id": "hanafy_bastan",
+    "name": "Hanafy Bastan",
+    "nameAr": "حنفي بسطان",
+    "aliases": [
+      "Bastan",
+      "حنفي بسطان"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 85,
+    "att": 68,
+    "def": 87,
+    "pac": 79,
+    "sho": 57,
+    "pas": 77,
+    "dri": 71,
+    "phy": 88,
+    "gk": 20,
+    "stats": {
+      "g": 18,
+      "a": 12,
+      "apps": 240
+    }
+  },
+  {
+    "id": "yakan_hussein",
+    "name": "Yakan Hussein",
+    "nameAr": "يكن حسين",
+    "aliases": [
+      "Yakan Sr",
+      "يكن حسين"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "RB",
+    "ovr": 84,
+    "att": 78,
+    "def": 83,
+    "pac": 87,
+    "sho": 70,
+    "pas": 82,
+    "dri": 82,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 38,
+      "apps": 270
+    }
+  },
+  {
+    "id": "nabil_nosair",
+    "name": "Nabil Nosair",
+    "nameAr": "نبيل نصير",
+    "aliases": [
+      "Nosair",
+      "نبيل نصير"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "LW",
+    "ovr": 82,
+    "att": 82,
+    "def": 46,
+    "pac": 86,
+    "sho": 80,
+    "pas": 79,
+    "dri": 85,
+    "phy": 75,
+    "gk": 18,
+    "stats": {
+      "g": 58,
+      "a": 34,
+      "apps": 195
+    }
+  },
+  {
+    "id": "ali_khalil",
+    "name": "Ali Khalil",
+    "nameAr": "علي خليل",
+    "aliases": [
+      "Ali Khalil",
+      "علي خليل"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 84,
+    "att": 82,
+    "def": 42,
+    "pac": 84,
+    "sho": 86,
+    "pas": 74,
+    "dri": 81,
+    "phy": 85,
+    "gk": 18,
+    "stats": {
+      "g": 94,
+      "a": 28,
+      "apps": 210
+    }
+  },
+  {
+    "id": "hassan_hamdy",
+    "name": "Hassan Hamdy",
+    "nameAr": "حسن حمدي",
+    "aliases": [
+      "Wazir El-Defa",
+      "حسن حمدي",
+      "وزير الدفاع"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 84,
+    "att": 67,
+    "def": 86,
+    "pac": 78,
+    "sho": 56,
+    "pas": 76,
+    "dri": 70,
+    "phy": 87,
+    "gk": 20,
+    "stats": {
+      "g": 8,
+      "a": 10,
+      "apps": 215
+    }
+  },
+  {
+    "id": "maher_hammam",
+    "name": "Maher Hammam",
+    "nameAr": "ماهر همام",
+    "aliases": [
+      "Hammam",
+      "ماهر همام"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 66,
+    "def": 85,
+    "pac": 77,
+    "sho": 55,
+    "pas": 75,
+    "dri": 69,
+    "phy": 86,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 12,
+      "apps": 260
+    }
+  },
+  {
+    "id": "anwar_salama",
+    "name": "Anwar Salama",
+    "nameAr": "أنور سلامة",
+    "aliases": [
+      "Salama",
+      "انور سلامة",
+      "أنور سلامة"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CM",
+    "ovr": 82,
+    "att": 80,
+    "def": 74,
+    "pac": 79,
+    "sho": 77,
+    "pas": 84,
+    "dri": 82,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 36,
+      "a": 48,
+      "apps": 230
+    }
+  },
+  {
+    "id": "moustafa_mansour",
+    "name": "Moustafa Mansour",
+    "nameAr": "مصطفى منصور",
+    "aliases": [
+      "Mansour GK",
+      "مصطفى منصور"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "GK",
+    "ovr": 83,
+    "att": 62,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 71,
+    "dri": 54,
+    "phy": 81,
+    "gk": 85,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 165
+    }
+  },
+  {
+    "id": "mohamed_morsi_reda",
+    "name": "Mohamed Morsi Reda",
+    "nameAr": "محمد مرسي رضا",
+    "aliases": [
+      "Reda Ismaily",
+      "Saher El-Kora",
+      "رضا",
+      "ساحر الكرة",
+      "محمد مرسي رضا"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "CM",
+    "ovr": 86,
+    "att": 84,
+    "def": 78,
+    "pac": 83,
+    "sho": 81,
+    "pas": 88,
+    "dri": 86,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 72,
+      "a": 66,
+      "apps": 180
+    }
+  },
+  {
+    "id": "hamdy_nouh",
+    "name": "Hamdy Nouh",
+    "nameAr": "حمدي نوح",
+    "aliases": [
+      "Nouh",
+      "حمدي نوح"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 82,
+    "att": 80,
+    "def": 42,
+    "pac": 82,
+    "sho": 84,
+    "pas": 72,
+    "dri": 79,
+    "phy": 83,
+    "gk": 18,
+    "stats": {
+      "g": 91,
+      "a": 29,
+      "apps": 250
+    }
+  },
+  {
+    "id": "sherif_abdel_moneim",
+    "name": "Sherif Abdel-Moneim",
+    "nameAr": "شريف عبد المنعم",
+    "aliases": [
+      "Sherif Abdelmoneim",
+      "شريف عبدالمنعم",
+      "شريف عبد المنعم"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "RW",
+    "ovr": 81,
+    "att": 81,
+    "def": 46,
+    "pac": 85,
+    "sho": 79,
+    "pas": 78,
+    "dri": 84,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 49,
+      "a": 44,
+      "apps": 210
+    }
+  },
+  {
+    "id": "abdel_aziz_abdel_shafy",
+    "name": "Abdel-Aziz Abdel-Shafy",
+    "nameAr": "عبد العزيز عبد الشافي",
+    "aliases": [
+      "Zizo Ahly",
+      "El-Kabeer Zizo",
+      "زيزو الكبير",
+      "عبدالعزيز عبدالشافي",
+      "عبد العزيز عبد الشافي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "LW",
+    "ovr": 83,
+    "att": 83,
+    "def": 46,
+    "pac": 87,
+    "sho": 81,
+    "pas": 80,
+    "dri": 86,
+    "phy": 76,
+    "gk": 18,
+    "stats": {
+      "g": 62,
+      "a": 58,
+      "apps": 225
+    }
+  },
+  {
+    "id": "ahmed_mekkawi",
+    "name": "Ahmed Mekkawi",
+    "nameAr": "أحمد مكاوي",
+    "aliases": [
+      "Mekkawi",
+      "احمد مكاوي",
+      "أحمد مكاوي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "classic",
+    "scope": "Classic Legend",
+    "pos": "ST",
+    "ovr": 82,
+    "att": 80,
+    "def": 42,
+    "pac": 82,
+    "sho": 84,
+    "pas": 72,
+    "dri": 79,
+    "phy": 83,
+    "gk": 18,
+    "stats": {
+      "g": 88,
+      "a": 30,
+      "apps": 185
+    }
+  },
+  {
+    "id": "emmanuel_quarshie",
+    "name": "Emmanuel Quarshie",
+    "nameAr": "إيمانويل كوارشي",
+    "aliases": [
+      "Quarshie",
+      "كوارشي",
+      "ايمانويل كوارشي",
+      "إيمانويل كوارشي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Ghana",
+    "era": "classic",
+    "scope": "Classic Foreign Icon",
+    "pos": "CM",
+    "ovr": 82,
+    "att": 80,
+    "def": 74,
+    "pac": 79,
+    "sho": 77,
+    "pas": 84,
+    "dri": 82,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 32,
+      "a": 28,
+      "apps": 120
+    }
+  },
+  {
+    "id": "ayman_mansour",
+    "name": "Ayman Mansour",
+    "nameAr": "أيمن منصور",
+    "aliases": [
+      "Mansour",
+      "Ayman Mansour",
+      "ايمن منصور",
+      "أيمن منصور"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "ST",
+    "ovr": 84,
+    "att": 82,
+    "def": 42,
+    "pac": 84,
+    "sho": 86,
+    "pas": 74,
+    "dri": 81,
+    "phy": 85,
+    "gk": 18,
+    "stats": {
+      "g": 76,
+      "a": 28,
+      "apps": 215
+    }
+  },
+  {
+    "id": "samir_kamouna",
+    "name": "Samir Kamouna",
+    "nameAr": "سمير كمونة",
+    "aliases": [
+      "Kamouna",
+      "كمونة",
+      "سمير كمونة"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 66,
+    "def": 85,
+    "pac": 77,
+    "sho": 55,
+    "pas": 75,
+    "dri": 69,
+    "phy": 86,
+    "gk": 20,
+    "stats": {
+      "g": 22,
+      "a": 12,
+      "apps": 240
+    }
+  },
+  {
+    "id": "mohamed_youssef",
+    "name": "Mohamed Youssef",
+    "nameAr": "محمد يوسف",
+    "aliases": [
+      "Youssef",
+      "محمد يوسف"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Abroad Legend",
+    "pos": "LB",
+    "ovr": 83,
+    "att": 77,
+    "def": 82,
+    "pac": 86,
+    "sho": 69,
+    "pas": 81,
+    "dri": 81,
+    "phy": 81,
+    "gk": 20,
+    "stats": {
+      "g": 18,
+      "a": 42,
+      "apps": 275
+    }
+  },
+  {
+    "id": "osama_nabih",
+    "name": "Osama Nabih",
+    "nameAr": "أسامة نبيه",
+    "aliases": [
+      "Nabih",
+      "اسامة نبيه",
+      "أسامة نبيه"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "ST",
+    "ovr": 81,
+    "att": 79,
+    "def": 42,
+    "pac": 81,
+    "sho": 83,
+    "pas": 71,
+    "dri": 78,
+    "phy": 82,
+    "gk": 18,
+    "stats": {
+      "g": 54,
+      "a": 29,
+      "apps": 200
+    }
+  },
+  {
+    "id": "essam_marei",
+    "name": "Essam Marei",
+    "nameAr": "عصام مرعي",
+    "aliases": [
+      "Marei",
+      "عصام مرعي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CDM",
+    "ovr": 81,
+    "att": 74,
+    "def": 83,
+    "pac": 75,
+    "sho": 69,
+    "pas": 80,
+    "dri": 76,
+    "phy": 84,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 24,
+      "apps": 220
+    }
+  },
+  {
+    "id": "walid_salah_el_din",
+    "name": "Walid Salah El-Din",
+    "nameAr": "وليد صلاح الدين",
+    "aliases": [
+      "Walid Salah",
+      "El-Hawi 90s",
+      "وليد صلاح",
+      "الحاوي",
+      "وليد صلاح الدين"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CAM",
+    "ovr": 84,
+    "att": 84,
+    "def": 58,
+    "pac": 83,
+    "sho": 82,
+    "pas": 86,
+    "dri": 87,
+    "phy": 76,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 72,
+      "apps": 245
+    }
+  },
+  {
+    "id": "emmanuel_amuneke",
+    "name": "Emmanuel Amuneke",
+    "nameAr": "إيمانويل أمونيكي",
+    "aliases": [
+      "Amuneke",
+      "Amunike",
+      "امونيكي",
+      "إيمانويل أمونيكي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Nigeria",
+    "era": "90s",
+    "scope": "90s Foreign Icon",
+    "pos": "LW",
+    "ovr": 86,
+    "att": 86,
+    "def": 46,
+    "pac": 90,
+    "sho": 84,
+    "pas": 83,
+    "dri": 89,
+    "phy": 79,
+    "gk": 18,
+    "stats": {
+      "g": 64,
+      "a": 48,
+      "apps": 196
+    }
+  },
+  {
+    "id": "felix_aboagye",
+    "name": "Felix Aboagye",
+    "nameAr": "فيليكس أبواجي",
+    "aliases": [
+      "Felix",
+      "Aboagye",
+      "فيليكس",
+      "ابواجي",
+      "فيليكس أبواجي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Ghana",
+    "era": "90s",
+    "scope": "90s Foreign Icon",
+    "pos": "ST",
+    "ovr": 82,
+    "att": 80,
+    "def": 42,
+    "pac": 82,
+    "sho": 84,
+    "pas": 72,
+    "dri": 79,
+    "phy": 83,
+    "gk": 18,
+    "stats": {
+      "g": 72,
+      "a": 24,
+      "apps": 152
+    }
+  },
+  {
+    "id": "yasser_rayyan",
+    "name": "Yasser Rayyan",
+    "nameAr": "ياسر ريان",
+    "aliases": [
+      "Rayyan",
+      "ياسر ريان"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "LB",
+    "ovr": 82,
+    "att": 76,
+    "def": 81,
+    "pac": 85,
+    "sho": 68,
+    "pas": 80,
+    "dri": 80,
+    "phy": 80,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 48,
+      "apps": 250
+    }
+  },
+  {
+    "id": "hesham_hanafy",
+    "name": "Hesham Hanafy",
+    "nameAr": "هشام حنفي",
+    "aliases": [
+      "Hanafy",
+      "هشام حنفي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CM",
+    "ovr": 80,
+    "att": 78,
+    "def": 72,
+    "pac": 77,
+    "sho": 75,
+    "pas": 82,
+    "dri": 80,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 22,
+      "a": 34,
+      "apps": 210
+    }
+  },
+  {
+    "id": "tarek_yehia",
+    "name": "Tarek Yehia",
+    "nameAr": "طارق يحيى",
+    "aliases": [
+      "Yehia",
+      "طارق يحيى"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "LW",
+    "ovr": 81,
+    "att": 81,
+    "def": 46,
+    "pac": 85,
+    "sho": 79,
+    "pas": 78,
+    "dri": 84,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 44,
+      "a": 36,
+      "apps": 220
+    }
+  },
+  {
+    "id": "ali_maher",
+    "name": "Ali Maher",
+    "nameAr": "علي ماهر",
+    "aliases": [
+      "Ali Maher",
+      "علي ماهر"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "ST",
+    "ovr": 80,
+    "att": 78,
+    "def": 42,
+    "pac": 80,
+    "sho": 82,
+    "pas": 70,
+    "dri": 77,
+    "phy": 81,
+    "gk": 18,
+    "stats": {
+      "g": 62,
+      "a": 24,
+      "apps": 185
+    }
+  },
+  {
+    "id": "mohamed_salah_abou_greisha",
+    "name": "Mohamed Salah Abou Greisha",
+    "nameAr": "محمد صلاح أبو جريشة",
+    "aliases": [
+      "Abou Greisha Jr",
+      "صلاح أبو جريشة",
+      "محمد صلاح أبو جريشة"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "ST",
+    "ovr": 82,
+    "att": 80,
+    "def": 42,
+    "pac": 82,
+    "sho": 84,
+    "pas": 72,
+    "dri": 79,
+    "phy": 83,
+    "gk": 18,
+    "stats": {
+      "g": 98,
+      "a": 28,
+      "apps": 250
+    }
+  },
+  {
+    "id": "hamza_el_gamal",
+    "name": "Hamza El-Gamal",
+    "nameAr": "حمزة الجمل",
+    "aliases": [
+      "El-Gamal",
+      "حمزة الجمل"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 80,
+    "att": 63,
+    "def": 82,
+    "pac": 74,
+    "sho": 52,
+    "pas": 72,
+    "dri": 66,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 8,
+      "apps": 240
+    }
+  },
+  {
+    "id": "hussein_el_sayed",
+    "name": "Hussein El-Sayed",
+    "nameAr": "حسين السيد",
+    "aliases": [
+      "Hussein El-Sayed GK",
+      "حسين السيد"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "GK",
+    "ovr": 81,
+    "att": 61,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 69,
+    "dri": 54,
+    "phy": 79,
+    "gk": 83,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 215
+    }
+  },
+  {
+    "id": "effat_nassar",
+    "name": "Effat Nassar",
+    "nameAr": "عفت نصار",
+    "aliases": [
+      "Nassar",
+      "عفت نصار"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CM",
+    "ovr": 80,
+    "att": 78,
+    "def": 72,
+    "pac": 77,
+    "sho": 75,
+    "pas": 82,
+    "dri": 80,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 28,
+      "a": 36,
+      "apps": 195
+    }
+  },
+  {
+    "id": "meshire_hanafy",
+    "name": "Meshir Hanafy",
+    "nameAr": "مشير حنفي",
+    "aliases": [
+      "Moshir Hanafy",
+      "مشير حنفي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 8,
+      "a": 6,
+      "apps": 190
+    }
+  },
+  {
+    "id": "reda_abdel_aal",
+    "name": "Reda Abdel-Aal",
+    "nameAr": "رضا عبد العال",
+    "aliases": [
+      "Reda Abdelaal",
+      "رضا عبدالعال",
+      "رضا عبد العال"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CAM",
+    "ovr": 81,
+    "att": 82,
+    "def": 55,
+    "pac": 80,
+    "sho": 79,
+    "pas": 83,
+    "dri": 84,
+    "phy": 73,
+    "gk": 18,
+    "stats": {
+      "g": 46,
+      "a": 54,
+      "apps": 235
+    }
+  },
+  {
+    "id": "tarek_soliman",
+    "name": "Tarek Soliman",
+    "nameAr": "طارق سليمان",
+    "aliases": [
+      "Tarek Soliman",
+      "طارق سليمان"
+    ],
+    "club": "Al Masry",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CM",
+    "ovr": 80,
+    "att": 78,
+    "def": 72,
+    "pac": 77,
+    "sho": 75,
+    "pas": 82,
+    "dri": 80,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 34,
+      "a": 38,
+      "apps": 260
+    }
+  },
+  {
+    "id": "mohamed_abdel_galil",
+    "name": "Mohamed Abdel-Galil",
+    "nameAr": "محمد عبد الجليل",
+    "aliases": [
+      "Abdelgalil",
+      "محمد عبدالجليل",
+      "محمد عبد الجليل"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CAM",
+    "ovr": 80,
+    "att": 81,
+    "def": 54,
+    "pac": 79,
+    "sho": 78,
+    "pas": 82,
+    "dri": 83,
+    "phy": 72,
+    "gk": 18,
+    "stats": {
+      "g": 36,
+      "a": 42,
+      "apps": 185
+    }
+  },
+  {
+    "id": "sami_el_sheshini",
+    "name": "Sami El-Sheshini",
+    "nameAr": "سامي الشيشيني",
+    "aliases": [
+      "Sheshini",
+      "الشيشيني",
+      "سامي الشيشيني"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 80,
+    "att": 63,
+    "def": 82,
+    "pac": 74,
+    "sho": 52,
+    "pas": 72,
+    "dri": 66,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 12,
+      "apps": 225
+    }
+  },
+  {
+    "id": "moatamed_gamal",
+    "name": "Moatamed Gamal",
+    "nameAr": "معتمد جمال",
+    "aliases": [
+      "Moatamed",
+      "معتمد جمال"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 9,
+      "a": 8,
+      "apps": 195
+    }
+  },
+  {
+    "id": "fawzy_gamal",
+    "name": "Fawzy Gamal",
+    "nameAr": "فوزي جمال",
+    "aliases": [
+      "Fawzy Gamal",
+      "فوزي جمال"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 80,
+    "att": 63,
+    "def": 82,
+    "pac": 74,
+    "sho": 52,
+    "pas": 72,
+    "dri": 66,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 10,
+      "apps": 250
+    }
+  },
+  {
+    "id": "ashraf_youssef",
+    "name": "Ashraf Youssef",
+    "nameAr": "أشرف يوسف",
+    "aliases": [
+      "Ashraf Youssef",
+      "اشرف يوسف",
+      "أشرف يوسف"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "RB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 28,
+      "apps": 200
+    }
+  },
+  {
+    "id": "ibrahim_el_masry",
+    "name": "Ibrahim El-Masry",
+    "nameAr": "إبراهيم المصري",
+    "aliases": [
+      "El-Masry",
+      "ابراهيم المصري",
+      "إبراهيم المصري"
+    ],
+    "club": "Al Masry",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CAM",
+    "ovr": 80,
+    "att": 81,
+    "def": 54,
+    "pac": 79,
+    "sho": 78,
+    "pas": 82,
+    "dri": 83,
+    "phy": 72,
+    "gk": 18,
+    "stats": {
+      "g": 52,
+      "a": 46,
+      "apps": 265
+    }
+  },
+  {
+    "id": "amr_el_hadidy",
+    "name": "Amr El-Hadidy",
+    "nameAr": "عمرو الحديدي",
+    "aliases": [
+      "El-Hadidy",
+      "عمرو الحديدي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "90s",
+    "scope": "90s Legend",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 6,
+      "apps": 190
+    }
+  },
+  {
+    "id": "gilberto",
+    "name": "Gilberto",
+    "nameAr": "جيلبرتو",
+    "aliases": [
+      "Gilberto Angola",
+      "جلبيرتو",
+      "جيلبرتو"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Angola",
+    "era": "2000s",
+    "scope": "2000s Foreign Icon",
+    "pos": "LB",
+    "ovr": 85,
+    "att": 79,
+    "def": 80,
+    "pac": 88,
+    "sho": 68,
+    "pas": 86,
+    "dri": 85,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 72,
+      "apps": 268
+    }
+  },
+  {
+    "id": "flavio_amado",
+    "name": "Flávio Amado",
+    "nameAr": "فلافيو أمادو",
+    "aliases": [
+      "Flavio",
+      "Flavio Amado",
+      "فلافيو",
+      "فلافيو أمادو"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Angola",
+    "era": "2000s",
+    "scope": "2000s Foreign Icon",
+    "pos": "ST",
+    "ovr": 85,
+    "att": 81,
+    "def": 46,
+    "pac": 80,
+    "sho": 86,
+    "pas": 74,
+    "dri": 79,
+    "phy": 88,
+    "gk": 18,
+    "stats": {
+      "g": 84,
+      "a": 24,
+      "apps": 165
+    }
+  },
+  {
+    "id": "anis_boujelbene",
+    "name": "Anis Boujelbene",
+    "nameAr": "أنيس بوجلبان",
+    "aliases": [
+      "Boujelbene",
+      "بوجلبان",
+      "أنيس بوجلبان"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Tunisia",
+    "era": "2000s",
+    "scope": "2000s Foreign Icon",
+    "pos": "CDM",
+    "ovr": 79,
+    "att": 72,
+    "def": 81,
+    "pac": 73,
+    "sho": 67,
+    "pas": 78,
+    "dri": 74,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 8,
+      "a": 14,
+      "apps": 118
+    }
+  },
+  {
+    "id": "junior_agogo",
+    "name": "Junior Agogo",
+    "nameAr": "جونيور أجوجو",
+    "aliases": [
+      "Agogo",
+      "اجوجو",
+      "أجوجو",
+      "جونيور أجوجو"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Ghana",
+    "era": "2000s",
+    "scope": "2000s Foreign Icon",
+    "pos": "ST",
+    "ovr": 80,
+    "att": 78,
+    "def": 42,
+    "pac": 80,
+    "sho": 82,
+    "pas": 70,
+    "dri": 77,
+    "phy": 81,
+    "gk": 18,
+    "stats": {
+      "g": 68,
+      "a": 18,
+      "apps": 224
+    }
+  },
+  {
+    "id": "john_utaka",
+    "name": "John Utaka",
+    "nameAr": "جون أوتاكا",
+    "aliases": [
+      "Utaka",
+      "اوتاكا",
+      "جون أوتاكا"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Nigeria",
+    "era": "2000s",
+    "scope": "2000s Foreign Icon",
+    "pos": "RW",
+    "ovr": 83,
+    "att": 83,
+    "def": 46,
+    "pac": 87,
+    "sho": 81,
+    "pas": 80,
+    "dri": 86,
+    "phy": 76,
+    "gk": 18,
+    "stats": {
+      "g": 86,
+      "a": 46,
+      "apps": 320
+    }
+  },
+  {
+    "id": "tarek_el_said",
+    "name": "Tarek El-Said",
+    "nameAr": "طارق السعيد",
+    "aliases": [
+      "Tarek Elsaid",
+      "طارق السعيد"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "LW",
+    "ovr": 82,
+    "att": 82,
+    "def": 46,
+    "pac": 86,
+    "sho": 80,
+    "pas": 79,
+    "dri": 85,
+    "phy": 75,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 54,
+      "apps": 245
+    }
+  },
+  {
+    "id": "tamer_abdelhamid",
+    "name": "Tamer Abdelhamid",
+    "nameAr": "تامر عبد الحميد",
+    "aliases": [
+      "Donga El-Kabeer",
+      "تامر عبدالحميد",
+      "تامر عبد الحميد"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CDM",
+    "ovr": 83,
+    "att": 76,
+    "def": 85,
+    "pac": 77,
+    "sho": 71,
+    "pas": 82,
+    "dri": 78,
+    "phy": 86,
+    "gk": 20,
+    "stats": {
+      "g": 22,
+      "a": 26,
+      "apps": 260
+    }
+  },
+  {
+    "id": "bashir_el_tabei",
+    "name": "Bashir El-Tabei",
+    "nameAr": "بشير التابعي",
+    "aliases": [
+      "El-Tabei",
+      "بشير التابعي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CB",
+    "ovr": 82,
+    "att": 65,
+    "def": 84,
+    "pac": 76,
+    "sho": 54,
+    "pas": 74,
+    "dri": 68,
+    "phy": 85,
+    "gk": 20,
+    "stats": {
+      "g": 18,
+      "a": 8,
+      "apps": 245
+    }
+  },
+  {
+    "id": "ayman_abdel_aziz",
+    "name": "Ayman Abdel-Aziz",
+    "nameAr": "أيمن عبد العزيز",
+    "aliases": [
+      "Abdelaziz",
+      "ايمن عبدالعزيز",
+      "أيمن عبد العزيز"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Abroad",
+    "pos": "CDM",
+    "ovr": 81,
+    "att": 74,
+    "def": 83,
+    "pac": 75,
+    "sho": 69,
+    "pas": 80,
+    "dri": 76,
+    "phy": 84,
+    "gk": 20,
+    "stats": {
+      "g": 24,
+      "a": 28,
+      "apps": 310
+    }
+  },
+  {
+    "id": "islam_el_shater",
+    "name": "Islam El-Shater",
+    "nameAr": "إسلام الشاطر",
+    "aliases": [
+      "El-Shater",
+      "اسلام الشاطر",
+      "إسلام الشاطر"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "RB",
+    "ovr": 82,
+    "att": 76,
+    "def": 81,
+    "pac": 85,
+    "sho": 68,
+    "pas": 80,
+    "dri": 80,
+    "phy": 80,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 48,
+      "apps": 260
+    }
+  },
+  {
+    "id": "wael_riad",
+    "name": "Wael Riad",
+    "nameAr": "وائل رياض",
+    "aliases": [
+      "Shitos",
+      "شيتوس",
+      "وائل رياض"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CAM",
+    "ovr": 79,
+    "att": 80,
+    "def": 53,
+    "pac": 78,
+    "sho": 77,
+    "pas": 81,
+    "dri": 82,
+    "phy": 71,
+    "gk": 18,
+    "stats": {
+      "g": 28,
+      "a": 38,
+      "apps": 195
+    }
+  },
+  {
+    "id": "osama_hosny",
+    "name": "Osama Hosny",
+    "nameAr": "أسامة حسني",
+    "aliases": [
+      "Osama Hosny",
+      "اسامة حسني",
+      "أسامة حسني"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 81,
+    "att": 79,
+    "def": 42,
+    "pac": 81,
+    "sho": 83,
+    "pas": 71,
+    "dri": 78,
+    "phy": 82,
+    "gk": 18,
+    "stats": {
+      "g": 64,
+      "a": 18,
+      "apps": 210
+    }
+  },
+  {
+    "id": "mohamed_sedik",
+    "name": "Mohamed Sedik",
+    "nameAr": "محمد صديق",
+    "aliases": [
+      "Sedik",
+      "محمد صديق"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 6,
+      "apps": 195
+    }
+  },
+  {
+    "id": "mahmoud_abou_el_seoud",
+    "name": "Mahmoud Abou El-Seoud",
+    "nameAr": "محمود أبو السعود",
+    "aliases": [
+      "Abou El-Seoud",
+      "ابو السعود",
+      "محمود أبو السعود"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "GK",
+    "ovr": 77,
+    "att": 59,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 65,
+    "dri": 54,
+    "phy": 75,
+    "gk": 79,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 200
+    }
+  },
+  {
+    "id": "mohamed_abdel_monsef",
+    "name": "Mohamed Abdel-Monsef",
+    "nameAr": "محمد عبد المنصف",
+    "aliases": [
+      "Ousa",
+      "أوسا",
+      "عبدالمنصف",
+      "محمد عبد المنصف"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "GK",
+    "ovr": 80,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 68,
+    "dri": 54,
+    "phy": 78,
+    "gk": 82,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 450
+    }
+  },
+  {
+    "id": "wael_el_qabbani",
+    "name": "Wael El-Qabbani",
+    "nameAr": "وائل القباني",
+    "aliases": [
+      "El-Qabbani",
+      "وائل القباني"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CB",
+    "ovr": 81,
+    "att": 64,
+    "def": 83,
+    "pac": 75,
+    "sho": 53,
+    "pas": 73,
+    "dri": 67,
+    "phy": 84,
+    "gk": 20,
+    "stats": {
+      "g": 20,
+      "a": 8,
+      "apps": 240
+    }
+  },
+  {
+    "id": "ibrahim_said",
+    "name": "Ibrahim Said",
+    "nameAr": "إبراهيم سعيد",
+    "aliases": [
+      "Hema",
+      "Ibrahim Saeed",
+      "ابراهيم سعيد",
+      "إبراهيم سعيد"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "CB",
+    "ovr": 83,
+    "att": 66,
+    "def": 85,
+    "pac": 77,
+    "sho": 55,
+    "pas": 75,
+    "dri": 69,
+    "phy": 86,
+    "gk": 20,
+    "stats": {
+      "g": 28,
+      "a": 16,
+      "apps": 225
+    }
+  },
+  {
+    "id": "moataz_eno",
+    "name": "Moataz Eno",
+    "nameAr": "معتز إينو",
+    "aliases": [
+      "Eno",
+      "اينو",
+      "معتز اينو",
+      "معتز إينو"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CDM",
+    "ovr": 79,
+    "att": 72,
+    "def": 81,
+    "pac": 73,
+    "sho": 67,
+    "pas": 78,
+    "dri": 74,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 18,
+      "apps": 215
+    }
+  },
+  {
+    "id": "hassan_mostafa",
+    "name": "Hassan Mostafa",
+    "nameAr": "حسن مصطفى",
+    "aliases": [
+      "Hassan Mostafa",
+      "حسن مصطفى"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "CDM",
+    "ovr": 80,
+    "att": 73,
+    "def": 82,
+    "pac": 74,
+    "sho": 68,
+    "pas": 79,
+    "dri": 75,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 18,
+      "a": 24,
+      "apps": 240
+    }
+  },
+  {
+    "id": "mohamed_abou_el_ela",
+    "name": "Mohamed Abou El-Ela",
+    "nameAr": "محمد أبو العلا",
+    "aliases": [
+      "Abou El-Ela",
+      "ابو العلا",
+      "محمد أبو العلا"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CM",
+    "ovr": 79,
+    "att": 77,
+    "def": 71,
+    "pac": 76,
+    "sho": 74,
+    "pas": 81,
+    "dri": 79,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 22,
+      "a": 34,
+      "apps": 230
+    }
+  },
+  {
+    "id": "mohamed_abdel_wahab",
+    "name": "Mohamed Abdel-Wahab",
+    "nameAr": "محمد عبد الوهاب",
+    "aliases": [
+      "Abdelwahab",
+      "عبدالوهاب",
+      "محمد عبدالوهاب",
+      "محمد عبد الوهاب"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "LB",
+    "ovr": 84,
+    "att": 79,
+    "def": 82,
+    "pac": 86,
+    "sho": 74,
+    "pas": 82,
+    "dri": 81,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 38,
+      "apps": 145
+    }
+  },
+  {
+    "id": "emad_el_nahhas",
+    "name": "Emad El-Nahhas",
+    "nameAr": "عماد النحاس",
+    "aliases": [
+      "El-Nahhas",
+      "النحاس",
+      "عماد النحاس"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "CB",
+    "ovr": 84,
+    "att": 67,
+    "def": 86,
+    "pac": 78,
+    "sho": 56,
+    "pas": 76,
+    "dri": 70,
+    "phy": 87,
+    "gk": 20,
+    "stats": {
+      "g": 22,
+      "a": 14,
+      "apps": 270
+    }
+  },
+  {
+    "id": "mohamed_fadl",
+    "name": "Mohamed Fadl",
+    "nameAr": "محمد فضل",
+    "aliases": [
+      "Fadl",
+      "محمد فضل"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 80,
+    "att": 78,
+    "def": 42,
+    "pac": 80,
+    "sho": 82,
+    "pas": 70,
+    "dri": 77,
+    "phy": 81,
+    "gk": 18,
+    "stats": {
+      "g": 68,
+      "a": 22,
+      "apps": 230
+    }
+  },
+  {
+    "id": "amir_abdelhamid",
+    "name": "Amir Abdelhamid",
+    "nameAr": "أمير عبد الحميد",
+    "aliases": [
+      "Amir Abdel-Hamid",
+      "امير عبدالحميد",
+      "أمير عبد الحميد"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "GK",
+    "ovr": 79,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 67,
+    "dri": 54,
+    "phy": 77,
+    "gk": 81,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 190
+    }
+  },
+  {
+    "id": "sayed_hamdy",
+    "name": "Sayed Hamdy",
+    "nameAr": "سيد حمدي",
+    "aliases": [
+      "El-Sayed Hamdy",
+      "سيد حمدي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 58,
+      "a": 18,
+      "apps": 215
+    }
+  },
+  {
+    "id": "ahmed_samir_farag",
+    "name": "Ahmed Samir Farag",
+    "nameAr": "أحمد سمير فرج",
+    "aliases": [
+      "Samir Farag",
+      "احمد سمير فرج",
+      "أحمد سمير فرج"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "LB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 40,
+      "apps": 270
+    }
+  },
+  {
+    "id": "ahmed_raouf",
+    "name": "Ahmed Raouf",
+    "nameAr": "أحمد رؤوف",
+    "aliases": [
+      "Raouf",
+      "احمد رؤوف",
+      "أحمد رؤوف"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 72,
+      "a": 22,
+      "apps": 290
+    }
+  },
+  {
+    "id": "abdel_aziz_tawfik",
+    "name": "Abdel-Aziz Tawfik",
+    "nameAr": "عبد العزيز توفيق",
+    "aliases": [
+      "Abdelaziz Tawfik",
+      "عبدالعزيز توفيق",
+      "عبد العزيز توفيق"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Golden Gen",
+    "pos": "CDM",
+    "ovr": 78,
+    "att": 71,
+    "def": 80,
+    "pac": 72,
+    "sho": 66,
+    "pas": 77,
+    "dri": 73,
+    "phy": 81,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 18,
+      "apps": 235
+    }
+  },
+  {
+    "id": "ahmed_salah_hosny",
+    "name": "Ahmed Salah Hosny",
+    "nameAr": "أحمد صلاح حسني",
+    "aliases": [
+      "Salah Hosny",
+      "احمد صلاح حسني",
+      "أحمد صلاح حسني"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Abroad",
+    "pos": "ST",
+    "ovr": 80,
+    "att": 78,
+    "def": 42,
+    "pac": 80,
+    "sho": 82,
+    "pas": 70,
+    "dri": 77,
+    "phy": 81,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 24,
+      "apps": 190
+    }
+  },
+  {
+    "id": "alaa_ibrahim",
+    "name": "Alaa Ibrahim",
+    "nameAr": "علاء إبراهيم",
+    "aliases": [
+      "Alaa Ibrahim",
+      "علاء ابراهيم",
+      "علاء إبراهيم"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 78,
+    "att": 76,
+    "def": 42,
+    "pac": 78,
+    "sho": 80,
+    "pas": 68,
+    "dri": 75,
+    "phy": 79,
+    "gk": 18,
+    "stats": {
+      "g": 56,
+      "a": 16,
+      "apps": 205
+    }
+  },
+  {
+    "id": "mostafa_gaafar",
+    "name": "Mostafa Gaafar",
+    "nameAr": "مصطفى جعفر",
+    "aliases": [
+      "Mostafa Gaafar",
+      "مصطفى جعفر"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 78,
+    "att": 76,
+    "def": 42,
+    "pac": 78,
+    "sho": 80,
+    "pas": 68,
+    "dri": 75,
+    "phy": 79,
+    "gk": 18,
+    "stats": {
+      "g": 52,
+      "a": 14,
+      "apps": 190
+    }
+  },
+  {
+    "id": "ahmed_samir",
+    "name": "Ahmed Samir",
+    "nameAr": "أحمد سمير",
+    "aliases": [
+      "Ahmed Samir RB",
+      "احمد سمير",
+      "أحمد سمير"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "RB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 20,
+      "a": 32,
+      "apps": 240
+    }
+  },
+  {
+    "id": "hany_el_agizy",
+    "name": "Hany El-Agizy",
+    "nameAr": "هاني العجيزي",
+    "aliases": [
+      "El-Agizy",
+      "العجيزي",
+      "هاني العجيزي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2000s",
+    "scope": "2000s Legend",
+    "pos": "ST",
+    "ovr": 76,
+    "att": 74,
+    "def": 42,
+    "pac": 76,
+    "sho": 78,
+    "pas": 66,
+    "dri": 73,
+    "phy": 77,
+    "gk": 18,
+    "stats": {
+      "g": 42,
+      "a": 16,
+      "apps": 180
+    }
+  },
+  {
+    "id": "ferjani_sassi",
+    "name": "Ferjani Sassi",
+    "nameAr": "فرجاني ساسي",
+    "aliases": [
+      "Sassi",
+      "Ferjani",
+      "ساسي",
+      "فرجاني",
+      "فرجاني ساسي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Tunisia",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "CM",
+    "ovr": 83,
+    "att": 81,
+    "def": 75,
+    "pac": 80,
+    "sho": 78,
+    "pas": 85,
+    "dri": 83,
+    "phy": 80,
+    "gk": 20,
+    "stats": {
+      "g": 34,
+      "a": 42,
+      "apps": 225
+    }
+  },
+  {
+    "id": "junior_ajayi",
+    "name": "Junior Ajayi",
+    "nameAr": "جونيور أجايي",
+    "aliases": [
+      "Ajayi",
+      "اجايي",
+      "أجايي",
+      "جونيور أجايي"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Nigeria",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "LW",
+    "ovr": 81,
+    "att": 81,
+    "def": 46,
+    "pac": 85,
+    "sho": 79,
+    "pas": 78,
+    "dri": 84,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 34,
+      "apps": 195
+    }
+  },
+  {
+    "id": "walid_azaro",
+    "name": "Walid Azaro",
+    "nameAr": "وليد أزارو",
+    "aliases": [
+      "Azaro",
+      "Azarou",
+      "ازارو",
+      "أزارو",
+      "وليد أزارو"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Morocco",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "ST",
+    "ovr": 81,
+    "att": 79,
+    "def": 42,
+    "pac": 81,
+    "sho": 83,
+    "pas": 71,
+    "dri": 78,
+    "phy": 82,
+    "gk": 18,
+    "stats": {
+      "g": 56,
+      "a": 20,
+      "apps": 145
+    }
+  },
+  {
+    "id": "aliou_dieng",
+    "name": "Aliou Dieng",
+    "nameAr": "أليو ديانج",
+    "aliases": [
+      "Dieng",
+      "ديانج",
+      "الدبابة",
+      "أليو ديانج"
+    ],
+    "club": "Al Ahly",
+    "nation": "Mali",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "CDM",
+    "ovr": 82,
+    "att": 75,
+    "def": 83,
+    "pac": 82,
+    "sho": 68,
+    "pas": 80,
+    "dri": 78,
+    "phy": 89,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 18,
+      "apps": 215
+    }
+  },
+  {
+    "id": "badr_benoun",
+    "name": "Badr Benoun",
+    "nameAr": "بدر بانون",
+    "aliases": [
+      "Benoun",
+      "بانون",
+      "السلطان",
+      "بدر بانون"
+    ],
+    "club": "Al Ahly",
+    "nation": "Morocco",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "CB",
+    "ovr": 80,
+    "att": 63,
+    "def": 82,
+    "pac": 74,
+    "sho": 52,
+    "pas": 72,
+    "dri": 66,
+    "phy": 83,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 6,
+      "apps": 175
+    }
+  },
+  {
+    "id": "percy_tau",
+    "name": "Percy Tau",
+    "nameAr": "بيرسي تاو",
+    "aliases": [
+      "Tau",
+      "تاو",
+      "بيرسي تاو"
+    ],
+    "club": "Al Ahly",
+    "nation": "South Africa",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "RW",
+    "ovr": 81,
+    "att": 81,
+    "def": 46,
+    "pac": 85,
+    "sho": 79,
+    "pas": 78,
+    "dri": 84,
+    "phy": 74,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 28,
+      "apps": 195
+    }
+  },
+  {
+    "id": "malick_evouna",
+    "name": "Malick Evouna",
+    "nameAr": "ماليك إيفونا",
+    "aliases": [
+      "Evouna",
+      "ايفونا",
+      "إيفونا",
+      "ماليك إيفونا"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Gabon",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 32,
+      "a": 10,
+      "apps": 110
+    }
+  },
+  {
+    "id": "john_antwi",
+    "name": "John Antwi",
+    "nameAr": "جون أنطوي",
+    "aliases": [
+      "Antwi",
+      "انطوي",
+      "أنطوي",
+      "جون أنطوي"
+    ],
+    "club": "Ismaily Legends",
+    "nation": "Ghana",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 96,
+      "a": 24,
+      "apps": 240
+    }
+  },
+  {
+    "id": "mohamed_koffi",
+    "name": "Mohamed Koffi",
+    "nameAr": "محمد كوفي",
+    "aliases": [
+      "Koffi",
+      "كوفي",
+      "محمد كوفي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Burkina Faso",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "CB",
+    "ovr": 78,
+    "att": 61,
+    "def": 80,
+    "pac": 72,
+    "sho": 50,
+    "pas": 70,
+    "dri": 64,
+    "phy": 81,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 8,
+      "apps": 180
+    }
+  },
+  {
+    "id": "maarouf_yussuf",
+    "name": "Maarouf Yussuf",
+    "nameAr": "معروف يوسف",
+    "aliases": [
+      "Yussuf",
+      "Moruf Yussuf",
+      "معروف يوسف"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Nigeria",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "CM",
+    "ovr": 78,
+    "att": 76,
+    "def": 70,
+    "pac": 75,
+    "sho": 73,
+    "pas": 80,
+    "dri": 78,
+    "phy": 75,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 24,
+      "apps": 155
+    }
+  },
+  {
+    "id": "hamdi_nagguez",
+    "name": "Hamdi Nagguez",
+    "nameAr": "حمدي النقاز",
+    "aliases": [
+      "Nagguez",
+      "النقاز",
+      "حمدي النقاز"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Tunisia",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "RB",
+    "ovr": 78,
+    "att": 72,
+    "def": 77,
+    "pac": 81,
+    "sho": 64,
+    "pas": 76,
+    "dri": 76,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 8,
+      "a": 32,
+      "apps": 175
+    }
+  },
+  {
+    "id": "mohamed_ounajem",
+    "name": "Mohamed Ounajem",
+    "nameAr": "محمد أوناجم",
+    "aliases": [
+      "Ounajem",
+      "اوناجم",
+      "أوناجم",
+      "محمد أوناجم"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Morocco",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "RW",
+    "ovr": 79,
+    "att": 79,
+    "def": 46,
+    "pac": 83,
+    "sho": 77,
+    "pas": 76,
+    "dri": 82,
+    "phy": 72,
+    "gk": 18,
+    "stats": {
+      "g": 32,
+      "a": 46,
+      "apps": 210
+    }
+  },
+  {
+    "id": "dominique_da_silva",
+    "name": "Dominique da Silva",
+    "nameAr": "دومينيك دا سيلفا",
+    "aliases": [
+      "Dominique",
+      "دومينيك",
+      "دومينيك دا سيلفا"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Mauritania",
+    "era": "2010s",
+    "scope": "2010s Foreign Icon",
+    "pos": "ST",
+    "ovr": 77,
+    "att": 75,
+    "def": 42,
+    "pac": 77,
+    "sho": 79,
+    "pas": 67,
+    "dri": 74,
+    "phy": 78,
+    "gk": 18,
+    "stats": {
+      "g": 34,
+      "a": 14,
+      "apps": 130
+    }
+  },
+  {
+    "id": "amr_el_solia",
+    "name": "Amr El-Solia",
+    "nameAr": "عمرو السولية",
+    "aliases": [
+      "El-Solia",
+      "El-Soleya",
+      "Solia",
+      "السولية",
+      "عمرو السولية"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CM",
+    "ovr": 81,
+    "att": 79,
+    "def": 73,
+    "pac": 78,
+    "sho": 76,
+    "pas": 83,
+    "dri": 81,
+    "phy": 78,
+    "gk": 20,
+    "stats": {
+      "g": 42,
+      "a": 44,
+      "apps": 345
+    }
+  },
+  {
+    "id": "saad_samir",
+    "name": "Saad Samir",
+    "nameAr": "سعد سمير",
+    "aliases": [
+      "Saad Samir",
+      "سعد سمير"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CB",
+    "ovr": 79,
+    "att": 62,
+    "def": 81,
+    "pac": 73,
+    "sho": 51,
+    "pas": 71,
+    "dri": 65,
+    "phy": 82,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 8,
+      "apps": 255
+    }
+  },
+  {
+    "id": "ayman_ashraf",
+    "name": "Ayman Ashraf",
+    "nameAr": "أيمن أشرف",
+    "aliases": [
+      "Ayman Ashraf",
+      "ايمن اشرف",
+      "أيمن أشرف"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "LB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 24,
+      "apps": 290
+    }
+  },
+  {
+    "id": "sherif_ekramy",
+    "name": "Sherif Ekramy",
+    "nameAr": "شريف إكرامي",
+    "aliases": [
+      "Ekramy Jr",
+      "شريف اكرامي",
+      "شريف إكرامي"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "GK",
+    "ovr": 79,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 67,
+    "dri": 54,
+    "phy": 77,
+    "gk": 81,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 355
+    }
+  },
+  {
+    "id": "momen_zakaria",
+    "name": "Momen Zakaria",
+    "nameAr": "مؤمن زكريا",
+    "aliases": [
+      "Moamen Zakaria",
+      "مؤمن زكريا"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "LW",
+    "ovr": 80,
+    "att": 80,
+    "def": 46,
+    "pac": 84,
+    "sho": 78,
+    "pas": 77,
+    "dri": 83,
+    "phy": 73,
+    "gk": 18,
+    "stats": {
+      "g": 68,
+      "a": 34,
+      "apps": 250
+    }
+  },
+  {
+    "id": "amr_gamal",
+    "name": "Amr Gamal",
+    "nameAr": "عمرو جمال",
+    "aliases": [
+      "El-Ghazal Amr",
+      "عمرو جمال"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "ST",
+    "ovr": 77,
+    "att": 75,
+    "def": 42,
+    "pac": 77,
+    "sho": 79,
+    "pas": 67,
+    "dri": 74,
+    "phy": 78,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 16,
+      "apps": 220
+    }
+  },
+  {
+    "id": "saleh_gomaa",
+    "name": "Saleh Gomaa",
+    "nameAr": "صالح جمعة",
+    "aliases": [
+      "Saleh Gomaa",
+      "صالح جمعة"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CAM",
+    "ovr": 78,
+    "att": 78,
+    "def": 52,
+    "pac": 77,
+    "sho": 76,
+    "pas": 80,
+    "dri": 81,
+    "phy": 70,
+    "gk": 18,
+    "stats": {
+      "g": 24,
+      "a": 42,
+      "apps": 195
+    }
+  },
+  {
+    "id": "marwan_mohsen",
+    "name": "Marwan Mohsen",
+    "nameAr": "مروان محسن",
+    "aliases": [
+      "Marwan Mohsen",
+      "مروان محسن"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "ST",
+    "ovr": 78,
+    "att": 76,
+    "def": 42,
+    "pac": 78,
+    "sho": 80,
+    "pas": 68,
+    "dri": 75,
+    "phy": 79,
+    "gk": 18,
+    "stats": {
+      "g": 58,
+      "a": 20,
+      "apps": 265
+    }
+  },
+  {
+    "id": "ahmed_hassan_kouka",
+    "name": "Ahmed Hassan Kouka",
+    "nameAr": "أحمد حسن كوكا",
+    "aliases": [
+      "Kouka",
+      "كوكا",
+      "احمد حسن كوكا",
+      "أحمد حسن كوكا"
+    ],
+    "club": "Le Havre",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s / Abroad",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 108,
+      "a": 26,
+      "apps": 360
+    }
+  },
+  {
+    "id": "mahmoud_el_wensh",
+    "name": "Mahmoud El-Wensh",
+    "nameAr": "محمود الونش",
+    "aliases": [
+      "El-Wensh",
+      "Wensh",
+      "الونش",
+      "محمود حمدي الونش",
+      "محمود الونش"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CB",
+    "ovr": 81,
+    "att": 64,
+    "def": 83,
+    "pac": 75,
+    "sho": 53,
+    "pas": 73,
+    "dri": 67,
+    "phy": 84,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 6,
+      "apps": 240
+    }
+  },
+  {
+    "id": "bassem_morsy",
+    "name": "Bassem Morsy",
+    "nameAr": "باسم مرسي",
+    "aliases": [
+      "Bassem Morsy",
+      "باسم مرسي"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "ST",
+    "ovr": 79,
+    "att": 77,
+    "def": 42,
+    "pac": 79,
+    "sho": 81,
+    "pas": 69,
+    "dri": 76,
+    "phy": 80,
+    "gk": 18,
+    "stats": {
+      "g": 64,
+      "a": 20,
+      "apps": 235
+    }
+  },
+  {
+    "id": "abdallah_gomaa",
+    "name": "Abdallah Gomaa",
+    "nameAr": "عبد الله جمعة",
+    "aliases": [
+      "Abdallah Gomaa",
+      "عبدالله جمعة",
+      "عبد الله جمعة"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "LB",
+    "ovr": 78,
+    "att": 72,
+    "def": 77,
+    "pac": 81,
+    "sho": 64,
+    "pas": 76,
+    "dri": 76,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 32,
+      "apps": 215
+    }
+  },
+  {
+    "id": "youssef_obama",
+    "name": "Youssef Obama",
+    "nameAr": "يوسف أوباما",
+    "aliases": [
+      "Obama",
+      "اوباما",
+      "يوسف اوباما",
+      "يوسف أوباما"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CAM",
+    "ovr": 78,
+    "att": 78,
+    "def": 52,
+    "pac": 77,
+    "sho": 76,
+    "pas": 80,
+    "dri": 81,
+    "phy": 70,
+    "gk": 18,
+    "stats": {
+      "g": 58,
+      "a": 42,
+      "apps": 285
+    }
+  },
+  {
+    "id": "karim_hafez",
+    "name": "Karim Hafez",
+    "nameAr": "كريم حافظ",
+    "aliases": [
+      "Karim Hafez",
+      "كريم حافظ"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s / Abroad",
+    "pos": "LB",
+    "ovr": 77,
+    "att": 71,
+    "def": 76,
+    "pac": 80,
+    "sho": 63,
+    "pas": 75,
+    "dri": 75,
+    "phy": 75,
+    "gk": 20,
+    "stats": {
+      "g": 8,
+      "a": 38,
+      "apps": 270
+    }
+  },
+  {
+    "id": "mohamed_ibrahim",
+    "name": "Mohamed Ibrahim",
+    "nameAr": "محمد إبراهيم",
+    "aliases": [
+      "Mohamed Ibrahim",
+      "محمد ابراهيم",
+      "محمد إبراهيم"
+    ],
+    "club": "Ceramica Cleopatra",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CAM",
+    "ovr": 78,
+    "att": 78,
+    "def": 52,
+    "pac": 77,
+    "sho": 76,
+    "pas": 80,
+    "dri": 81,
+    "phy": 70,
+    "gk": 18,
+    "stats": {
+      "g": 42,
+      "a": 54,
+      "apps": 315
+    }
+  },
+  {
+    "id": "ahmed_tawfik",
+    "name": "Ahmed Tawfik",
+    "nameAr": "أحمد توفيق",
+    "aliases": [
+      "Ahmed Tawfik",
+      "احمد توفيق",
+      "أحمد توفيق"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "RB",
+    "ovr": 78,
+    "att": 72,
+    "def": 77,
+    "pac": 81,
+    "sho": 64,
+    "pas": 76,
+    "dri": 76,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 28,
+      "apps": 310
+    }
+  },
+  {
+    "id": "mahmoud_genesh",
+    "name": "Mahmoud Genesh",
+    "nameAr": "محمود جنش",
+    "aliases": [
+      "Genesh",
+      "جنش",
+      "محمود عبدالرحيم جنش",
+      "محمود جنش"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "GK",
+    "ovr": 79,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 67,
+    "dri": 54,
+    "phy": 77,
+    "gk": 81,
+    "stats": {
+      "g": 0,
+      "a": 1,
+      "apps": 210
+    }
+  },
+  {
+    "id": "mahmoud_alaa",
+    "name": "Mahmoud Alaa",
+    "nameAr": "محمود علاء",
+    "aliases": [
+      "Mahmoud Alaa",
+      "محمود علاء"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CB",
+    "ovr": 78,
+    "att": 61,
+    "def": 80,
+    "pac": 72,
+    "sho": 50,
+    "pas": 70,
+    "dri": 64,
+    "phy": 81,
+    "gk": 20,
+    "stats": {
+      "g": 46,
+      "a": 8,
+      "apps": 265
+    }
+  },
+  {
+    "id": "ibrahim_salah",
+    "name": "Ibrahim Salah",
+    "nameAr": "إبراهيم صلاح",
+    "aliases": [
+      "Ibrahim Salah",
+      "ابراهيم صلاح",
+      "إبراهيم صلاح"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CDM",
+    "ovr": 77,
+    "att": 70,
+    "def": 79,
+    "pac": 71,
+    "sho": 65,
+    "pas": 76,
+    "dri": 72,
+    "phy": 80,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 14,
+      "apps": 240
+    }
+  },
+  {
+    "id": "sabry_rahil",
+    "name": "Sabry Rahil",
+    "nameAr": "صبري رحيل",
+    "aliases": [
+      "Rahil",
+      "صبري رحيل"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "LB",
+    "ovr": 76,
+    "att": 70,
+    "def": 75,
+    "pac": 79,
+    "sho": 62,
+    "pas": 74,
+    "dri": 74,
+    "phy": 74,
+    "gk": 20,
+    "stats": {
+      "g": 6,
+      "a": 30,
+      "apps": 225
+    }
+  },
+  {
+    "id": "mohamed_naguib",
+    "name": "Mohamed Naguib",
+    "nameAr": "محمد نجيب",
+    "aliases": [
+      "Naguib",
+      "محمد نجيب"
+    ],
+    "club": "Al Ahly Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CB",
+    "ovr": 77,
+    "att": 60,
+    "def": 79,
+    "pac": 71,
+    "sho": 49,
+    "pas": 69,
+    "dri": 63,
+    "phy": 80,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 4,
+      "apps": 215
+    }
+  },
+  {
+    "id": "ahmed_hamoudi",
+    "name": "Ahmed Hamoudi",
+    "nameAr": "أحمد حمودي",
+    "aliases": [
+      "Hamoudi",
+      "حمودي",
+      "احمد حمودي",
+      "أحمد حمودي"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s / Abroad",
+    "pos": "RW",
+    "ovr": 77,
+    "att": 77,
+    "def": 46,
+    "pac": 81,
+    "sho": 75,
+    "pas": 74,
+    "dri": 80,
+    "phy": 70,
+    "gk": 18,
+    "stats": {
+      "g": 36,
+      "a": 38,
+      "apps": 215
+    }
+  },
+  {
+    "id": "amr_warda",
+    "name": "Amr Warda",
+    "nameAr": "عمرو وردة",
+    "aliases": [
+      "Warda",
+      "وردة",
+      "عمرو وردة"
+    ],
+    "club": "Atromitos",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s / Abroad",
+    "pos": "CAM",
+    "ovr": 77,
+    "att": 78,
+    "def": 51,
+    "pac": 76,
+    "sho": 75,
+    "pas": 79,
+    "dri": 80,
+    "phy": 69,
+    "gk": 18,
+    "stats": {
+      "g": 54,
+      "a": 46,
+      "apps": 265
+    }
+  },
+  {
+    "id": "ahmed_el_sheikh",
+    "name": "Ahmed El-Sheikh",
+    "nameAr": "أحمد الشيخ",
+    "aliases": [
+      "El-Sheikh",
+      "احمد الشيخ",
+      "أحمد الشيخ"
+    ],
+    "club": "Egypt Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "RW",
+    "ovr": 76,
+    "att": 76,
+    "def": 46,
+    "pac": 80,
+    "sho": 74,
+    "pas": 73,
+    "dri": 79,
+    "phy": 69,
+    "gk": 18,
+    "stats": {
+      "g": 46,
+      "a": 24,
+      "apps": 220
+    }
+  },
+  {
+    "id": "baher_el_mohamady",
+    "name": "Baher El-Mohamady",
+    "nameAr": "باهر المحمدي",
+    "aliases": [
+      "Baher",
+      "باهر المحمدي"
+    ],
+    "club": "Al Masry",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CB",
+    "ovr": 77,
+    "att": 60,
+    "def": 79,
+    "pac": 71,
+    "sho": 49,
+    "pas": 69,
+    "dri": 63,
+    "phy": 80,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 10,
+      "apps": 210
+    }
+  },
+  {
+    "id": "karim_nedved",
+    "name": "Karim Nedved",
+    "nameAr": "كريم نيدفيد",
+    "aliases": [
+      "Nedved Egypt",
+      "كريم نيدفيد"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CM",
+    "ovr": 76,
+    "att": 74,
+    "def": 68,
+    "pac": 73,
+    "sho": 71,
+    "pas": 78,
+    "dri": 76,
+    "phy": 73,
+    "gk": 20,
+    "stats": {
+      "g": 16,
+      "a": 18,
+      "apps": 165
+    }
+  },
+  {
+    "id": "ahmed_dwidar",
+    "name": "Ahmed Dwidar",
+    "nameAr": "أحمد دويدار",
+    "aliases": [
+      "Dwidar",
+      "دويدار",
+      "أحمد دويدار"
+    ],
+    "club": "Zamalek Legends",
+    "nation": "Egypt",
+    "era": "2010s",
+    "scope": "2010s Icon",
+    "pos": "CB",
+    "ovr": 76,
+    "att": 59,
+    "def": 78,
+    "pac": 70,
+    "sho": 48,
+    "pas": 68,
+    "dri": 62,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 12,
+      "a": 6,
+      "apps": 195
+    }
+  },
+  {
+    "id": "reda_slim",
+    "name": "Reda Slim",
+    "nameAr": "رضا سليم",
+    "aliases": [
+      "Reda Slim",
+      "رضا سليم"
+    ],
+    "club": "Al Ahly",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LW",
+    "ovr": 79,
+    "att": 79,
+    "def": 46,
+    "pac": 83,
+    "sho": 77,
+    "pas": 76,
+    "dri": 82,
+    "phy": 72,
+    "gk": 18,
+    "stats": {
+      "g": 34,
+      "a": 22,
+      "apps": 130
+    }
+  },
+  {
+    "id": "yahya_attiyat_allah",
+    "name": "Yahya Attiyat Allah",
+    "nameAr": "يحيى عطية الله",
+    "aliases": [
+      "Attiyat Allah",
+      "Attiat Allah",
+      "عطية الله",
+      "يحيى عطية الله"
+    ],
+    "club": "Al Ahly",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LB",
+    "ovr": 80,
+    "att": 74,
+    "def": 79,
+    "pac": 83,
+    "sho": 66,
+    "pas": 78,
+    "dri": 78,
+    "phy": 78,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 32,
+      "apps": 195
+    }
+  },
+  {
+    "id": "ben_romdhane",
+    "name": "Mohamed Ali Ben Romdhane",
+    "nameAr": "محمد علي بن رمضان",
+    "aliases": [
+      "Ben Romdhane",
+      "بن رمضان",
+      "محمد علي بن رمضان"
+    ],
+    "club": "Al Ahly",
+    "nation": "Tunisia",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CM",
+    "ovr": 80,
+    "att": 78,
+    "def": 72,
+    "pac": 77,
+    "sho": 75,
+    "pas": 82,
+    "dri": 80,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 28,
+      "a": 22,
+      "apps": 185
+    }
+  },
+  {
+    "id": "mahmoud_bentayg",
+    "name": "Mahmoud Bentayg",
+    "nameAr": "محمود بنتايج",
+    "aliases": [
+      "Bentayg",
+      "Bentayek",
+      "بنتايج",
+      "محمود بنتايج"
+    ],
+    "club": "Zamalek",
+    "nation": "Morocco",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LB",
+    "ovr": 78,
+    "att": 72,
+    "def": 77,
+    "pac": 81,
+    "sho": 64,
+    "pas": 76,
+    "dri": 76,
+    "phy": 76,
+    "gk": 20,
+    "stats": {
+      "g": 6,
+      "a": 18,
+      "apps": 115
+    }
+  },
+  {
+    "id": "karim_fouad",
+    "name": "Karim Fouad",
+    "nameAr": "كريم فؤاد",
+    "aliases": [
+      "Karim Fouad",
+      "كريم فؤاد"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RB",
+    "ovr": 77,
+    "att": 71,
+    "def": 76,
+    "pac": 80,
+    "sho": 63,
+    "pas": 75,
+    "dri": 75,
+    "phy": 75,
+    "gk": 20,
+    "stats": {
+      "g": 10,
+      "a": 22,
+      "apps": 135
+    }
+  },
+  {
+    "id": "omar_kamal",
+    "name": "Omar Kamal",
+    "nameAr": "عمر كمال",
+    "aliases": [
+      "Omar Kamal Abdelwahed",
+      "عمر كمال عبد الواحد",
+      "عمر كمال"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RB",
+    "ovr": 79,
+    "att": 73,
+    "def": 78,
+    "pac": 82,
+    "sho": 65,
+    "pas": 77,
+    "dri": 77,
+    "phy": 77,
+    "gk": 20,
+    "stats": {
+      "g": 24,
+      "a": 26,
+      "apps": 210
+    }
+  },
+  {
+    "id": "karim_el_debes",
+    "name": "Karim El-Debes",
+    "nameAr": "كريم الدبيس",
+    "aliases": [
+      "El-Debes",
+      "كريم الدبيس"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "LB",
+    "ovr": 75,
+    "att": 69,
+    "def": 74,
+    "pac": 78,
+    "sho": 61,
+    "pas": 73,
+    "dri": 73,
+    "phy": 73,
+    "gk": 20,
+    "stats": {
+      "g": 2,
+      "a": 8,
+      "apps": 65
+    }
+  },
+  {
+    "id": "mustafa_el_ash",
+    "name": "Mustafa El-Ash",
+    "nameAr": "مصطفى العش",
+    "aliases": [
+      "El-Ash",
+      "مصطفى العش"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 76,
+    "att": 59,
+    "def": 78,
+    "pac": 70,
+    "sho": 48,
+    "pas": 68,
+    "dri": 62,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 4,
+      "a": 2,
+      "apps": 95
+    }
+  },
+  {
+    "id": "hamza_alaa",
+    "name": "Hamza Alaa",
+    "nameAr": "حمزة علاء",
+    "aliases": [
+      "Hamza Alaa",
+      "حمزة علاء"
+    ],
+    "club": "Al Ahly",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 76,
+    "att": 58,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 64,
+    "dri": 54,
+    "phy": 74,
+    "gk": 78,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 58
+    }
+  },
+  {
+    "id": "ahmed_hamdi",
+    "name": "Ahmed Hamdi",
+    "nameAr": "أحمد حمدي",
+    "aliases": [
+      "Ahmed Hamdy",
+      "احمد حمدي",
+      "أحمد حمدي"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CAM",
+    "ovr": 77,
+    "att": 78,
+    "def": 51,
+    "pac": 76,
+    "sho": 75,
+    "pas": 79,
+    "dri": 80,
+    "phy": 69,
+    "gk": 18,
+    "stats": {
+      "g": 18,
+      "a": 20,
+      "apps": 155
+    }
+  },
+  {
+    "id": "ziad_kamal",
+    "name": "Ziad Kamal",
+    "nameAr": "زياد كمال",
+    "aliases": [
+      "Ziad Kamal",
+      "زياد كمال"
+    ],
+    "club": "Zamalek",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CDM",
+    "ovr": 75,
+    "att": 68,
+    "def": 77,
+    "pac": 69,
+    "sho": 63,
+    "pas": 74,
+    "dri": 70,
+    "phy": 78,
+    "gk": 20,
+    "stats": {
+      "g": 4,
+      "a": 6,
+      "apps": 80
+    }
+  },
+  {
+    "id": "mahmoud_saber",
+    "name": "Mahmoud Saber",
+    "nameAr": "محمود صابر",
+    "aliases": [
+      "Mahmoud Saber",
+      "محمود صابر"
+    ],
+    "club": "Pyramids FC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CM",
+    "ovr": 78,
+    "att": 76,
+    "def": 70,
+    "pac": 75,
+    "sho": 73,
+    "pas": 80,
+    "dri": 78,
+    "phy": 75,
+    "gk": 20,
+    "stats": {
+      "g": 18,
+      "a": 16,
+      "apps": 120
+    }
+  },
+  {
+    "id": "mohamed_sherif",
+    "name": "Mohamed Sherif",
+    "nameAr": "محمد شريف",
+    "aliases": [
+      "Sherif",
+      "المخيف",
+      "محمد شريف"
+    ],
+    "club": "Al-Khaleej",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "Abroad · Egypt NT",
+    "pos": "ST",
+    "ovr": 78,
+    "att": 76,
+    "def": 42,
+    "pac": 78,
+    "sho": 80,
+    "pas": 68,
+    "dri": 75,
+    "phy": 79,
+    "gk": 18,
+    "stats": {
+      "g": 78,
+      "a": 18,
+      "apps": 225
+    }
+  },
+  {
+    "id": "ahmed_abdel_kader",
+    "name": "Ahmed Abdel-Kader",
+    "nameAr": "أحمد عبد القادر",
+    "aliases": [
+      "Abdelkader",
+      "احمد عبدالقادر",
+      "أحمد عبد القادر"
+    ],
+    "club": "Qatar SC",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "Abroad · Egypt NT",
+    "pos": "LW",
+    "ovr": 78,
+    "att": 78,
+    "def": 46,
+    "pac": 82,
+    "sho": 76,
+    "pas": 75,
+    "dri": 81,
+    "phy": 71,
+    "gk": 18,
+    "stats": {
+      "g": 26,
+      "a": 22,
+      "apps": 155
+    }
+  },
+  {
+    "id": "ahmed_yasser_rayyan",
+    "name": "Ahmed Yasser Rayyan",
+    "nameAr": "أحمد ياسر ريان",
+    "aliases": [
+      "Ahmed Rayyan",
+      "احمد ياسر ريان",
+      "أحمد ياسر ريان"
+    ],
+    "club": "National Bank",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "ST",
+    "ovr": 77,
+    "att": 75,
+    "def": 42,
+    "pac": 77,
+    "sho": 79,
+    "pas": 67,
+    "dri": 74,
+    "phy": 78,
+    "gk": 18,
+    "stats": {
+      "g": 52,
+      "a": 12,
+      "apps": 175
+    }
+  },
+  {
+    "id": "khaled_sobhi",
+    "name": "Khaled Sobhi",
+    "nameAr": "خالد صبحي",
+    "aliases": [
+      "Khaled Sobhy",
+      "خالد صبحي"
+    ],
+    "club": "Al Masry",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 76,
+    "att": 59,
+    "def": 78,
+    "pac": 70,
+    "sho": 48,
+    "pas": 68,
+    "dri": 62,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 6,
+      "a": 2,
+      "apps": 155
+    }
+  },
+  {
+    "id": "ahmed_eid_rb",
+    "name": "Ahmed Eid",
+    "nameAr": "أحمد عيد",
+    "aliases": [
+      "Ahmed Eid Masry",
+      "احمد عيد",
+      "أحمد عيد"
+    ],
+    "club": "Al Masry",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "RB",
+    "ovr": 75,
+    "att": 69,
+    "def": 74,
+    "pac": 78,
+    "sho": 61,
+    "pas": 73,
+    "dri": 73,
+    "phy": 73,
+    "gk": 20,
+    "stats": {
+      "g": 4,
+      "a": 14,
+      "apps": 115
+    }
+  },
+  {
+    "id": "mohamed_rabia_cb",
+    "name": "Mohamed Rabia",
+    "nameAr": "محمد ربيعة",
+    "aliases": [
+      "Mohamed Rabiea",
+      "محمد ربيعة"
+    ],
+    "club": "Smouha",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 75,
+    "att": 58,
+    "def": 77,
+    "pac": 69,
+    "sho": 47,
+    "pas": 67,
+    "dri": 61,
+    "phy": 78,
+    "gk": 20,
+    "stats": {
+      "g": 5,
+      "a": 2,
+      "apps": 110
+    }
+  },
+  {
+    "id": "omar_fayed",
+    "name": "Omar Fayed",
+    "nameAr": "عمر فايد",
+    "aliases": [
+      "Omar Fayed",
+      "عمر فايد"
+    ],
+    "club": "Fenerbahçe",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "Abroad · Turkey",
+    "pos": "CB",
+    "ovr": 76,
+    "att": 59,
+    "def": 78,
+    "pac": 70,
+    "sho": 48,
+    "pas": 68,
+    "dri": 62,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 3,
+      "a": 1,
+      "apps": 75
+    }
+  },
+  {
+    "id": "ahmed_refaat",
+    "name": "Ahmed Refaat",
+    "nameAr": "أحمد رفعت",
+    "aliases": [
+      "Refaat",
+      "رفعت",
+      "احمد رفعت",
+      "أحمد رفعت"
+    ],
+    "club": "Modern Sport",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 Modern",
+    "pos": "LW",
+    "ovr": 78,
+    "att": 78,
+    "def": 46,
+    "pac": 82,
+    "sho": 76,
+    "pas": 75,
+    "dri": 81,
+    "phy": 71,
+    "gk": 18,
+    "stats": {
+      "g": 48,
+      "a": 34,
+      "apps": 215
+    }
+  },
+  {
+    "id": "mohamed_bassam",
+    "name": "Mohamed Bassam",
+    "nameAr": "محمد بسام",
+    "aliases": [
+      "Bassam",
+      "بسام",
+      "محمد بسام"
+    ],
+    "club": "Ceramica Cleopatra",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 77,
+    "att": 59,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 65,
+    "dri": 54,
+    "phy": 75,
+    "gk": 79,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 260
+    }
+  },
+  {
+    "id": "gabaski",
+    "name": "Mohamed Abou Gabal",
+    "nameAr": "محمد أبو جبل",
+    "aliases": [
+      "Gabaski",
+      "Abou Gabal",
+      "أبو جبل",
+      "جباسكي",
+      "محمد أبو جبل"
+    ],
+    "club": "National Bank",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "GK",
+    "ovr": 79,
+    "att": 60,
+    "def": 50,
+    "pac": 52,
+    "sho": 36,
+    "pas": 67,
+    "dri": 54,
+    "phy": 77,
+    "gk": 81,
+    "stats": {
+      "g": 0,
+      "a": 0,
+      "apps": 275
+    }
+  },
+  {
+    "id": "mahmoud_metwally",
+    "name": "Mahmoud Metwally",
+    "nameAr": "محمود متولي",
+    "aliases": [
+      "Metwally",
+      "متولي",
+      "محمود متولي"
+    ],
+    "club": "Al Ittihad Alexandria",
+    "nation": "Egypt",
+    "era": "modern",
+    "scope": "2026/27 EPL",
+    "pos": "CB",
+    "ovr": 76,
+    "att": 59,
+    "def": 78,
+    "pac": 70,
+    "sho": 48,
+    "pas": 68,
+    "dri": 62,
+    "phy": 79,
+    "gk": 20,
+    "stats": {
+      "g": 14,
+      "a": 6,
+      "apps": 170
+    }
   }
 ]

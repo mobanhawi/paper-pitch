@@ -59,7 +59,7 @@ class PlayerETLTests(unittest.TestCase):
 
     def test_built_catalog_has_all_eras_abroad_and_calibrated_fields(self) -> None:
         players = build_players()
-        self.assertGreaterEqual(len(players), 390)
+        self.assertGreaterEqual(len(players), 520)
 
         # Low-minute prospect from CSV must be excluded
         ids = {p["id"] for p in players}
@@ -80,17 +80,98 @@ class PlayerETLTests(unittest.TestCase):
             self.assertEqual(set(p["stats"].keys()), {"g", "a", "apps"})
             self.assertIsInstance(p["aliases"], list)
 
-        # Built artifact on disk matches valid JSON and has Egyptian stars
-        disk_players = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
+        # Built artifact on disk matches valid JSON and is byte-for-byte idempotent
+        catalog_path = ROOT / "public" / "players.min.json"
+        raw_bytes = catalog_path.read_bytes()
+        self.assertLess(len(raw_bytes), 300 * 1024, f"players.min.json too large: {len(raw_bytes)} bytes")
+        expected_compact = json.dumps(players, ensure_ascii=False, separators=(",", ":"))
+        self.assertEqual(raw_bytes.decode("utf-8"), expected_compact)
+
+        disk_players = json.loads(raw_bytes.decode("utf-8"))
         self.assertEqual(len(disk_players), len(players))
-        names = {p["name"] for p in disk_players}
+        by_name = {p["name"]: p for p in disk_players}
         for star in ("Mohamed Salah", "Mohamed Aboutrika", "Ahmed Sayed Zizo", "Emam Ashour", "Mahmoud El-Khatib"):
-            self.assertIn(star, names)
+            self.assertIn(star, by_name)
+
+        # Foreign club icons present & nationality fixes applied
+        for foreign_icon in (
+            "Gilberto",
+            "Flávio Amado",
+            "Ferjani Sassi",
+            "Emmanuel Amuneke",
+            "Felix Aboagye",
+            "Junior Ajayi",
+            "Walid Azaro",
+            "Aliou Dieng",
+            "Badr Benoun",
+            "Percy Tau",
+            "Reda Slim",
+            "Yahya Attiyat Allah",
+            "Mohamed Ali Ben Romdhane",
+            "Seifeddine Jaziri",
+            "Hamza Mathlouthi",
+        ):
+            self.assertIn(foreign_icon, by_name, f"Missing foreign icon: {foreign_icon}")
+        self.assertEqual(by_name["Achraf Dari"]["nation"], "Morocco")
+
+        # Classic legends no longer mis-tagged as 2000s
+        for classic_legend in (
+            "Hassan El-Shazly",
+            "Mokhtar El-Tetsh",
+            "Rifaat El-Fanagily",
+            "Hamada Emam",
+            "Ali Abou Greisha",
+            "Ibrahim Youssef",
+            "Taher Abouzeid",
+        ):
+            self.assertEqual(by_name[classic_legend]["era"], "classic", f"{classic_legend} should be classic")
+
+        # Calibrated OVR scale checks
+        self.assertEqual(by_name["Mohamed Salah"]["ovr"], 91)
+        self.assertEqual(by_name["Mahmoud El-Khatib"]["ovr"], 91)
+        self.assertEqual(by_name["Mohamed Aboutrika"]["ovr"], 90)
+        self.assertEqual(by_name["Omar Marmoush"]["ovr"], 86)
+        self.assertIn(by_name["Ahmed Sayed Zizo"]["ovr"], (84, 85))
+        self.assertIn(by_name["Emam Ashour"]["ovr"], (84, 85))
+        self.assertLessEqual(by_name["Mahmoud Kahraba"]["ovr"], 81)
+
+    def test_no_duplicates_and_balanced_egypt_eras(self) -> None:
+        from collections import Counter
+        import unicodedata
+
+        def norm_en(text: str) -> str:
+            decomposed = unicodedata.normalize("NFD", text)
+            stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+            return re.sub(r"[^a-z0-9]+", " ", stripped.lower()).strip()
+
+        disk_players = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
+
+        id_counts = Counter(p["id"] for p in disk_players)
+        dup_ids = [k for k, v in id_counts.items() if v > 1]
+        self.assertEqual(dup_ids, [], f"Duplicate player IDs found: {dup_ids}")
+
+        name_counts = Counter(norm_en(p["name"]) for p in disk_players)
+        dup_names = [k for k, v in name_counts.items() if v > 1]
+        self.assertEqual(dup_names, [], f"Duplicate normalized names found: {dup_names}")
+
+        # Strict Egypt NT / Al Ahly / Zamalek pool
+        egypt_pool = [
+            p
+            for p in disk_players
+            if p["nation"] == "Egypt"
+            or "al ahly" in p["club"].lower()
+            or "zamalek" in p["club"].lower()
+        ]
+        self.assertGreaterEqual(len(egypt_pool), 220, f"Egypt/Ahly/Zamalek pool too small: {len(egypt_pool)}")
+
+        era_counts = Counter(p["era"] for p in egypt_pool)
+        for era in ("classic", "90s", "2000s", "2010s", "modern"):
+            self.assertGreaterEqual(era_counts[era], 20, f"Era '{era}' has only {era_counts[era]} players (< 20)")
 
     def test_all_players_have_arabic_name_ar(self) -> None:
         ar_re = re.compile(r"[\u0600-\u06ff]")
         disk_players = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(disk_players), 401)
+        self.assertGreaterEqual(len(disk_players), 520)
         missing = [p["id"] for p in disk_players if not str(p.get("nameAr") or "").strip()]
         self.assertEqual(missing, [], f"Players missing nameAr: {missing}")
         non_arabic = [p["id"] for p in disk_players if not ar_re.search(str(p.get("nameAr") or ""))]

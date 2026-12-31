@@ -270,11 +270,21 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
                 page.locator("#draftBanSearchInput").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
                 16.0,
             )
+            self.assertTrue(page.locator("#btnLocalSkipAllBans").is_visible())
+            self.assertFalse(
+                page.locator("#btnSkipBan").is_visible(),
+                "Redundant #btnSkipBan must be hidden when #btnLocalSkipAllBans is shown in 1P Ban",
+            )
             self.assertFalse(page.locator("#lockerRoomCard").is_visible())
 
             # 1-tap Skip Bans jumps straight into Pick #1 with #draftBar ABOVE #soccerPitch
             page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftPickerBody:not(.hidden)", timeout=8_000)
+            # Locked pool strip stays hidden once Pick 1 begins so Search + Top 5 fit above the iPhone fold
+            self.assertFalse(
+                page.locator("#draftThemeRow").is_visible(),
+                "Locked #draftThemeRow must be hidden during local Ahwa Pick 1+",
+            )
             # War of Nerves starts collapsed behind compact drawer pill during drafting
             page.wait_for_selector("#btnToggleMindGamesDrawer", state="visible", timeout=5_000)
             self.assertFalse(page.locator("#draftMindGamesBar").is_visible())
@@ -355,6 +365,40 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             self.assertTrue(page.locator("#btnResultsChangeMode").is_visible())
             total_played = page.evaluate("() => window.ElTashkeelaApp ? document.querySelector('#numGamesInput')?.value : ''")
             self.assertEqual(total_played, "1", "1-Match Final must simulate exactly 1 match, not 100")
+
+            # 3b. New Draft -> Pass & Play (2P) after a 1P vs Ahwa AI match must cleanly launch 2P (not stuck in AI)
+            page.click("#btnResultsNewDraft")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            page.click('#ahwaOpponentBar [data-ahwa-mode="pass_play"]')
+            page.click("#btnAhwaStartDraft")
+            page.wait_for_selector("#draftBanPanel:not(.hidden)", timeout=8_000)
+            ban_badge_2p = page.locator("#draftStepBadge").inner_text().strip()
+            ban_title_2p = page.locator("#draftTurnTitle").inner_text().strip()
+            self.assertIn("1/2", ban_badge_2p, f"Expected 2P Ban 1/2 badge, got: {ban_badge_2p!r}")
+            self.assertNotIn("AI banned", ban_title_2p, f"Should launch 2P Pass & Play, not AI: {ban_title_2p!r}")
+
+            # Verify Arabic RTL cursive font on main-app draft pills + light 100% contrast on Khomasy ticker
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            rtl_and_ticker = page.evaluate(
+                """() => {
+                    const stepPill = document.getElementById('draftStepBadge');
+                    const budgetPill = document.getElementById('btnToggleDraftBudget');
+                    const tickerPct = document.getElementById('leagueTickerPct');
+                    return {
+                        stepFont: stepPill ? getComputedStyle(stepPill).fontFamily : '',
+                        stepSpacing: stepPill ? getComputedStyle(stepPill).letterSpacing : '',
+                        budgetSpacing: budgetPill ? getComputedStyle(budgetPill).letterSpacing : '',
+                        tickerColor: tickerPct ? getComputedStyle(tickerPct).color : '',
+                    };
+                }"""
+            )
+            self.assertIn("IBM Plex Sans Arabic", rtl_and_ticker["stepFont"], f"RTL draft pill font mismatch: {rtl_and_ticker}")
+            self.assertIn(rtl_and_ticker["stepSpacing"], ("0px", "normal"), f"RTL draft pill letterSpacing: {rtl_and_ticker}")
+            self.assertIn(rtl_and_ticker["budgetSpacing"], ("0px", "normal"), f"RTL budget pill letterSpacing: {rtl_and_ticker}")
+            self.assertEqual(rtl_and_ticker["tickerColor"], "rgb(252, 249, 242)", f"Khomasy ticker pct color: {rtl_and_ticker}")
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
 
             # 4. /guide on iPhone WebKit (sticky RPS column, mobile back link, hash sync EN <-> AR, Arabic Tip Jar)
             page.goto(f"{self.base_url}/guide#sec-cards-en", wait_until="domcontentloaded")

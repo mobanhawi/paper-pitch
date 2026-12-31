@@ -286,13 +286,55 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
+            # Seed legacy fake rival row and confirm it gets stripped automatically
+            page.evaluate(
+                """() => {
+                    const key = window.ElTashkeelaDaily.getDailyDateKey();
+                    localStorage.setItem('eltashkeela_daily_lb_v1', JSON.stringify({
+                        [key]: [{ id: 'r_old', nameEn: 'Fake Rival', score: 900, streak: 9, isRival: true }]
+                    }));
+                }"""
+            )
+
             page.click("#btnOpenDaily")
             page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
-            page.wait_for_selector("#dailySection .daily-lb-wrap .daily-lb-row", timeout=8_000)
+            page.wait_for_selector("#dailySection .daily-lb-wrap .daily-lb-empty", timeout=8_000)
 
+            # Zero fake rival rows before playing
             lb_rows = page.locator("#dailySection .daily-lb-row").count()
-            self.assertGreaterEqual(lb_rows, 3, f"Expected Daily leaderboard rows, got {lb_rows}")
-            self._assert_no_horizontal_overflow(page, "mobile-daily")
+            self.assertEqual(lb_rows, 0, f"Expected 0 fake leaderboard rows, got {lb_rows}")
+            self.assertTrue(page.locator("#btnDailyShareStreak").is_visible(), "Expected #btnDailyShareStreak visible")
+
+            # Verify UTC daily specs strip (UTC date, pool, 60..180M budget, opponent tactic+formation)
+            specs_text = page.locator("#dailySection .daily-specs-strip").inner_text()
+            self.assertIn("UTC", specs_text)
+            import re
+            budget_match = re.search(r"(\d+)M", specs_text)
+            self.assertIsNotNone(budget_match, f"Expected budget pill in Daily specs, got {specs_text!r}")
+            cap_val = int(budget_match.group(1))
+            self.assertGreaterEqual(cap_val, 60)
+            self.assertLessEqual(cap_val, 180)
+            self.assertEqual(cap_val % 5, 0)
+            self.assertRegex(specs_text, r"\((4-3-3|4-4-2|3-5-2|4-2-3-1|5-3-2)\)")
+
+            # Zero horizontal overflow on 390px mobile in both LTR and RTL
+            self._assert_no_horizontal_overflow(page, "mobile-daily-ltr")
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            self._assert_no_horizontal_overflow(page, "mobile-daily-rtl")
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
+
+            # Click Play Today's XI and verify dynamic Daily budget cap, pool lock, and archetype pills
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#draftBudgetBadge:not(.hidden)", timeout=5_000)
+            self.assertTrue(page.locator("#draftBudgetBadge").is_visible())
+            self.assertTrue(page.locator("#btnToggleDraftBudget").is_disabled())
+            self.assertIn(f"{cap_val}M", page.locator("#btnToggleDraftBudget").inner_text())
+            self.assertTrue(page.locator("#draftPoolLockBadge").is_visible())
+            self.assertGreaterEqual(page.locator("#draftQuickPicks .cand-archetype-pill").count(), 2)
+            self._assert_no_horizontal_overflow(page, "mobile-daily-draft")
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Tashkeela: {page_errors}")
         finally:
             ctx.close()

@@ -51,12 +51,15 @@
     dailyFriendLinkCopied: "Daily score link copied — send it to a friend!",
     dailyFriendImported: "Imported {name}'s Daily Score ({score} pts)! Beat them on today's board!",
     dailyLeaderCardExported: "Daily Leader Card ready!",
+    dailyLbEmpty: "No scores on today's board yet — finish today's XI to claim #1 and challenge your friends!",
+    dailyLbInviteNudge: "You're #1 so far! Copy your Score Link and challenge your ahwa crew.",
+    dailyLbNoLeader: "No scores yet",
   };
 
   const MG_AR = {
     mgKicker: "مناورات الدرافت",
     mgTokenLeft: "١ مناورة",
-    mgTokenSpent: "استُخدمت",
+    mgTokenSpent: "اتلعبت",
     mgBlock: "اقفل عليه",
     mgBlockTitle: "امنع أقوى نجم في الكروت (أو اللاعب المختار) من الدرافت",
     mgSteal: "اخطفه",
@@ -94,9 +97,12 @@
     dailyLbPlayPrompt: "خلّص تشكيلة النهارده عشان تسجّل نقطك في الترتيب!",
     dailyBtnLeaderCard: "شارك كارت المتصدر",
     dailyBtnFriendLink: "نسخ رابط نتيجتك",
-    dailyFriendLinkCopied: "تم نسخ رابط نتيجتك — ابعته لصاحبك يتحدّاك!",
+    dailyFriendLinkCopied: "رابط نتيجتك اتنسخ — ابعته لصاحبك يتحدّاك!",
     dailyFriendImported: "وصلت نتيجة {name} ({score} نقطة)! تقدر تعدّيه النهارده؟",
     dailyLeaderCardExported: "كارت متصدر اليوم جاهز!",
+    dailyLbEmpty: "مفيش نتايج النهارده لسه — خلّص تشكيلة اليوم، خد المركز الأول، وابعت اللينك لصحابك يتحدّوك!",
+    dailyLbInviteNudge: "إنت الأول لحد دلوقتي! انسخ رابط نتيجتك وابعته للشلة يتحدّوك.",
+    dailyLbNoLeader: "مفيش نتايج لسه",
   };
 
   if (window.ElTashkeelaI18n?.registerStrings) {
@@ -390,9 +396,12 @@
 
   function pickTrapCandidates(ctx, oppNextSlot) {
     const catalog = ctx.catalog || window.ElTashkeelaApp?.getCatalog?.() || [];
+    const activePool = ctx.activePool || (ctx.isLive ? ctx.liveRoom?.draftPool : null) || "all";
+    const matchesPool = ctx.matchesPool || window.ElTashkeelaDaily?.playerMatchesPool || null;
     const available = catalog.filter(
       (p) =>
         p &&
+        (activePool === "all" || !matchesPool || matchesPool(p, activePool)) &&
         !ctx.findPlayerClash(p.name, p.wiki) &&
         !ctx.isPlayerBanned(p.name, p.wiki)
     );
@@ -793,7 +802,7 @@
               pos: trapPlayer.pos,
               ovr: trapPlayer.ovr,
               club: trapPlayer.club || "",
-              country: trapPlayer.country || "",
+              nation: trapPlayer.nation || trapPlayer.country || "",
               era: trapPlayer.era || "modern",
               wiki: trapPlayer.wiki || "",
             },
@@ -939,16 +948,8 @@
   }
 
   // ==========================================================================
-  // 3. DAILY TASHKEELA SCORE (0–1000) & FRIENDS LEADERBOARD
+  // 3. DAILY TASHKEELA SCORE (0–1000) & FRIENDS LEADERBOARD (REAL SCORES ONLY)
   // ==========================================================================
-  const AHWA_RIVALS = [
-    { id: "r_trika", nameAr: "أبو تريكة فان", nameEn: "Aboutrika Fan", rankEn: "El3ameed", rankAr: "العميد", badge: "🛡️" },
-    { id: "r_hazem", nameAr: "الكابتن حازم", nameEn: "Captain Hazem", rankEn: "El Moallem", rankAr: "المعلم", badge: "🎩" },
-    { id: "r_emad", nameAr: "عماد الحريف", nameEn: "Emad El-Hareef", rankEn: "El Joker", rankAr: "الجوكر", badge: "🃏" },
-    { id: "r_chico", nameAr: "الواد شيكو", nameEn: "Chico El-Ahwa", rankEn: "Club Regular", rankAr: "ابن النادي", badge: "🏟️" },
-    { id: "r_mido", nameAr: "ميدو المعلم", nameEn: "Mido El-Moallem", rankEn: "El3alamy", rankAr: "العالمي", badge: "👑" },
-  ];
-
   function computeDailyScore(receipt, streak = 1) {
     if (!receipt) return 0;
     const base = receipt.outcome === "W" ? 460 : receipt.outcome === "D" ? 260 : 120;
@@ -965,27 +966,6 @@
     const chemBonus = Math.max(0, Math.min(220, Math.round(avgChem * 2.2)));
     const streakBonus = Math.max(0, Math.min(120, Math.max(1, Number(streak) || 1) * 20));
     return Math.max(0, Math.min(1000, Math.round(base + marginBonus + chemBonus + streakBonus)));
-  }
-
-  function buildSeededRivals(dateKey) {
-    const rng = mulberry32(fnv1a(`eltashkeela-daily-lb:${dateKey}`));
-    const grids = ["🟩🟩🟨🟩🟩", "🟩🟨🟩🟩🟨", "🟩🟩🟩🟨🟩", "🟨🟩🟨🟩⬛", "🟩🟨🟨⬛🟩"];
-    return AHWA_RIVALS.map((r, idx) => {
-      const score = Math.round(480 + rng() * 390);
-      const streak = 1 + Math.floor(rng() * 14);
-      return {
-        id: r.id,
-        nameEn: r.nameEn,
-        nameAr: r.nameAr,
-        score,
-        streak,
-        gridLine: grids[(idx + Math.floor(rng() * grids.length)) % grids.length],
-        rankEn: r.rankEn,
-        rankAr: r.rankAr,
-        rankBadge: r.badge,
-        isRival: true,
-      };
-    });
   }
 
   function readLbStore() {
@@ -1011,10 +991,18 @@
 
   function getOrInitDayBoard(dateKey) {
     const store = readLbStore();
-    if (!Array.isArray(store[dateKey]) || !store[dateKey].length) {
-      store[dateKey] = buildSeededRivals(dateKey);
-      writeLbStore(store);
+    let dirty = false;
+    if (!Array.isArray(store[dateKey])) {
+      store[dateKey] = [];
+      dirty = true;
+    } else {
+      const cleaned = store[dateKey].filter((e) => e && !e.isRival);
+      if (cleaned.length !== store[dateKey].length) {
+        store[dateKey] = cleaned;
+        dirty = true;
+      }
     }
+    if (dirty) writeLbStore(store);
     return { store, entries: store[dateKey] };
   }
 
@@ -1495,30 +1483,45 @@
 
     const standings = getDayStandings(dateKey, receipt, streak);
     const lang = getLang();
-    const rowsHtml = standings.entries
-      .slice(0, 8)
-      .map((entry, idx) => {
-        const rankNum = idx + 1;
-        const rankCls = rankNum <= 3 ? `rank-${rankNum}` : "";
-        const rowCls = entry.isYou ? "is-you" : entry.isFriend ? "is-friend" : "";
-        const name = lang === "ar" ? entry.nameAr : entry.nameEn;
-        const rankTitle = lang === "ar" ? entry.rankAr : entry.rankEn;
-        const friendTag = entry.isFriend ? ` · ${tr("dailyLbFriendTag")}` : "";
-        return (
-          `<div class="daily-lb-row ${rowCls}">` +
-          `<span class="daily-lb-rank ${rankCls}">#${rankNum}</span>` +
-          `<div class="daily-lb-who">` +
-          `<span class="daily-lb-name">${esc(name)}</span>` +
-          `<span class="daily-lb-sub">${esc(entry.rankBadge || "⚽")} ${esc(rankTitle)} · 🔥 ${entry.streak || 1}${esc(friendTag)}</span>` +
-          `</div>` +
-          `<span class="daily-lb-grid" aria-hidden="true">${esc(entry.gridLine || "")}</span>` +
-          `<span class="daily-lb-pts">${entry.score} <small>${esc(tr("dailyLbScoreUnit"))}</small></span>` +
-          `</div>`
-        );
-      })
-      .join("");
-
     const you = standings.entries.find((e) => e.isYou);
+    const onlyYou = standings.entries.length === 1 && Boolean(you);
+
+    let listHtml = "";
+    if (!standings.entries.length) {
+      listHtml =
+        `<div class="daily-lb-empty">` +
+        `<span class="daily-lb-empty-icon" aria-hidden="true">🏟️</span>` +
+        `<p class="daily-lb-empty-text">${esc(tr("dailyLbEmpty"))}</p>` +
+        `</div>`;
+    } else {
+      const rowsHtml = standings.entries
+        .slice(0, 8)
+        .map((entry, idx) => {
+          const rankNum = idx + 1;
+          const rankCls = rankNum <= 3 ? `rank-${rankNum}` : "";
+          const rowCls = entry.isYou ? "is-you" : entry.isFriend ? "is-friend" : "";
+          const name = lang === "ar" ? entry.nameAr : entry.nameEn;
+          const rankTitle = lang === "ar" ? entry.rankAr : entry.rankEn;
+          const friendTag = entry.isFriend ? ` · ${tr("dailyLbFriendTag")}` : "";
+          return (
+            `<div class="daily-lb-row ${rowCls}">` +
+            `<span class="daily-lb-rank ${rankCls}">#${rankNum}</span>` +
+            `<div class="daily-lb-who">` +
+            `<span class="daily-lb-name">${esc(name)}</span>` +
+            `<span class="daily-lb-sub">${esc(entry.rankBadge || "⚽")} ${esc(rankTitle)} · 🔥 ${entry.streak || 1}${esc(friendTag)}</span>` +
+            `</div>` +
+            `<span class="daily-lb-grid" aria-hidden="true">${esc(entry.gridLine || "")}</span>` +
+            `<span class="daily-lb-pts">${entry.score} <small>${esc(tr("dailyLbScoreUnit"))}</small></span>` +
+            `</div>`
+          );
+        })
+        .join("");
+      const inviteNudgeHtml = onlyYou
+        ? `<p class="daily-lb-invite-nudge">🤝 ${esc(tr("dailyLbInviteNudge"))}</p>`
+        : "";
+      listHtml = `<div class="daily-lb-list">${rowsHtml}</div>${inviteNudgeHtml}`;
+    }
+
     const scorePillHtml = you
       ? `<span class="daily-score-badge">🏆 ${you.score} / 1000</span>`
       : `<span class="daily-score-badge">🎯 ${esc(tr("dailyLbPlayPrompt"))}</span>`;
@@ -1534,9 +1537,11 @@
       `</div>` +
       scorePillHtml +
       `</div>` +
-      `<div class="daily-lb-list">${rowsHtml}</div>` +
+      `${listHtml}` +
       `<div class="daily-lb-actions">` +
-      `<button type="button" id="btnDailyLeaderCard" class="daily-leader-card-btn">🏆 ${esc(tr("dailyBtnLeaderCard"))}</button>` +
+      (standings.entries.length
+        ? `<button type="button" id="btnDailyLeaderCard" class="daily-leader-card-btn">🏆 ${esc(tr("dailyBtnLeaderCard"))}</button>`
+        : "") +
       (you
         ? `<button type="button" id="btnDailyChallengeLink" class="daily-challenge-link-btn">🔗 ${esc(tr("dailyBtnFriendLink"))}</button>`
         : "") +

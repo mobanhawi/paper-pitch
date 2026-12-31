@@ -56,6 +56,13 @@ const state = {
     dateKey: "",
     seed: null,
     numGames: 1,
+    pool: "all",
+    budgetCap: 120,
+    oppTactic: "balanced",
+    oppFormation: "4-3-3",
+    prevBudgetEnabled: null,
+    prevBudgetCap: null,
+    prevTheme: null,
     onComplete: null,
   },
   telemetryLandingSent: false,
@@ -297,6 +304,9 @@ const DRAFT_BUDGET_CAP = 120;
 const DRAFT_MIN_SLOT_RESERVE = 1;
 
 function getPlayerBudgetPrice(ovr) {
+  if (window.ElTashkeelaDaily?.getPlayerBudgetPrice) {
+    return window.ElTashkeelaDaily.getPlayerBudgetPrice(ovr);
+  }
   const r = Number(ovr) || 75;
   if (r >= 95) return 26;
   if (r === 94) return 23;
@@ -342,7 +352,8 @@ function getTeamBudgetInfo(teamIdx) {
 function canAffordInDraft(teamIdx, player) {
   const price = getPlayerBudgetPrice(player?.ovr);
   if (!state.draft.budgetEnabled || state.live.active) {
-    return { ok: true, price, remaining: DRAFT_BUDGET_CAP, maxSpendable: DRAFT_BUDGET_CAP, reserve: 0 };
+    const cap = state.draft.budgetCap || DRAFT_BUDGET_CAP;
+    return { ok: true, price, remaining: cap, maxSpendable: cap, reserve: 0 };
   }
   const info = getTeamBudgetInfo(teamIdx);
   return {
@@ -355,13 +366,19 @@ function canAffordInDraft(teamIdx, player) {
 function updateDraftBudgetUI(slot) {
   const toggleBtn = $("btnToggleDraftBudget");
   const badge = $("draftBudgetBadge");
-  const isLocalDraft = Boolean(state.draft.active && !state.live.active && !state.daily?.active);
+  const isDaily = Boolean(state.daily?.active);
+  const isLocalDraft = Boolean(state.draft.active && !state.live.active);
 
   if (toggleBtn) {
     toggleBtn.classList.toggle("hidden", !isLocalDraft);
+    toggleBtn.disabled = isDaily;
     toggleBtn.setAttribute("aria-pressed", state.draft.budgetEnabled ? "true" : "false");
     toggleBtn.classList.toggle("is-active", Boolean(state.draft.budgetEnabled));
-    toggleBtn.textContent = state.draft.budgetEnabled ? t("budgetCap") : t("budgetFree");
+    toggleBtn.textContent = isDaily
+      ? t("dailyCapBadge", { cap: formatBudgetNum(state.draft.budgetCap || DRAFT_BUDGET_CAP) })
+      : state.draft.budgetEnabled
+        ? t("budgetCap")
+        : t("budgetFree");
   }
 
   if (badge) {
@@ -809,51 +826,126 @@ const UCL_EXTRA_CLUBS = new Set([
   "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
 ]);
 
+function playerMatchesPool(p, poolKey) {
+  if (window.ElTashkeelaDaily?.playerMatchesPool) {
+    return window.ElTashkeelaDaily.playerMatchesPool(p, poolKey);
+  }
+  const key = String(poolKey || "all").trim().toLowerCase();
+  if (!key || key === "all") return true;
+  if (!p) return false;
+  const club = String(p.club || "").trim().toLowerCase();
+  const nation = String(p.nation || p.country || "").trim().toLowerCase();
+  const era = String(p.era || "").trim().toLowerCase();
+  const hasLegendClub = /legend/i.test(club);
+  const isLeg = Boolean((era && era !== "modern") || hasLegendClub);
+  if (key === "egypt") return nation === "egypt";
+  if (key === "egypt_legends") return nation === "egypt" && isLeg;
+  if (key === "legends") return isLeg;
+  if (key === "premier_league") return PL_CLUBS.has(club);
+  if (key === "champions_league") return PL_CLUBS.has(club) || LA_LIGA_CLUBS.has(club) || UCL_EXTRA_CLUBS.has(club);
+  if (key === "la_liga") return LA_LIGA_CLUBS.has(club);
+  if (key === "modern") return (!era || era === "modern") && !hasLegendClub;
+  return false;
+}
+
 const DRAFT_THEMES = {
   all: {
     label: "All Stars",
+    i18nKey: "themeAll",
     placeholder: "Type any player (e.g. Oliver Kahn, Salah, Aboutrika) or a friend's name…",
     match: () => true,
   },
-  premier_league: {
-    label: "Premier League",
-    placeholder: "Search Premier League stars & icons (e.g. Salah, Haaland, Henry, Gerrard)…",
-    match: (p) => PL_CLUBS.has((p.club || "").toLowerCase()),
+  egypt: {
+    label: "Egyptian Players",
+    i18nKey: "themeEgypt",
+    placeholder: "Search Egyptian stars & legends (e.g. Salah, Aboutrika, El-Hadary, Marmoush)…",
+    match: (p) => playerMatchesPool(p, "egypt"),
   },
-  champions_league: {
-    label: "Champions League",
-    placeholder: "Search Champions League stars & legends (e.g. Mbappé, Kahn, Zidane, Modrić)…",
-    match: (p) => {
-      const c = (p.club || "").toLowerCase();
-      return PL_CLUBS.has(c) || LA_LIGA_CLUBS.has(c) || UCL_EXTRA_CLUBS.has(c);
-    },
+  egypt_legends: {
+    label: "Egyptian Legends",
+    i18nKey: "themeEgyptLegends",
+    placeholder: "Search Egyptian legends (e.g. Aboutrika, El-Khatib, El-Hadary, Hossam Hassan)…",
+    match: (p) => playerMatchesPool(p, "egypt_legends"),
   },
   legends: {
     label: "Legends",
-    placeholder: "Search All-Time Legends (e.g. Pelé, Maradona, Zidane, Kahn, Aboutrika)…",
-    match: (p) => /legend/i.test(p.club || ""),
+    i18nKey: "themeLegends",
+    placeholder: "Search All-Time Legends (e.g. Pelé, Maradona, Zidane, Messi '12, Aboutrika)…",
+    match: (p) => playerMatchesPool(p, "legends"),
   },
-  egypt: {
-    label: "Egyptian Players",
-    placeholder: "Search Egyptian stars & legends (e.g. Salah, Aboutrika, El-Hadary, Marmoush)…",
-    match: (p) => (p.nation || "").toLowerCase() === "egypt",
+  premier_league: {
+    label: "Premier League",
+    i18nKey: "themePL",
+    placeholder: "Search Premier League stars & icons (e.g. Salah, Haaland, Henry, Gerrard)…",
+    match: (p) => playerMatchesPool(p, "premier_league"),
+  },
+  champions_league: {
+    label: "Champions League",
+    i18nKey: "themeCL",
+    placeholder: "Search Champions League stars & legends (e.g. Mbappé, Kahn, Zidane, Modrić)…",
+    match: (p) => playerMatchesPool(p, "champions_league"),
   },
   la_liga: {
     label: "La Liga",
+    i18nKey: "themeLaLiga",
     placeholder: "Search La Liga stars & legends (e.g. Bellingham, Yamal, Zidane, Ronaldinho)…",
-    match: (p) => LA_LIGA_CLUBS.has((p.club || "").toLowerCase()),
+    match: (p) => playerMatchesPool(p, "la_liga"),
   },
   modern: {
     label: "Current Stars",
+    i18nKey: "themeModern",
     placeholder: "Search active modern stars (e.g. Mbappé, Haaland, Salah, Yamal, Rodri)…",
-    match: (p) => !/legend/i.test(p.club || ""),
+    match: (p) => playerMatchesPool(p, "modern"),
   },
 };
 
-function getDraftThemePool(themeKey) {
+function getPoolDisplayLabel(themeKey) {
   const def = DRAFT_THEMES[themeKey] || DRAFT_THEMES.all;
+  return def.i18nKey ? t(def.i18nKey) : def.label;
+}
+
+function getDraftThemePool(themeKey) {
   if (!themeKey || themeKey === "all") return state.catalog;
-  return state.catalog.filter(def.match);
+  return state.catalog.filter((p) => playerMatchesPool(p, themeKey));
+}
+
+function getActiveDraftPoolKey() {
+  if (state.live.active) {
+    return state.live.room?.draftPool || state.draft.theme || "all";
+  }
+  return state.draft.theme || "all";
+}
+
+function isDraftPoolLocked() {
+  if (state.daily?.active) return true;
+  if (state.live.active) {
+    const room = state.live.room;
+    if (!room) return true;
+    if (room.you?.role === "spectator") return true;
+    if (room.poolLocked) return true;
+    return !["lobby", "banning"].includes(room.phase) && !(room.phase === "drafting" && (room.draftStep || 0) === 0);
+  }
+  return Boolean(state.draft.active && state.draft.step > 0);
+}
+
+function syncDraftPoolUI(activeTheme, themePool) {
+  const locked = isDraftPoolLocked();
+  if ($("draftPoolCount")) {
+    const lang = i18n()?.getLang() || "en";
+    $("draftPoolCount").textContent = lang === "ar" ? `${themePool.length} لاعب` : `${themePool.length} players`;
+  }
+  const lockBadge = $("draftPoolLockBadge");
+  if (lockBadge) {
+    lockBadge.classList.toggle("hidden", !locked);
+    lockBadge.textContent = t("poolLocked");
+    lockBadge.title = t("poolLockedHint");
+  }
+  document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
+    const isActive = btn.dataset.theme === activeTheme;
+    btn.classList.toggle("active", isActive);
+    btn.disabled = locked;
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
 }
 
 // Every typed word must start a word in the name or an alias (any order, spelling variants, joined or split).
@@ -1194,9 +1286,9 @@ function attachPlayerAutocomplete({
     };
 
     if (localItems.length) {
-      const themeDef = opts.theme && opts.theme !== "all" ? DRAFT_THEMES[opts.theme] : null;
-      const heading = themeDef
-        ? `${themeDef.label} ${query.trim() ? "Matches" : "Suggestions"}`
+      const themeKey = opts.theme && opts.theme !== "all" ? opts.theme : null;
+      const heading = themeKey
+        ? `${getPoolDisplayLabel(themeKey)} ${query.trim() ? "Matches" : "Suggestions"}`
         : query.trim()
         ? "Featured Stars & Legends"
         : "Suggested Players";
@@ -1217,8 +1309,9 @@ function attachPlayerAutocomplete({
       html += `<div class="ac-status-row">Searching more players worldwide…</div>`;
     }
 
+    const canAllowCustom = typeof allowCustom === "function" ? Boolean(allowCustom()) : Boolean(allowCustom);
     const trimmed = query.trim();
-    if (allowCustom && trimmed.length >= 2) {
+    if (canAllowCustom && trimmed.length >= 2) {
       const exactExists = [...localItems, ...dedupGlobal].some((p) => normalizeKey(p.name) === normalizeKey(trimmed));
       if (!exactExists) {
         const clash = findPlayerClash(trimmed, "", excludeRef);
@@ -1363,6 +1456,24 @@ function attachPlayerAutocomplete({
   return { closeMenu, triggerSearch };
 }
 
+function restorePreDailySettings() {
+  if (!state.daily) return;
+  if (state.daily.prevBudgetEnabled !== null && state.daily.prevBudgetEnabled !== undefined) {
+    state.draft.budgetEnabled = Boolean(state.daily.prevBudgetEnabled);
+  }
+  if (state.daily.prevBudgetCap !== null && state.daily.prevBudgetCap !== undefined) {
+    state.draft.budgetCap = Number(state.daily.prevBudgetCap) || DRAFT_BUDGET_CAP;
+  }
+  if (state.daily.prevTheme !== null && state.daily.prevTheme !== undefined) {
+    state.draft.theme = state.daily.prevTheme || "all";
+  }
+  state.daily.prevBudgetEnabled = null;
+  state.daily.prevBudgetCap = null;
+  state.daily.prevTheme = null;
+  state.daily.active = false;
+  window.ElTashkeelaDaily?.setDailyActive?.(false);
+}
+
 // --- Alternating 11v11 Draft Mode (Solo + Live 1v1 Room) ---
 function startDraftMode() {
   if (!state.wasmReady) {
@@ -1372,9 +1483,22 @@ function startDraftMode() {
   if (state.live.active) {
     leaveLiveRoom();
   }
+  restorePreDailySettings();
   state.ghost.active = false;
-  state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
-  window.ElTashkeelaDaily?.setDailyActive?.(false);
+  state.daily = {
+    active: false,
+    dateKey: "",
+    seed: null,
+    numGames: 1,
+    pool: "all",
+    budgetCap: DRAFT_BUDGET_CAP,
+    oppTactic: "balanced",
+    oppFormation: "4-3-3",
+    prevBudgetEnabled: null,
+    prevBudgetCap: null,
+    prevTheme: null,
+    onComplete: null,
+  };
   state.soloMode = "solo";
   trackTelemetry("draft_started", { mode: "solo" });
   hideBanner();
@@ -1395,6 +1519,7 @@ function startDraftMode() {
   const timerSelect = $("draftTimerSelect");
   const selectedSec = timerSelect ? parseInt(timerSelect.value, 10) || 0 : state.draft.timerSeconds || 0;
   state.draft = {
+    ...state.draft,
     active: true,
     step: 0,
     history: [],
@@ -1576,6 +1701,21 @@ function draftPickPlayer(pick, opts = {}) {
     return;
   }
 
+  const activePool = getActiveDraftPoolKey();
+  if (!opts.autoPicked && activePool !== "all") {
+    if (pick?.isCustom) {
+      showBanner(t("poolCustomBlocked"), "error");
+      return;
+    }
+    if (!playerMatchesPool(pick, activePool)) {
+      showBanner(
+        t("poolOutOfPool", { name: getPlayerDisplayName(pick), pool: getPoolDisplayLabel(activePool) }),
+        "error",
+      );
+      return;
+    }
+  }
+
   const banned = isPlayerBannedInRoom(pick.name, pick.wiki);
   if (banned) {
     showBanner(`${pick.name} was banned in the Ban Round — pick someone else!`, "error");
@@ -1740,7 +1880,7 @@ function autoFillRemainingDraft() {
       preferredPos: slot.pos,
       preferredRole: slot.role,
       theme: activeTheme,
-      limit: 300,
+      limit: state.catalog.length || 600,
     });
     const available = candidates.filter((p) => !findPlayerClash(p.name, p.wiki));
     let chosen = null;
@@ -2076,7 +2216,8 @@ function renderBanPanel(room) {
   lockedNote?.classList.add("hidden");
 
   if (quickWrap) {
-    const topBanTargets = searchLocalCatalog("", { limit: 120 }).slice(0, 8);
+    const activePool = room.draftPool || "all";
+    const topBanTargets = searchLocalCatalog("", { theme: activePool, limit: 120 }).slice(0, 8);
     quickWrap.innerHTML = "";
     topBanTargets.forEach((p) => {
       const chip = document.createElement("button");
@@ -2154,7 +2295,8 @@ function renderDraftBar() {
 
     const total = room.totalPicks || DRAFT_SLOTS.length;
     const done = room.draftStep || 0;
-    const activeTheme = state.draft.theme || "all";
+    const activeTheme = room.draftPool || state.draft.theme || "all";
+    state.draft.theme = activeTheme;
     const themeDef = DRAFT_THEMES[activeTheme] || DRAFT_THEMES.all;
     const themePool = getDraftThemePool(activeTheme);
 
@@ -2165,17 +2307,12 @@ function renderDraftBar() {
     $("btnDraftClose").classList.add("hidden");
     $("btnTogglePassAndPlay")?.classList.add("hidden");
     $("draftTimerSelect")?.classList.add("hidden");
-    if ($("draftPoolCount")) {
-      $("draftPoolCount").textContent = `${themePool.length} players`;
-    }
-    document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.theme === activeTheme);
-    });
+    syncDraftPoolUI(activeTheme, themePool);
 
     // Hide phase-specific panels by default
     $("draftBanPanel")?.classList.add("hidden");
     $("draftCaptainPanel")?.classList.add("hidden");
-    $("draftThemeRow")?.classList.toggle("hidden", room.phase === "banning" || room.phase === "captain");
+    $("draftThemeRow")?.classList.toggle("hidden", room.phase === "captain");
 
     if (room.phase === "banning") {
       bar.className = "draft-bar turn-ban";
@@ -2259,6 +2396,8 @@ function renderDraftBar() {
         isLive: true,
         liveRoom: room,
         sendLiveAction,
+        activePool: activeTheme,
+        matchesPool: playerMatchesPool,
         slot,
         matchup: state.matchup,
         catalog: state.catalog,
@@ -2305,12 +2444,7 @@ function renderDraftBar() {
   if (timerSelect) {
     timerSelect.value = String(state.draft.timerSeconds || 0);
   }
-  if ($("draftPoolCount")) {
-    $("draftPoolCount").textContent = `${themePool.length} players`;
-  }
-  document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.theme === activeTheme);
-  });
+  syncDraftPoolUI(activeTheme, themePool);
   const searchInput = $("draftSearchInput");
   if (searchInput) {
     const lang = i18n()?.getLang() || "en";
@@ -2514,17 +2648,99 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
   window.ElTashkeelaMindGames?.setPreviewCandidate?.(candidate);
 }
 
+function getSlotArchetypes(slot, showBudgetPrice) {
+  const isGk = slot?.role === "GK";
+  const isFwd = slot?.role === "FWD";
+  const atkScore = (p) =>
+    Number(p.att) ||
+    Math.round(((Number(p.sho) || Number(p.ovr) || 75) + (Number(p.dri) || Number(p.ovr) || 75) + (Number(p.pas) || Number(p.ovr) || 75)) / 3);
+  const priceOf = (p) => Math.max(1, getPlayerBudgetPrice(p.ovr));
+  return [
+    {
+      key: "top_ovr",
+      icon: "⭐",
+      labelKey: "archTopOvr",
+      score: (item) => Number(item.player.ovr) || 0,
+      tieBreak: (a, b) => (b.deltaInfo.chemDelta - a.deltaInfo.chemDelta) || (b.fitScore - a.fitScore),
+    },
+    {
+      key: "max_chem",
+      icon: "🔗",
+      labelKey: "archMaxChem",
+      score: (item) => item.deltaInfo.chemDelta,
+      tieBreak: (a, b) => (b.deltaInfo.linkScore - a.deltaInfo.linkScore) || ((b.player.ovr || 0) - (a.player.ovr || 0)),
+    },
+    isGk
+      ? {
+          key: "shot_stopper",
+          icon: "🧤",
+          labelKey: "archShotStopper",
+          score: (item) => Number(item.player.gk) || Number(item.player.ovr) || 0,
+          tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (b.fitScore - a.fitScore),
+        }
+      : {
+          key: "top_attack",
+          icon: "⚔",
+          labelKey: "archTopAttack",
+          score: (item) => atkScore(item.player),
+          tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (b.fitScore - a.fitScore),
+        },
+    isGk
+      ? {
+          key: "sweeper_gk",
+          icon: "🎯",
+          labelKey: "archSweeperGk",
+          score: (item) => (Number(item.player.pas) || 0) + (Number(item.player.pac) || 0),
+          tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (b.fitScore - a.fitScore),
+        }
+      : isFwd
+        ? {
+            key: "speedster",
+            icon: "⚡",
+            labelKey: "archSpeedster",
+            score: (item) => (Number(item.player.pac) || 0) + (Number(item.player.dri) || 0),
+            tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (b.fitScore - a.fitScore),
+          }
+        : {
+            key: "top_defense",
+            icon: "🛡️",
+            labelKey: "archTopDefense",
+            score: (item) => Number(item.player.def) || 0,
+            tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (b.fitScore - a.fitScore),
+          },
+    showBudgetPrice
+      ? {
+          key: "budget_gem",
+          icon: "💎",
+          labelKey: "archBudgetGem",
+          affordableOnly: true,
+          score: (item) => (Number(item.player.ovr) || 75) / priceOf(item.player),
+          tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (priceOf(a.player) - priceOf(b.player)),
+        }
+      : {
+          key: "iron_lungs",
+          icon: "🔋",
+          labelKey: "archIronLungs",
+          score: (item) => 0.65 * (Number(item.player.phy) || Number(item.player.ovr) || 75) + 0.35 * (Number(item.player.pac) || Number(item.player.ovr) || 75),
+          tieBreak: (a, b) => ((b.player.ovr || 0) - (a.player.ovr || 0)) || (b.fitScore - a.fitScore),
+        },
+  ];
+}
+
 function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDef = DRAFT_THEMES.all) {
   const quickLabel = $("draftQuickLabel");
   const quickWrap = $("draftQuickPicks");
   const trayHint = $("draftTraySlotHint");
   const trayQuickFill = $("btnTrayQuickFill");
   const confirmBtn = $("btnDraftConfirmPick");
+  const lang = i18n()?.getLang() || "en";
 
   quickLabel.textContent =
     activeTheme === "all"
       ? t("quickLabel", { label: locPosLabel })
-      : `Top 5 ${themeDef.label} ${locPosLabel}:`;
+      : lang === "ar"
+        ? `ترشيحات ${getPoolDisplayLabel(activeTheme)} · ${locPosLabel}:`
+        : `${getPoolDisplayLabel(activeTheme)} Mix · ${locPosLabel}:`;
   if (trayHint) {
     trayHint.textContent = `${slot.pos} · ${locPosLabel}`;
   }
@@ -2532,12 +2748,12 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     trayQuickFill.classList.toggle("hidden", state.live.active);
   }
 
-  // Pre-filter by tapped slot position/role (e.g. CB shows defenders first)
+  // Pull full active pool so tight Daily/Budget caps never miss affordable value gems
   const rawPool = searchLocalCatalog("", {
     preferredPos: slot.pos,
     preferredRole: slot.role,
     theme: activeTheme,
-    limit: 120,
+    limit: state.catalog.length || 600,
   }).filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki));
 
   const uniqueHumanKey = (p) => normalizeKey(p?.wiki || p?.id || p?.name || "");
@@ -2550,57 +2766,100 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     return seen.size;
   };
   const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
-  const showBudgetPrice = Boolean(state.draft.budgetEnabled && !state.live.active && !state.daily?.active);
+  const showBudgetPrice = Boolean(state.draft.budgetEnabled && !state.live.active);
   const poolForSlot = countUniqueHumans(roleFiltered) >= 5 ? roleFiltered : rawPool;
-  const affordablePool = showBudgetPrice ? poolForSlot.filter((p) => canAffordInDraft(slot.teamIdx, p).ok) : poolForSlot;
-  const candidateBase = (countUniqueHumans(affordablePool) >= 5 ? affordablePool : poolForSlot).slice(0, 80);
+  const budgetCtx = showBudgetPrice ? getTeamBudgetInfo(slot.teamIdx) : null;
+  const affordableAll = showBudgetPrice ? poolForSlot.filter((p) => canAffordInDraft(slot.teamIdx, p).ok) : poolForSlot;
+  const candidateBase = countUniqueHumans(affordableAll) >= 5 ? affordableAll : poolForSlot;
+  const archetypes = getSlotArchetypes(slot, showBudgetPrice);
+
+  const enrich = (p) => {
+    const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+    return {
+      player: p,
+      deltaInfo,
+      fitScore: (Number(p.ovr) || 75) + deltaInfo.linkScore,
+      afford: showBudgetPrice ? canAffordInDraft(slot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) },
+    };
+  };
 
   const dailyTray =
     state.daily?.active && window.ElTashkeelaDaily?.getDailyTrayForSlot
-      ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool)
+      ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool, budgetCtx)
       : null;
 
-  const dedupeRanked = (items, maxCount = 5) => {
-    const seen = new Set();
-    const out = [];
-    for (const item of items) {
-      const k = uniqueHumanKey(item.player);
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      out.push(item);
-      if (out.length >= maxCount) break;
+  let ranked = [];
+  if (dailyTray && dailyTray.length) {
+    // Dedupe fixed Daily tray and tag each card with its best matching distinct archetype
+    const seenHumans = new Set();
+    const trayItems = [];
+    for (const p of dailyTray) {
+      const hk = uniqueHumanKey(p);
+      if (!hk || seenHumans.has(hk)) continue;
+      seenHumans.add(hk);
+      trayItems.push(enrich(p));
+      if (trayItems.length >= 5) break;
     }
-    return out;
-  };
+    const assignedIdx = new Set();
+    const tagMap = new Map();
+    for (const arch of archetypes) {
+      const eligible = trayItems
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item, idx }) => !assignedIdx.has(idx) && (!arch.affordableOnly || item.afford.ok));
+      if (!eligible.length) continue;
+      eligible.sort((a, b) => arch.score(b.item) - arch.score(a.item) || arch.tieBreak(a.item, b.item));
+      assignedIdx.add(eligible[0].idx);
+      tagMap.set(eligible[0].idx, arch);
+    }
+    ranked = trayItems.map((item, idx) => ({
+      ...item,
+      archetype: tagMap.get(idx) || archetypes[0],
+    }));
+  } else {
+    // Curated 5-archetype strategic mix, deduplicated by wiki || id || name
+    const enrichedBase = candidateBase.map(enrich);
+    const enrichedAffordable = showBudgetPrice
+      ? rawPool.map(enrich).filter((item) => item.afford.ok)
+      : enrichedBase;
+    const seenHumans = new Set();
 
-  const ranked = dailyTray && dailyTray.length
-    ? dedupeRanked(
-        dailyTray.map((p) => {
-          const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
-          return { player: p, deltaInfo, fitScore: p.ovr + deltaInfo.linkScore };
-        }),
-        dailyTray.length
-      )
-    : dedupeRanked(
-        candidateBase
-          .map((p) => {
-            const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
-            return {
-              player: p,
-              deltaInfo,
-              fitScore: p.ovr + deltaInfo.linkScore,
-            };
-          })
-          .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr),
-        5
-      );
+    for (const arch of archetypes) {
+      const source = arch.affordableOnly
+        ? (enrichedAffordable.length ? enrichedAffordable : enrichedBase)
+        : enrichedBase;
+      const available = source.filter((item) => {
+        const hk = uniqueHumanKey(item.player);
+        return hk && !seenHumans.has(hk);
+      });
+      if (!available.length) continue;
+      available.sort((a, b) => arch.score(b) - arch.score(a) || arch.tieBreak(a, b));
+      const winner = available[0];
+      seenHumans.add(uniqueHumanKey(winner.player));
+      ranked.push({ ...winner, archetype: arch });
+    }
+
+    // Fallback gracefully if any archetype pool overlapped or was empty
+    if (ranked.length < 5) {
+      const fallbackList = enrichedBase
+        .filter((item) => {
+          const hk = uniqueHumanKey(item.player);
+          return hk && !seenHumans.has(hk);
+        })
+        .sort((a, b) => b.fitScore - a.fitScore || (b.player.ovr || 0) - (a.player.ovr || 0));
+      for (const item of fallbackList) {
+        if (ranked.length >= 5) break;
+        const hk = uniqueHumanKey(item.player);
+        seenHumans.add(hk);
+        ranked.push({ ...item, archetype: archetypes[0] });
+      }
+    }
+  }
 
   quickWrap.innerHTML = "";
   const prevId = state.draft.previewCandidate?.id;
   let stillSelected = false;
 
-  ranked.forEach(({ player: p, deltaInfo }, idx) => {
-    const afford = showBudgetPrice ? canAffordInDraft(slot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) };
+  ranked.forEach(({ player: p, deltaInfo, afford, archetype }, idx) => {
     const card = document.createElement("div");
     card.className = `candidate-card ${idx === 0 ? "is-best-fit" : ""} ${prevId === p.id ? "is-selected" : ""} ${showBudgetPrice && !afford.ok ? "is-over-budget" : ""}`;
     card.dataset.playerId = p.id;
@@ -2608,7 +2867,9 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     card.setAttribute("tabindex", "0");
     if (prevId === p.id) stillSelected = true;
 
-    const bestBadge = idx === 0 ? `<span class="best-fit-badge">${escapeHtml(t("bestFit"))}</span>` : "";
+    const archPill = archetype
+      ? `<span class="cand-archetype-pill" data-archetype="${escapeHtml(archetype.key)}">${escapeHtml(archetype.icon)} ${escapeHtml(t(archetype.labelKey))}</span>`
+      : "";
     const deltaChip =
       deltaInfo.chemDelta > 0
         ? `<span class="cand-chem-delta">+${deltaInfo.chemDelta}</span>`
@@ -2625,9 +2886,9 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     card.innerHTML = `
       <div class="cand-top">
         <span class="cand-pos">${escapeHtml(p.pos)}</span>
-        ${bestBadge}
         <button type="button" class="cand-info-pill" aria-label="Player stats">i</button>
       </div>
+      ${archPill}
       <div class="cand-name">${escapeHtml(displayName)}</div>
       <div class="cand-club">${escapeHtml(p.club)}</div>
       ${eraPill}
@@ -2690,6 +2951,8 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     isLive: state.live.active,
     liveRoom: state.live.room,
     sendLiveAction,
+    activePool: activeTheme,
+    matchesPool: playerMatchesPool,
     isGhost: state.ghost.active,
     isDaily: Boolean(state.daily?.active),
     step: state.draft.step,
@@ -2780,6 +3043,7 @@ async function joinLiveRoom(rawCode, teamName = "") {
     return;
   }
 
+  restorePreDailySettings();
   state.live.active = true;
   state.live.code = code;
   state.live.lastSimKey = "";
@@ -2897,6 +3161,7 @@ function applyLiveRoomSnapshot(room) {
   const prevTeams = state.live.room?.teams;
   state.live.room = room;
   state.live.lastDraftStep = room.draftStep || 0;
+  state.draft.theme = room.draftPool || "all";
   if (typeof room.serverNow === "number") {
     state.live.clockOffsetMs = room.serverNow - Date.now();
   }
@@ -3200,10 +3465,30 @@ function showGhostChallengeBanner(frozenTeam) {
   card.classList.remove("hidden");
 }
 
-function startDailyDraftWithSeed({ dateKey, seed, numGames = 1, opponent, onComplete } = {}) {
+function startDailyDraftWithSeed({
+  dateKey,
+  seed,
+  numGames = 1,
+  pool,
+  budgetCap,
+  oppTactic,
+  oppFormation,
+  opponent,
+  onComplete,
+} = {}) {
   if (!state.wasmReady || !opponent || !Array.isArray(opponent.players)) return;
   if (state.live.active) leaveLiveRoom();
   hideBanner();
+
+  const alreadyDaily = Boolean(state.daily?.active && state.daily.prevBudgetEnabled !== null);
+  const prevBudgetEnabled = alreadyDaily ? state.daily.prevBudgetEnabled : Boolean(state.draft.budgetEnabled);
+  const prevBudgetCap = alreadyDaily ? state.daily.prevBudgetCap : (Number(state.draft.budgetCap) || DRAFT_BUDGET_CAP);
+  const prevTheme = alreadyDaily ? state.daily.prevTheme : (state.draft.theme || "all");
+
+  const dailyPool = pool || opponent.pool || "all";
+  const dailyBudgetCap = Math.min(180, Math.max(60, Number(budgetCap || opponent.budgetCap) || DRAFT_BUDGET_CAP));
+  const dailyOppTactic = oppTactic || opponent.tactic || "balanced";
+  const dailyOppFormation = oppFormation || opponent.formation || "4-3-3";
 
   state.ghost.active = false;
   state.daily = {
@@ -3211,6 +3496,13 @@ function startDailyDraftWithSeed({ dateKey, seed, numGames = 1, opponent, onComp
     dateKey: dateKey || "",
     seed: Number(seed) || 1,
     numGames: Math.max(1, Number(numGames) || 1),
+    pool: dailyPool,
+    budgetCap: dailyBudgetCap,
+    oppTactic: dailyOppTactic,
+    oppFormation: dailyOppFormation,
+    prevBudgetEnabled,
+    prevBudgetCap,
+    prevTheme,
     onComplete: typeof onComplete === "function" ? onComplete : null,
   };
   window.ElTashkeelaDaily?.setDailyActive?.(true);
@@ -3223,6 +3515,7 @@ function startDailyDraftWithSeed({ dateKey, seed, numGames = 1, opponent, onComp
           {
             name: opponent.name || "Daily XI",
             color: opponent.color || "#1b499b",
+            tactic: dailyOppTactic,
             players: opponent.players.map((p) => ({
               rawName: p.rawName || p.name,
               pos: p.assignedPos || p.pos || "CM",
@@ -3230,25 +3523,40 @@ function startDailyDraftWithSeed({ dateKey, seed, numGames = 1, opponent, onComp
               y: p.y,
             })),
           },
-          { name: lang === "ar" ? "تشكيلتك" : "Your Daily XI", color: "#c81d25", players: [] },
+          { name: lang === "ar" ? "تشكيلتك" : "Your Daily XI", color: "#c81d25", tactic: "auto", players: [] },
         ],
       })
     )
   );
-  // Restore nameAr onto resolved opponent players for crisp Arabic rendering
-  if (state.matchup?.teams?.[0]?.players) {
-    state.matchup.teams[0].players.forEach((rp, idx) => {
-      const src = opponent.players[idx];
-      if (src?.nameAr) rp.nameAr = src.nameAr;
-    });
+  // Restore nameAr, era, wiki, tactic, and captain armband onto resolved Daily opponent
+  if (state.matchup?.teams?.[0]) {
+    state.matchup.teams[0].tactic = dailyOppTactic;
+    if (Array.isArray(state.matchup.teams[0].players)) {
+      let capId = "";
+      state.matchup.teams[0].players.forEach((rp, idx) => {
+        const src = opponent.players[idx];
+        if (!src) return;
+        if (src.nameAr) rp.nameAr = src.nameAr;
+        if (src.era) rp.era = src.era;
+        if (src.wiki) rp.wiki = src.wiki;
+        if (src.isCaptain) {
+          rp.isCaptain = true;
+          capId = rp.id;
+        }
+      });
+      if (capId) state.matchup.teams[0].captainId = capId;
+    }
   }
   state.lastResult = null;
   stopDraftPickTimer();
   state.draft = {
+    ...state.draft,
     active: true,
     step: 0,
     history: [],
-    theme: "all",
+    theme: dailyPool,
+    budgetEnabled: true,
+    budgetCap: dailyBudgetCap,
     timerSeconds: 0,
     timerRemaining: 0,
     timerId: null,
@@ -3272,8 +3580,21 @@ function startGhostChallengeDraft() {
   if (state.live.active) leaveLiveRoom();
   hideBanner();
 
-  state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
-  window.ElTashkeelaDaily?.setDailyActive?.(false);
+  restorePreDailySettings();
+  state.daily = {
+    active: false,
+    dateKey: "",
+    seed: null,
+    numGames: 1,
+    pool: "all",
+    budgetCap: DRAFT_BUDGET_CAP,
+    oppTactic: "balanced",
+    oppFormation: "4-3-3",
+    prevBudgetEnabled: null,
+    prevBudgetCap: null,
+    prevTheme: null,
+    onComplete: null,
+  };
   const frozen = state.ghost.frozenTeam;
   state.ghost.active = true;
   state.matchup = JSON.parse(
@@ -3673,6 +3994,7 @@ async function boot() {
       escapeHtml,
       drawRoundRect,
       startDailyDraftWithSeed,
+      restorePreDailySettings,
       encodeReportForUrl,
       decodeReportFromUrl,
       showResultOutcomeModal,
@@ -5338,7 +5660,8 @@ function wireEvents() {
   attachPlayerAutocomplete({
     inputEl: $("draftBanSearchInput"),
     menuEl: $("draftBanAcMenu"),
-    getOptions: () => ({ theme: "all" }),
+    getOptions: () => ({ theme: getActiveDraftPoolKey() }),
+    allowCustom: () => getActiveDraftPoolKey() === "all",
     customLabel: (q) => `Ban "${q}"`,
     onSelect: (player) => submitLiveBan(player),
   });
@@ -5407,6 +5730,17 @@ function wireEvents() {
   document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       const nextTheme = btn.dataset.theme || "all";
+      if (isDraftPoolLocked()) {
+        showBanner(t("poolLockedHint"), "info");
+        return;
+      }
+      if (state.live.active) {
+        sendLiveAction({ type: "set_pool", pool: nextTheme });
+        const input = $("draftSearchInput");
+        if (input) input.value = "";
+        $("draftAcMenu")?.classList.add("hidden");
+        return;
+      }
       state.draft.theme = nextTheme;
       const input = $("draftSearchInput");
       if (input) input.value = "";
@@ -5436,7 +5770,10 @@ function wireEvents() {
   });
   $("btnSwapMode")?.addEventListener("click", () => toggleSwapMode());
   $("btnCloseStatDrawer")?.addEventListener("click", closePlayerStatDrawer);
-  $("btnDraftClose")?.addEventListener("click", closeDraftMode);
+  $("btnDraftClose")?.addEventListener("click", () => {
+    if (state.daily?.active) restorePreDailySettings();
+    closeDraftMode();
+  });
   $("btnDraftKickoff")?.addEventListener("click", () => {
     if (state.live.active) {
       sendLiveAction({ type: "kickoff" });
@@ -5456,9 +5793,10 @@ function wireEvents() {
       return {
         preferredPos: slot?.pos || "",
         preferredRole: slot?.role || "",
-        theme: state.draft.theme || "all",
+        theme: getActiveDraftPoolKey(),
       };
     },
+    allowCustom: () => getActiveDraftPoolKey() === "all",
     customLabel: (q) => {
       const slot = getCurrentDraftSlot();
       const pos = slot ? posLabelLocalized(slot.pos, slot.label) : "Player";

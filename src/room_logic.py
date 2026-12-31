@@ -70,6 +70,66 @@ VALID_TACTICS = frozenset({
     "all_out_attack",
 })
 
+VALID_POOLS = (
+    "all",
+    "egypt",
+    "egypt_legends",
+    "legends",
+    "premier_league",
+    "champions_league",
+    "la_liga",
+    "modern",
+)
+VALID_POOL_SET = frozenset(VALID_POOLS)
+
+PL_CLUBS = frozenset({
+    "arsenal", "arsenal legends", "aston villa", "brighton", "chelsea", "chelsea legends",
+    "everton", "liverpool", "liverpool legends", "manchester city", "manchester city legends",
+    "manchester united", "manchester united legends", "newcastle united", "newcastle legends",
+    "tottenham", "west ham", "crystal palace", "fulham", "brentford", "wolves", "leicester city",
+})
+LA_LIGA_CLUBS = frozenset({
+    "real madrid", "real madrid legends", "barcelona", "barcelona legends",
+    "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
+    "sevilla", "villarreal", "valencia", "real betis",
+})
+UCL_EXTRA_CLUBS = frozenset({
+    "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
+    "psg", "inter milan", "inter milan legends", "ac milan", "ac milan legends",
+    "juventus", "juventus legends", "napoli", "as roma", "as roma legends",
+    "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
+})
+
+
+def player_matches_pool(player: dict[str, Any] | None, pool: str) -> bool:
+    """Return True if player belongs to the given draft pool (exact mirror of frontend predicate)."""
+    key = str(pool or "all").strip().lower()
+    if not key or key == "all":
+        return True
+    if not isinstance(player, dict):
+        return False
+    club = str(player.get("club") or "").strip().lower()
+    nation = str(player.get("nation") or player.get("country") or "").strip().lower()
+    era = str(player.get("era") or "").strip().lower()
+    has_legend_club = "legend" in club
+    is_legend = bool((era and era != "modern") or has_legend_club)
+    if key == "egypt":
+        return nation == "egypt"
+    if key == "egypt_legends":
+        return nation == "egypt" and is_legend
+    if key == "legends":
+        return is_legend
+    if key == "premier_league":
+        return club in PL_CLUBS
+    if key == "champions_league":
+        return club in PL_CLUBS or club in LA_LIGA_CLUBS or club in UCL_EXTRA_CLUBS
+    if key == "la_liga":
+        return club in LA_LIGA_CLUBS
+    if key == "modern":
+        return (not era or era == "modern") and not has_legend_club
+    return False
+
+
 BAN_DURATION_MS = 20_000
 TURN_DURATION_MS = 25_000
 CAPTAIN_DURATION_MS = 20_000
@@ -519,7 +579,7 @@ def sanitize_player(
         phy = clamp_int(raw.get("phy"), 25, 99, ovr)
         gk = clamp_int(raw.get("gk"), 25, 99, ovr if assigned_pos == "GK" else 30)
         club = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("club") or "World Football")).strip()[:48] or "World Football"
-        nation = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("nation") or "")).strip()[:32]
+        nation = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("nation") or raw.get("country") or "")).strip()[:32]
 
     player: dict[str, Any] = {
         "id": f"p_{secrets.token_hex(6)}",
@@ -545,7 +605,9 @@ def sanitize_player(
         "isCaptain": bool(raw.get("isCaptain", False)),
     }
     if not is_custom and raw.get("era"):
-        player["era"] = str(raw.get("era"))[:24]
+        clean_era = _CTRL_AND_ANGLE_RE.sub("", str(raw.get("era"))).strip()[:24]
+        if clean_era:
+            player["era"] = clean_era
     img = raw.get("img")
     if isinstance(img, str):
         clean_img = img.strip()
@@ -614,6 +676,8 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
             "defendingChamp": None,
             "reportedMatches": {},
         }
+    if room.get("draftPool") not in VALID_POOL_SET:
+        room["draftPool"] = "all"
     for team in room.get("teams", []):
         if "captainId" not in team:
             team["captainId"] = None
@@ -637,6 +701,7 @@ def create_room_state(
         "updatedAt": ts,
         "firstPickRole": "red",
         "draftStep": 0,
+        "draftPool": "all",
         "numGames": clamp_int(num_games, 1, 10000, 100),
         "dynamicElo": True,
         "seed": None,
@@ -797,8 +862,11 @@ def choose_deterministic_autopick(room: dict[str, Any], slot: dict[str, Any]) ->
     """Deterministically pick an available fallback player for the timed-out slot."""
     pos = slot["pos"]
     role = slot["role"]
+    draft_pool = room.get("draftPool", "all")
 
     def _is_available(cand: dict[str, Any]) -> bool:
+        if draft_pool != "all" and not player_matches_pool(cand, draft_pool):
+            return False
         if is_player_banned(room, cand["name"], cand.get("wiki", "")):
             return False
         if find_clash_team(room, cand["name"], cand.get("wiki", "")):
@@ -936,6 +1004,8 @@ def build_public_info(
         "blueStatus": _seat_connection_status(room["seats"]["blue"] is not None, bool(pres.get("blueOnline", False))),
         "spectatorCount": int(pres.get("spectatorCount", 0)),
         "draftStep": int(room["draftStep"]),
+        "draftPool": room.get("draftPool", "all"),
+        "poolLocked": bool(int(room.get("draftStep", 0)) > 0),
         "totalPicks": TOTAL_DRAFT_PICKS,
         "matchNumber": int(room.get("matchNumber", 1)),
         "series": {
@@ -1008,6 +1078,8 @@ def build_snapshot(
         "turnDurationMs": int(room.get("turnDurationMs") or TURN_DURATION_MS),
         "firstPickRole": room["firstPickRole"],
         "draftStep": room["draftStep"],
+        "draftPool": room.get("draftPool", "all"),
+        "poolLocked": bool(room["draftStep"] > 0),
         "totalPicks": TOTAL_DRAFT_PICKS,
         "numGames": room["numGames"],
         "dynamicElo": room["dynamicElo"],
@@ -1159,6 +1231,18 @@ def apply_action(
         room["teams"][my_team_idx]["tactic"] = tactic
         return {"kind": "broadcast"}
 
+    if action == "set_pool":
+        can_switch = room["phase"] in {"lobby", "banning"} or (
+            room["phase"] == "drafting" and int(room.get("draftStep", 0)) == 0
+        )
+        if not can_switch:
+            return {"kind": "error", "message": "Draft pool is locked after Pick #1!"}
+        pool = str(payload.get("pool") or "").strip().lower()
+        if pool not in VALID_POOL_SET:
+            return {"kind": "error", "message": "Invalid draft pool."}
+        room["draftPool"] = pool
+        return {"kind": "broadcast"}
+
     if action == "submit_ban":
         if room["phase"] != "banning":
             return {"kind": "error", "message": "Ban round is not active right now."}
@@ -1190,6 +1274,19 @@ def apply_action(
         clean = sanitize_player(payload.get("player"), slot["pos"], slot["x"], slot["y"])
         if not clean:
             return {"kind": "error", "message": "Invalid player pick."}
+
+        draft_pool = room.get("draftPool", "all")
+        if draft_pool != "all":
+            if clean["isCustom"]:
+                return {
+                    "kind": "error",
+                    "message": "Custom players are only allowed in the All Stars pool.",
+                }
+            if not player_matches_pool(clean, draft_pool):
+                return {
+                    "kind": "error",
+                    "message": f"{clean['name']} is not in the {draft_pool} draft pool!",
+                }
 
         clean["assignedPos"] = slot["pos"]
         clean["role"] = slot["role"]
@@ -1291,6 +1388,31 @@ def apply_action(
         if not isinstance(raw_update, dict):
             return {"kind": "error", "message": "Invalid player update."}
         existing = team["players"][p_idx]
+        draft_pool = room.get("draftPool", "all")
+        incoming_name = _CTRL_AND_ANGLE_RE.sub(
+            "", str(raw_update.get("name") or raw_update.get("rawName") or "")
+        ).strip()[:48]
+        incoming_custom = bool(raw_update.get("isCustom", existing.get("isCustom", False)))
+        identity_changed = bool(
+            (incoming_name and normalize_key(incoming_name) != normalize_key(existing.get("name", "")))
+            or incoming_custom != bool(existing.get("isCustom", False))
+        )
+        if identity_changed and draft_pool != "all":
+            if incoming_custom:
+                return {
+                    "kind": "error",
+                    "message": "Custom players are only allowed in the All Stars pool.",
+                }
+            candidate_for_pool = {
+                "club": raw_update.get("club") or existing.get("club") or "",
+                "nation": raw_update.get("nation") or raw_update.get("country") or existing.get("nation") or "",
+                "era": raw_update.get("era") if "era" in raw_update else existing.get("era", ""),
+            }
+            if not player_matches_pool(candidate_for_pool, draft_pool):
+                return {
+                    "kind": "error",
+                    "message": f"{incoming_name or existing['name']} is not in the {draft_pool} draft pool!",
+                }
         pos_raw = str(raw_update.get("assignedPos") or raw_update.get("pos") or existing["assignedPos"]).upper()
         if pos_raw in VALID_POSITIONS:
             existing["assignedPos"] = pos_raw
@@ -1487,6 +1609,12 @@ def apply_action(
             )
             if not trap_player:
                 return {"kind": "error", "message": "Pick a valid trap player to drop on your opponent!"}
+            draft_pool = room.get("draftPool", "all")
+            if draft_pool != "all" and not player_matches_pool(trap_player, draft_pool):
+                return {
+                    "kind": "error",
+                    "message": f"{trap_player['name']} is not in the {draft_pool} draft pool!",
+                }
             trap_player["ovr"] = trap_ovr
             opp_team["players"].append(trap_player)
             room["history"] = []

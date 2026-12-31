@@ -409,7 +409,9 @@
     // null | "steal" | "stick" | "swap"
     lastCtx: null,
     lastLiveEventId: "",
-    slamTimer: null
+    slamTimer: null,
+    drawerOpen: false,
+    lastDrawerTeamKey: ""
   };
   function resetForNewDraft() {
     mgState.decks = [shuffleCards(), shuffleCards()];
@@ -425,13 +427,23 @@
     mgState.finalCallTeamIdx = 1;
     mgState.localBans = [];
     mgState.activeMode = null;
+    mgState.drawerOpen = false;
+    mgState.lastDrawerTeamKey = "";
     clearStealTargets();
     const bannedStrip = document.getElementById("draftBannedStrip");
     if (bannedStrip) {
       bannedStrip.innerHTML = "";
       bannedStrip.classList.add("hidden");
     }
+    const mgWrap = document.getElementById("mindGamesDrawerWrap");
     const mgBar = document.getElementById("draftMindGamesBar");
+    if (mgWrap && mgBar && mgBar.parentElement !== mgWrap) {
+      mgWrap.appendChild(mgBar);
+    }
+    if (mgWrap) {
+      mgWrap.classList.add("hidden");
+      mgWrap.classList.remove("is-open", "is-inline-expanded");
+    }
     if (mgBar) {
       mgBar.innerHTML = "";
       mgBar.classList.remove("is-team-blue", "is-team-red");
@@ -528,6 +540,7 @@
   }
   function showCardSlam({ cardId, casterTeamIdx, consequenceText }) {
     var _a2, _b, _c;
+    mgState.drawerOpen = false;
     const card = TRUMP_CARDS[cardId];
     if (!card) return;
     const isAr = getLang() === "ar";
@@ -660,15 +673,34 @@
       if (showTicker) renderTickerEl("draftAhwaTicker", commentaryState.draft);
     }
     if (!bar) return;
+    const mgWrap = document.getElementById("mindGamesDrawerWrap");
+    const mgPillBtn = document.getElementById("btnToggleMindGamesDrawer");
+    const mgPillText = document.getElementById("mgDrawerPillText");
+    const lockerMount = document.getElementById("lockerMindGamesMount");
+    const hideAllMg = () => {
+      mgState.activeMode = null;
+      clearStealTargets();
+      bar.classList.remove("is-team-blue", "is-team-red");
+      bar.classList.add("hidden");
+      if (mgWrap) {
+        mgWrap.classList.add("hidden");
+        mgWrap.classList.remove("is-open", "is-inline-expanded");
+      }
+    };
     if (isSpectator) {
+      if (mgWrap && bar.parentElement !== mgWrap) mgWrap.appendChild(bar);
       const ev = (_e = (_d = ctx.liveRoom) == null ? void 0 : _d.trumpState) == null ? void 0 : _e.lastEvent;
       if (ev && TRUMP_CARDS[ev.cardId]) {
         const ec = TRUMP_CARDS[ev.cardId];
         const title = isAr ? ec.nameAr : ec.nameEn;
+        if (mgWrap) {
+          mgWrap.classList.remove("hidden", "is-open");
+          mgWrap.classList.add("is-inline-expanded");
+        }
         bar.classList.remove("hidden", "is-team-blue", "is-team-red");
         bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">👁️ ${esc(isAr ? "متفرج ع الهوا" : "LIVE VIEWER")}</span><span class="mg-opp-status is-used">${ec.badge} ${esc(title)}${ev.detail ? ` · ${esc(ev.detail)}` : ""}</span></div>`;
       } else {
-        bar.classList.add("hidden");
+        hideAllMg();
       }
       return;
     }
@@ -677,14 +709,13 @@
     );
     const isAhwaAi = Boolean(ctx && ctx.isAhwaAi && !ctx.isLive && !ctx.isGhost && !ctx.isDaily);
     if (ctx && ctx.warOfNerves === false && !ctx.isLive) {
-      mgState.activeMode = null;
-      clearStealTargets();
-      bar.classList.remove("is-team-blue", "is-team-red");
-      bar.classList.add("hidden");
+      hideAllMg();
       renderLocalBannedStrip();
       return;
     }
-    const hasUnusedSoloCard = isAhwaAi ? (mgState.tokens[1] || 0) > 0 : (mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0;
+    const mountInLocker = Boolean(ctx && ctx.mountInLocker && !ctx.isLive && lockerMount);
+    const hasForcedLockerTeam = mountInLocker && (ctx.lockerTeamIdx === 0 || ctx.lockerTeamIdx === 1);
+    const hasUnusedSoloCard = hasForcedLockerTeam ? (mgState.tokens[ctx.lockerTeamIdx] || 0) > 0 || Boolean(mgState.spyIntelByTeam[ctx.lockerTeamIdx]) : isAhwaAi ? (mgState.tokens[1] || 0) > 0 : (mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0;
     const soloFinalCall = Boolean(
       ctx && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && !ctx.slot && (((_i = (_h = (_g = (_f = ctx.matchup) == null ? void 0 : _f.teams) == null ? void 0 : _g[0]) == null ? void 0 : _h.players) == null ? void 0 : _i.length) || 0) > 0 && (((_m = (_l = (_k = (_j = ctx.matchup) == null ? void 0 : _j.teams) == null ? void 0 : _k[1]) == null ? void 0 : _l.players) == null ? void 0 : _m.length) || 0) > 0 && hasUnusedSoloCard
     );
@@ -692,10 +723,7 @@
       ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot && (!isAhwaAi || ctx.slot.teamIdx === 1) || soloFinalCall
     );
     if (!liveEligible && !soloEligible) {
-      mgState.activeMode = null;
-      clearStealTargets();
-      bar.classList.remove("is-team-blue", "is-team-red");
-      bar.classList.add("hidden");
+      hideAllMg();
       if (!(ctx == null ? void 0 : ctx.isLive)) {
         renderLocalBannedStrip();
       }
@@ -704,9 +732,10 @@
     if (!isLive) {
       renderLocalBannedStrip();
     }
-    bar.classList.remove("hidden");
     if (soloFinalCall) {
-      if (isAhwaAi) {
+      if (hasForcedLockerTeam) {
+        mgState.finalCallTeamIdx = ctx.lockerTeamIdx;
+      } else if (isAhwaAi) {
         mgState.finalCallTeamIdx = 1;
       } else if (mgState.finalCallTeamIdx !== 0 && mgState.finalCallTeamIdx !== 1) {
         mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
@@ -714,22 +743,64 @@
         mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
       }
     }
-    const activeTeamIdx = isLive ? liveRole === "blue" ? 0 : 1 : isAhwaAi ? 1 : soloFinalCall ? mgState.finalCallTeamIdx : ctx.slot.teamIdx;
+    const activeTeamIdx = isLive ? liveRole === "blue" ? 0 : 1 : hasForcedLockerTeam ? ctx.lockerTeamIdx : isAhwaAi ? 1 : soloFinalCall ? mgState.finalCallTeamIdx : ctx.slot.teamIdx;
     const oppTeamIdx = activeTeamIdx === 1 ? 0 : 1;
     const teamCls = activeTeamIdx === 0 ? "is-team-blue" : "is-team-red";
     bar.classList.toggle("is-team-blue", activeTeamIdx === 0);
     bar.classList.toggle("is-team-red", activeTeamIdx === 1);
     const cardId = isLive ? ((_o = (_n = ctx.liveRoom) == null ? void 0 : _n.trumpState) == null ? void 0 : _o.yourCardId) || null : mgState.drawnCard[activeTeamIdx] || null;
     const isUsed = isLive ? Boolean((_q = (_p = ctx.liveRoom) == null ? void 0 : _p.trumpState) == null ? void 0 : _q.yourUsed) : (mgState.tokens[activeTeamIdx] || 0) <= 0;
+    const useCompactDrawer = Boolean(!isLive && !soloFinalCall && !mountInLocker && ctx.slot && mgWrap && mgPillBtn);
+    if (mountInLocker && lockerMount) {
+      if (bar.parentElement !== lockerMount) lockerMount.appendChild(bar);
+      if (mgWrap) {
+        mgWrap.classList.add("hidden");
+        mgWrap.classList.remove("is-open", "is-inline-expanded");
+      }
+      bar.classList.remove("hidden");
+    } else if (mgWrap) {
+      if (bar.parentElement !== mgWrap) mgWrap.appendChild(bar);
+      mgWrap.classList.remove("hidden");
+      if (useCompactDrawer) {
+        mgWrap.classList.remove("is-inline-expanded");
+        const teamTurnSig = `${activeTeamIdx}:${ctx.step || 0}`;
+        if (mgState.lastDrawerTeamKey && mgState.lastDrawerTeamKey.split(":")[0] !== String(activeTeamIdx)) {
+          mgState.drawerOpen = false;
+        }
+        mgState.lastDrawerTeamKey = teamTurnSig;
+        if (mgState.activeMode) mgState.drawerOpen = true;
+        if (mgPillText) {
+          const teamDot = activeTeamIdx === 0 ? "🔵" : "🔴";
+          if (isUsed) {
+            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارت الضغط اتلعب ✓` : `${teamDot} 🃏 Secret Card Played ✓`;
+          } else if (cardId) {
+            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارتك السري جاهز · اضغط للعب` : `${teamDot} 🃏 Secret Card Ready · Tap to Play`;
+          } else {
+            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارت الضغط جاهز · اضغط للسحب أو اللعب` : `${teamDot} 🃏 Secret Card Ready · Tap to Draw/Play`;
+          }
+        }
+        mgWrap.classList.toggle("is-open", Boolean(mgState.drawerOpen));
+        mgWrap.classList.toggle("is-team-blue", activeTeamIdx === 0);
+        mgWrap.classList.toggle("is-team-red", activeTeamIdx === 1);
+        mgPillBtn.setAttribute("aria-expanded", mgState.drawerOpen ? "true" : "false");
+        bar.classList.toggle("hidden", !mgState.drawerOpen);
+      } else {
+        mgWrap.classList.add("is-inline-expanded");
+        mgWrap.classList.remove("is-open");
+        bar.classList.remove("hidden");
+      }
+    } else {
+      bar.classList.remove("hidden");
+    }
     const ownerPillText = isLive ? isAr ? "🃏 كارتك السري" : "🃏 Your Secret Card" : activeTeamIdx === 0 ? isAr ? "🔵 كارت التشكيلة الزرقا" : "🔵 Blue Tashkeela Card" : isAr ? "🔴 كارت التشكيلة الحمرا" : "🔴 Red Tashkeela Card";
     const oppBadge = buildOppStatusHtml(isLive, isAr, ctx.liveRoom, oppTeamIdx);
     const kickerTitle = soloFinalCall ? isAr ? "حرب الأعصاب · آخر فرصة قبل الصفارة" : "WAR OF NERVES · FINAL PRE-KICKOFF PLAY" : isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD";
     const turnKey = `${soloFinalCall ? "final" : (_r = ctx.step) != null ? _r : 0}:${activeTeamIdx}`;
     const showNudgePill = !isUsed && (soloFinalCall || Number(ctx.step || 0) >= 5 || isLive && livePhase === "captain");
     const nudgePillHtml = showNudgePill ? `<span class="mg-nudge-pill">${esc(isAr ? "🔥 العب كارتك قبل الصفارة!" : "🔥 Play your card before kickoff!")}</span>` : "";
-    const finalTeamTabsHtml = soloFinalCall && !isAhwaAi ? `<div class="mg-final-tabs"><button type="button" class="mg-final-tab ${activeTeamIdx === 0 ? "is-active is-blue" : ""}" data-mg-final-team="0">🔵 ${esc(isAr ? "الأزرق" : "Blue")}${(mgState.tokens[0] || 0) <= 0 ? " ✓" : ""}</button><button type="button" class="mg-final-tab ${activeTeamIdx === 1 ? "is-active is-red" : ""}" data-mg-final-team="1">🔴 ${esc(isAr ? "الأحمر" : "Red")}${(mgState.tokens[1] || 0) <= 0 ? " ✓" : ""}</button></div>` : "";
+    const finalTeamTabsHtml = soloFinalCall && !isAhwaAi && !hasForcedLockerTeam ? `<div class="mg-final-tabs"><button type="button" class="mg-final-tab ${activeTeamIdx === 0 ? "is-active is-blue" : ""}" data-mg-final-team="0">🔵 ${esc(isAr ? "الأزرق" : "Blue")}${(mgState.tokens[0] || 0) <= 0 ? " ✓" : ""}</button><button type="button" class="mg-final-tab ${activeTeamIdx === 1 ? "is-active is-red" : ""}" data-mg-final-team="1">🔴 ${esc(isAr ? "الأحمر" : "Red")}${(mgState.tokens[1] || 0) <= 0 ? " ✓" : ""}</button></div>` : "";
     const bindFinalTeamTabs = () => {
-      if (!soloFinalCall || isAhwaAi) return;
+      if (!soloFinalCall || isAhwaAi || hasForcedLockerTeam) return;
       bar.querySelectorAll("[data-mg-final-team]").forEach((btn) => {
         btn.addEventListener("click", () => {
           mgState.finalCallTeamIdx = Number(btn.getAttribute("data-mg-final-team")) === 0 ? 0 : 1;
@@ -1728,8 +1799,30 @@
       }
     });
   }
+  function setDrawerOpen(open) {
+    mgState.drawerOpen = Boolean(open);
+    if (mgState.lastCtx) {
+      renderMindGamesBar(mgState.lastCtx);
+    }
+  }
+  function hasUnusedCardForTeam(teamIdx) {
+    if (teamIdx !== 0 && teamIdx !== 1) return false;
+    return (mgState.tokens[teamIdx] || 0) > 0;
+  }
   function init() {
     initTheaterCommentatorObserver();
+    const drawerBtn = document.getElementById("btnToggleMindGamesDrawer");
+    if (drawerBtn && !drawerBtn.dataset.mgBound) {
+      drawerBtn.dataset.mgBound = "1";
+      drawerBtn.addEventListener("click", () => {
+        var _a2, _b;
+        mgState.drawerOpen = !mgState.drawerOpen;
+        (_b = (_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playClick) == null ? void 0 : _b.call(_a2);
+        if (mgState.lastCtx) {
+          renderMindGamesBar(mgState.lastCtx);
+        }
+      });
+    }
     window.addEventListener("eltashkeela:langchange", () => {
       renderTickerEl("draftAhwaTicker", commentaryState.draft);
       renderTickerEl("theaterAhwaTicker", commentaryState.theater);
@@ -1969,6 +2062,8 @@
     getPreKickoffStatus,
     getUnusedHumanTeams,
     focusPreKickoffTrumpBar,
+    setDrawerOpen,
+    hasUnusedCardForTeam,
     playAiTrumpTurn,
     sayDraft,
     sayTheater,

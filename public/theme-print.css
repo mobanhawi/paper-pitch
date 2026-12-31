@@ -5798,3 +5798,597 @@ dialog.is-dialog-polyfill-open {
     font-size: 0.68rem;
   }
 }
+
+/* ========================================================================== */
+/* PR #45: Ahwa Mode Step-by-Step Flow, Phase Isolation & Guided Locker Room  */
+/* ========================================================================== */
+
+/* 1. Strict Phase Isolation - hide future/empty phases until unlocked */
+body.ahwa-phase-setup #pitchSection > .section-bar,
+body.ahwa-phase-setup #pitchSection > .scoreboard-strip,
+body.ahwa-phase-setup #pitchSection > .board-workspace,
+body.ahwa-phase-setup #lockerRoomCard,
+body.ahwa-phase-setup #preKickoffSummaryBar,
+body.ahwa-phase-setup #pitchSection > .sim-controls,
+body.ahwa-phase-ban #pitchSection > .section-bar,
+body.ahwa-phase-ban #pitchSection > .scoreboard-strip,
+body.ahwa-phase-ban #pitchSection > .board-workspace,
+body.ahwa-phase-ban #lockerRoomCard,
+body.ahwa-phase-ban #preKickoffSummaryBar,
+body.ahwa-phase-ban #pitchSection > .sim-controls {
+  display: none !important;
+}
+
+body.ahwa-phase-draft #pitchSection > .section-bar,
+body.ahwa-phase-draft #lockerRoomCard,
+body.ahwa-phase-draft #preKickoffSummaryBar,
+body.ahwa-phase-draft #pitchSection > .sim-controls {
+  display: none !important;
+}
+
+body.ahwa-phase-locker #pitchSection > .section-bar,
+body.ahwa-phase-locker #preKickoffSummaryBar,
+body.ahwa-phase-locker #pitchSection > .sim-controls {
+  display: none !important;
+}
+
+/* Clickable Match Flow Stepper chips */
+button.flow-step-chip {
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease, opacity 0.12s ease;
+}
+button.flow-step-chip:disabled {
+  cursor: default;
+  opacity: 0.56;
+}
+button.flow-step-chip:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+/* 2. Step 0: Focused Match Setup Card */
+.ahwa-setup-card {
+  background: var(--bg-card, #fcf9f2);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 var(--border-ink, #121417);
+  padding: 1rem 1.05rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.82rem;
+}
+.ahwa-setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  border-bottom: 1.5px dashed rgba(18, 20, 23, 0.2);
+  padding-bottom: 0.55rem;
+}
+.ahwa-setup-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--emerald, #0e6334);
+  text-transform: uppercase;
+}
+.ahwa-setup-title {
+  margin: 0.12rem 0 0;
+  font-size: 1.16rem;
+  font-weight: 900;
+  color: var(--ink-primary, #121417);
+}
+.ahwa-setup-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #121417;
+  border: 1.5px solid #121417;
+}
+.ahwa-setup-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+}
+.ahwa-setup-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-secondary, #3b4048);
+}
+.ahwa-setup-pool-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.ahwa-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 0.9rem;
+}
+.ahwa-setup-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.36rem;
+}
+.setup-pill {
+  padding: 0.42rem 0.62rem;
+  min-height: 38px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-primary, #121417);
+  background: var(--bg-inset, #f4eee1);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.2;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.setup-pill:hover {
+  background: #fef3c7;
+}
+.setup-pill.active {
+  background: var(--emerald, #0e6334);
+  color: #fcf9f2;
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+}
+.ahwa-setup-select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-primary, #121417);
+  background: var(--bg-inset, #f4eee1);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: 8px;
+}
+.ahwa-setup-foot {
+  padding-top: 0.35rem;
+  display: flex;
+  justify-content: flex-end;
+}
+.ahwa-setup-start-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 1rem;
+  font-weight: 900;
+  justify-content: center;
+}
+
+/* 3. Compact Sticky Mobile Turn Strip */
+.mobile-sticky-turn-bar {
+  display: none;
+}
+
+/* 4. War of Nerves Collapsible Pill / Drawer during 2. Pick XI */
+.mg-drawer-wrap {
+  margin: 0.35rem 0 0.45rem;
+}
+.mg-drawer-wrap.is-inline-expanded > .mg-drawer-pill {
+  display: none;
+}
+.mg-drawer-pill {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.42rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #121417;
+  background: linear-gradient(90deg, #fef3c7 0%, #fde68a 100%);
+  border: 1.5px solid #121417;
+  border-radius: 9px;
+  box-shadow: 2px 2px 0 #121417;
+  cursor: pointer;
+  text-align: start;
+}
+.mg-drawer-wrap.is-team-blue .mg-drawer-pill {
+  background: linear-gradient(90deg, #dbeafe 0%, #fef3c7 100%);
+}
+.mg-drawer-wrap.is-team-red .mg-drawer-pill {
+  background: linear-gradient(90deg, #fee2e2 0%, #fef3c7 100%);
+}
+.mg-drawer-chevron {
+  font-size: 0.9rem;
+  transition: transform 0.16s ease;
+}
+.mg-drawer-wrap.is-open .mg-drawer-chevron {
+  transform: rotate(180deg);
+}
+.mg-drawer-wrap.is-open > #draftMindGamesBar {
+  margin-top: 0.42rem;
+}
+
+/* 5. Pitch Top Toolbar (keeps Chem View visible on mobile + desktop) */
+.pitch-top-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+  flex-wrap: wrap;
+}
+.pitch-top-toolbar .mobile-pitch-view-bar {
+  margin-bottom: 0;
+  flex: 1 1 auto;
+}
+.pitch-top-toolbar #btnChemXray {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  min-height: 36px;
+}
+
+/* Cross-position tag in Top 5 candidate card */
+.cand-oop-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.28rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: #92400e;
+  background: #fef3c7;
+  border: 1px solid #d97706;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* 6. Unified Sequential 4-Step Locker Room Card */
+.locker-room-card {
+  margin-top: 1rem;
+  background: var(--bg-card, #fcf9f2);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--border-ink, #121417);
+  padding: 0.95rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.locker-room-card.is-team-blue {
+  border-top: 6px solid #1b499b;
+}
+.locker-room-card.is-team-red {
+  border-top: 6px solid #c81d25;
+}
+.locker-room-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.locker-room-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--emerald, #0e6334);
+  text-transform: uppercase;
+}
+.locker-room-title {
+  margin: 0.12rem 0 0;
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #121417;
+}
+.locker-progress-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #f4eee1;
+  color: #121417;
+  border: 1.5px solid #121417;
+}
+.locker-progress-pill.is-complete {
+  background: #dcfce7;
+  border-color: #166534;
+  color: #14532d;
+}
+.locker-inline-toast {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1.5px solid #b91c1c;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+.locker-substep {
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+.locker-substep-head {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.55rem 0.75rem;
+  background: var(--bg-inset, #f4eee1);
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  cursor: pointer;
+  text-align: start;
+  color: #121417;
+}
+.locker-substep.is-open > .locker-substep-head {
+  border-bottom: 1.5px solid rgba(18, 20, 23, 0.16);
+  background: #fef9ec;
+}
+.locker-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 900;
+  background: #121417;
+  color: #fcf9f2;
+  flex-shrink: 0;
+}
+.locker-substep.is-done .locker-step-num {
+  background: #0e6334;
+  color: #fcf9f2;
+}
+.locker-step-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.06rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.locker-step-label strong {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: #121417;
+}
+.locker-step-summary {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #4b5563;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.locker-step-chev {
+  font-size: 0.92rem;
+  color: #121417;
+  transition: transform 0.15s ease;
+  flex-shrink: 0;
+}
+.locker-substep.is-open .locker-step-chev {
+  transform: rotate(180deg);
+}
+.locker-substep-body {
+  display: none;
+  padding: 0.7rem 0.75rem 0.85rem;
+}
+.locker-substep.is-open > .locker-substep-body {
+  display: block;
+}
+.locker-substep-body .captain-choice-prompt,
+.locker-substep-body .tactic-picker-panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.locker-formation-switcher {
+  margin-bottom: 0.7rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px dashed rgba(18, 20, 23, 0.2);
+}
+.locker-form-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.locker-form-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #121417;
+}
+.picker-expand-row {
+  margin-top: 0.55rem;
+  display: flex;
+  justify-content: center;
+}
+.picker-expand-btn {
+  min-height: 38px;
+  font-weight: 800;
+}
+.cap-chip.is-selected {
+  background: #0e6334 !important;
+  color: #fcf9f2 !important;
+  border-color: #121417 !important;
+  box-shadow: 2px 2px 0 #121417;
+}
+.cap-chip.is-selected .cap-chip-pos,
+.cap-chip.is-selected .cap-chip-ovr {
+  color: #fef3c7 !important;
+}
+.locker-room-footer {
+  padding-top: 0.35rem;
+  display: flex;
+  justify-content: flex-end;
+}
+.locker-cta-btn {
+  width: 100%;
+  min-height: 48px;
+  font-size: 0.98rem;
+  font-weight: 900;
+  justify-content: center;
+}
+
+/* 7. Pre-Match Studio War of Nerves Optional Banner */
+.studio-trump-callout {
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background: #fef3c7;
+  border: 1.5px solid #121417;
+  box-shadow: 2px 2px 0 #121417;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.studio-trump-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  font-size: 0.8rem;
+  color: #121417;
+}
+.studio-trump-copy strong {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+/* 8. Post-Match Next Steps CTA Bars (Full Report + Outcome Modal) */
+.post-match-next-bar {
+  margin: 1.15rem 0 0.75rem;
+  padding: 0.85rem;
+  background: var(--bg-card, #fcf9f2);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--border-ink, #121417);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+}
+.post-match-next-bar .btn {
+  min-height: 42px;
+}
+.result-outcome-next-row {
+  margin-top: 0.45rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.result-outcome-next-row .btn {
+  min-height: 36px;
+}
+
+/* RTL ligature protection for new Arabic badges/kickers */
+[dir="rtl"] .ahwa-setup-kicker,
+[dir="rtl"] .ahwa-setup-label,
+[dir="rtl"] .locker-room-kicker,
+[dir="rtl"] .locker-form-lbl,
+[dir="rtl"] .studio-trump-copy strong,
+[dir="rtl"] .setup-pill,
+[dir="rtl"] .mg-drawer-pill {
+  letter-spacing: 0 !important;
+}
+
+/* Mobile (<= 768px) Ergonomics for Step 0, Sticky Turn Bar, and Locker Room */
+@media (max-width: 768px) {
+  .ahwa-setup-pool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ahwa-setup-grid {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .setup-pill {
+    min-height: 42px;
+    font-size: 0.8rem;
+  }
+  .ahwa-setup-select {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+  body.ahwa-phase-draft .mobile-sticky-turn-bar:not(.hidden) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 42;
+    margin: 0 -0.2rem 0.5rem;
+    padding: 0.48rem 0.72rem;
+    background: #121417;
+    color: #fcf9f2;
+    border-radius: 9px;
+    border: 1.5px solid #eab308;
+    box-shadow: 0 4px 12px rgba(18, 20, 23, 0.25);
+    font-size: 0.8rem;
+    font-weight: 800;
+  }
+  .sticky-turn-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .sticky-turn-dot.is-red {
+    background: #ef4444;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.35);
+  }
+  .sticky-turn-dot.is-blue {
+    background: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.35);
+  }
+  .sticky-turn-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sticky-turn-timer {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 900;
+    padding: 0.14rem 0.42rem;
+    border-radius: 6px;
+    background: #eab308;
+    color: #121417;
+    flex-shrink: 0;
+  }
+  .sticky-turn-timer.is-urgent {
+    background: #ef4444;
+    color: #ffffff;
+  }
+  .locker-room-card {
+    padding: 0.75rem 0.7rem;
+  }
+  .post-match-next-bar .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+

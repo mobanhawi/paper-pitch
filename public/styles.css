@@ -3061,7 +3061,7 @@ h3 {
 
 .lang-toggle {
   min-width: 68px;
-  font-family: "Cairo", var(--font-display);
+  font-family: var(--font-display);
 }
 
 /* Live 1v1 Hero Entry Card (matches paper-craft aesthetic) */

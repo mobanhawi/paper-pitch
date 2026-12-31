@@ -4,10 +4,10 @@
 
   const EN_STRINGS = {
     btnChemXray: "Chem View",
-    chemLegendPerfect: "Club + Country",
-    chemLegendClub: "Same Club",
-    chemLegendCountry: "Same Country",
-    chemLegendEra: "Same Era",
+    chemLegendPerfect: "Club + Country (+5)",
+    chemLegendClub: "Same Club (+3)",
+    chemLegendCountry: "Same Country (+2)",
+    chemLegendEra: "Same Era (+1)",
     chemAttShort: "ATT",
     chemDefShort: "DEF",
     chemGoldenGen: "Golden Gen {era} +5",
@@ -18,24 +18,40 @@
     chemTooltipScore: "Chem {score}/100",
     chemLockInUnitDelta: "Lock in {name} · +{delta} {unit}",
     chemPipsAria: "Chemistry {pips}/3",
+    chemTierPerfect: "Gold · Club + Country",
+    chemTierClub: "Green · Same Club",
+    chemTierCountry: "Blue · Same Country",
+    chemTierEra: "Purple · Same Era",
+    chemAttrClub: "Club",
+    chemAttrCountry: "Country",
+    chemAttrEra: "Era",
+    chemKeyFooter: "🟡 Club+Country +5 · 🟢 Club +3 · 🔵 Country +2 · 🟣 Era +1",
   };
 
   const AR_STRINGS = {
-    btnChemXray: "خريطة التناغم",
-    chemLegendPerfect: "نادي + منتخب",
-    chemLegendClub: "نفس النادي",
-    chemLegendCountry: "نفس المنتخب",
-    chemLegendEra: "نفس الجيل",
+    btnChemXray: "خطوط الكيمستري",
+    chemLegendPerfect: "نادي + منتخب (+٥)",
+    chemLegendClub: "نفس النادي (+٣)",
+    chemLegendCountry: "نفس المنتخب (+٢)",
+    chemLegendEra: "نفس الجيل (+١)",
     chemAttShort: "هجوم",
     chemDefShort: "دفاع",
-    chemGoldenGen: "الجيل الذهبي {era} +5",
-    chemTooltipNoLinks: "مفيش روابط تناغم قريبة",
+    chemGoldenGen: "الجيل الذهبي {era} +٥",
+    chemTooltipNoLinks: "مفيش خطوط كيمستري قريبة",
     chemTooltipNatural: "مركزه الأساسي",
     chemTooltipMildOop: "مركز قريب",
     chemTooltipOop: "خارج المركز",
-    chemTooltipScore: "التناغم {score}/100",
-    chemLockInUnitDelta: "تثبيت {name} · +{delta} {unit}",
-    chemPipsAria: "التناغم {pips}/3",
+    chemTooltipScore: "الكيمستري {score}/100",
+    chemLockInUnitDelta: "ثبّت {name} · +{delta} {unit}",
+    chemPipsAria: "الكيمستري {pips}/3",
+    chemTierPerfect: "ذهبي · نفس النادي والمنتخب",
+    chemTierClub: "أخضر · نفس النادي",
+    chemTierCountry: "أزرق · نفس المنتخب",
+    chemTierEra: "بنفسجي · نفس الجيل",
+    chemAttrClub: "النادي",
+    chemAttrCountry: "المنتخب",
+    chemAttrEra: "الجيل",
+    chemKeyFooter: "🟡 نادي+منتخب +٥ · 🟢 نادي +٣ · 🔵 منتخب +٢ · 🟣 جيل +١",
   };
 
   if (window.ElTashkeelaI18n?.registerStrings) {
@@ -164,6 +180,44 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
+  /**
+   * Visual-only Gabriel Graph nearest-neighbor filter.
+   * Drops edge (A, B) if any third teammate C lies strictly inside the open disk
+   * whose diameter is segment AB (dot(A-C, B-C) < -1e-6).
+   * Does NOT alter Go-Wasm chemistry scoring.
+   */
+  function passesGabrielGraph(a, b, teammates, idxA, idxB) {
+    if (!a || !b || !Array.isArray(teammates)) return true;
+    const ax = Number(a.x) || 0;
+    const ay = Number(a.y) || 0;
+    const bx = Number(b.x) || 0;
+    const by = Number(b.y) || 0;
+    for (let k = 0; k < teammates.length; k++) {
+      if (k === idxA || k === idxB) continue;
+      const c = teammates[k];
+      if (!c) continue;
+      const cx = Number(c.x) || 0;
+      const cy = Number(c.y) || 0;
+      const dot = (ax - cx) * (bx - cx) + (ay - cy) * (by - cy);
+      if (dot < -1e-6) return false;
+    }
+    return true;
+  }
+
+  function tierEmoji(tier) {
+    if (tier === "perfect") return "🟡";
+    if (tier === "club") return "🟢";
+    if (tier === "country") return "🔵";
+    return "🟣";
+  }
+
+  function tierTitleKey(tier) {
+    if (tier === "perfect") return "chemTierPerfect";
+    if (tier === "club") return "chemTierClub";
+    if (tier === "country") return "chemTierCountry";
+    return "chemTierEra";
+  }
+
   // Fallback client calculation only when the loaded sim.wasm does not yet export chemScore/chemPips.
   function ensureClientChemFields(team) {
     if (!team?.players?.length) return;
@@ -235,9 +289,11 @@
 
   const chemState = {
     xray: false,
-    inspected: null, // { teamIdx, playerIdx, pinned }
+    inspected: null, // { teamIdx, playerIdx }
+    inspectedLink: null, // { teamIdx, fromIdx, toIdx, pinned }
     lastMatchup: null,
     lastPreviewLinks: [],
+    delegationBound: false,
   };
 
   function getBadgesLayer() {
@@ -363,6 +419,7 @@
     const badgesLayer = getBadgesLayer();
     if (!svg || !matchup?.teams) return;
 
+    bindLinkDelegation(svg);
     syncLegendLabels();
     updateXrayButtonDom();
 
@@ -371,61 +428,64 @@
 
     const beamMarkup = [];
     const badgeMarkup = [];
-    const usedMids = [];
-
-    const placeMidOffset = (mx, my) => {
-      let ox = mx;
-      let oy = my;
-      for (const prev of usedMids) {
-        if (Math.hypot(ox - prev.x, oy - prev.y) < 7.2) {
-          oy = oy < 50 ? oy + 4.8 : oy - 4.8;
-        }
-      }
-      ox = clamp(ox, 12, 88);
-      oy = clamp(oy, 10, 90);
-      usedMids.push({ x: ox, y: oy });
-      return { x: ox, y: oy };
-    };
-
     const insp = chemState.inspected;
+    const inspLink = chemState.inspectedLink;
 
     matchup.teams.forEach((team, tIdx) => {
+      const players = team.players || [];
       const links = team.chemLinks || [];
       links.forEach((lk) => {
-        const p1 = team.players?.[lk.fromIndex];
-        const p2 = team.players?.[lk.toIndex];
+        const p1 = players[lk.fromIndex];
+        const p2 = players[lk.toIndex];
         if (!p1 || !p2) return;
+
+        // Visual-only Gabriel Graph nearest-neighbor filter (leaves Go-Wasm scoring untouched)
+        if (!passesGabrielGraph(p1, p2, players, lk.fromIndex, lk.toIndex)) return;
 
         const tier = normalizeTier(lk.kind);
         const st = TIER_STYLE[tier];
+        const info = pairInfo(p1, p2);
+        const wt = Number(lk.weight || info?.weight || 0);
         const isFocused = Boolean(
           insp &&
             insp.teamIdx === tIdx &&
             (lk.fromIndex === insp.playerIdx || lk.toIndex === insp.playerIdx)
         );
         const isDimmed = Boolean(insp && !isFocused);
+        const isActiveLink = Boolean(
+          inspLink &&
+            inspLink.teamIdx === tIdx &&
+            ((inspLink.fromIdx === lk.fromIndex && inspLink.toIdx === lk.toIndex) ||
+              (inspLink.fromIdx === lk.toIndex && inspLink.toIdx === lk.fromIndex))
+        );
         const unitAttr = lk.unit ? ` data-unit="${esc(lk.unit)}"` : "";
+        const labelAttr = lk.label ? ` data-label="${esc(lk.label)}"` : "";
+        const ariaText = `${shortName(p1.name)} & ${shortName(p2.name)}: ${tr(tierTitleKey(tier))} (+${wt})`;
 
         beamMarkup.push(
-          `<g class="chem-beam-group chem-beam-${tier}${isFocused ? " is-focused" : ""}${isDimmed ? " is-dimmed" : ""}" data-team-idx="${tIdx}" data-from="${lk.fromIndex}" data-to="${lk.toIndex}"${unitAttr}>` +
+          `<g class="chem-beam-group chem-beam-${tier}${isFocused ? " is-focused" : ""}${isDimmed ? " is-dimmed" : ""}${isActiveLink ? " is-link-active" : ""}" data-team-idx="${tIdx}" data-from="${lk.fromIndex}" data-to="${lk.toIndex}" data-tier="${tier}" data-weight="${wt}"${unitAttr}${labelAttr} role="button" tabindex="0" aria-label="${esc(ariaText)}">` +
             `<line class="chem-beam-halo" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke-width="${st.halo}" ${st.dash} />` +
             `<line class="chem-beam-core" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke-width="${st.core}" ${st.dash} />` +
+            `<line class="chem-beam-hit" x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke-width="5.5" />` +
             `</g>`
-        );
-
-        const pos = placeMidOffset((p1.x + p2.x) / 2, (p1.y + p2.y) / 2);
-        const { wt, shortLbl } = formatMidBadgeText(lk.label, lk.weight || 0);
-        badgeMarkup.push(
-          `<div class="chem-mid-pill tier-${tier}${isFocused ? " is-focused" : ""}" style="left:${pos.x.toFixed(1)}%;top:${pos.y.toFixed(1)}%">` +
-            (wt ? `<span class="chem-mid-wt">${esc(wt)}</span>` : "") +
-            (shortLbl ? `<span>${esc(shortLbl)}</span>` : "") +
-            `</div>`
         );
       });
     });
 
-    // Draft candidate preview beams & midpoint pills
+    // Draft candidate preview beams (Gabriel-filtered; at most top 3 subtle offset preview pills)
+    const filteredPreviews = [];
     chemState.lastPreviewLinks.forEach((pl) => {
+      const team = matchup.teams[pl.teamIdx];
+      const candPos = { x: Number(pl.fromX) || 0, y: Number(pl.fromY) || 0 };
+      const matePos = { x: Number(pl.toX) || 0, y: Number(pl.toY) || 0 };
+      if (team?.players?.length) {
+        const idxB = typeof pl.toIdx === "number" ? pl.toIdx : -1;
+        if (!passesGabrielGraph(candPos, matePos, team.players, -1, idxB)) return;
+      }
+      filteredPreviews.push(pl);
+    });
+
+    filteredPreviews.forEach((pl) => {
       const tier = normalizeTier(pl.tier);
       const st = TIER_STYLE[tier];
       const haloW = (st.halo + 0.35).toFixed(2);
@@ -436,18 +496,31 @@
           `<line class="chem-beam-core" x1="${pl.fromX}" y1="${pl.fromY}" x2="${pl.toX}" y2="${pl.toY}" stroke-width="${coreW}" ${st.dash} />` +
           `</g>`
       );
-
-      const pos = placeMidOffset((pl.fromX + pl.toX) / 2, (pl.fromY + pl.toY) / 2);
-      const { wt, shortLbl } = formatMidBadgeText(pl.label || "", pl.weight || 0);
-      if (wt || shortLbl) {
-        badgeMarkup.push(
-          `<div class="chem-mid-pill tier-${tier} is-preview" style="left:${pos.x.toFixed(1)}%;top:${pos.y.toFixed(1)}%">` +
-            (wt ? `<span class="chem-mid-wt">${esc(wt)}</span>` : "") +
-            (shortLbl ? `<span>${esc(shortLbl)}</span>` : "") +
-            `</div>`
-        );
-      }
     });
+
+    filteredPreviews
+      .slice()
+      .sort((a, b) => (Number(b.weight) || 0) - (Number(a.weight) || 0))
+      .slice(0, 3)
+      .forEach((pl) => {
+        const tier = normalizeTier(pl.tier);
+        const dx = (Number(pl.toX) || 0) - (Number(pl.fromX) || 0);
+        const dy = (Number(pl.toY) || 0) - (Number(pl.fromY) || 0);
+        const len = Math.max(1, Math.hypot(dx, dy));
+        const nx = (-dy / len) * 2.8;
+        const ny = (dx / len) * 2.8;
+        const ox = clamp((Number(pl.fromX) + Number(pl.toX)) / 2 + nx, 12, 88);
+        const oy = clamp((Number(pl.fromY) + Number(pl.toY)) / 2 + ny, 10, 90);
+        const { wt, shortLbl } = formatMidBadgeText(pl.label || "", pl.weight || 0);
+        if (wt || shortLbl) {
+          badgeMarkup.push(
+            `<div class="chem-mid-pill tier-${tier} is-preview" style="left:${ox.toFixed(1)}%;top:${oy.toFixed(1)}%">` +
+              (wt ? `<span class="chem-mid-wt">${esc(wt)}</span>` : "") +
+              (shortLbl ? `<span>${esc(shortLbl)}</span>` : "") +
+              `</div>`
+          );
+        }
+      });
 
     svg.innerHTML = beamMarkup.join("");
     if (badgesLayer) {
@@ -457,9 +530,11 @@
       legend.classList.toggle("hidden", beamMarkup.length === 0);
     }
 
-    highlightPreviewTeammates(chemState.lastPreviewLinks);
+    highlightPreviewTeammates(filteredPreviews);
     if (insp) {
       applyInspectionClasses(insp.teamIdx, insp.playerIdx, matchup);
+    } else if (inspLink) {
+      applyLinkInspectionClasses(inspLink.teamIdx, inspLink.fromIdx, inspLink.toIdx);
     }
   }
 
@@ -598,6 +673,194 @@
     );
   }
 
+  function buildLinkTooltipContent(team, fromIdx, toIdx, fallbackTier, fallbackWeight) {
+    const p1 = team.players[fromIdx];
+    const p2 = team.players[toIdx];
+    const info = pairInfo(p1, p2);
+    const tier = normalizeTier(info?.kind || fallbackTier || "era");
+    const weight = Number(info?.weight || fallbackWeight || 0);
+    const cleanClub = String(p1.club || "").replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim();
+
+    const rows = [];
+    if (info?.sameClub && cleanClub) {
+      rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-club"></i><span><strong>${esc(tr("chemAttrClub"))}:</strong> ${esc(cleanClub)}</span></span><span class="chem-tt-pts">+3</span></li>`);
+    }
+    if (info?.sameNation && p1.nation) {
+      rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-country"></i><span><strong>${esc(tr("chemAttrCountry"))}:</strong> ${esc(p1.nation)}</span></span><span class="chem-tt-pts">+2</span></li>`);
+    }
+    if (info?.sameEra && p1.era) {
+      rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-era"></i><span><strong>${esc(tr("chemAttrEra"))}:</strong> ${esc(formatEraLabel(p1.era))}</span></span><span class="chem-tt-pts">+1</span></li>`);
+    }
+
+    return (
+      `<div class="chem-tt-head">` +
+      `<span class="chem-tt-name">${tierEmoji(tier)} ${esc(tr(tierTitleKey(tier)))}</span>` +
+      `<span class="chem-tt-score tier-${tier}">+${weight}</span>` +
+      `</div>` +
+      `<div class="chem-tt-pair">${esc(shortName(p1.name))} (${esc(p1.assignedPos || p1.pos || "")}) ↔ ${esc(shortName(p2.name))} (${esc(p2.assignedPos || p2.pos || "")})</div>` +
+      (rows.length ? `<ul class="chem-tt-list">${rows.join("")}</ul>` : "") +
+      `<div class="chem-tt-key-footer">${esc(tr("chemKeyFooter"))}</div>`
+    );
+  }
+
+  function applyLinkInspectionClasses(teamIdx, fromIdx, toIdx) {
+    const pitch = document.getElementById("soccerPitch");
+    if (!pitch) return;
+    pitch.classList.add("is-link-inspecting");
+    document.querySelectorAll("#pitchPlayersLayer .pitch-token").forEach((el) => {
+      const t = Number(el.dataset.teamIdx);
+      const i = Number(el.dataset.playerIdx);
+      el.classList.toggle("is-link-endpoint", t === teamIdx && (i === fromIdx || i === toIdx));
+    });
+    document.querySelectorAll("#pitchChemLayer .chem-beam-group").forEach((g) => {
+      const t = Number(g.dataset.teamIdx);
+      const f = Number(g.dataset.from);
+      const to = Number(g.dataset.to);
+      const match = t === teamIdx && ((f === fromIdx && to === toIdx) || (f === toIdx && to === fromIdx));
+      g.classList.toggle("is-link-active", match);
+    });
+  }
+
+  function positionTooltipAt(tooltip, px, py) {
+    const cx = clamp(px, 8, 92);
+    const cy = clamp(py, 8, 92);
+    if (window.innerWidth <= 640) {
+      tooltip.style.left = "8px";
+      tooltip.style.right = "8px";
+      tooltip.style.top = cy > 52 ? "8px" : "auto";
+      tooltip.style.bottom = cy > 52 ? "auto" : "8px";
+      return;
+    }
+    if (cx > 55) {
+      tooltip.style.left = "auto";
+      tooltip.style.right = `${Math.max(3, Math.min(28, 100 - cx - 6))}%`;
+    } else {
+      tooltip.style.right = "auto";
+      tooltip.style.left = `${Math.max(3, Math.min(28, cx - 6))}%`;
+    }
+    if (cy <= 55) {
+      tooltip.style.bottom = "auto";
+      tooltip.style.top = `${Math.min(70, cy + 7)}%`;
+    } else {
+      tooltip.style.top = "auto";
+      tooltip.style.bottom = `${Math.min(70, 100 - cy + 7)}%`;
+    }
+  }
+
+  function inspectLink(teamIdx, fromIdx, toIdx, opts) {
+    const activeMatchup = chemState.lastMatchup;
+    const team = activeMatchup?.teams?.[teamIdx];
+    const p1 = team?.players?.[fromIdx];
+    const p2 = team?.players?.[toIdx];
+    const pitch = document.getElementById("soccerPitch");
+    const tooltip = document.getElementById("pitchChemTooltip");
+    if (!pitch || !team || !p1 || !p2) return;
+
+    chemState.inspected = null;
+    pitch.classList.remove("is-chem-inspecting");
+    document.querySelectorAll("#pitchPlayersLayer .pitch-token").forEach((el) => {
+      el.classList.remove("is-chem-focus", "is-chem-linked");
+    });
+
+    chemState.inspectedLink = {
+      teamIdx,
+      fromIdx,
+      toIdx,
+      pinned: Boolean(opts?.pinned),
+    };
+    applyLinkInspectionClasses(teamIdx, fromIdx, toIdx);
+
+    if (tooltip) {
+      tooltip.setAttribute("dir", getLang() === "ar" ? "rtl" : "ltr");
+      tooltip.innerHTML = buildLinkTooltipContent(team, fromIdx, toIdx, opts?.tier, opts?.weight);
+      tooltip.classList.remove("hidden");
+      positionTooltipAt(tooltip, ((Number(p1.x) || 50) + (Number(p2.x) || 50)) / 2, ((Number(p1.y) || 50) + (Number(p2.y) || 50)) / 2);
+    }
+  }
+
+  function bindLinkDelegation(svg) {
+    if (!svg || chemState.delegationBound) return;
+    chemState.delegationBound = true;
+
+    const parseGroup = (el) => {
+      const g = el?.closest?.(".chem-beam-group[data-team-idx]");
+      if (!g || g.classList.contains("chem-beam-preview")) return null;
+      return {
+        g,
+        teamIdx: Number(g.dataset.teamIdx),
+        fromIdx: Number(g.dataset.from),
+        toIdx: Number(g.dataset.to),
+        tier: g.dataset.tier || "era",
+        weight: Number(g.dataset.weight || 0),
+      };
+    };
+
+    svg.addEventListener("pointerover", (e) => {
+      if (e.pointerType !== "mouse" || chemState.inspectedLink?.pinned) return;
+      const info = parseGroup(e.target);
+      if (!info) return;
+      inspectLink(info.teamIdx, info.fromIdx, info.toIdx, { pinned: false, tier: info.tier, weight: info.weight });
+    });
+
+    svg.addEventListener("pointerout", (e) => {
+      if (e.pointerType !== "mouse" || chemState.inspectedLink?.pinned) return;
+      const info = parseGroup(e.target);
+      if (!info) return;
+      const related = e.relatedTarget?.closest?.(".chem-beam-group[data-team-idx]");
+      if (related === info.g) return;
+      clearInspection();
+    });
+
+    svg.addEventListener("click", (e) => {
+      const info = parseGroup(e.target);
+      if (!info) return;
+      e.stopPropagation();
+      const cur = chemState.inspectedLink;
+      const same =
+        cur &&
+        cur.pinned &&
+        cur.teamIdx === info.teamIdx &&
+        ((cur.fromIdx === info.fromIdx && cur.toIdx === info.toIdx) ||
+          (cur.fromIdx === info.toIdx && cur.toIdx === info.fromIdx));
+      if (same) clearInspection();
+      else inspectLink(info.teamIdx, info.fromIdx, info.toIdx, { pinned: true, tier: info.tier, weight: info.weight });
+    });
+
+    svg.addEventListener("focusin", (e) => {
+      if (chemState.inspectedLink?.pinned) return;
+      const info = parseGroup(e.target);
+      if (!info) return;
+      inspectLink(info.teamIdx, info.fromIdx, info.toIdx, { pinned: false, tier: info.tier, weight: info.weight });
+    });
+
+    svg.addEventListener("focusout", (e) => {
+      if (chemState.inspectedLink?.pinned) return;
+      if (e.relatedTarget && svg.contains(e.relatedTarget)) return;
+      clearInspection();
+    });
+
+    svg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        clearInspection();
+        return;
+      }
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const info = parseGroup(e.target);
+      if (!info) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const cur = chemState.inspectedLink;
+      const same =
+        cur &&
+        cur.pinned &&
+        cur.teamIdx === info.teamIdx &&
+        ((cur.fromIdx === info.fromIdx && cur.toIdx === info.toIdx) ||
+          (cur.fromIdx === info.toIdx && cur.toIdx === info.fromIdx));
+      if (same) clearInspection();
+      else inspectLink(info.teamIdx, info.fromIdx, info.toIdx, { pinned: true, tier: info.tier, weight: info.weight });
+    });
+  }
+
   function inspectPlayerLinks(teamIdx, playerIdx, matchup) {
     const activeMatchup = matchup || chemState.lastMatchup;
     const team = activeMatchup?.teams?.[teamIdx];
@@ -607,46 +870,34 @@
     if (!pitch || !team || !p) return;
 
     ensureClientChemFields(team);
+    chemState.inspectedLink = null;
+    pitch.classList.remove("is-link-inspecting");
+    document.querySelectorAll("#pitchPlayersLayer .pitch-token").forEach((el) => el.classList.remove("is-link-endpoint"));
     chemState.inspected = { teamIdx, playerIdx };
     renderPitchChemLinks(activeMatchup, chemState.lastPreviewLinks);
 
     if (tooltip) {
       tooltip.setAttribute("dir", getLang() === "ar" ? "rtl" : "ltr");
-      tooltip.innerHTML = buildTooltipContent(team, playerIdx);
+      tooltip.innerHTML = buildTooltipContent(team, playerIdx) + `<div class="chem-tt-key-footer">${esc(tr("chemKeyFooter"))}</div>`;
       tooltip.classList.remove("hidden");
-
-      // Anchor tooltip inside pitch bounds without clipping at 390px
-      const px = clamp(Number(p.x) || 50, 8, 92);
-      const py = clamp(Number(p.y) || 50, 8, 92);
-      if (px > 55) {
-        tooltip.style.left = "auto";
-        tooltip.style.right = `${Math.max(2, Math.min(28, 100 - px - 6))}%`;
-      } else {
-        tooltip.style.right = "auto";
-        tooltip.style.left = `${Math.max(2, Math.min(28, px - 6))}%`;
-      }
-      if (py < 52) {
-        tooltip.style.bottom = "auto";
-        tooltip.style.top = `${Math.min(72, py + 9)}%`;
-      } else {
-        tooltip.style.top = "auto";
-        tooltip.style.bottom = `${Math.min(72, 100 - py + 9)}%`;
-      }
+      positionTooltipAt(tooltip, Number(p.x) || 50, Number(p.y) || 50);
     }
   }
 
   function clearInspection() {
-    if (!chemState.inspected) {
-      document.getElementById("pitchChemTooltip")?.classList.add("hidden");
-      return;
-    }
+    const hadAny = Boolean(chemState.inspected || chemState.inspectedLink);
     chemState.inspected = null;
-    document.getElementById("soccerPitch")?.classList.remove("is-chem-inspecting");
+    chemState.inspectedLink = null;
+    const pitch = document.getElementById("soccerPitch");
+    pitch?.classList.remove("is-chem-inspecting", "is-link-inspecting");
     document.querySelectorAll("#pitchPlayersLayer .pitch-token").forEach((el) => {
-      el.classList.remove("is-chem-focus", "is-chem-linked");
+      el.classList.remove("is-chem-focus", "is-chem-linked", "is-link-endpoint");
+    });
+    document.querySelectorAll("#pitchChemLayer .chem-beam-group").forEach((g) => {
+      g.classList.remove("is-link-active");
     });
     document.getElementById("pitchChemTooltip")?.classList.add("hidden");
-    if (chemState.lastMatchup) {
+    if (hadAny && chemState.lastMatchup) {
       renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks);
     }
   }
@@ -675,6 +926,13 @@
       renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks);
       if (chemState.inspected) {
         inspectPlayerLinks(chemState.inspected.teamIdx, chemState.inspected.playerIdx, chemState.lastMatchup);
+      } else if (chemState.inspectedLink) {
+        inspectLink(
+          chemState.inspectedLink.teamIdx,
+          chemState.inspectedLink.fromIdx,
+          chemState.inspectedLink.toIdx,
+          { pinned: chemState.inspectedLink.pinned }
+        );
       }
     }
   });
@@ -686,6 +944,7 @@
     toggleChemXray,
     isChemXrayActive,
     inspectPlayerLinks,
+    inspectLink,
     clearInspection,
     highlightPreviewTeammates,
   };

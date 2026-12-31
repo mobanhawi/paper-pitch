@@ -45,7 +45,7 @@
   flex-direction: column;
   gap: 0.95rem;
   color: var(--ink-primary, #121417);
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
@@ -134,7 +134,7 @@
 }
 
 .sim-theater .theater-title-wrap h2 {
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   margin: 0.35rem 0 0.1rem;
   font-size: 1.38rem;
   font-weight: 800;
@@ -201,7 +201,7 @@
   border-radius: var(--radius-sm, 6px);
   background: var(--bg-card, #fcf9f2);
   color: var(--ink-primary, #121417);
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.76rem;
   font-weight: 700;
   padding: 0.34rem 0.72rem;
@@ -368,7 +368,7 @@
 }
 
 .sim-theater .tally-num {
-  font-family: "Cairo", "JetBrains Mono", system-ui, sans-serif;
+  font-family: "JetBrains Mono", system-ui, sans-serif;
   font-size: 2rem;
   font-weight: 800;
   line-height: 1.05;
@@ -376,7 +376,7 @@
 }
 
 .sim-theater .tally-draw-num {
-  font-family: "Cairo", "JetBrains Mono", system-ui, sans-serif;
+  font-family: "JetBrains Mono", system-ui, sans-serif;
   font-size: 1.4rem;
   font-weight: 800;
   color: var(--ink-muted, #666c75);
@@ -641,7 +641,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
-  font-family: "Cairo", "JetBrains Mono", system-ui, sans-serif;
+  font-family: "JetBrains Mono", system-ui, sans-serif;
   font-size: 0.64rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -715,7 +715,7 @@
   border-radius: var(--radius-md, 10px);
   padding: 1rem 1.1rem;
   box-shadow: var(--shadow-ink, 3px 3px 0 #121417);
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
 }
 
 .sed-head {
@@ -731,7 +731,7 @@
 
 .sed-title-wrap h3 {
   margin: 0;
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 1.1rem;
   font-weight: 800;
   color: var(--ink-primary, #121417);
@@ -759,7 +759,7 @@
   border-radius: var(--radius-sm, 6px);
   background: var(--bg-newsprint, #f3ede0);
   color: var(--ink-primary, #121417);
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.74rem;
   font-weight: 700;
   padding: 0.28rem 0.62rem;
@@ -821,7 +821,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.22rem;
-  font-family: "Cairo", "JetBrains Mono", system-ui, sans-serif;
+  font-family: "JetBrains Mono", system-ui, sans-serif;
   font-size: 0.66rem;
   font-weight: 700;
   padding: 0.1rem 0.42rem;
@@ -947,14 +947,33 @@
 
 .theater-drama-popup {
   position: fixed;
-  inset: 0;
+  inset: auto;
+  bottom: 18px;
+  inset-inline-end: 18px;
   z-index: 95;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0;
   background: transparent;
   pointer-events: none;
+}
+
+.theater-drama-popup .drama-popup-card {
+  width: min(300px, 88vw);
+}
+
+@media (max-width: 640px) {
+  .theater-drama-popup {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    inset-inline-end: 10px;
+    justify-content: center;
+  }
+  .theater-drama-popup .drama-popup-card {
+    width: min(340px, 100%);
+  }
 }
 
 .theater-drama-popup.hidden {
@@ -999,7 +1018,7 @@
   top: 10px;
   left: 10px;
   padding: 0.24rem 0.62rem;
-  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.78rem;
   font-weight: 900;
   letter-spacing: 0.05em;
@@ -1231,7 +1250,7 @@ html[dir="rtl"] .drama-popup-meta {
   top: 12px;
   inset-inline-start: 12px;
   padding: 0.28rem 0.68rem;
-  font-family: "Alexandria", "Cairo", system-ui, sans-serif;
+  font-family: "Alexandria", system-ui, sans-serif;
   font-size: 0.82rem;
   font-weight: 900;
   letter-spacing: 0.04em;
@@ -1292,7 +1311,7 @@ html[dir="rtl"] .result-outcome-stamp {
 
 .result-outcome-team {
   margin: 0;
-  font-family: "Alexandria", "Cairo", system-ui, sans-serif;
+  font-family: "Alexandria", system-ui, sans-serif;
   font-size: 1.3rem;
   font-weight: 900;
   line-height: 1.15;

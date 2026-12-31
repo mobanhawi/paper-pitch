@@ -647,6 +647,10 @@
         </div>
       </div>
     `;
+    const ticker = document.querySelector(".ahwa-ticker-text, #theaterAhwaTicker");
+    if (ticker && title) {
+      ticker.textContent = `${stamp} — ${title}`;
+    }
     el.classList.remove("hidden");
     // Restart slam animation cleanly
     el.classList.remove("is-visible");

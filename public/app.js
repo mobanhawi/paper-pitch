@@ -4346,6 +4346,7 @@ function tryLoadSharedReportFromHash() {
     $("simTheater")?.classList.add("hidden");
     $("resultsSection")?.classList.remove("hidden");
     $("resultOutcomeModal")?.classList.add("hidden");
+    window.ElTashkeelaTipJar?.syncPostMatchVisibility?.(0);
     renderPitchAndRosters();
     hydrateAllPhotos();
     renderResults(res);
@@ -5300,6 +5301,7 @@ function playSimulationTheater(res) {
     renderResults(res);
     results?.classList.remove("hidden");
     results?.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.ElTashkeelaTipJar?.recordRoundCompleted?.();
     showResultOutcomeModal(res);
     const sfx = window.ElTashkeelaSfx;
     if (sfx) {
@@ -5930,15 +5932,26 @@ function renderResults(res) {
   }
   const hlGrid = $("seriesHighlightsGrid");
   if (hlGrid) {
+    const wildestVal = lang === "ar" ? hl.wildest_match_ar || hl.wildest_match : hl.wildest_match;
+    const marginVal = lang === "ar" ? hl.biggest_margin_ar || hl.biggest_margin : hl.biggest_margin;
+    const sameWildestAndMargin = Boolean(wildestVal && marginVal && wildestVal === marginVal);
+    const secondCard = sameWildestAndMargin
+      ? {
+          label: lang === "ar" ? "هداف السلسلة" : "Top Scorer",
+          val: res.topScorers?.[0]
+            ? `${res.topScorers[0].name} (${res.topScorers[0].goals})`
+            : (lang === "ar" ? "بدون أهداف" : "0 goals"),
+        }
+      : {
+          label: lang === "ar" ? "أكبر فارق" : "Biggest Margin",
+          val: marginVal,
+        };
     const items = [
       {
         label: lang === "ar" ? "أكثر ماتش جنوناً" : "Wildest Match",
-        val: lang === "ar" ? hl.wildest_match_ar || hl.wildest_match : hl.wildest_match,
+        val: wildestVal,
       },
-      {
-        label: lang === "ar" ? "أكبر فارق" : "Biggest Margin",
-        val: lang === "ar" ? hl.biggest_margin_ar || hl.biggest_margin : hl.biggest_margin,
-      },
+      secondCard,
       {
         label: lang === "ar" ? "تفوّق التناغم" : "Chemistry Edge",
         val: lang === "ar" ? hl.chemistry_edge_ar || hl.chemistry_edge : hl.chemistry_edge,
@@ -6374,7 +6387,11 @@ function wireEvents() {
   $("btnTrayQuickFill")?.addEventListener("click", autoFillRemainingDraft);
   $("btnChemXray")?.addEventListener("click", () => window.ElTashkeelaChem?.toggleChemXray());
   $("soccerPitch")?.addEventListener("click", (e) => {
-    if (!e.target.closest?.(".pitch-token") && !e.target.closest?.("#pitchChemTooltip")) {
+    if (
+      !e.target.closest?.(".pitch-token") &&
+      !e.target.closest?.(".chem-beam-group") &&
+      !e.target.closest?.("#pitchChemTooltip")
+    ) {
       window.ElTashkeelaChem?.clearInspection();
     }
   });

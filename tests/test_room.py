@@ -800,6 +800,155 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(room["teams"][0]["tactic"], "auto")
         self.assertEqual(room["teams"][1]["tactic"], "auto")
 
+    def test_draft_pool_lock_enforcement_trump_and_autopick(self) -> None:
+        from room_logic import choose_deterministic_autopick, get_draft_slot, player_matches_pool
+
+        # Multi-era cards without "Legends" in club classify under legends, not modern
+        messi_12 = {"name": "Lionel Messi (Barça '12)", "club": "Barcelona", "nation": "Argentina", "era": "2010s"}
+        self.assertTrue(player_matches_pool(messi_12, "legends"))
+        self.assertFalse(player_matches_pool(messi_12, "modern"))
+        self.assertTrue(player_matches_pool(messi_12, "la_liga"))
+        self.assertFalse(player_matches_pool(messi_12, "egypt_legends"))
+
+        trika = {"name": "Mohamed Aboutrika", "club": "Al Ahly Legends", "nation": "Egypt", "era": "2000s"}
+        self.assertTrue(player_matches_pool(trika, "egypt_legends"))
+        self.assertTrue(player_matches_pool(trika, "egypt"))
+        self.assertTrue(player_matches_pool(trika, "legends"))
+        self.assertFalse(player_matches_pool(trika, "modern"))
+
+        room = create_room_state("POOL01", now_ms=10_000)
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 0}
+        assign_seat(room, "red_tok", "Red FC", now_ms=10_100)
+        # Allowed in lobby before second seat joins
+        self.assertEqual(apply_action(room, "red", {"type": "set_pool", "pool": "legends"})["kind"], "broadcast")
+        self.assertEqual(apply_action(room, "red", {"type": "set_pool", "pool": "bogus_pool"})["kind"], "error")
+
+        assign_seat(room, "blue_tok", "Blue FC", now_ms=10_200)
+        # Allowed during banning
+        self.assertEqual(apply_action(room, "blue", {"type": "set_pool", "pool": "egypt_legends"})["kind"], "broadcast")
+        _complete_ban_round(room, now_ms=10_400)
+
+        # Allowed at draftStep == 0; snapshot shows unlocked
+        snap0 = build_snapshot(room, "red", pres)
+        self.assertEqual(snap0["draftPool"], "egypt_legends")
+        self.assertFalse(snap0["poolLocked"])
+
+        # Reject custom player when draftPool != "all"
+        custom_res = apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "My Friend", "pos": "GK", "isCustom": True}},
+        )
+        self.assertEqual(custom_res["kind"], "error")
+
+        # Reject out-of-pool player for RED
+        red_bad = apply_action(
+            room,
+            "red",
+            {
+                "type": "draft_pick",
+                "player": {"name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "era": "modern", "pos": "GK", "ovr": 89},
+            },
+        )
+        self.assertEqual(red_bad["kind"], "error")
+
+        # Accept valid Egypt Legend pick for RED -> pool locks after Pick #1!
+        red_ok = apply_action(
+            room,
+            "red",
+            {
+                "type": "draft_pick",
+                "player": {"name": "Essam El-Hadary", "club": "Al Ahly Legends", "nation": "Egypt", "era": "2000s", "pos": "GK", "ovr": 88},
+            },
+        )
+        self.assertEqual(red_ok["kind"], "broadcast")
+        snap1 = build_snapshot(room, "blue", pres)
+        self.assertTrue(snap1["poolLocked"])
+
+        # Pool switching is rejected for BOTH seats once Pick #1 is made
+        self.assertEqual(apply_action(room, "red", {"type": "set_pool", "pool": "all"})["kind"], "error")
+        self.assertEqual(apply_action(room, "blue", {"type": "set_pool", "pool": "premier_league"})["kind"], "error")
+
+        # Reject out-of-pool player for BLUE too (modern Egyptian is NOT in egypt_legends!)
+        blue_bad = apply_action(
+            room,
+            "blue",
+            {
+                "type": "draft_pick",
+                "player": {"name": "Mohamed Salah", "club": "Liverpool", "nation": "Egypt", "era": "modern", "pos": "GK", "ovr": 91},
+            },
+        )
+        self.assertEqual(blue_bad["kind"], "error")
+
+        # edit_player blocks swapping identity to out-of-pool or custom player, allows pos/coord moves
+        self.assertEqual(
+            apply_action(
+                room,
+                "red",
+                {"type": "edit_player", "playerIdx": 0, "player": {"name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "era": "modern", "pos": "GK"}},
+            )["kind"],
+            "error",
+        )
+        self.assertEqual(
+            apply_action(
+                room,
+                "red",
+                {"type": "edit_player", "playerIdx": 0, "player": {"name": "Essam El-Hadary", "pos": "GK", "x": 52, "y": 89}},
+            )["kind"],
+            "broadcast",
+        )
+
+        # Undo back to step 0 unlocks pool again
+        self.assertEqual(apply_action(room, "red", {"type": "undo_pick"})["kind"], "broadcast")
+        self.assertFalse(build_snapshot(room, "red", pres)["poolLocked"])
+
+        # Re-pick Hadary for RED, then test a3sabo trap enforcement for BLUE
+        apply_action(
+            room,
+            "red",
+            {
+                "type": "draft_pick",
+                "player": {"name": "Essam El-Hadary", "club": "Al Ahly Legends", "nation": "Egypt", "era": "2000s", "pos": "GK", "ovr": 88},
+            },
+        )
+        room["trumpCards"]["blue"]["cardId"] = "a3sabo"
+        room["trumpCards"]["blue"]["used"] = False
+        trap_bad = apply_action(
+            room,
+            "blue",
+            {
+                "type": "play_trump_card",
+                "player": {"name": "Random PL Player", "club": "Everton", "nation": "England", "era": "modern", "pos": "CB", "ovr": 72},
+            },
+        )
+        self.assertEqual(trap_bad["kind"], "error")
+        self.assertFalse(room["trumpCards"]["blue"]["used"])
+
+        # Using country fallback field also works for valid Egypt Legend trap
+        trap_ok = apply_action(
+            room,
+            "blue",
+            {
+                "type": "play_trump_card",
+                "player": {"name": "Sayed Moawad", "club": "Al Ahly Legends", "country": "Egypt", "era": "2000s", "pos": "LB", "ovr": 80},
+            },
+        )
+        self.assertEqual(trap_ok["kind"], "broadcast")
+        self.assertTrue(room["trumpCards"]["blue"]["used"])
+
+        # Timeout auto-pick filters strictly by draftPool across multiple pools
+        for pool_key in ("egypt_legends", "premier_league", "la_liga"):
+            auto_room = create_room_state("AUTO01", now_ms=10_000)
+            auto_room["draftPool"] = pool_key
+            slot = get_draft_slot(0, "red")
+            assert slot is not None
+            picked = choose_deterministic_autopick(auto_room, slot)
+            self.assertFalse(picked.get("isCustom"), f"Expected catalog pick for {pool_key}")
+            self.assertTrue(
+                player_matches_pool(picked, pool_key),
+                f"Auto-picked {picked} does not match pool {pool_key}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

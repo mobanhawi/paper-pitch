@@ -312,13 +312,55 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
+            # Seed legacy fake rival row and confirm it gets stripped automatically
+            page.evaluate(
+                """() => {
+                    const key = window.ElTashkeelaDaily.getDailyDateKey();
+                    localStorage.setItem('eltashkeela_daily_lb_v1', JSON.stringify({
+                        [key]: [{ id: 'r_old', nameEn: 'Fake Rival', score: 900, streak: 9, isRival: true }]
+                    }));
+                }"""
+            )
+
             page.click("#btnOpenDaily")
             page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
-            page.wait_for_selector("#dailySection .daily-lb-wrap .daily-lb-row", timeout=8_000)
+            page.wait_for_selector("#dailySection .daily-lb-wrap .daily-lb-empty", timeout=8_000)
 
+            # Zero fake rival rows before playing
             lb_rows = page.locator("#dailySection .daily-lb-row").count()
-            self.assertGreaterEqual(lb_rows, 3, f"Expected Daily leaderboard rows, got {lb_rows}")
-            self._assert_no_horizontal_overflow(page, "mobile-daily")
+            self.assertEqual(lb_rows, 0, f"Expected 0 fake leaderboard rows, got {lb_rows}")
+            self.assertTrue(page.locator("#btnDailyShareStreak").is_visible(), "Expected #btnDailyShareStreak visible")
+
+            # Verify UTC daily specs strip (UTC date, pool, 60..180M budget, opponent tactic+formation)
+            specs_text = page.locator("#dailySection .daily-specs-strip").inner_text()
+            self.assertIn("UTC", specs_text)
+            import re
+            budget_match = re.search(r"(\d+)M", specs_text)
+            self.assertIsNotNone(budget_match, f"Expected budget pill in Daily specs, got {specs_text!r}")
+            cap_val = int(budget_match.group(1))
+            self.assertGreaterEqual(cap_val, 60)
+            self.assertLessEqual(cap_val, 180)
+            self.assertEqual(cap_val % 5, 0)
+            self.assertRegex(specs_text, r"\((4-3-3|4-4-2|3-5-2|4-2-3-1|5-3-2)\)")
+
+            # Zero horizontal overflow on 390px mobile in both LTR and RTL
+            self._assert_no_horizontal_overflow(page, "mobile-daily-ltr")
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            self._assert_no_horizontal_overflow(page, "mobile-daily-rtl")
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
+
+            # Click Play Today's XI and verify dynamic Daily budget cap, pool lock, and archetype pills
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#draftBudgetBadge:not(.hidden)", timeout=5_000)
+            self.assertTrue(page.locator("#draftBudgetBadge").is_visible())
+            self.assertTrue(page.locator("#btnToggleDraftBudget").is_disabled())
+            self.assertIn(f"{cap_val}M", page.locator("#btnToggleDraftBudget").inner_text())
+            self.assertTrue(page.locator("#draftPoolLockBadge").is_visible())
+            self.assertGreaterEqual(page.locator("#draftQuickPicks .cand-archetype-pill").count(), 2)
+            self._assert_no_horizontal_overflow(page, "mobile-daily-draft")
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Tashkeela: {page_errors}")
         finally:
             ctx.close()
@@ -344,6 +386,160 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnCloseVideoModal")
             page.wait_for_selector("#videoPlayerModal.hidden", state="attached", timeout=5_000)
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in video modal: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_ahwa_tip_jar_placements_modal_and_url_validation(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. Footer button visible on 390px LTR
+            footer_btn = page.locator("#btnFooterTipJar")
+            footer_btn.scroll_into_view_if_needed()
+            self.assertTrue(footer_btn.is_visible())
+            self.assertEqual(footer_btn.inner_text().strip(), "☕ Buy me coffee")
+            self._assert_no_horizontal_overflow(page, "mobile-tipjar-footer-ltr")
+
+            # Open modal in LTR and check contents + overflow + Escape close
+            footer_btn.click()
+            page.wait_for_selector("#tipJarModal:not(.hidden)", timeout=5_000)
+            self.assertEqual(page.locator("#tipJarModalTitle").inner_text().strip(), "☕ Buy me coffee")
+            modal_text_en = page.locator("#tipJarModal").inner_text()
+            self.assertIn("100% free forever", modal_text_en)
+            self.assertIn("Ko-fi", modal_text_en)
+            self.assertIn("Buy Me a Coffee", modal_text_en)
+            self.assertIn("InstaPay", modal_text_en)
+            self._assert_no_horizontal_overflow(page, "mobile-tipjar-modal-ltr")
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#tipJarModal.hidden", state="attached", timeout=5_000)
+
+            # Toggle to Arabic RTL and check untranslated '☕ Buy me coffee' + Masri modal copy + backdrop close
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            footer_btn.scroll_into_view_if_needed()
+            self.assertEqual(footer_btn.inner_text().strip(), "☕ Buy me coffee")
+            self.assertEqual(footer_btn.locator("[dir='ltr']").count(), 1)
+            self.assertNotIn("اعزمني على شاي", page.content())
+            self._assert_no_horizontal_overflow(page, "mobile-tipjar-footer-rtl")
+            footer_btn.click()
+            page.wait_for_selector("#tipJarModal:not(.hidden)", timeout=5_000)
+            self.assertEqual(page.locator("#tipJarModalTitle").inner_text().strip(), "☕ Buy me coffee")
+            self.assertEqual(page.locator("#tipJarModalTitle [dir='ltr']").count(), 1)
+            modal_text_ar = page.locator("#tipJarModal").inner_text()
+            self.assertIn("ببلاش للأبد ومن غير تسجيل دخول", modal_text_ar)
+            self.assertNotIn("اعزمني على شاي", modal_text_ar)
+            self._assert_no_horizontal_overflow(page, "mobile-tipjar-modal-rtl")
+            # Click backdrop corner (outside card) to dismiss
+            page.mouse.click(4, 4)
+            page.wait_for_selector("#tipJarModal.hidden", state="attached", timeout=5_000)
+
+            # Toggle back to EN for sim flow
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
+
+            # 2. Safe https:// validation + unsafe URL rejection
+            validation = page.evaluate(
+                """() => {
+                    const calls = [];
+                    const origOpen = window.open;
+                    window.open = (url, target, features) => { calls.push({ url, target, features }); return null; };
+                    try {
+                        const api = window.ElTashkeelaTipJar;
+                        const results = {};
+
+                        window.ELTASHKEELA_TIP_URL = 'javascript:alert(1)';
+                        document.body.dataset.tipUrl = 'https://ko-fi.com/fallback';
+                        results.jsUrl = api.getTipUrl();
+                        results.jsAction = api.open();
+                        api.closeModal();
+
+                        window.ELTASHKEELA_TIP_URL = 'http://insecure.example/tip';
+                        results.httpUrl = api.getTipUrl();
+
+                        window.ELTASHKEELA_TIP_URL = 'https://user:pass@example.com/tip';
+                        results.credUrl = api.getTipUrl();
+
+                        delete window.ELTASHKEELA_TIP_URL;
+                        document.body.dataset.tipUrl = 'https://ko-fi.com/eltashkeela';
+                        results.datasetUrl = api.getTipUrl();
+                        results.datasetAction = api.open();
+
+                        window.ELTASHKEELA_TIP_URL = 'https://buymeacoffee.com/eltashkeela';
+                        results.overrideUrl = api.getTipUrl();
+                        results.overrideAction = api.open();
+
+                        delete window.ELTASHKEELA_TIP_URL;
+                        delete document.body.dataset.tipUrl;
+                        results.calls = calls;
+                        return results;
+                    } finally {
+                        window.open = origOpen;
+                    }
+                }"""
+            )
+            self.assertEqual(validation["jsUrl"], "")
+            self.assertEqual(validation["jsAction"]["mode"], "modal")
+            self.assertEqual(validation["httpUrl"], "")
+            self.assertEqual(validation["credUrl"], "")
+            self.assertEqual(validation["datasetUrl"], "https://ko-fi.com/eltashkeela")
+            self.assertEqual(validation["datasetAction"]["mode"], "external")
+            self.assertEqual(validation["overrideUrl"], "https://buymeacoffee.com/eltashkeela")
+            self.assertEqual(validation["overrideAction"]["mode"], "external")
+            self.assertEqual(
+                validation["calls"],
+                [
+                    {"url": "https://ko-fi.com/eltashkeela", "target": "_blank", "features": "noopener,noreferrer"},
+                    {"url": "https://buymeacoffee.com/eltashkeela", "target": "_blank", "features": "noopener,noreferrer"},
+                ],
+            )
+
+            # 3. Outcome modal link + Escape stacking + Results tip card (390px mobile LTR & RTL)
+            page.click("#btnDraftTeams")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            page.click("#btnSimulate")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
+            page.click("#btnExpertKickoff")
+            page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
+            page.click("#btnSkipSim")
+            page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=15_000)
+
+            outcome_tip = page.locator("#btnOutcomeTipJar")
+            self.assertTrue(outcome_tip.is_visible())
+            self.assertEqual(outcome_tip.inner_text().strip(), "☕ Buy me coffee")
+            outcome_tip.click()
+            page.wait_for_selector("#tipJarModal:not(.hidden)", timeout=5_000)
+
+            # Escape closes only #tipJarModal, leaving #resultOutcomeModal visible
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#tipJarModal.hidden", state="attached", timeout=5_000)
+            self.assertFalse(
+                "hidden" in (page.locator("#resultOutcomeModal").get_attribute("class") or ""),
+                "Expected Escape to keep #resultOutcomeModal open after closing #tipJarModal",
+            )
+            page.click("#btnCloseOutcomeModal")
+            page.wait_for_selector("#resultOutcomeModal.hidden", state="attached", timeout=5_000)
+
+            # Verify #resultsTipCard below match results (LTR + RTL)
+            results_card = page.locator("#resultsTipCard")
+            results_card.scroll_into_view_if_needed()
+            self.assertTrue(results_card.is_visible())
+            self.assertIn("Enjoyed the match?", results_card.inner_text())
+            self.assertEqual(page.locator("#btnResultsTipJar").inner_text().strip(), "☕ Buy me coffee")
+            self._assert_no_horizontal_overflow(page, "mobile-tipjar-results-ltr")
+
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            results_card.scroll_into_view_if_needed()
+            self.assertIn("الماتش عجبك؟ ادعم المطور لو حبيت", results_card.inner_text())
+            self.assertEqual(page.locator("#btnResultsTipJar").inner_text().strip(), "☕ Buy me coffee")
+            self.assertEqual(page.locator("#btnOutcomeTipJar").inner_text().strip(), "☕ Buy me coffee")
+            self._assert_no_horizontal_overflow(page, "mobile-tipjar-results-rtl")
+
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Tip Jar test: {page_errors}")
         finally:
             ctx.close()
 

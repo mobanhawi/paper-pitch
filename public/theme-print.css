@@ -2500,6 +2500,93 @@ html[dir="rtl"] .live-code-input {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Draft Pool Lock Badge & 5-Archetype Recommendation Pills           */
+/* ------------------------------------------------------------------ */
+.draft-pool-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.48rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #7c2d12;
+  background: #fef3c7;
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  white-space: nowrap;
+}
+
+.theme-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.theme-pill.active:disabled {
+  opacity: 1;
+}
+
+.cand-archetype-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.08rem 0.34rem;
+  margin-bottom: 0.12rem;
+  font-family: var(--font-sans);
+  font-size: 0.61rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #121417;
+  background: #fef3c7;
+  border: 1px solid #121417;
+  border-radius: var(--radius-xs, 3px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cand-archetype-pill[data-archetype="top_ovr"] {
+  background: #fef08a;
+  color: #713f12;
+}
+
+.cand-archetype-pill[data-archetype="max_chem"] {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.cand-archetype-pill[data-archetype="top_attack"],
+.cand-archetype-pill[data-archetype="speedster"] {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.cand-archetype-pill[data-archetype="top_defense"],
+.cand-archetype-pill[data-archetype="shot_stopper"],
+.cand-archetype-pill[data-archetype="sweeper_gk"] {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.cand-archetype-pill[data-archetype="budget_gem"] {
+  background: #f3e8ff;
+  color: #581c87;
+}
+
+.cand-archetype-pill[data-archetype="iron_lungs"] {
+  background: #ffedd5;
+  color: #7c2d12;
+}
+
+@media (max-width: 640px) {
+  .cand-archetype-pill {
+    font-size: 0.56rem;
+    padding: 0.06rem 0.26rem;
+  }
+}
+
 /* ================================================================== */
 /* Full-Screen Blue / Red Turn Theme (Smooth Transitions, Zero Overflow) */
 /* ================================================================== */
@@ -3550,3 +3637,311 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
   }
 }
 
+
+/* ================================================================== */
+/* Tip Jar ("Buy me coffee") — Warm Newsprint & Gold                  */
+/* ================================================================== */
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.15rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.btn-tip-footer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.34rem 0.82rem;
+  background: var(--gold-soft);
+  color: var(--ink-primary);
+  border: 2px solid var(--border-ink);
+  border-radius: 999px;
+  box-shadow: var(--shadow-ink-sm);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.12s ease, box-shadow 0.1s ease;
+}
+
+.btn-tip-footer:hover {
+  background: var(--gold-trophy);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-ink);
+}
+
+.btn-tip-footer:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border-ink);
+}
+
+.results-tip-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 0.9rem;
+  padding: 0.74rem 1rem;
+  background: linear-gradient(135deg, var(--gold-soft) 0%, var(--bg-card) 100%);
+  border: 2px solid var(--border-ink);
+  border-inline-start: 5px solid var(--gold-trophy);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.results-tip-text {
+  margin: 0;
+  flex: 1 1 200px;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--ink-primary);
+}
+
+.btn-tip-inline {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  padding: 0.42rem 0.88rem;
+}
+
+.btn-tip-outcome {
+  align-self: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: var(--radius-xs);
+  padding: 0.2rem 0.5rem;
+  margin-top: 0.08rem;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-decoration-color: rgba(18, 20, 23, 0.28);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 0.12s ease, background-color 0.12s ease, text-decoration-color 0.12s ease;
+}
+
+.btn-tip-outcome:hover,
+.btn-tip-outcome:focus-visible {
+  color: var(--ink-primary);
+  background: var(--gold-soft);
+  text-decoration-color: var(--gold-trophy);
+  outline: none;
+}
+
+/* Tip Jar Modal (sits above #resultOutcomeModal at z-index: 120) */
+.tipjar-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(18, 20, 23, 0.74);
+  backdrop-filter: blur(3px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.tipjar-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.tipjar-modal-card {
+  width: min(410px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--bg-card);
+  border: 3px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: 6px 6px 0 var(--gold-trophy), 0 20px 44px rgba(0, 0, 0, 0.42);
+}
+
+.tipjar-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.78rem;
+  background: var(--ink-primary);
+  color: var(--bg-card);
+  border-bottom: 3px solid var(--gold-trophy);
+}
+
+.tipjar-head-copy {
+  min-width: 0;
+}
+
+.tipjar-kicker {
+  display: inline-block;
+  margin-bottom: 0.22rem;
+  padding: 0.1rem 0.45rem;
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html[dir="rtl"] .tipjar-kicker {
+  font-family: var(--font-display);
+  letter-spacing: 0;
+}
+
+.tipjar-modal-head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--bg-card);
+}
+
+.tipjar-close-x {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(252, 249, 242, 0.1);
+  color: var(--bg-card);
+  border: 1.5px solid rgba(252, 249, 242, 0.5);
+  border-radius: var(--radius-xs);
+  font-size: 0.92rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.tipjar-close-x:hover {
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  border-color: var(--gold-trophy);
+}
+
+.tipjar-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.78rem;
+  padding: 1rem;
+}
+
+.tipjar-free-note {
+  margin: 0;
+  padding: 0.68rem 0.82rem;
+  background: var(--gold-soft);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink-primary);
+}
+
+.tipjar-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.tipjar-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.54rem 0.75rem;
+  background: var(--bg-newsprint);
+  border: 1.5px dashed var(--border-ink);
+  border-radius: var(--radius-sm);
+  color: var(--ink-secondary);
+}
+
+.tipjar-option-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  min-width: 0;
+}
+
+.tipjar-soon-pill {
+  flex-shrink: 0;
+  padding: 0.12rem 0.48rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-rule);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.tipjar-pending-note {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.tipjar-close-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+@media (max-width: 520px) {
+  .footer-inner {
+    padding: 1.15rem 1rem;
+  }
+
+  .footer-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .results-tip-card {
+    padding: 0.7rem 0.82rem;
+    text-align: center;
+  }
+
+  .results-tip-text {
+    flex-basis: 100%;
+    font-size: 0.84rem;
+  }
+
+  .btn-tip-inline {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.btn-tip-footer:focus-visible,
+.btn-tip-inline:focus-visible,
+.tipjar-close-x:focus-visible {
+  outline: 2.5px solid var(--turf-primary);
+  outline-offset: 2px;
+}

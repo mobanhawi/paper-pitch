@@ -2036,4 +2036,154 @@ html[dir="rtl"] .live-code-input {
   gap: 0.35rem;
 }
 
+/* ================================================================== */
+/* Managerial Tactical Stance Pills & Optional 120M Draft Budget      */
+/* ================================================================== */
+.tactic-row {
+  margin-top: 0.38rem;
+  display: flex;
+  align-items: center;
+}
+
+.club-block.club-b .tactic-row {
+  justify-content: flex-end;
+}
+
+.tactic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.62rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
+  background: var(--bg-inset);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  box-shadow: 2px 2px 0 var(--border-ink);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+
+.tactic-pill:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--border-ink);
+  background: #fef3c7;
+}
+
+.tactic-pill:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border-ink);
+}
+
+.tactic-pill:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.tactic-pill.tactic-park_the_bus {
+  background: #e2e8f0;
+  border-color: #1e293b;
+}
+
+.tactic-pill.tactic-counter_attack {
+  background: #fef3c7;
+  border-color: #92400e;
+}
+
+.tactic-pill.tactic-high_press {
+  background: #ffedd5;
+  border-color: #c2410c;
+}
+
+.tactic-pill.tactic-all_out_attack {
+  background: #fee2e2;
+  border-color: #b91c1c;
+}
+
+.tactic-pill.is-auto {
+  border-style: dashed;
+}
+
+.budget-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.24rem 0.56rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.budget-toggle-pill.is-active {
+  background: var(--ink-primary);
+  color: var(--gold-trophy);
+  border-color: var(--gold-trophy);
+}
+
+.draft-budget-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #14532d;
+  background: #dcfce7;
+  border: 1.5px solid #166534;
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+
+.draft-budget-pill.is-tight {
+  color: #92400e;
+  background: #fef3c7;
+  border-color: #b45309;
+}
+
+.draft-budget-pill.is-critical {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #b91c1c;
+}
+
+.cand-price-pill,
+.ac-price-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.34rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #14532d;
+  background: #dcfce7;
+  border: 1px solid #166534;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.ac-price-pill {
+  margin-inline-end: 0.35rem;
+}
+
+.cand-price-pill.is-over,
+.ac-price-pill.is-over {
+  color: #991b1b;
+  background: #fee2e2;
+  border-color: #b91c1c;
+}
+
+.candidate-card.is-over-budget,
+.ac-item.is-over-budget {
+  opacity: 0.52;
+}
+
+
 

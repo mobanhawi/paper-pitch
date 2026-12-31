@@ -40,6 +40,8 @@ const state = {
     previewLinks: [],
     focusedSlotIdx: null,
     firstPickDone: false,
+    budgetEnabled: false,
+    budgetCap: 120,
   },
   swap: {
     active: false,
@@ -83,6 +85,141 @@ const state = {
   simAnimRaf: null,
   simAnimFinish: null,
 };
+
+// ===== Managerial Tactical Stances & Optional 120M Draft Budget =====
+const TACTIC_CYCLE = ["auto", "balanced", "park_the_bus", "counter_attack", "high_press", "all_out_attack"];
+const TACTIC_ICONS = {
+  auto: "⚙",
+  balanced: "⚖",
+  park_the_bus: "🚌",
+  counter_attack: "⚡",
+  high_press: "🔥",
+  all_out_attack: "⚔",
+};
+
+function formatTacticLabel(tactic, inferred) {
+  const raw = tactic || "auto";
+  const eff = inferred || "balanced";
+  if (raw === "auto") {
+    return `${TACTIC_ICONS.auto} ${t("tacticAuto", { stance: t(`tactic_${eff}`) })}`;
+  }
+  return `${TACTIC_ICONS[raw] || "⚖"} ${t(`tactic_${raw}`)}`;
+}
+
+function renderTeamTacticPills() {
+  if (!state.matchup?.teams || state.matchup.teams.length < 2) return;
+  const ids = ["teamATacticBtn", "teamBTacticBtn"];
+  state.matchup.teams.slice(0, 2).forEach((team, idx) => {
+    const btn = $(ids[idx]);
+    if (!btn) return;
+    const tactic = team.tactic || "auto";
+    const inferred = team.inferredTactic || "balanced";
+    const effective = tactic === "auto" ? inferred : tactic;
+    btn.textContent = formatTacticLabel(tactic, inferred);
+    btn.className = `tactic-pill tactic-${effective}${tactic === "auto" ? " is-auto" : ""}`;
+    btn.title = t("tacticCycleHint");
+    const isLockedLive =
+      state.live.active &&
+      (state.live.room?.you?.role === "spectator" ||
+        state.live.room?.you?.teamIdx !== idx ||
+        state.live.room?.phase === "finished");
+    btn.disabled = Boolean(isLockedLive);
+  });
+}
+
+function cycleTeamTactic(teamIdx) {
+  if (!state.matchup?.teams?.[teamIdx]) return;
+  const team = state.matchup.teams[teamIdx];
+  const cur = team.tactic || "auto";
+  const nextIdx = (TACTIC_CYCLE.indexOf(cur) + 1) % TACTIC_CYCLE.length;
+  team.tactic = TACTIC_CYCLE[nextIdx];
+  window.ElTashkeelaSfx?.playClick?.();
+  recalculateAndRender();
+}
+
+const DRAFT_BUDGET_CAP = 120;
+const DRAFT_MIN_SLOT_RESERVE = 1;
+
+function getPlayerBudgetPrice(ovr) {
+  const r = Number(ovr) || 75;
+  if (r >= 95) return 26;
+  if (r === 94) return 23;
+  if (r === 93) return 20;
+  if (r === 92) return 18;
+  if (r === 91) return 16;
+  if (r === 90) return 14;
+  if (r === 89) return 12.5;
+  if (r === 88) return 11;
+  if (r === 87) return 10;
+  if (r === 86) return 9;
+  if (r === 85) return 8;
+  if (r === 84) return 7;
+  if (r === 83) return 6;
+  if (r === 82) return 5;
+  if (r === 81) return 4.5;
+  if (r === 80) return 4;
+  if (r >= 78) return 3;
+  if (r >= 75) return 2;
+  return 1;
+}
+
+function formatBudgetNum(n) {
+  const rounded = Math.round(Number(n) * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+}
+
+function getTeamBudgetInfo(teamIdx) {
+  const cap = state.draft.budgetCap || DRAFT_BUDGET_CAP;
+  const players = state.matchup?.teams?.[teamIdx]?.players || [];
+  let spent = 0;
+  for (const p of players) {
+    spent += getPlayerBudgetPrice(p.ovr);
+  }
+  spent = Math.round(spent * 10) / 10;
+  const remaining = Math.round((cap - spent) * 10) / 10;
+  const openAfterThisPick = Math.max(0, 11 - players.length - 1);
+  const reserve = openAfterThisPick * DRAFT_MIN_SLOT_RESERVE;
+  const maxSpendable = Math.round((remaining - reserve) * 10) / 10;
+  return { cap, spent, remaining, reserve, maxSpendable, openAfterThisPick };
+}
+
+function canAffordInDraft(teamIdx, player) {
+  const price = getPlayerBudgetPrice(player?.ovr);
+  if (!state.draft.budgetEnabled || state.live.active) {
+    return { ok: true, price, remaining: DRAFT_BUDGET_CAP, maxSpendable: DRAFT_BUDGET_CAP, reserve: 0 };
+  }
+  const info = getTeamBudgetInfo(teamIdx);
+  return {
+    ok: price <= info.maxSpendable + 1e-6,
+    price,
+    ...info,
+  };
+}
+
+function updateDraftBudgetUI(slot) {
+  const toggleBtn = $("btnToggleDraftBudget");
+  const badge = $("draftBudgetBadge");
+  const isLocalDraft = Boolean(state.draft.active && !state.live.active && !state.daily?.active);
+
+  if (toggleBtn) {
+    toggleBtn.classList.toggle("hidden", !isLocalDraft);
+    toggleBtn.setAttribute("aria-pressed", state.draft.budgetEnabled ? "true" : "false");
+    toggleBtn.classList.toggle("is-active", Boolean(state.draft.budgetEnabled));
+    toggleBtn.textContent = state.draft.budgetEnabled ? t("budgetCap") : t("budgetFree");
+  }
+
+  if (badge) {
+    if (!isLocalDraft || !state.draft.budgetEnabled || !slot) {
+      badge.classList.add("hidden");
+    } else {
+      const info = getTeamBudgetInfo(slot.teamIdx);
+      badge.classList.remove("hidden");
+      badge.textContent = `${t("budgetRemaining", { rem: formatBudgetNum(info.remaining) })}${info.reserve > 0 ? ` · ${t("budgetMaxNow", { max: formatBudgetNum(Math.max(0, info.maxSpendable)) })}` : ""}`;
+      badge.classList.toggle("is-tight", info.remaining <= 20);
+      badge.classList.toggle("is-critical", info.maxSpendable <= 4);
+    }
+  }
+}
 
 function trackTelemetry(event, meta = {}) {
   try {
@@ -845,13 +982,19 @@ function attachPlayerAutocomplete({
         ? `<img src="${escapeHtml(cachedImg)}" alt="" />`
         : renderKitOrInitials(p.club, p.nation, undefined, p.name);
       const meta = [p.club, p.nation].filter(Boolean).join(" · ");
+      const showBudgetPrice = Boolean(state.draft.active && state.draft.budgetEnabled && !state.live.active);
+      const curSlot = showBudgetPrice ? getCurrentDraftSlot() : null;
+      const afford = curSlot ? canAffordInDraft(curSlot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) };
+      const priceBadge = showBudgetPrice
+        ? `<span class="ac-price-pill ${afford.ok ? "" : "is-over"}">${formatBudgetNum(afford.price)}M</span>`
+        : "";
       const rightSlot = isTaken
         ? `<span class="ac-taken-tag">On ${escapeHtml(clash.teamName)}</span>`
-        : `<span class="ac-ovr">${badgeOverride || p.ovr}</span>`;
+        : `${priceBadge}<span class="ac-ovr">${badgeOverride || p.ovr}</span>`;
 
       const acNameText = getPlayerDisplayName(p);
       return `
-        <div class="ac-item ${isTaken ? "is-taken" : ""}" role="option" data-ac-idx="${entryIdx}">
+        <div class="ac-item ${isTaken ? "is-taken" : ""} ${showBudgetPrice && !afford.ok ? "is-over-budget" : ""}" role="option" data-ac-idx="${entryIdx}">
           <span class="ac-pos">${escapeHtml(p.pos || "CM")}</span>
           <div class="ac-thumb">${thumb}</div>
           <div class="ac-main">
@@ -1257,6 +1400,21 @@ function draftPickPlayer(pick, opts = {}) {
     showBanner(`${pick.name} is already on ${clash.teamName} — pick someone else!`, "error");
     return;
   }
+  if (!opts.autoPicked && state.draft.budgetEnabled && !state.live.active) {
+    const afford = canAffordInDraft(slot.teamIdx, pick);
+    if (!afford.ok) {
+      showBanner(
+        t("budgetTooExpensive", {
+          name: getPlayerDisplayName(pick),
+          price: formatBudgetNum(afford.price),
+          max: formatBudgetNum(Math.max(0, afford.maxSpendable)),
+          reserve: formatBudgetNum(afford.reserve),
+        }),
+        "error",
+      );
+      return;
+    }
+  }
   if (!opts.autoPicked) {
     hideBanner();
   }
@@ -1397,7 +1555,16 @@ function autoFillRemainingDraft() {
       theme: activeTheme,
       limit: 300,
     });
-    const chosen = candidates.find((p) => !findPlayerClash(p.name, p.wiki));
+    const available = candidates.filter((p) => !findPlayerClash(p.name, p.wiki));
+    let chosen = null;
+    if (state.draft.budgetEnabled) {
+      chosen = available.find((p) => canAffordInDraft(slot.teamIdx, p).ok);
+      if (!chosen && available.length) {
+        chosen = [...available].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr))[0];
+      }
+    } else {
+      chosen = available[0];
+    }
     if (!chosen) break;
     const fresh = buildResolvedFromSelection(chosen, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
     if (!fresh) break;
@@ -1972,6 +2139,7 @@ function renderDraftBar() {
     $("draftPickerBody").classList.add("hidden");
     $("draftCompleteBanner").classList.remove("hidden");
     $("btnDraftAutoFill").classList.add("hidden");
+    updateDraftBudgetUI(null);
     window.ElTashkeelaMindGames?.renderMindGamesBar?.({ active: false, isLive: false });
     const kickBtn = $("btnDraftKickoff");
     if (kickBtn) {
@@ -1997,6 +2165,7 @@ function renderDraftBar() {
   $("draftCompleteBanner").classList.add("hidden");
   $("btnDraftAutoFill").classList.remove("hidden");
   updateDraftTimerUI();
+  updateDraftBudgetUI(slot);
 
   document.body.classList.add("mobile-drafting");
   renderQuickPicksForSlot(slot, locPosLabel, activeTheme, themeDef);
@@ -2185,7 +2354,10 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
   }).filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki));
 
   const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
-  const candidateBase = (roleFiltered.length >= 5 ? roleFiltered : rawPool).slice(0, 30);
+  const showBudgetPrice = Boolean(state.draft.budgetEnabled && !state.live.active && !state.daily?.active);
+  const poolForSlot = roleFiltered.length >= 5 ? roleFiltered : rawPool;
+  const affordablePool = showBudgetPrice ? poolForSlot.filter((p) => canAffordInDraft(slot.teamIdx, p).ok) : poolForSlot;
+  const candidateBase = (affordablePool.length >= 5 ? affordablePool : poolForSlot).slice(0, 40);
 
   const dailyTray =
     state.daily?.active && window.ElTashkeelaDaily?.getDailyTrayForSlot
@@ -2214,8 +2386,9 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
   let stillSelected = false;
 
   ranked.forEach(({ player: p, deltaInfo }, idx) => {
+    const afford = showBudgetPrice ? canAffordInDraft(slot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) };
     const card = document.createElement("div");
-    card.className = `candidate-card ${idx === 0 ? "is-best-fit" : ""} ${prevId === p.id ? "is-selected" : ""}`;
+    card.className = `candidate-card ${idx === 0 ? "is-best-fit" : ""} ${prevId === p.id ? "is-selected" : ""} ${showBudgetPrice && !afford.ok ? "is-over-budget" : ""}`;
     card.dataset.playerId = p.id;
     card.setAttribute("role", "button");
     card.setAttribute("tabindex", "0");
@@ -2226,6 +2399,9 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       deltaInfo.chemDelta > 0
         ? `<span class="cand-chem-delta">+${deltaInfo.chemDelta}</span>`
         : "";
+    const priceChip = showBudgetPrice
+      ? `<span class="cand-price-pill ${afford.ok ? "" : "is-over"}">${formatBudgetNum(afford.price)}M</span>`
+      : "";
     const displayName = getPlayerDisplayName(p);
 
     card.innerHTML = `
@@ -2238,6 +2414,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       <div class="cand-club">${escapeHtml(p.club)}</div>
       <div class="cand-foot">
         <span class="cand-ovr">${p.ovr}</span>
+        ${priceChip}
         ${deltaChip}
       </div>
     `;
@@ -4692,6 +4869,19 @@ function wireEvents() {
   $("btnSkipReveal")?.addEventListener("click", finishStagedReveal);
   $("btnStartGhostChallenge")?.addEventListener("click", startGhostChallengeDraft);
   $("btnExportCard")?.addEventListener("click", exportResultCardPng);
+
+  $("teamATacticBtn")?.addEventListener("click", () => cycleTeamTactic(0));
+  $("teamBTacticBtn")?.addEventListener("click", () => cycleTeamTactic(1));
+  $("btnToggleDraftBudget")?.addEventListener("click", () => {
+    if (state.live.active || state.daily?.active) return;
+    state.draft.budgetEnabled = !state.draft.budgetEnabled;
+    window.ElTashkeelaSfx?.playClick?.();
+    renderDraftBar();
+  });
+  window.addEventListener("eltashkeela:langchange", () => {
+    renderTeamTacticPills();
+    if (state.draft.active) renderDraftBar();
+  });
 }
 
 wireEvents();

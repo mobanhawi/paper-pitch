@@ -2500,6 +2500,93 @@ html[dir="rtl"] .live-code-input {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Draft Pool Lock Badge & 5-Archetype Recommendation Pills           */
+/* ------------------------------------------------------------------ */
+.draft-pool-lock-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.48rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #7c2d12;
+  background: #fef3c7;
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  white-space: nowrap;
+}
+
+.theme-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.theme-pill.active:disabled {
+  opacity: 1;
+}
+
+.cand-archetype-pill {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.08rem 0.34rem;
+  margin-bottom: 0.12rem;
+  font-family: var(--font-sans);
+  font-size: 0.61rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #121417;
+  background: #fef3c7;
+  border: 1px solid #121417;
+  border-radius: var(--radius-xs, 3px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cand-archetype-pill[data-archetype="top_ovr"] {
+  background: #fef08a;
+  color: #713f12;
+}
+
+.cand-archetype-pill[data-archetype="max_chem"] {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.cand-archetype-pill[data-archetype="top_attack"],
+.cand-archetype-pill[data-archetype="speedster"] {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.cand-archetype-pill[data-archetype="top_defense"],
+.cand-archetype-pill[data-archetype="shot_stopper"],
+.cand-archetype-pill[data-archetype="sweeper_gk"] {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.cand-archetype-pill[data-archetype="budget_gem"] {
+  background: #f3e8ff;
+  color: #581c87;
+}
+
+.cand-archetype-pill[data-archetype="iron_lungs"] {
+  background: #ffedd5;
+  color: #7c2d12;
+}
+
+@media (max-width: 640px) {
+  .cand-archetype-pill {
+    font-size: 0.56rem;
+    padding: 0.06rem 0.26rem;
+  }
+}
+
 /* ================================================================== */
 /* Full-Screen Blue / Red Turn Theme (Smooth Transitions, Zero Overflow) */
 /* ================================================================== */

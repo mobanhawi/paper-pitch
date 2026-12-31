@@ -6,10 +6,10 @@
 
   const DAILY_EN = {
     dailyTriggerLabel: "Daily Tashkeela",
-    dailyTriggerSub: "Daily XI · 120M cap · Streak",
+    dailyTriggerSub: "Daily XI · UTC pool & cap · Streak",
     dailyKicker: "DAILY",
     dailyTitle: "Daily Tashkeela",
-    dailySubtitle: "Same opponent XI & same draft picks worldwide today. Beat it to build your streak!",
+    dailySubtitle: "Same UTC pool, budget cap & opponent XI worldwide today. Beat it to build your streak!",
     dailyStreakLabel: "Streak",
     dailyBestLabel: "Best",
     dailyPlayedLabel: "Played",
@@ -18,6 +18,8 @@
     dailyBtnClose: "Close",
     dailyBtnCopyWa: "Copy for WhatsApp",
     dailyBtnOpenWa: "WhatsApp",
+    dailyBtnShareStreak: "Share Streak",
+    dailyStreakCopied: "Streak copied — share it with your crew!",
     dailyCopiedToast: "Daily grid copied — paste it in your WhatsApp group!",
     dailyWinStamp: "VICTORY",
     dailyDrawStamp: "DRAW",
@@ -38,14 +40,16 @@
     dailyOppBadge: "Today's Opponent XI",
     dailyAttDef: "ATT {att} · DEF {def}",
     dailyCompletedBanner: "Daily Tashkeela complete! Check your Wordle grid & share card above.",
+    dailyPoolChip: "{pool}",
+    dailyBudgetChip: "{cap}M",
   };
 
   const DAILY_AR = {
     dailyTriggerLabel: "تشكيلة اليوم",
-    dailyTriggerSub: "تحدي يومي · ميزانية ١٢٠م · سلسلة",
+    dailyTriggerSub: "تحدي يومي · ميزانية النهارده · سلسلة",
     dailyKicker: "يومي",
     dailyTitle: "تشكيلة اليوم",
-    dailySubtitle: "نفس تشكيلة الخصم ونفس الاختيارات لكل اللاعبين النهارده في العالم. اكسبها وحافظ على سلسلتك!",
+    dailySubtitle: "نفس القائمة وميزانية النهارده وتشكيلة الخصم لكل اللعيبة في العالم. اكسبها وحافظ على سلسلتك!",
     dailyStreakLabel: "السلسلة",
     dailyBestLabel: "أفضل سلسلة",
     dailyPlayedLabel: "مرات اللعب",
@@ -54,7 +58,9 @@
     dailyBtnClose: "إغلاق",
     dailyBtnCopyWa: "نسخ لواتساب",
     dailyBtnOpenWa: "واتساب",
-    dailyCopiedToast: "تم نسخ نتيجة تشكيلة اليوم — ابعتها في جروب الواتساب!",
+    dailyBtnShareStreak: "شارك سلسلتك",
+    dailyStreakCopied: "سلسلتك اتنسخت — ابعتها للشلة!",
+    dailyCopiedToast: "نتيجة تشكيلة اليوم اتنسخت — ابعتها في جروب الواتساب!",
     dailyWinStamp: "فوز",
     dailyDrawStamp: "تعادل",
     dailyLossStamp: "خسارة",
@@ -74,6 +80,8 @@
     dailyOppBadge: "تشكيلة خصم النهارده",
     dailyAttDef: "هجوم {att} · دفاع {def}",
     dailyCompletedBanner: "مبروك خلصت تشكيلة اليوم! شوف شبكة النتائج وشاركها فوق.",
+    dailyPoolChip: "{pool}",
+    dailyBudgetChip: "ميزانية {cap}م",
   };
 
   if (window.ElTashkeelaI18n?.registerStrings) {
@@ -124,19 +132,197 @@
     { id: "neutral", labelEn: "Neutral", labelAr: "محايد", color: "#1b499b" },
   ];
 
-  const DAILY_SLOTS = [
-    { pos: "GK", role: "GK", x: 50, y: 8 },
-    { pos: "LB", role: "DEF", x: 14, y: 19 },
-    { pos: "CB", role: "DEF", x: 38, y: 18 },
-    { pos: "CB", role: "DEF", x: 62, y: 18 },
-    { pos: "RB", role: "DEF", x: 86, y: 19 },
-    { pos: "CDM", role: "MID", x: 50, y: 31 },
-    { pos: "CM", role: "MID", x: 25, y: 31 },
-    { pos: "CAM", role: "MID", x: 75, y: 31 },
-    { pos: "LW", role: "FWD", x: 16, y: 42 },
-    { pos: "RW", role: "FWD", x: 84, y: 42 },
-    { pos: "ST", role: "FWD", x: 50, y: 42 },
+  const VALID_POOLS = [
+    "all",
+    "egypt",
+    "egypt_legends",
+    "legends",
+    "premier_league",
+    "champions_league",
+    "la_liga",
+    "modern",
   ];
+  const DAILY_POOL_CANDIDATES = [
+    "all",
+    "egypt",
+    "legends",
+    "premier_league",
+    "champions_league",
+    "la_liga",
+    "modern",
+  ];
+  const PL_CLUBS = new Set([
+    "arsenal", "arsenal legends", "aston villa", "brighton", "chelsea", "chelsea legends",
+    "everton", "liverpool", "liverpool legends", "manchester city", "manchester city legends",
+    "manchester united", "manchester united legends", "newcastle united", "newcastle legends",
+    "tottenham", "west ham", "crystal palace", "fulham", "brentford", "wolves", "leicester city",
+  ]);
+  const LA_LIGA_CLUBS = new Set([
+    "real madrid", "real madrid legends", "barcelona", "barcelona legends",
+    "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
+    "sevilla", "villarreal", "valencia", "real betis",
+  ]);
+  const UCL_EXTRA_CLUBS = new Set([
+    "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
+    "psg", "inter milan", "inter milan legends", "ac milan", "ac milan legends",
+    "juventus", "juventus legends", "napoli", "as roma", "as roma legends",
+    "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
+  ]);
+  const POOL_LABELS = {
+    all: { en: "All Stars", ar: "كل النجوم" },
+    egypt: { en: "Egyptian Players", ar: "لعيبة مصر" },
+    egypt_legends: { en: "Egyptian Legends", ar: "أساطير مصر" },
+    legends: { en: "Legends", ar: "الأساطير" },
+    premier_league: { en: "Premier League", ar: "الدوري الإنجليزي" },
+    champions_league: { en: "Champions League", ar: "دوري الأبطال" },
+    la_liga: { en: "La Liga", ar: "الدوري الإسباني" },
+    modern: { en: "Current Stars", ar: "نجوم دلوقتي" },
+  };
+
+  function isLegendPlayer(p) {
+    if (!p) return false;
+    const era = String(p.era || "").trim().toLowerCase();
+    return Boolean((era && era !== "modern") || /legend/i.test(p.club || ""));
+  }
+
+  function playerMatchesPool(p, poolKey) {
+    const key = String(poolKey || "all").trim().toLowerCase();
+    if (!key || key === "all") return true;
+    if (!p) return false;
+    const club = String(p.club || "").trim().toLowerCase();
+    const nation = String(p.nation || p.country || "").trim().toLowerCase();
+    const era = String(p.era || "").trim().toLowerCase();
+    const hasLegendClub = /legend/i.test(club);
+    const isLeg = Boolean((era && era !== "modern") || hasLegendClub);
+    if (key === "egypt") return nation === "egypt";
+    if (key === "egypt_legends") return nation === "egypt" && isLeg;
+    if (key === "legends") return isLeg;
+    if (key === "premier_league") return PL_CLUBS.has(club);
+    if (key === "champions_league") {
+      return PL_CLUBS.has(club) || LA_LIGA_CLUBS.has(club) || UCL_EXTRA_CLUBS.has(club);
+    }
+    if (key === "la_liga") return LA_LIGA_CLUBS.has(club);
+    if (key === "modern") return (!era || era === "modern") && !hasLegendClub;
+    return false;
+  }
+
+  function getPoolLabel(poolKey, langOverride) {
+    const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
+    const entry = POOL_LABELS[poolKey] || POOL_LABELS.all;
+    return lang === "ar" ? entry.ar : entry.en;
+  }
+
+  function getPlayerBudgetPrice(ovr) {
+    const r = Number(ovr) || 75;
+    if (r >= 95) return 26;
+    if (r === 94) return 23;
+    if (r === 93) return 20;
+    if (r === 92) return 18;
+    if (r === 91) return 16;
+    if (r === 90) return 14;
+    if (r === 89) return 12.5;
+    if (r === 88) return 11;
+    if (r === 87) return 10;
+    if (r === 86) return 9;
+    if (r === 85) return 8;
+    if (r === 84) return 7;
+    if (r === 83) return 6;
+    if (r === 82) return 5;
+    if (r === 81) return 4.5;
+    if (r === 80) return 4;
+    if (r >= 78) return 3;
+    if (r >= 75) return 2;
+    return 1;
+  }
+
+  const DAILY_TACTICS = [
+    "balanced",
+    "park_the_bus",
+    "counter_attack",
+    "high_press",
+    "all_out_attack",
+  ];
+  const TACTIC_LABELS = {
+    balanced: { icon: "⚖", en: "Balanced", ar: "متوازن" },
+    park_the_bus: { icon: "🚌", en: "Park the Bus", ar: "ركن الأتوبيس" },
+    counter_attack: { icon: "⚡", en: "Counter", ar: "المرتدات" },
+    high_press: { icon: "🔥", en: "High Press", ar: "ضغط عالي" },
+    all_out_attack: { icon: "⚔", en: "All-Out Attack", ar: "هجوم كاسح" },
+  };
+  function getTacticLabel(tactic, langOverride) {
+    const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
+    const entry = TACTIC_LABELS[tactic] || TACTIC_LABELS.balanced;
+    return `${entry.icon} ${lang === "ar" ? entry.ar : entry.en}`;
+  }
+
+  const DAILY_FORMATION_KEYS = ["4-3-3", "4-4-2", "3-5-2", "4-2-3-1", "5-3-2"];
+  const DAILY_FORMATIONS = {
+    "4-3-3": [
+      { pos: "GK", role: "GK", x: 50, y: 8 },
+      { pos: "LB", role: "DEF", x: 14, y: 19 },
+      { pos: "CB", role: "DEF", x: 38, y: 18 },
+      { pos: "CB", role: "DEF", x: 62, y: 18 },
+      { pos: "RB", role: "DEF", x: 86, y: 19 },
+      { pos: "CDM", role: "MID", x: 50, y: 31 },
+      { pos: "CM", role: "MID", x: 25, y: 31 },
+      { pos: "CAM", role: "MID", x: 75, y: 31 },
+      { pos: "LW", role: "FWD", x: 16, y: 42 },
+      { pos: "RW", role: "FWD", x: 84, y: 42 },
+      { pos: "ST", role: "FWD", x: 50, y: 42 },
+    ],
+    "4-4-2": [
+      { pos: "GK", role: "GK", x: 50, y: 8 },
+      { pos: "LB", role: "DEF", x: 14, y: 19 },
+      { pos: "CB", role: "DEF", x: 38, y: 18 },
+      { pos: "CB", role: "DEF", x: 62, y: 18 },
+      { pos: "RB", role: "DEF", x: 86, y: 19 },
+      { pos: "LM", role: "MID", x: 14, y: 31 },
+      { pos: "CM", role: "MID", x: 38, y: 31 },
+      { pos: "CM", role: "MID", x: 62, y: 31 },
+      { pos: "RM", role: "MID", x: 86, y: 31 },
+      { pos: "ST", role: "FWD", x: 36, y: 42 },
+      { pos: "ST", role: "FWD", x: 64, y: 42 },
+    ],
+    "3-5-2": [
+      { pos: "GK", role: "GK", x: 50, y: 8 },
+      { pos: "CB", role: "DEF", x: 24, y: 18 },
+      { pos: "CB", role: "DEF", x: 50, y: 17 },
+      { pos: "CB", role: "DEF", x: 76, y: 18 },
+      { pos: "LM", role: "MID", x: 12, y: 31 },
+      { pos: "CDM", role: "MID", x: 34, y: 29 },
+      { pos: "CAM", role: "MID", x: 50, y: 34 },
+      { pos: "CM", role: "MID", x: 66, y: 29 },
+      { pos: "RM", role: "MID", x: 88, y: 31 },
+      { pos: "ST", role: "FWD", x: 36, y: 42 },
+      { pos: "ST", role: "FWD", x: 64, y: 42 },
+    ],
+    "4-2-3-1": [
+      { pos: "GK", role: "GK", x: 50, y: 8 },
+      { pos: "LB", role: "DEF", x: 14, y: 19 },
+      { pos: "CB", role: "DEF", x: 38, y: 18 },
+      { pos: "CB", role: "DEF", x: 62, y: 18 },
+      { pos: "RB", role: "DEF", x: 86, y: 19 },
+      { pos: "CDM", role: "MID", x: 35, y: 28 },
+      { pos: "CDM", role: "MID", x: 65, y: 28 },
+      { pos: "LW", role: "FWD", x: 18, y: 36 },
+      { pos: "CAM", role: "MID", x: 50, y: 35 },
+      { pos: "RW", role: "FWD", x: 82, y: 36 },
+      { pos: "ST", role: "FWD", x: 50, y: 43 },
+    ],
+    "5-3-2": [
+      { pos: "GK", role: "GK", x: 50, y: 8 },
+      { pos: "LB", role: "DEF", x: 12, y: 21 },
+      { pos: "CB", role: "DEF", x: 31, y: 18 },
+      { pos: "CB", role: "DEF", x: 50, y: 17 },
+      { pos: "CB", role: "DEF", x: 69, y: 18 },
+      { pos: "RB", role: "DEF", x: 88, y: 21 },
+      { pos: "CM", role: "MID", x: 26, y: 31 },
+      { pos: "CDM", role: "MID", x: 50, y: 30 },
+      { pos: "CM", role: "MID", x: 74, y: 31 },
+      { pos: "ST", role: "FWD", x: 36, y: 42 },
+      { pos: "ST", role: "FWD", x: 64, y: 42 },
+    ],
+  };
 
   const DAILY_THEMES = [
     { en: "Nile Legends XI", ar: "أساطير النيل" },
@@ -151,25 +337,14 @@
   let dailyActive = false;
   let passAndPlayEnabled = true;
   let activeDailyDateKey = "";
+  let currentDailySpec = null;
   let currentDailyOpponent = null;
   let dailyPanelOpen = false;
 
-  // --- Deterministic Hashing & Seeded PRNG ---
+  // --- Deterministic Hashing & Seeded PRNG (Pure UTC) ---
   function getDailyDateKey(now = new Date()) {
-    try {
-      const formatted = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Africa/Cairo",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(now);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) {
-        return formatted;
-      }
-    } catch {
-      // Fallback to UTC ISO date below
-    }
-    return now.toISOString().slice(0, 10);
+    const dt = now instanceof Date ? now : new Date(now);
+    return dt.toISOString().slice(0, 10);
   }
 
   function shiftDateKey(dateKey, deltaDays) {
@@ -338,29 +513,128 @@
     return "MID";
   }
 
-  function buildDailyOpponent(catalog, dateKey) {
-    const list = Array.isArray(catalog) ? catalog : [];
-    const rng = mulberry32(fnv1aHash(`eltashkeela-daily-xi:${dateKey}`));
-    const theme = DAILY_THEMES[fnv1aHash(`daily-theme:${dateKey}`) % DAILY_THEMES.length];
-    const usedIds = new Set();
-    const players = [];
+  function uniqueHumanKey(p) {
+    return String(p?.wiki || p?.id || p?.name || "").trim().toLowerCase();
+  }
 
-    for (const slot of DAILY_SLOTS) {
-      const exactElite = list.filter(
-        (p) => !usedIds.has(p.id) && p.pos === slot.pos && (p.ovr || 0) >= 83
+  function computeCheapestXI(poolPlayers, slots) {
+    const byRole = { GK: [], DEF: [], MID: [], FWD: [] };
+    for (const p of poolPlayers) {
+      const r = p.role || getRoleForPos(p.pos);
+      if (byRole[r]) byRole[r].push(p);
+    }
+    for (const r of Object.keys(byRole)) {
+      byRole[r].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || String(a.id).localeCompare(String(b.id)));
+    }
+    const used = new Set();
+    let cost = 0;
+    for (const slot of slots) {
+      const list = byRole[slot.role] || [];
+      let chosen = list.find((p) => !used.has(uniqueHumanKey(p)));
+      if (!chosen) {
+        chosen = poolPlayers
+          .filter((p) => !used.has(uniqueHumanKey(p)))
+          .sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || String(a.id).localeCompare(String(b.id)))[0];
+      }
+      if (chosen) {
+        used.add(uniqueHumanKey(chosen));
+        cost += getPlayerBudgetPrice(chosen.ovr);
+      }
+    }
+    return Math.round(cost * 10) / 10;
+  }
+
+  function computeRemainingMinCost(available, remainingSlots) {
+    const used = new Set();
+    let cost = 0;
+    for (const slot of remainingSlots) {
+      const sameRole = available.filter(
+        (p) => !used.has(uniqueHumanKey(p)) && (p.role || getRoleForPos(p.pos)) === slot.role
       );
-      const exactAll = list.filter((p) => !usedIds.has(p.id) && p.pos === slot.pos);
-      const roleAll = list.filter(
-        (p) => !usedIds.has(p.id) && (p.role || getRoleForPos(p.pos)) === slot.role
-      );
-      const pool = exactElite.length ? exactElite : exactAll.length ? exactAll : roleAll.length ? roleAll : list.filter((p) => !usedIds.has(p.id));
+      const pool = sameRole.length ? sameRole : available.filter((p) => !used.has(uniqueHumanKey(p)));
       if (!pool.length) continue;
+      pool.sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
+      used.add(uniqueHumanKey(pool[0]));
+      cost += getPlayerBudgetPrice(pool[0].ovr);
+    }
+    return Math.round(cost * 10) / 10;
+  }
 
-      // Deterministic weighted pick among top sorted candidates
-      const sorted = pool.slice().sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || a.id.localeCompare(b.id));
-      const windowSize = Math.min(sorted.length, 10);
-      const picked = sorted[Math.floor(rng() * windowSize)];
-      usedIds.add(picked.id);
+  function buildDailyOpponent(catalog, dateKey, specOpts = {}) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const poolKey = specOpts.pool || "all";
+    const poolPlayers = list.filter((p) => playerMatchesPool(p, poolKey));
+    const oppFormation = specOpts.oppFormation && DAILY_FORMATIONS[specOpts.oppFormation] ? specOpts.oppFormation : "4-3-3";
+    const oppTactic = specOpts.oppTactic && DAILY_TACTICS.includes(specOpts.oppTactic) ? specOpts.oppTactic : "balanced";
+    const oppSlots = DAILY_FORMATIONS[oppFormation];
+    const budgetCap = Number.isFinite(specOpts.budgetCap) ? Number(specOpts.budgetCap) : 120;
+
+    const rng = mulberry32(fnv1aHash(`eltashkeela-daily-xi-v2:${dateKey}:${poolKey}`));
+    const theme = DAILY_THEMES[fnv1aHash(`daily-theme:${dateKey}`) % DAILY_THEMES.length];
+    const usedKeys = new Set();
+    const players = [];
+    let spent = 0;
+
+    for (let i = 0; i < oppSlots.length; i++) {
+      const slot = oppSlots[i];
+      const remainingSlots = oppSlots.slice(i + 1);
+      const avail = poolPlayers.filter((p) => !usedKeys.has(uniqueHumanKey(p)));
+      if (!avail.length) break;
+
+      const remMinCost = computeRemainingMinCost(avail, remainingSlots);
+      const maxSpendable = Math.round((budgetCap - spent - remMinCost) * 10) / 10;
+
+      const affordable = avail.filter((p) => getPlayerBudgetPrice(p.ovr) <= maxSpendable + 1e-6);
+      const exactAff = affordable.filter((p) => p.pos === slot.pos);
+      const roleAff = affordable.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
+
+      let candidates = exactAff.length
+        ? exactAff
+        : roleAff.length
+          ? roleAff
+          : affordable;
+
+      if (!candidates.length) {
+        // Fallback strictly to cheapest remaining candidate in role/pool
+        const roleAll = avail.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
+        candidates = (roleAll.length ? roleAll : avail)
+          .slice()
+          .sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || (b.ovr || 0) - (a.ovr || 0));
+      } else {
+        // Sort by OVR desc and pick from a deterministic window suited to the daily cap
+        candidates = candidates.slice().sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || String(a.id).localeCompare(String(b.id)));
+        const windowSize = budgetCap >= 130 ? Math.min(candidates.length, 8) : Math.min(candidates.length, 14);
+        const startOffset = budgetCap <= 85 && candidates.length > 6 ? Math.floor(candidates.length * 0.25) : 0;
+        const sliced = candidates.slice(startOffset, Math.min(candidates.length, startOffset + windowSize));
+        candidates = sliced.length ? sliced : candidates.slice(0, windowSize);
+      }
+
+      // If this pool is small (e.g. La Liga), double-check cheapest user 4-3-3 can still fit inside budgetCap
+      const userSlots = DAILY_FORMATIONS["4-3-3"];
+      let picked = candidates[Math.floor(rng() * candidates.length)];
+      if (poolPlayers.length <= 90) {
+        const pickedPrice = getPlayerBudgetPrice(picked.ovr);
+        const nextSpent = spent + pickedPrice;
+        if (nextSpent > budgetCap + 1e-6) {
+          picked = avail.slice().sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr))[0];
+        } else {
+          const checkOrder = [picked, ...candidates.filter((c) => c.id !== picked.id)];
+          for (const cand of checkOrder) {
+            const pCost = getPlayerBudgetPrice(cand.ovr);
+            if (spent + pCost > budgetCap - remMinCost + 1e-6) continue;
+            const afterRem = poolPlayers.filter(
+              (p) => !usedKeys.has(uniqueHumanKey(p)) && uniqueHumanKey(p) !== uniqueHumanKey(cand)
+            );
+            if (computeCheapestXI(afterRem, userSlots) <= budgetCap + 1e-6) {
+              picked = cand;
+              break;
+            }
+          }
+        }
+      }
+
+      usedKeys.add(uniqueHumanKey(picked));
+      spent = Math.round((spent + getPlayerBudgetPrice(picked.ovr)) * 10) / 10;
       players.push({
         id: picked.id,
         name: picked.name,
@@ -373,7 +647,19 @@
         ovr: picked.ovr,
         club: picked.club,
         nation: picked.nation,
+        era: picked.era || "",
+        wiki: picked.wiki || "",
+        isCaptain: false,
       });
+    }
+
+    // Award captain armband (C) to highest-OVR starter
+    if (players.length) {
+      let capIdx = 0;
+      for (let i = 1; i < players.length; i++) {
+        if ((players[i].ovr || 0) > (players[capIdx].ovr || 0)) capIdx = i;
+      }
+      players[capIdx].isCaptain = true;
     }
 
     const avgOvr = players.length
@@ -398,11 +684,15 @@
 
     return {
       dateKey,
+      pool: poolKey,
+      budgetCap,
+      totalCost: spent,
       name: getLang() === "ar" ? theme.ar : theme.en,
       nameEn: theme.en,
       nameAr: theme.ar,
       color: "#1b499b",
-      formation: "4-3-3",
+      formation: oppFormation,
+      tactic: oppTactic,
       avgOvr,
       att: avgAtt,
       def: avgDef,
@@ -414,38 +704,118 @@
     };
   }
 
-  // --- Deterministic 5-Card Tray Provider for Daily Draft ---
-  function getDailyTrayForSlot(slot, availablePool) {
+  function buildDailyChallengeSpec(catalog, dateKey = getDailyDateKey()) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const rng = mulberry32(fnv1aHash(`eltashkeela-daily-v2:${dateKey}`));
+    const seed = hashSeed(`eltashkeela-daily-sim:${dateKey}`);
+
+    // 1. Eligible pools with full positional depth (>=1 GK, >=8 DEF, >=6 MID, >=6 FWD)
+    const eligiblePools = DAILY_POOL_CANDIDATES.filter((poolKey) => {
+      const sub = list.filter((p) => playerMatchesPool(p, poolKey));
+      let gk = 0;
+      let def = 0;
+      let mid = 0;
+      let fwd = 0;
+      for (const p of sub) {
+        const r = p.role || getRoleForPos(p.pos);
+        if (r === "GK") gk += 1;
+        else if (r === "DEF") def += 1;
+        else if (r === "MID") mid += 1;
+        else if (r === "FWD") fwd += 1;
+      }
+      return gk >= 1 && def >= 8 && mid >= 6 && fwd >= 6;
+    });
+    const pool = eligiblePools.length
+      ? eligiblePools[Math.floor(rng() * eligiblePools.length)]
+      : "all";
+
+    // 2. Random opponent formation & style of play
+    const oppFormation = DAILY_FORMATION_KEYS[Math.floor(rng() * DAILY_FORMATION_KEYS.length)];
+    const oppTactic = DAILY_TACTICS[Math.floor(rng() * DAILY_TACTICS.length)];
+    const oppSlots = DAILY_FORMATIONS[oppFormation];
+
+    // 3. Budget cap in 60M-180M (5M increments), clamped to max(60, minSafePoolCost)
+    const poolPlayers = list.filter((p) => playerMatchesPool(p, pool));
+    const rawCap = 60 + Math.floor(rng() * 25) * 5; // 60, 65, ..., 180
+    const userMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, DAILY_FORMATIONS["4-3-3"]) : 48;
+    const oppMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, oppSlots) : 48;
+    const minSafePoolCost = Math.ceil((Math.max(userMin11, oppMin11) + 12) / 5) * 5;
+    const budgetCap = Math.min(180, Math.max(60, rawCap, minSafePoolCost));
+
+    // 4. Deterministic opponent XI inside pool & budgetCap
+    const opponent = buildDailyOpponent(list, dateKey, {
+      pool,
+      budgetCap,
+      oppFormation,
+      oppTactic,
+    });
+
+    return {
+      dateKey,
+      seed,
+      pool,
+      budgetCap,
+      minSafePoolCost: Math.max(60, minSafePoolCost),
+      oppTactic,
+      oppFormation,
+      oppSlots,
+      opponent,
+    };
+  }
+
+  // --- Deterministic 5-Card Tray Provider for Daily Draft (Pool + Budget Safe) ---
+  function getDailyTrayForSlot(slot, availablePool, budgetCtx = null) {
     if (!dailyActive || !slot || !Array.isArray(availablePool) || !availablePool.length) {
       return null;
     }
     const dateKey = activeDailyDateKey || getDailyDateKey();
+    const activePool = currentDailySpec?.pool || "all";
+    const poolFiltered = availablePool.filter((p) => playerMatchesPool(p, activePool));
+    const sourcePool = poolFiltered.length ? poolFiltered : availablePool;
     const slotKey = slot.slotIdx !== undefined ? String(slot.slotIdx) : slot.pos;
-    const rng = mulberry32(fnv1aHash(`eltashkeela-tray:${dateKey}:${slotKey}:${slot.pos}`));
+    const rng = mulberry32(fnv1aHash(`eltashkeela-tray:${dateKey}:${activePool}:${slotKey}:${slot.pos}`));
 
-    const exact = availablePool.filter((p) => p.pos === slot.pos);
-    const sameRole = availablePool.filter(
+    const maxSpendable =
+      budgetCtx && Number.isFinite(Number(budgetCtx.maxSpendable))
+        ? Number(budgetCtx.maxSpendable)
+        : Infinity;
+
+    const exact = sourcePool.filter((p) => p.pos === slot.pos);
+    const sameRole = sourcePool.filter(
       (p) => p.pos !== slot.pos && (p.role || getRoleForPos(p.pos)) === slot.role
     );
-    const rest = availablePool.filter(
+    const rest = sourcePool.filter(
       (p) => p.pos !== slot.pos && (p.role || getRoleForPos(p.pos)) !== slot.role
     );
 
     const picked = [];
     const seen = new Set();
+    const isAff = (p) => getPlayerBudgetPrice(p.ovr) <= maxSpendable + 1e-6;
     const takeFrom = (arr, limit) => {
       const shuffled = seededShuffle(arr, rng);
+      let taken = 0;
       for (const p of shuffled) {
-        if (picked.length >= 5 || limit <= 0) break;
-        if (!seen.has(p.id)) {
-          seen.add(p.id);
+        if (picked.length >= 5 || taken >= limit) break;
+        const hk = uniqueHumanKey(p);
+        if (!seen.has(hk)) {
+          seen.add(hk);
           picked.push(p);
-          limit -= 1;
+          taken += 1;
         }
       }
     };
 
-    takeFrom(exact, 3);
+    // Guarantee at least 2 affordable cards when budget mode is active so players never soft-lock
+    if (Number.isFinite(maxSpendable)) {
+      const affExact = exact.filter(isAff);
+      const affSameRole = sameRole.filter(isAff);
+      const affRest = rest.filter(isAff);
+      takeFrom(affExact, 2);
+      if (picked.length < 2) takeFrom(affSameRole, 2 - picked.length);
+      if (picked.length < 2) takeFrom(affRest, 2 - picked.length);
+    }
+
+    takeFrom(exact, 3 - picked.length > 0 ? 3 - picked.length : 0);
     takeFrom(sameRole, 5 - picked.length);
     takeFrom(exact, 5 - picked.length);
     takeFrom(rest, 5 - picked.length);
@@ -533,6 +903,7 @@
   function handleDailyMatchComplete(res) {
     const dateKey = activeDailyDateKey || getDailyDateKey();
     dailyActive = false;
+    window.ElTashkeelaApp?.restorePreDailySettings?.();
     const receipt = buildDailyReceipt(res, dateKey);
     const { store, saved } = recordDailyCompletion(dateKey, receipt);
     window.ElTashkeelaMindGames?.recordDailyScore?.(saved, store.streak || 1);
@@ -564,21 +935,27 @@
     const dateKey = getDailyDateKey();
     activeDailyDateKey = dateKey;
     const catalog = app.getCatalog?.() || [];
-    const opponent = buildDailyOpponent(catalog, dateKey);
-    currentDailyOpponent = opponent;
+    const spec = buildDailyChallengeSpec(catalog, dateKey);
+    currentDailySpec = spec;
+    currentDailyOpponent = spec.opponent;
     dailyActive = true;
     dailyPanelOpen = false;
     document.getElementById("dailySection")?.classList.add("hidden");
 
-    const seed = hashSeed(`eltashkeela-daily-sim:${dateKey}`);
     app.startDailyDraftWithSeed({
       dateKey,
-      seed,
+      seed: spec.seed,
       numGames: 1,
+      pool: spec.pool,
+      budgetCap: spec.budgetCap,
+      oppTactic: spec.oppTactic,
+      oppFormation: spec.oppFormation,
       opponent: {
-        name: getLang() === "ar" ? opponent.nameAr : opponent.nameEn,
-        color: opponent.color,
-        players: opponent.players,
+        name: getLang() === "ar" ? spec.opponent.nameAr : spec.opponent.nameEn,
+        color: spec.opponent.color,
+        tactic: spec.oppTactic,
+        formation: spec.oppFormation,
+        players: spec.opponent.players,
       },
       onComplete: handleDailyMatchComplete,
     });
@@ -635,13 +1012,19 @@
     const store = readDailyStore();
     const receipt = overrideReceipt || store.history[dateKey] || null;
     const catalog = window.ElTashkeelaApp?.getCatalog?.() || [];
-    if (!currentDailyOpponent || currentDailyOpponent.dateKey !== dateKey) {
+    if (!currentDailySpec || currentDailySpec.dateKey !== dateKey) {
       if (catalog.length) {
-        currentDailyOpponent = buildDailyOpponent(catalog, dateKey);
+        currentDailySpec = buildDailyChallengeSpec(catalog, dateKey);
+        currentDailyOpponent = currentDailySpec.opponent;
       }
     }
     const lang = getLang();
-    const opp = currentDailyOpponent;
+    const spec = currentDailySpec;
+    const opp = spec?.opponent || currentDailyOpponent;
+    const poolLabel = getPoolLabel(spec?.pool || "all", lang);
+    const budgetCap = spec?.budgetCap || 120;
+    const oppFormation = spec?.oppFormation || opp?.formation || "4-3-3";
+    const oppTacticLabel = getTacticLabel(spec?.oppTactic || opp?.tactic || "balanced", lang);
     const oppTitle = opp ? (lang === "ar" ? opp.nameAr : opp.nameEn) : tr("dailyOppBadge");
     const starsHtml = opp
       ? opp.topStars
@@ -693,12 +1076,20 @@
         `</div>`;
     }
 
+    const specsHtml =
+      `<div class="daily-specs-strip" role="list" aria-label="Daily challenge specs">` +
+      `<span class="daily-spec-pill" role="listitem">📅 ${esc(dateKey)} UTC</span>` +
+      `<span class="daily-spec-pill" role="listitem">🏆 ${esc(poolLabel)}</span>` +
+      `<span class="daily-spec-pill is-budget" role="listitem">💰 ${esc(tr("dailyBudgetChip", { cap: budgetCap }))}</span>` +
+      `<span class="daily-spec-pill is-tactic" role="listitem">🧠 ${esc(oppTacticLabel)} (${esc(oppFormation)})</span>` +
+      `</div>`;
+
     const previewHtml =
       `<div class="daily-preview-card">` +
       `<div>` +
       `<div class="daily-kicker" style="background:var(--team-a,#1b499b);margin-bottom:6px;">${esc(tr("dailyOppBadge"))}</div>` +
       `<h4 class="daily-opp-name">${esc(oppTitle)}</h4>` +
-      `<p class="daily-opp-meta">4-3-3 · ${opp ? esc(tr("dailyAttDef", { att: opp.att, def: opp.def })) : "—"}</p>` +
+      `<p class="daily-opp-meta">${esc(oppFormation)} · ${esc(oppTacticLabel)} · ${opp ? esc(tr("dailyAttDef", { att: opp.att, def: opp.def })) : "—"}</p>` +
       `<div class="daily-opp-stars">${starsHtml}</div>` +
       `</div>` +
       `<button type="button" id="btnDailyStartDraft" class="daily-cta-btn">${esc(receipt ? tr("dailyBtnReplay") : tr("dailyBtnStart"))}</button>` +
@@ -710,17 +1101,21 @@
       `<div class="daily-masthead">` +
       `<div class="daily-stamp-row">` +
       `<span class="daily-kicker">${esc(tr("dailyKicker"))}</span>` +
-      `<span class="daily-date-chip">${esc(dateKey)}</span>` +
+      `<span class="daily-date-chip">📅 ${esc(dateKey)} UTC</span>` +
       `</div>` +
       `<h3 class="daily-title">${esc(tr("dailyTitle"))}</h3>` +
       `<p class="daily-sub">${esc(tr("dailySubtitle"))}</p>` +
       `</div>` +
       `<button type="button" id="btnCloseDailyPanel" class="daily-panel-close" aria-label="${esc(tr("dailyBtnClose"))}">✕</button>` +
       `</div>` +
+      `${specsHtml}` +
       `<div class="daily-stats-strip">` +
       `<div class="daily-stat-box"><span class="daily-stat-val">🔥 ${store.streak || 0}</span><span class="daily-stat-lbl">${esc(tr("dailyStreakLabel"))}</span></div>` +
       `<div class="daily-stat-box"><span class="daily-stat-val">${store.bestStreak || 0}</span><span class="daily-stat-lbl">${esc(tr("dailyBestLabel"))}</span></div>` +
       `<div class="daily-stat-box"><span class="daily-stat-val">${Object.keys(store.history || {}).length}</span><span class="daily-stat-lbl">${esc(tr("dailyPlayedLabel"))}</span></div>` +
+      `</div>` +
+      `<div class="daily-streak-share-row">` +
+      `<button type="button" id="btnDailyShareStreak" class="daily-share-streak-btn">🔥 ${esc(tr("dailyBtnShareStreak"))}</button>` +
       `</div>` +
       `${receipt ? receiptHtml : previewHtml}` +
       `</div>`;
@@ -732,6 +1127,55 @@
     container.querySelector("#btnDailyStartDraft")?.addEventListener("click", startDailyChallenge);
     container.querySelector("#btnDailyReplay")?.addEventListener("click", startDailyChallenge);
 
+    const streakShareBtn = container.querySelector("#btnDailyShareStreak");
+    streakShareBtn?.addEventListener("click", async () => {
+      const rankInfo = window.ElTashkeelaTitles?.getCareerRank?.();
+      const rankBadge = rankInfo?.rank?.badge || "⚽";
+      const rankName =
+        lang === "ar"
+          ? rankInfo?.rank?.ar || "عويل"
+          : rankInfo?.rank?.en || "3aweel";
+      const curStreak = store.streak || 0;
+      const best = store.bestStreak || 0;
+      const shareText =
+        lang === "ar"
+          ? `🔥 سلسلتي في تشكيلة اليوم: ${curStreak} (أفضل سلسلة: ${best}) · ${rankBadge} ${rankName} · تقدر تكسب تشكيلة ${dateKey} UTC؟ https://eltashkeela.com/`
+          : `🔥 El Tashkeela Daily Streak: ${curStreak} (Best: ${best}) · ${rankBadge} ${rankName} · Beat ${dateKey} UTC: https://eltashkeela.com/`;
+      let shared = false;
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "El Tashkeela Daily Streak",
+            text: shareText,
+            url: "https://eltashkeela.com/",
+          });
+          shared = true;
+        } catch {
+          // User cancelled or share failed; fall back to clipboard copy
+        }
+      }
+      if (!shared) {
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(shareText);
+          }
+        } catch {
+          // Ignore clipboard restrictions; toast still shows text confirmation
+        }
+      }
+      window.ElTashkeelaApp?.showBanner?.(tr("dailyStreakCopied"), "success");
+      const prev = streakShareBtn.textContent;
+      streakShareBtn.textContent = `✓ ${tr("dailyStreakCopied")}`;
+      setTimeout(() => {
+        streakShareBtn.textContent = prev;
+      }, 2200);
+      emitTelemetry("daily_shared", {
+        mode: "daily",
+        date: dateKey,
+        streak: curStreak,
+      });
+    });
+
     const copyBtn = container.querySelector("#btnDailyCopyWa");
     copyBtn?.addEventListener("click", async () => {
       if (!receipt) return;
@@ -740,6 +1184,7 @@
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(shareText);
         }
+        window.ElTashkeelaApp?.showBanner?.(tr("dailyCopiedToast"), "success");
         const prev = copyBtn.textContent;
         copyBtn.textContent = `✓ ${tr("dailyCopiedToast")}`;
         setTimeout(() => {
@@ -880,8 +1325,11 @@
     isDailyActive: () => dailyActive,
     setDailyActive: (flag) => {
       dailyActive = Boolean(flag);
+      if (!dailyActive) currentDailySpec = null;
     },
     getDailyDateKey,
+    buildDailyChallengeSpec,
+    getActiveDailySpec: () => currentDailySpec,
     getDailyTrayForSlot,
     getClubBadge,
     isPassAndPlayEnabled: () => passAndPlayEnabled,
@@ -890,6 +1338,14 @@
     handleDailyMatchComplete,
     hashSeed,
     getState: readDailyStore,
+    VALID_POOLS,
+    PL_CLUBS,
+    LA_LIGA_CLUBS,
+    UCL_EXTRA_CLUBS,
+    isLegendPlayer,
+    playerMatchesPool,
+    getPoolLabel,
+    getPlayerBudgetPrice,
   };
 
   if (document.readyState === "loading") {

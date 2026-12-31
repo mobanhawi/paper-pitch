@@ -487,6 +487,42 @@
   white-space: nowrap;
 }
 
+.daily-lb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 12px;
+  background: var(--bg-card, #fcf9f2);
+  border: 1.5px dashed var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  text-align: center;
+}
+
+.daily-lb-empty-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.daily-lb-empty-text {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary, #3b4048);
+  line-height: 1.45;
+}
+
+.daily-lb-invite-nudge {
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  background: var(--team-a-soft, #e6eefc);
+  border: 1.5px solid var(--team-a, #1b499b);
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-primary, #121417);
+}
+
 .daily-lb-actions {
   display: flex;
   flex-wrap: wrap;

@@ -191,8 +191,8 @@
 }
 
 .theater-speed-btn.active {
-  background: var(--ink-primary, #121417);
-  color: var(--gold-trophy, #eab308);
+  background: var(--turf-primary, #0e6334);
+  color: var(--bg-card, #fcf9f2);
 }
 
 .theater-ctrl-btn {
@@ -305,7 +305,7 @@
   font-size: 0.7rem;
   font-weight: 700;
   background: var(--ink-primary, #121417);
-  color: var(--gold-trophy, #eab308);
+  color: var(--bg-card, #fcf9f2);
   padding: 0.14rem 0.48rem;
   border-radius: var(--radius-xs, 3px);
   font-variant-numeric: tabular-nums;
@@ -774,8 +774,8 @@
 }
 
 .sed-chip.active {
-  background: var(--ink-primary, #121417);
-  color: var(--gold-trophy, #eab308);
+  background: var(--turf-primary, #0e6334);
+  color: var(--bg-card, #fcf9f2);
 }
 
 .sed-chip-count {
@@ -787,8 +787,8 @@
 }
 
 .sed-chip.active .sed-chip-count {
-  background: rgba(234, 179, 8, 0.22);
-  color: var(--gold-trophy, #eab308);
+  background: rgba(252, 249, 242, 0.22);
+  color: var(--bg-card, #fcf9f2);
 }
 
 .sed-grid {

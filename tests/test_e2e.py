@@ -179,13 +179,19 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Start Ahwa Pass & Play -> Step 0 Match Setup (phase-isolated + team name prompt) -> Start Draft
+            # 1. Start Ahwa Mode -> Step 0 defaults to solo 1P vs Ahwa AI + 1-Match Final with Customize Rules collapsed
             page.click("#btnDraftTeams")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
             self.assertEqual(page.locator("#ahwaSetupPoolGrid [data-setup-pool]").count(), 8)
             self.assertFalse(page.locator("#draftBar").is_visible())
             self.assertFalse(page.locator("#lockerRoomCard").is_visible())
             self.assertFalse(page.locator("#preKickoffSummaryBar").is_visible())
+            self.assertTrue(page.locator('#ahwaOpponentBar [data-ahwa-mode="ai"]').evaluate("el => el.classList.contains('active')"))
+            self.assertFalse(page.locator("#ahwaCustomizeDetails").evaluate("el => el.open"), "Customize Rules should start collapsed")
+            # Switch to Pass & Play (2P), expand Customize Rules, set 100-Match Series & custom team names
+            page.click('#ahwaOpponentBar [data-ahwa-mode="pass_play"]')
+            page.click("#ahwaCustomizeDetails summary")
+            page.click('#ahwaSetupCard [data-setup-series="100"]')
             page.fill("#ahwaTeamAInput", "Bibo Tashkeela")
             page.fill("#ahwaTeamBInput", "Yoyo Tashkeela")
             page.click("#btnAhwaStartDraft")
@@ -231,7 +237,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 page.click("#draftMindGamesBar [data-mg-peek]")
                 page.wait_for_selector("#draftMindGamesBar .mindgames-pills", timeout=5_000)
 
-            # 3. Quick Fill rest of the 22 picks (and verify banned star was NEVER drafted!)
+            # 3. Smart Auto-Fill XI rest of the 22 picks (and verify banned star was NEVER drafted!)
+            self.assertIn("Smart Auto-Fill", page.locator("#btnDraftAutoFill").inner_text())
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
             self.assertIn("Open Locker Room", page.locator("#btnDraftKickoff").inner_text())
@@ -243,12 +250,11 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_selector("#lockerRoomCard:not(.hidden)", timeout=5_000)
             # Duplicate captain dropdowns must NOT exist in checklist
             self.assertEqual(page.locator("#captainSelectA, #captainSelectB").count(), 0)
-            # Clicking Lock Blue before picking Blue Captain MUST show inline toast and block handoff
-            page.click("#btnLockBlueHandToRed")
-            page.wait_for_selector("#lockerInlineToast:not(.hidden)", timeout=5_000)
-            self.assertIn("Captain", page.locator("#lockerInlineToast").inner_text())
+            # Highest-OVR starter is auto-pre-selected as Captain so casual players aren't blocked
+            self.assertTrue(page.locator('#lockerRoomCard [data-locker-step="1"]').evaluate("el => el.classList.contains('is-done')"))
+            self.assertEqual(page.locator("#captainChoicePrompt .cap-chip.is-selected").count(), 1)
 
-            # Sub-step 1: Blue Captain only (Red chips hidden in 2P privacy) -> picking auto-opens Sub-step 2
+            # Sub-step 1: Blue Captain only (Red chips hidden in 2P privacy) -> tapping starter confirms & auto-opens Sub-step 2
             self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').count(), 0)
             page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
             page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
@@ -464,7 +470,7 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertIn(f"{cap_val}M", page.locator("#btnToggleDraftBudget").inner_text())
             self.assertGreater(page.locator("#draftQuickPicks .cand-style-pill").count(), 0, "Expected preferredStyle pills on quick picks")
             self.assertGreater(page.locator("#rosterListA .captain-tag").count(), 0, "Expected Daily opponent Captain (C) visible")
-            self.assertTrue(page.locator("#draftPoolLockBadge").is_visible())
+            self.assertFalse(page.locator("#draftThemeRow").is_visible(), "Expected locked draftThemeRow hidden during Daily Pick 1")
             self.assertGreaterEqual(page.locator("#draftQuickPicks .cand-archetype-pill").count(), 2)
             self._assert_no_horizontal_overflow(page, "mobile-daily-draft")
             page.click("#btnDraftAutoFill")
@@ -637,7 +643,7 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 ],
             )
 
-            # 3. Round 1: post-match Tip Jar MUST stay hidden (not shown every round!)
+            # 3. Round 1 (solo 1P + 1-Match Final default): post-match Tip Jar MUST stay hidden
             page.evaluate("() => localStorage.removeItem('eltashkeela_completed_rounds_v1')")
             page.click("#btnDraftTeams")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
@@ -645,17 +651,13 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
-            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="0"]', timeout=5_000)
-            page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
-            page.click("#btnLockBlueHandToRed")
-            page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
-            page.click("#btnPassHandoffReady")
-            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=5_000)
-            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.wait_for_selector("#lockerRoomCard:not(.hidden)", timeout=5_000)
             page.click("#btnLockerKickoff")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             page.click("#btnExpertKickoff")
-            page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#halftimeAdjustModal:not(.hidden)", timeout=20_000)
+            page.click("#btnHalftimeResume")
+            page.wait_for_selector("#halftimeAdjustModal", state="hidden", timeout=5_000)
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=15_000)
             self.assertTrue("hidden" in (page.locator("#btnOutcomeTipJar").get_attribute("class") or ""))
@@ -668,7 +670,9 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnResultsRematch")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             page.click("#btnExpertKickoff")
-            page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#halftimeAdjustModal:not(.hidden)", timeout=20_000)
+            page.click("#btnHalftimeResume")
+            page.wait_for_selector("#halftimeAdjustModal", state="hidden", timeout=5_000)
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=15_000)
 
@@ -825,9 +829,10 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Start Ahwa draft -> Step 0 -> Ban 1 star (with 2P handoff) -> verify banned strip visible
+            # 1. Start Ahwa draft (Pass & Play 2P) -> Step 0 -> Ban 1 star (with 2P handoff) -> verify banned strip visible
             page.click("#btnDraftTeams")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            page.click('#ahwaOpponentBar [data-ahwa-mode="pass_play"]')
             page.click("#btnAhwaStartDraft")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
@@ -1112,8 +1117,9 @@ class ElTashkeelaE2ETests(unittest.TestCase):
 
             page.locator("#btnDraftTeams").evaluate("el => el.click()")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
-            # Pick vs Ahwa AI (1P) & 1-Match Final right in Step 0, then Start Draft
+            # Solo 1P AI + 1-Match Final are now default; open Customize Rules to confirm 1-Match Final
             page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            page.click("#ahwaCustomizeDetails summary")
             page.click('#ahwaSetupCard [data-setup-series="1"]')
             page.click("#btnAhwaStartDraft")
 
@@ -1219,6 +1225,66 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertNotIn("هبوط", en_spoon, "EN leagueWoodenSpoonBadge must not contain Arabic text")
 
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Round 2 QA test: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_khomasy_parity_daily_stepper_and_cairo_print_consistency(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. Daily Tashkeela: 3-step stepper (no Ban step) + hidden #draftThemeRow + 11-player completion copy
+            page.click("#btnOpenDaily")
+            page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
+            daily_desc = page.locator("#dailySection .stage-guide-desc").inner_text()
+            self.assertIn("Play Today's XI", daily_desc)
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            step_chips = page.locator("#matchFlowStepper .flow-step-chip").all_inner_texts()
+            self.assertEqual(len(step_chips), 3, f"Daily stepper must have 3 steps, got {step_chips}")
+            self.assertIn("Pick XI", step_chips[0])
+            self.assertTrue(
+                page.locator("#draftThemeRow").evaluate("el => el.classList.contains('hidden') && getComputedStyle(el).display === 'none'"),
+                "Locked Draft theme pool row must be fully collapsed during Daily Pick 1",
+            )
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            done_txt = page.locator("#draftCompleteBanner > span").inner_text()
+            self.assertIn("11", done_txt)
+            self.assertNotIn("22", done_txt)
+
+            # 2. Khomasy 5v5: Blocking + Secret Wild Card + Broadcast Drama Highlights + Replay/New Draft CTAs
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+            page.click("#tabModeLeague")
+            page.select_option("#khomasyHumansSelect", "1")
+            page.click("#btnStartLocalKhomasy")
+            page.wait_for_selector("#leagueDraftArea:not(.hidden)", timeout=8_000)
+
+            # Block 1 Star drawer -> block top star -> appears in #leagueBannedStrip
+            page.click("#btnToggleLeagueBan")
+            page.wait_for_selector("#leagueBanDrawer:not(.hidden) .league-ban-chip", timeout=5_000)
+            page.locator("#leagueBanDrawer .league-ban-chip").first.click()
+            page.wait_for_selector("#leagueBannedStrip:not(.hidden) .banned-chip", timeout=5_000)
+
+            # Secret Wild Card drawer -> flip 1 of 4 branded El Tashkeela backs
+            page.click("#btnToggleLeagueTrumps")
+            page.wait_for_selector("#leagueTrumpsDrawer:not(.hidden) .mg-mystery-card", timeout=5_000)
+            page.locator("#leagueTrumpsDrawer .mg-mystery-card").first.click()
+            page.wait_for_selector("#leagueTrumpsDrawer .mg-card-face", timeout=5_000)
+
+            # Quick Fill -> Opta -> Kickoff -> Ahwa Mic + Broadcast Drama Ticker -> Replay & New Draft CTAs
+            page.click("#btnLeagueQuickFill")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=10_000)
+            page.click("#btnExpertKickoff")
+            page.wait_for_selector("#leagueAhwaMic", timeout=5_000)
+            page.click("#btnSkipLeagueTicker")
+            page.wait_for_selector("#leagueBanterBanner:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator("#btnReplayLeagueTheater").is_visible())
+            self.assertTrue(page.locator("#btnLeagueNewDraft").is_visible())
+            self._assert_no_horizontal_overflow(page, "mobile-khomasy-parity")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Khomasy parity test: {page_errors}")
         finally:
             ctx.close()
 

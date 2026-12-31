@@ -43,6 +43,23 @@ VALID_BUDGET_CAPS = (0, 55, 70, 90)
 # 5 distinct unmistakable choosing team colors (Blue, Red, Emerald, Amber, Purple)
 TEAM_COLORS = ["#1b499b", "#c81d25", "#0e7c44", "#d97706", "#7c3aed"]
 DEFAULT_TEAM_NAMES = ["Blue Squad", "Red Squad", "Green Squad", "Gold Squad", "Purple Squad"]
+LEAGUE_TRUMP_CARDS = ("daght", "khatf", "hakam", "a3sabo")
+
+
+def _make_league_trumps() -> dict[str, Any]:
+    seed_base = random_seed()
+    decks: list[list[str]] = []
+    for i in range(LEAGUE_SIZE):
+        order = list(LEAGUE_TRUMP_CARDS)
+        order.sort(key=lambda cid: hashlib.sha256(f"{seed_base}:{i}:{cid}".encode()).hexdigest())
+        decks.append(order)
+    return {
+        "decks": decks,
+        "drawn": [None for _ in range(LEAGUE_SIZE)],
+        "used": [False for _ in range(LEAGUE_SIZE)],
+        "playedCard": [None for _ in range(LEAGUE_SIZE)],
+        "lastEvent": None,
+    }
 
 
 def get_player_budget_price(ovr: Any) -> float:
@@ -209,6 +226,9 @@ def create_league_state(
         "leagueSeed": None,
         "seats": [None for _ in range(LEAGUE_SIZE)],  # { token, isBot, queue: [...] }
         "teams": teams,
+        "bans": [],
+        "seatBanUsed": [False for _ in range(LEAGUE_SIZE)],
+        "trumps": _make_league_trumps(),
         "history": [],
         "standingsOrder": None,  # [seat1st, seat2nd, ..., seat5th] reported after sim
     }
@@ -229,6 +249,99 @@ def _find_league_clash(league: dict[str, Any], name: str, wiki: str = "") -> str
     return None
 
 
+def _is_league_banned(league: dict[str, Any], name: str, wiki: str = "") -> bool:
+    norm_name = normalize_key(name)
+    norm_wiki = normalize_key(wiki)
+    base_key = normalize_player_base_key(name)
+    for b in league.get("bans") or []:
+        if norm_wiki and b.get("wiki") and normalize_key(b["wiki"]) == norm_wiki:
+            return True
+        if norm_name and normalize_key(b.get("name", "")) == norm_name:
+            return True
+        if len(base_key) >= 4 and normalize_player_base_key(b.get("name", "")) == base_key:
+            return True
+    return False
+
+
+def _purge_banned_from_queues(league: dict[str, Any]) -> None:
+    for seat in league.get("seats") or []:
+        if not seat or not isinstance(seat.get("queue"), list):
+            continue
+        seat["queue"] = [
+            item
+            for item in seat["queue"]
+            if not _is_league_banned(league, str(item.get("name") or ""), str(item.get("wiki") or ""))
+        ]
+
+
+def _ensure_league_trumps(league: dict[str, Any]) -> dict[str, Any]:
+    tr = league.get("trumps")
+    if not isinstance(tr, dict) or not isinstance(tr.get("decks"), list):
+        tr = _make_league_trumps()
+        league["trumps"] = tr
+    if not isinstance(league.get("bans"), list):
+        league["bans"] = []
+    if not isinstance(league.get("seatBanUsed"), list) or len(league["seatBanUsed"]) != LEAGUE_SIZE:
+        league["seatBanUsed"] = [False for _ in range(LEAGUE_SIZE)]
+    return tr
+
+
+def _pick_emergency_replacement(
+    league: dict[str, Any],
+    pos: str,
+    role: str,
+    x: int,
+    y: int,
+    seed_tag: str,
+    *,
+    prefer_low: bool = True,
+) -> dict[str, Any]:
+    active_pool = str(league.get("draftPool") or "all")
+    cands = [
+        p
+        for p in AUTO_PICK_POOL
+        if not _find_league_clash(league, p["name"], p.get("wiki", ""))
+        and not _is_league_banned(league, p["name"], p.get("wiki", ""))
+        and (active_pool == "all" or player_matches_pool(p, active_pool))
+    ]
+    if not cands:
+        cands = [
+            p
+            for p in AUTO_PICK_POOL
+            if not _find_league_clash(league, p["name"], p.get("wiki", ""))
+            and not _is_league_banned(league, p["name"], p.get("wiki", ""))
+        ]
+    exact = [p for p in cands if p["pos"] == pos]
+    same_role = [p for p in cands if role_for_pos(p["pos"]) == role]
+    pool = exact or same_role or cands
+    if pool:
+        pool.sort(
+            key=lambda p: (
+                float(p["ovr"]) if prefer_low else -float(p["ovr"]),
+                hashlib.sha256(f"{seed_tag}:{p['id']}".encode()).hexdigest(),
+            )
+        )
+        chosen = dict(pool[0])
+        chosen["id"] = f"{chosen['id']}_rep_{seed_tag}"
+        chosen["assignedPos"] = pos
+        chosen["naturalPos"] = pool[0]["pos"]
+        return sanitize_player(chosen, pos, x, y)  # type: ignore[return-value]
+    return sanitize_player(
+        {
+            "id": f"lg_rep_{seed_tag}",
+            "name": "Ahwa Reserve",
+            "club": "El Tashkeela",
+            "nation": "Egypt",
+            "pos": pos,
+            "ovr": 75,
+            "isCustom": False,
+        },
+        pos,
+        x,
+        y,
+    )  # type: ignore[return-value]
+
+
 def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dict[str, Any]:
     """Use manager's Pre-Draft Queue first, then fall back to deterministic pool."""
     seat_idx = slot["seatIdx"]
@@ -237,6 +350,8 @@ def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dic
 
     def allowed(cand: dict[str, Any]) -> bool:
         if _find_league_clash(league, cand.get("name", ""), cand.get("wiki", "")):
+            return False
+        if _is_league_banned(league, cand.get("name", ""), cand.get("wiki", "")):
             return False
         if active_pool != "all" and (cand.get("isCustom") or not player_matches_pool(cand, active_pool)):
             return False
@@ -290,6 +405,7 @@ def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dic
         p
         for p in AUTO_PICK_POOL
         if not _find_league_clash(league, p["name"], p.get("wiki", ""))
+        and not _is_league_banned(league, p["name"], p.get("wiki", ""))
         and (active_pool == "all" or player_matches_pool(p, active_pool))
     ]
     base_pool = in_pool_and_budget or in_pool_only
@@ -578,6 +694,18 @@ def build_league_snapshot(
     if viewer_seat is not None and 0 <= viewer_seat < LEAGUE_SIZE and league["seats"][viewer_seat]:
         my_queue = list(league["seats"][viewer_seat].get("queue") or [])
 
+    trumps = _ensure_league_trumps(league)
+    valid_viewer = viewer_seat is not None and 0 <= viewer_seat < LEAGUE_SIZE
+    seat_ban_used = league.get("seatBanUsed") or [False] * LEAGUE_SIZE
+    trump_seats = []
+    for idx in range(LEAGUE_SIZE):
+        trump_seats.append({
+            "seatIdx": idx,
+            "drawn": trumps["drawn"][idx] is not None,
+            "used": bool(trumps["used"][idx]),
+            "playedCard": trumps["playedCard"][idx] if trumps["used"][idx] else None,
+        })
+
     return {
         "code": league["code"],
         "format": "5v5",
@@ -596,11 +724,19 @@ def build_league_snapshot(
         "currentSlot": current_slot,
         "seats": seat_views,
         "teams": league["teams"],
+        "bans": list(league.get("bans") or []),
+        "trumpState": {
+            "yourCardId": trumps["drawn"][viewer_seat] if valid_viewer else None,
+            "yourUsed": bool(trumps["used"][viewer_seat]) if valid_viewer else False,
+            "seats": trump_seats,
+            "lastEvent": trumps.get("lastEvent"),
+        },
         "standingsOrder": league.get("standingsOrder"),
         "you": {
             "seatIdx": viewer_seat,
             "isHost": viewer_seat == 0,
             "isSpectator": viewer_seat is None,
+            "banUsed": bool(seat_ban_used[viewer_seat]) if valid_viewer else True,
             "queue": my_queue,
         },
         "spectatorCount": spectator_count,
@@ -691,6 +827,9 @@ def apply_league_action(
             name = str(item.get("name") or "").strip()[:48]
             if not name:
                 continue
+            wiki_val = str(item.get("wiki") or "")[:120]
+            if _is_league_banned(league, name, wiki_val):
+                continue
             nk = normalize_key(name)
             if nk in seen:
                 continue
@@ -724,10 +863,235 @@ def apply_league_action(
                 "def": dfn,
                 "phy": phy,
                 "gk": gk,
-                "wiki": str(item.get("wiki") or "")[:120],
+                "wiki": wiki_val,
                 "isCustom": False,
             })
         league["seats"][seat_idx]["queue"] = cleaned
+        return {"kind": "broadcast"}
+
+    if action == "ban_player":
+        if league["phase"] != "drafting":
+            return {"kind": "error", "message": "Player bans are only allowed during the draft."}
+        _ensure_league_trumps(league)
+        if league["seatBanUsed"][seat_idx]:
+            return {"kind": "error", "message": "You already used your 1 Star Block this season!"}
+        raw_p = payload.get("player")
+        if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
+            return {"kind": "error", "message": "Select a player to block."}
+        b_name = str(raw_p.get("name") or "").strip()[:48]
+        b_wiki = str(raw_p.get("wiki") or "").strip()[:120]
+        if _find_league_clash(league, b_name, b_wiki):
+            return {"kind": "error", "message": f"{b_name} has already been drafted!"}
+        if _is_league_banned(league, b_name, b_wiki):
+            return {"kind": "error", "message": f"{b_name} is already banned!"}
+        b_pos = str(raw_p.get("pos") or "ST").upper()[:6]
+        if b_pos not in VALID_POSITIONS:
+            b_pos = "ST"
+        b_ovr = clamp_int(raw_p.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 85)
+        league["bans"].append({
+            "name": b_name,
+            "pos": b_pos,
+            "ovr": b_ovr,
+            "wiki": b_wiki,
+            "bySeat": seat_idx,
+            "viaTrump": False,
+        })
+        league["seatBanUsed"][seat_idx] = True
+        _purge_banned_from_queues(league)
+        return {"kind": "broadcast"}
+
+    if action == "draw_trump_card":
+        if league["phase"] != "drafting":
+            return {"kind": "error", "message": "Wild cards can only be drawn during the draft."}
+        trumps = _ensure_league_trumps(league)
+        if trumps["drawn"][seat_idx] is not None:
+            return {"kind": "noop"}
+        slot_num = clamp_int(payload.get("slot"), 0, 3, 0)
+        deck = trumps["decks"][seat_idx]
+        trumps["drawn"][seat_idx] = deck[slot_num % len(deck)]
+        return {"kind": "broadcast"}
+
+    if action == "play_trump_card":
+        if league["phase"] != "drafting":
+            return {"kind": "error", "message": "Wild cards can only be played during the draft."}
+        trumps = _ensure_league_trumps(league)
+        card_id = trumps["drawn"][seat_idx]
+        if not card_id:
+            return {"kind": "error", "message": "Draw a secret wild card first!"}
+        if trumps["used"][seat_idx]:
+            return {"kind": "error", "message": "You already played your wild card this season!"}
+
+        caster_team = league["teams"][seat_idx]
+        detail = ""
+        target_seat: int | None = None
+
+        if card_id == "daght":
+            raw_p = payload.get("player")
+            if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
+                return {"kind": "error", "message": "Pick an undrafted star to ban with Crowd Pressure!"}
+            b_name = str(raw_p.get("name") or "").strip()[:48]
+            b_wiki = str(raw_p.get("wiki") or "").strip()[:120]
+            if _find_league_clash(league, b_name, b_wiki):
+                return {"kind": "error", "message": f"{b_name} is already drafted!"}
+            if _is_league_banned(league, b_name, b_wiki):
+                return {"kind": "error", "message": f"{b_name} is already banned!"}
+            b_pos = str(raw_p.get("pos") or "ST").upper()[:6]
+            if b_pos not in VALID_POSITIONS:
+                b_pos = "ST"
+            b_ovr = clamp_int(raw_p.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 85)
+            league["bans"].append({
+                "name": b_name,
+                "pos": b_pos,
+                "ovr": b_ovr,
+                "wiki": b_wiki,
+                "bySeat": seat_idx,
+                "viaTrump": True,
+            })
+            _purge_banned_from_queues(league)
+            detail = f"{b_name} locked out by {caster_team['name']}!"
+
+        elif card_id == "khatf":
+            raw_target = payload.get("targetSeat")
+            try:
+                t_seat = int(raw_target)
+            except (TypeError, ValueError):
+                return {"kind": "error", "message": "Pick a rival squad to hijack!"}
+            if t_seat < 0 or t_seat >= LEAGUE_SIZE or t_seat == seat_idx:
+                return {"kind": "error", "message": "Invalid rival squad target."}
+            rival_players = league["teams"][t_seat]["players"]
+            my_players = caster_team["players"]
+            if not rival_players or not my_players:
+                return {"kind": "error", "message": "Both you and the rival need at least 1 drafted player to Hijack!"}
+            t_pid = str(payload.get("targetPlayerId") or "")
+            t_idx = next((i for i, p in enumerate(rival_players) if str(p.get("id")) == t_pid), -1)
+            if t_idx < 0:
+                t_idx = len(rival_players) - 1
+            stolen = rival_players[t_idx]
+            # Replace caster's weakest drafted player (prefer non-GK if stolen is non-GK)
+            stolen_is_gk = str(stolen.get("assignedPos") or stolen.get("pos") or "").upper() == "GK"
+            my_cands = [i for i, p in enumerate(my_players) if (str(p.get("assignedPos") or p.get("pos") or "").upper() == "GK") == stolen_is_gk]
+            if not my_cands:
+                my_cands = list(range(len(my_players)))
+            my_idx = min(my_cands, key=lambda i: int(my_players[i].get("ovr") or 80))
+            my_slot_ref = dict(my_players[my_idx])
+            rival_slot_ref = dict(stolen)
+
+            # Place stolen player into caster's slot
+            new_caster_p = dict(stolen)
+            new_caster_p["assignedPos"] = my_slot_ref.get("assignedPos", my_slot_ref.get("pos", "CM"))
+            new_caster_p["role"] = my_slot_ref.get("role", role_for_pos(new_caster_p["assignedPos"]))
+            new_caster_p["x"] = my_slot_ref.get("x", 50)
+            new_caster_p["y"] = my_slot_ref.get("y", 50)
+            my_players[my_idx] = new_caster_p
+
+            # Give rival an emergency bench replacement in that slot
+            rep = _pick_emergency_replacement(
+                league,
+                str(rival_slot_ref.get("assignedPos") or rival_slot_ref.get("pos") or "CM"),
+                str(rival_slot_ref.get("role") or "MID"),
+                int(rival_slot_ref.get("x") or 50),
+                int(rival_slot_ref.get("y") or 50),
+                f"{ts}_{seat_idx}_{t_seat}",
+                prefer_low=True,
+            )
+            rival_players[t_idx] = rep
+            target_seat = t_seat
+            detail = f"{caster_team['name']} hijacked {stolen['name']} from {league['teams'][t_seat]['name']}!"
+
+        elif card_id == "hakam":
+            raw_target = payload.get("targetSeat")
+            try:
+                t_seat = int(raw_target)
+            except (TypeError, ValueError):
+                return {"kind": "error", "message": "Pick a rival squad to swap with!"}
+            if t_seat < 0 or t_seat >= LEAGUE_SIZE or t_seat == seat_idx:
+                return {"kind": "error", "message": "Invalid rival squad target."}
+            rival_players = league["teams"][t_seat]["players"]
+            my_players = caster_team["players"]
+            if not rival_players or not my_players:
+                return {"kind": "error", "message": "Both squads need at least 1 drafted player to swap!"}
+            give_id = str(payload.get("givePlayerId") or "")
+            take_id = str(payload.get("targetPlayerId") or "")
+            my_idx = next((i for i, p in enumerate(my_players) if str(p.get("id")) == give_id), -1)
+            t_idx = next((i for i, p in enumerate(rival_players) if str(p.get("id")) == take_id), -1)
+            if my_idx < 0:
+                my_idx = min(range(len(my_players)), key=lambda i: int(my_players[i].get("ovr") or 80))
+            if t_idx < 0:
+                t_idx = max(range(len(rival_players)), key=lambda i: int(rival_players[i].get("ovr") or 80))
+            my_p = dict(my_players[my_idx])
+            rival_p = dict(rival_players[t_idx])
+            # Swap players while preserving each squad's slot coordinates/positions
+            swapped_to_me = dict(rival_p)
+            swapped_to_me["assignedPos"] = my_p.get("assignedPos", my_p.get("pos", "CM"))
+            swapped_to_me["role"] = my_p.get("role", role_for_pos(swapped_to_me["assignedPos"]))
+            swapped_to_me["x"] = my_p.get("x", 50)
+            swapped_to_me["y"] = my_p.get("y", 50)
+            swapped_to_rival = dict(my_p)
+            swapped_to_rival["assignedPos"] = rival_p.get("assignedPos", rival_p.get("pos", "CM"))
+            swapped_to_rival["role"] = rival_p.get("role", role_for_pos(swapped_to_rival["assignedPos"]))
+            swapped_to_rival["x"] = rival_p.get("x", 50)
+            swapped_to_rival["y"] = rival_p.get("y", 50)
+            my_players[my_idx] = swapped_to_me
+            rival_players[t_idx] = swapped_to_rival
+            target_seat = t_seat
+            detail = f"{caster_team['name']} swapped {my_p['name']} for {rival_p['name']}!"
+
+        elif card_id == "a3sabo":
+            raw_target = payload.get("targetSeat")
+            try:
+                t_seat = int(raw_target)
+            except (TypeError, ValueError):
+                return {"kind": "error", "message": "Pick a rival squad to stick with a trap player!"}
+            if t_seat < 0 or t_seat >= LEAGUE_SIZE or t_seat == seat_idx:
+                return {"kind": "error", "message": "Invalid rival squad target."}
+            rival_players = league["teams"][t_seat]["players"]
+            if not rival_players:
+                return {"kind": "error", "message": "Wait until a rival has at least 1 drafted player!"}
+            t_pid = str(payload.get("targetPlayerId") or "")
+            t_idx = next((i for i, p in enumerate(rival_players) if str(p.get("id")) == t_pid), -1)
+            if t_idx < 0:
+                t_idx = max(range(len(rival_players)), key=lambda i: int(rival_players[i].get("ovr") or 80))
+            slot_ref = dict(rival_players[t_idx])
+            raw_trap = payload.get("player")
+            trap_player = None
+            if isinstance(raw_trap, dict) and str(raw_trap.get("name") or "").strip():
+                cand = sanitize_player(
+                    raw_trap,
+                    str(slot_ref.get("assignedPos") or slot_ref.get("pos") or "CM"),
+                    int(slot_ref.get("x") or 50),
+                    int(slot_ref.get("y") or 50),
+                )
+                if cand and not cand.get("isCustom") and not _find_league_clash(league, cand["name"], cand["wiki"]) and not _is_league_banned(league, cand["name"], cand["wiki"]):
+                    trap_player = cand
+            if trap_player is None:
+                trap_player = _pick_emergency_replacement(
+                    league,
+                    str(slot_ref.get("assignedPos") or slot_ref.get("pos") or "CM"),
+                    str(slot_ref.get("role") or "MID"),
+                    int(slot_ref.get("x") or 50),
+                    int(slot_ref.get("y") or 50),
+                    f"trap_{ts}_{seat_idx}_{t_seat}",
+                    prefer_low=True,
+                )
+            trap_player["assignedPos"] = slot_ref.get("assignedPos", slot_ref.get("pos", "CM"))
+            trap_player["role"] = slot_ref.get("role", role_for_pos(trap_player["assignedPos"]))
+            trap_player["x"] = slot_ref.get("x", 50)
+            trap_player["y"] = slot_ref.get("y", 50)
+            rival_players[t_idx] = trap_player
+            target_seat = t_seat
+            detail = f"{league['teams'][t_seat]['name']} got stuck with {trap_player['name']} (replaced {slot_ref['name']})!"
+        else:
+            return {"kind": "error", "message": f"Unsupported league wild card: {card_id}"}
+
+        trumps["used"][seat_idx] = True
+        trumps["playedCard"][seat_idx] = card_id
+        trumps["lastEvent"] = {
+            "id": f"{ts}_{seat_idx}_{card_id}",
+            "cardId": card_id,
+            "seatIdx": seat_idx,
+            "targetSeat": target_seat,
+            "detail": detail,
+        }
         return {"kind": "broadcast"}
 
     if action == "draft_pick":
@@ -735,12 +1099,14 @@ def apply_league_action(
             return {"kind": "error", "message": "League draft is not active."}
         slot = get_league_slot(league)
         if not slot or slot["seatIdx"] != seat_idx:
-            return {"kind": "error", "message": "Hold on — it is another manager's turn to pick!"}
+            return {"kind": "error", "message": "Hold on, it is another manager's turn to pick!"}
         clean = sanitize_player(payload.get("player"), slot["pos"], slot["x"], slot["y"])
         if not clean:
             return {"kind": "error", "message": "Invalid player pick."}
         if clean.get("isCustom"):
             return {"kind": "error", "message": "Only official catalog players can be drafted."}
+        if _is_league_banned(league, clean["name"], clean["wiki"]):
+            return {"kind": "error", "message": f"{clean['name']} is banned from this Khomasy league!"}
         active_pool = str(league.get("draftPool") or "all")
         if active_pool != "all":
             if not player_matches_pool(clean, active_pool):
@@ -796,6 +1162,9 @@ def apply_league_action(
         league["draftStep"] = 0
         league["leagueSeed"] = None
         league["standingsOrder"] = None
+        league["bans"] = []
+        league["seatBanUsed"] = [False for _ in range(LEAGUE_SIZE)]
+        league["trumps"] = _make_league_trumps()
         league["history"] = []
         for t in league["teams"]:
             t["players"] = []

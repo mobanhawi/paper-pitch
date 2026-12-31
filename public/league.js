@@ -74,6 +74,24 @@
     const info = POOL_LABELS[poolKey] || POOL_LABELS.all;
     return ((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) === "ar" ? info.ar : info.en;
   }
+  const LEAGUE_TRUMP_IDS = ["daght", "khatf", "hakam", "a3sabo"];
+  function shuffleLeagueTrumps() {
+    const arr = LEAGUE_TRUMP_IDS.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+  function makeLocalLeagueTrumps() {
+    return {
+      decks: Array.from({ length: 5 }, () => shuffleLeagueTrumps()),
+      drawn: [null, null, null, null, null],
+      used: [false, false, false, false, false],
+      playedCard: [null, null, null, null, null],
+      lastEvent: null
+    };
+  }
   const leagueState = {
     active: false,
     localMode: false,
@@ -91,7 +109,15 @@
     simKey: null,
     simResult: null,
     tickerTimer: null,
-    tickerSkipped: false
+    tickerSkipped: false,
+    banDrawerOpen: false,
+    trumpsDrawerOpen: false,
+    banSearch: "",
+    activeTrumpMode: null,
+    selectedGiveId: "",
+    lastTrumpEventId: "",
+    botBanDone: false,
+    botTrumpDone: false
   };
   function appBridge() {
     return window.ElTashkeelaApp || null;
@@ -171,6 +197,18 @@
     }));
     return set;
   }
+  function localBannedKeys(data) {
+    const set = /* @__PURE__ */ new Set();
+    ((data == null ? void 0 : data.bans) || []).forEach((b) => {
+      if (b.wiki) set.add(`w:${String(b.wiki).toLowerCase().trim()}`);
+      if (b.name) {
+        set.add(`n:${String(b.name).toLowerCase().trim()}`);
+        const base = normalizeLeagueBaseName(b.name);
+        if (base.length >= 4) set.add(`b:${base}`);
+      }
+    });
+    return set;
+  }
   function isLeaguePlayerDrafted(drafted, p) {
     if (!p) return false;
     if (p.wiki && drafted.has(`w:${String(p.wiki).toLowerCase().trim()}`)) return true;
@@ -199,6 +237,11 @@
       return;
     }
     const isAr = ((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) === "ar";
+    if (entry.customText) {
+      feed.innerHTML = `<span class="league-bot-feed-dot" style="background:${esc(entry.color || "#eab308")}"></span><span>${esc(entry.customText)}</span>`;
+      feed.classList.remove("hidden");
+      return;
+    }
     const priceHtml = entry.price > 0 ? `<span class="league-bot-feed-price">${entry.price}M</span>` : "";
     const msg = isAr ? `${esc(entry.teamName)} اختار ${esc(entry.playerName)} (${esc(entry.pos)})` : `${esc(entry.teamName)} picked ${esc(entry.playerName)} (${esc(entry.pos)})`;
     feed.innerHTML = `<span class="league-bot-feed-dot" style="background:${esc(entry.color || "#eab308")}"></span><span>🤖 ${msg}</span>${priceHtml}`;
@@ -208,6 +251,7 @@
     var _a2, _b2, _c, _d;
     const catalog = ((_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b2.call(_a2)) || [];
     const drafted = localDraftedKeys(data);
+    const banned = localBannedKeys(data);
     const maxSpend = maxSpendableForSeat(data, slot.seatIdx);
     const cap = Number((data == null ? void 0 : data.budgetCap) || 0);
     const teamPlayers = ((_d = (_c = data.teams) == null ? void 0 : _c[slot.seatIdx]) == null ? void 0 : _d.players) || [];
@@ -215,12 +259,12 @@
     const countForRole = slot.role === "FWD" ? 2 : 1;
     const targetPrice = cap > 0 ? cap * share / countForRole : 999;
     const eligible = catalog.filter((p) => {
-      if (isLeaguePlayerDrafted(drafted, p)) return false;
+      if (isLeaguePlayerDrafted(drafted, p) || isLeaguePlayerDrafted(banned, p)) return false;
       if (!matchesPool(p, data.draftPool)) return false;
       if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
       return true;
     });
-    const fallbackPool = eligible.length ? eligible : catalog.filter((p) => !isLeaguePlayerDrafted(drafted, p) && matchesPool(p, data.draftPool));
+    const fallbackPool = eligible.length ? eligible : catalog.filter((p) => !isLeaguePlayerDrafted(drafted, p) && !isLeaguePlayerDrafted(banned, p) && matchesPool(p, data.draftPool));
     const exact = fallbackPool.filter((p) => p.pos === slot.pos);
     const sameRole = fallbackPool.filter((p) => p.role === slot.role);
     const list = (exact.length ? exact : sameRole.length ? sameRole : fallbackPool).slice();
@@ -258,6 +302,20 @@
       data.leagueSeed = Math.floor(Math.random() * 2e9) + 1;
     }
   }
+  function pickLocalReplacement(data, pos, role, x, y, preferLow = true) {
+    var _a2, _b2;
+    const catalog = ((_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b2.call(_a2)) || [];
+    const drafted = localDraftedKeys(data);
+    const banned = localBannedKeys(data);
+    let cands = catalog.filter((p) => !isLeaguePlayerDrafted(drafted, p) && !isLeaguePlayerDrafted(banned, p) && matchesPool(p, data.draftPool));
+    if (!cands.length) cands = catalog.filter((p) => !isLeaguePlayerDrafted(drafted, p) && !isLeaguePlayerDrafted(banned, p));
+    const exact = cands.filter((p) => p.pos === pos);
+    const sameRole = cands.filter((p) => p.role === role);
+    const list = (exact.length ? exact : sameRole.length ? sameRole : cands).slice();
+    list.sort((a, b) => preferLow ? Number(a.ovr || 75) - Number(b.ovr || 75) : Number(b.ovr || 75) - Number(a.ovr || 75));
+    const base = list[0] || { id: `rep_${Date.now()}`, name: "Ahwa Reserve", pos, role, ovr: 75, club: "El Tashkeela", nation: "Egypt" };
+    return { ...base, assignedPos: pos, role, x, y };
+  }
   function scheduleLocalBots(data) {
     var _a2;
     clearLocalBotTimer();
@@ -265,13 +323,33 @@
     const slot = computeLocalSlot(data);
     if (!slot || !((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot)) return;
     leagueState.botTimerId = setTimeout(() => {
-      var _a3;
+      var _a3, _b2, _c;
       leagueState.botTimerId = null;
       if (!leagueState.localMode || leagueState.localData !== data || data.phase !== "drafting") return;
       const curSlot = computeLocalSlot(data);
       if (!curSlot || !((_a3 = data.seats[curSlot.seatIdx]) == null ? void 0 : _a3.isBot)) return;
-      const botPick = chooseLocalAutoPick(data, curSlot);
       const team = data.teams[curSlot.seatIdx];
+      if (!leagueState.botBanDone && data.draftStep >= 6 && !data.seatBanUsed[curSlot.seatIdx]) {
+        const catalog = ((_c = (_b2 = appBridge()) == null ? void 0 : _b2.getCatalog) == null ? void 0 : _c.call(_b2)) || [];
+        const drafted = localDraftedKeys(data);
+        const banned = localBannedKeys(data);
+        const poolStars = catalog.filter((p) => !isLeaguePlayerDrafted(drafted, p) && !isLeaguePlayerDrafted(banned, p) && matchesPool(p, data.draftPool)).sort((a, b) => Number(b.ovr || 0) - Number(a.ovr || 0));
+        const star = poolStars[1] || poolStars[0];
+        if (star) {
+          leagueState.botBanDone = true;
+          data.seatBanUsed[curSlot.seatIdx] = true;
+          data.bans.push({ name: star.name, nameAr: star.nameAr || "", pos: star.pos, ovr: star.ovr, wiki: star.wiki || "", bySeat: curSlot.seatIdx, viaTrump: false });
+          leagueState.lastBotPick = {
+            color: (team == null ? void 0 : team.color) || "#eab308",
+            customText: `🚫 ${(team == null ? void 0 : team.name) || "AI"} blocked ${star.name}!`
+          };
+          handleLeagueSnapshot(buildLocalSnapshot(data));
+          renderBotFeed();
+          scheduleLocalBots(data);
+          return;
+        }
+      }
+      const botPick = chooseLocalAutoPick(data, curSlot);
       commitLocalPick(data, curSlot, botPick, true);
       leagueState.lastBotPick = {
         teamName: (team == null ? void 0 : team.name) || `Bot ${curSlot.seatIdx + 1}`,
@@ -299,6 +377,14 @@
   function buildLocalSnapshot(data) {
     const slot = data.phase === "drafting" ? computeLocalSlot(data) : null;
     const cap = Number(data.budgetCap || 0);
+    const activeHumanSeat = (() => {
+      var _a2, _b2;
+      const humanSeats = data.seats.map((s, i) => s.isBot ? -1 : i).filter((i) => i >= 0);
+      if (humanSeats.length === 1) return humanSeats[0];
+      return slot && !((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot) ? slot.seatIdx : (_b2 = humanSeats[0]) != null ? _b2 : 0;
+    })();
+    const tr = data.trumps || makeLocalLeagueTrumps();
+    const seatBanUsed = data.seatBanUsed || [false, false, false, false, false];
     return {
       code: data.code,
       format: "5v5",
@@ -333,16 +419,24 @@
         };
       }),
       teams: data.teams,
+      bans: (data.bans || []).slice(),
+      trumpState: {
+        yourCardId: tr.drawn[activeHumanSeat] || null,
+        yourUsed: Boolean(tr.used[activeHumanSeat]),
+        seats: [0, 1, 2, 3, 4].map((i) => ({
+          seatIdx: i,
+          drawn: tr.drawn[i] != null,
+          used: Boolean(tr.used[i]),
+          playedCard: tr.used[i] ? tr.playedCard[i] : null
+        })),
+        lastEvent: tr.lastEvent || null
+      },
       standingsOrder: data.standingsOrder,
       you: {
-        seatIdx: (() => {
-          var _a2, _b2;
-          const humanSeats = data.seats.map((s, i) => s.isBot ? -1 : i).filter((i) => i >= 0);
-          if (humanSeats.length === 1) return humanSeats[0];
-          return slot && !((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot) ? slot.seatIdx : (_b2 = humanSeats[0]) != null ? _b2 : 0;
-        })(),
+        seatIdx: activeHumanSeat,
         isHost: true,
         isSpectator: false,
+        banUsed: Boolean(seatBanUsed[activeHumanSeat]),
         queue: []
       },
       spectatorCount: 0
@@ -373,6 +467,9 @@
       draftStep: 0,
       leagueSeed: null,
       standingsOrder: null,
+      bans: [],
+      seatBanUsed: [false, false, false, false, false],
+      trumps: makeLocalLeagueTrumps(),
       seats: Array.from({ length: 5 }, (_, i) => ({ isBot: i >= humans })),
       teams: Array.from({ length: 5 }, (_, i) => ({
         name: i >= humans ? `${names[i]} (AI)` : names[i],
@@ -387,6 +484,14 @@
     leagueState.simKey = null;
     leagueState.simResult = null;
     leagueState.lastBotPick = null;
+    leagueState.banDrawerOpen = false;
+    leagueState.trumpsDrawerOpen = false;
+    leagueState.banSearch = "";
+    leagueState.activeTrumpMode = null;
+    leagueState.selectedGiveId = "";
+    leagueState.lastTrumpEventId = "";
+    leagueState.botBanDone = false;
+    leagueState.botTrumpDone = false;
     showLeagueSection(true);
     handleLeagueSnapshot(buildLocalSnapshot(data));
     renderBotFeed();
@@ -408,17 +513,24 @@
     handleLeagueSnapshot(buildLocalSnapshot(data));
   }
   function handleLocalAction(payload) {
-    var _a2, _b2, _c, _d, _e, _f, _g;
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i;
     const data = leagueState.localData;
     if (!data || !payload) return;
+    const snap = buildLocalSnapshot(data);
+    const activeSeat = snap.you.seatIdx;
     if (payload.type === "draft_pick" && data.phase === "drafting") {
       const slot = computeLocalSlot(data);
       if (!slot || !payload.player) return;
       if ((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot) return;
       const p = payload.player;
       const drafted = localDraftedKeys(data);
+      const banned = localBannedKeys(data);
       if (isLeaguePlayerDrafted(drafted, p)) {
         (_c = (_b2 = appBridge()) == null ? void 0 : _b2.showBanner) == null ? void 0 : _c.call(_b2, `${p.name} is already drafted!`, "error");
+        return;
+      }
+      if (isLeaguePlayerDrafted(banned, p)) {
+        (_i = (_h = appBridge()) == null ? void 0 : _h.showBanner) == null ? void 0 : _i.call(_h, `${p.name} is banned from this league!`, "error");
         return;
       }
       if (!matchesPool(p, data.draftPool)) {
@@ -433,8 +545,97 @@
       }
       clearLocalBotTimer();
       commitLocalPick(data, slot, p, false);
+      leagueState.banDrawerOpen = false;
+      leagueState.activeTrumpMode = null;
       handleLeagueSnapshot(buildLocalSnapshot(data));
       scheduleLocalBots(data);
+    } else if (payload.type === "ban_player" && data.phase === "drafting") {
+      if (data.seatBanUsed[activeSeat] || !payload.player) return;
+      const p = payload.player;
+      if (isLeaguePlayerDrafted(localDraftedKeys(data), p) || isLeaguePlayerDrafted(localBannedKeys(data), p)) return;
+      data.bans.push({ name: p.name, nameAr: p.nameAr || "", pos: p.pos, ovr: p.ovr, wiki: p.wiki || "", bySeat: activeSeat, viaTrump: false });
+      data.seatBanUsed[activeSeat] = true;
+      leagueState.banDrawerOpen = false;
+      leagueState.banSearch = "";
+      if (window.ElTashkeelaSfx && typeof window.ElTashkeelaSfx.playPop === "function") window.ElTashkeelaSfx.playPop();
+      (_c = (_b2 = appBridge()) == null ? void 0 : _b2.showBanner) == null ? void 0 : _c.call(_b2, `🚫 ${p.name} blocked from this Khomasy league!`, "info");
+      handleLeagueSnapshot(buildLocalSnapshot(data));
+    } else if (payload.type === "draw_trump_card" && data.phase === "drafting") {
+      const tr = data.trumps || (data.trumps = makeLocalLeagueTrumps());
+      if (tr.drawn[activeSeat]) return;
+      const slotNum = Math.max(0, Math.min(3, Number(payload.slot) || 0));
+      tr.drawn[activeSeat] = tr.decks[activeSeat][slotNum % tr.decks[activeSeat].length];
+      if (window.ElTashkeelaSfx && typeof window.ElTashkeelaSfx.playCardFlip === "function") window.ElTashkeelaSfx.playCardFlip();
+      handleLeagueSnapshot(buildLocalSnapshot(data));
+    } else if (payload.type === "play_trump_card" && data.phase === "drafting") {
+      const tr = data.trumps || (data.trumps = makeLocalLeagueTrumps());
+      const cardId = tr.drawn[activeSeat];
+      if (!cardId || tr.used[activeSeat]) return;
+      const casterTeam = data.teams[activeSeat];
+      let detail = "";
+      let targetSeat = null;
+      if (cardId === "daght") {
+        const p = payload.player;
+        if (!p || isLeaguePlayerDrafted(localDraftedKeys(data), p) || isLeaguePlayerDrafted(localBannedKeys(data), p)) return;
+        data.bans.push({ name: p.name, nameAr: p.nameAr || "", pos: p.pos, ovr: p.ovr, wiki: p.wiki || "", bySeat: activeSeat, viaTrump: true });
+        detail = `${p.name} locked out by ${casterTeam.name}!`;
+      } else if (cardId === "khatf") {
+        const tSeat = Number(payload.targetSeat);
+        if (!Number.isInteger(tSeat) || tSeat < 0 || tSeat >= 5 || tSeat === activeSeat) return;
+        const rivalPlayers = data.teams[tSeat].players;
+        const myPlayers = casterTeam.players;
+        if (!rivalPlayers.length || !myPlayers.length) return;
+        let tIdx = rivalPlayers.findIndex((p) => String(p.id) === String(payload.targetPlayerId || ""));
+        if (tIdx < 0) tIdx = rivalPlayers.length - 1;
+        const stolen = rivalPlayers[tIdx];
+        const stolenIsGk = String(stolen.assignedPos || stolen.pos || "").toUpperCase() === "GK";
+        let myCands = myPlayers.map((p, idx) => ({ p, idx })).filter((x) => String(x.p.assignedPos || x.p.pos || "").toUpperCase() === "GK" === stolenIsGk);
+        if (!myCands.length) myCands = myPlayers.map((p, idx) => ({ p, idx }));
+        myCands.sort((a, b) => Number(a.p.ovr || 80) - Number(b.p.ovr || 80));
+        const myIdx = myCands[0].idx;
+        const myRef = { ...myPlayers[myIdx] };
+        const rivRef = { ...stolen };
+        myPlayers[myIdx] = { ...stolen, assignedPos: myRef.assignedPos || myRef.pos, role: myRef.role, x: myRef.x, y: myRef.y };
+        rivalPlayers[tIdx] = pickLocalReplacement(data, rivRef.assignedPos || rivRef.pos, rivRef.role, rivRef.x, rivRef.y, true);
+        targetSeat = tSeat;
+        detail = `${casterTeam.name} hijacked ${stolen.name} from ${data.teams[tSeat].name}!`;
+      } else if (cardId === "hakam") {
+        const tSeat = Number(payload.targetSeat);
+        if (!Number.isInteger(tSeat) || tSeat < 0 || tSeat >= 5 || tSeat === activeSeat) return;
+        const rivalPlayers = data.teams[tSeat].players;
+        const myPlayers = casterTeam.players;
+        if (!rivalPlayers.length || !myPlayers.length) return;
+        let myIdx = myPlayers.findIndex((p) => String(p.id) === String(payload.givePlayerId || ""));
+        if (myIdx < 0) myIdx = 0;
+        let tIdx = rivalPlayers.findIndex((p) => String(p.id) === String(payload.targetPlayerId || ""));
+        if (tIdx < 0) tIdx = 0;
+        const myP = { ...myPlayers[myIdx] };
+        const rivP = { ...rivalPlayers[tIdx] };
+        myPlayers[myIdx] = { ...rivP, assignedPos: myP.assignedPos || myP.pos, role: myP.role, x: myP.x, y: myP.y };
+        rivalPlayers[tIdx] = { ...myP, assignedPos: rivP.assignedPos || rivP.pos, role: rivP.role, x: rivP.x, y: rivP.y };
+        targetSeat = tSeat;
+        detail = `${casterTeam.name} swapped ${myP.name} for ${rivP.name}!`;
+      } else if (cardId === "a3sabo") {
+        const tSeat = Number(payload.targetSeat);
+        if (!Number.isInteger(tSeat) || tSeat < 0 || tSeat >= 5 || tSeat === activeSeat) return;
+        const rivalPlayers = data.teams[tSeat].players;
+        if (!rivalPlayers.length) return;
+        let tIdx = rivalPlayers.findIndex((p) => String(p.id) === String(payload.targetPlayerId || ""));
+        if (tIdx < 0) tIdx = 0;
+        const slotRef = { ...rivalPlayers[tIdx] };
+        const trap = payload.player ? { ...payload.player, assignedPos: slotRef.assignedPos || slotRef.pos, role: slotRef.role, x: slotRef.x, y: slotRef.y } : pickLocalReplacement(data, slotRef.assignedPos || slotRef.pos, slotRef.role, slotRef.x, slotRef.y, true);
+        rivalPlayers[tIdx] = trap;
+        targetSeat = tSeat;
+        detail = `${data.teams[tSeat].name} got stuck with ${trap.name} (replaced ${slotRef.name})!`;
+      } else {
+        return;
+      }
+      tr.used[activeSeat] = true;
+      tr.playedCard[activeSeat] = cardId;
+      tr.lastEvent = { id: `${Date.now()}_${activeSeat}_${cardId}`, cardId, seatIdx: activeSeat, targetSeat, detail };
+      leagueState.activeTrumpMode = null;
+      leagueState.trumpsDrawerOpen = false;
+      handleLeagueSnapshot(buildLocalSnapshot(data));
     } else if (payload.type === "force_pick" && data.phase === "drafting") {
       const slot = computeLocalSlot(data);
       if (!slot) return;
@@ -450,6 +651,9 @@
       data.draftStep = 0;
       data.leagueSeed = null;
       data.standingsOrder = null;
+      data.bans = [];
+      data.seatBanUsed = [false, false, false, false, false];
+      data.trumps = makeLocalLeagueTrumps();
       data.phase = "drafting";
       data.teams.forEach((tm) => {
         tm.players = [];
@@ -457,6 +661,12 @@
       leagueState.simKey = null;
       leagueState.simResult = null;
       leagueState.lastBotPick = null;
+      leagueState.banDrawerOpen = false;
+      leagueState.trumpsDrawerOpen = false;
+      leagueState.activeTrumpMode = null;
+      leagueState.lastTrumpEventId = "";
+      leagueState.botBanDone = false;
+      leagueState.botTrumpDone = false;
       handleLeagueSnapshot(buildLocalSnapshot(data));
       renderBotFeed();
       scheduleLocalBots(data);
@@ -659,62 +869,252 @@
     }
   }
   function renderLeagueStageGuide(league) {
-    var _a2, _b2;
-    const stepper = $("leagueFlowStepper");
-    const card = $("leagueStageGuide");
-    const badgeEl = $("leagueStageBadge");
-    const titleEl = $("leagueStageTitle");
-    const descEl = $("leagueStageDesc");
-    if (!league || !card || !badgeEl || !titleEl || !descEl) return;
-    const isAr = (((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) || "en") === "ar";
+    if (!league) return;
+    const shell = window.ElTashkeelaModeShell;
     const phase = league.phase || "lobby";
-    const stepIdx = phase === "lobby" ? 0 : phase === "drafting" ? 1 : 2;
-    if (stepper) {
-      const order = ["lobby", "draft", "season"];
-      order.forEach((key, idx) => {
-        const chip = stepper.querySelector(`[data-league-step="${key}"]`);
-        if (!chip) return;
-        chip.classList.toggle("is-active", idx === stepIdx);
-        chip.classList.toggle("is-done", idx < stepIdx);
-      });
+    const stepKey = phase === "lobby" ? "lobby" : phase === "drafting" ? "draft" : "season";
+    if (shell && shell.renderStepper) {
+      shell.renderStepper($("leagueFlowStepper"), "khomasy", stepKey);
     }
-    const modeTag = isAr ? "حجز خماسي ٥ ضد ٥" : "KHOMASY 5v5";
-    let badge = "";
-    let title = "";
-    let desc = "";
+    let stepNum = 1;
+    let titleEn = "Invite Friends & Start Draft";
+    let titleAr = "اعزم صحابك وابدأ الخماسي";
+    let descEn = "Share the invite link with up to 4 friends, or tap Start Draft Now to fill any open seats with AI.";
+    let descAr = "انسخ رابط الحجز لحد ٤ صحاب، أو اضغط ابدأ الاختيار دلوقتي والـ AI هيكمّل باقي المقاعد.";
     let tone = "stage-setup";
-    if (phase === "lobby") {
-      badge = `${modeTag} · ${isAr ? "خطوة ١ من ٣" : "STEP 1 OF 3"}`;
-      title = isAr ? "اعزم صحابك وابدأ الخماسي" : "Invite Friends & Start Draft";
-      desc = isAr ? "انسخ رابط الحجز لحد ٤ صحاب، أو اضغط ابدأ الاختيار دلوقتي والـ AI هيكمّل باقي المقاعد." : "Share the invite link with up to 4 friends, or tap Start Draft Now to fill any open seats with AI.";
-      tone = "stage-setup";
-    } else if (phase === "drafting") {
+    if (phase === "drafting") {
+      stepNum = 2;
       const slot = league.currentSlot;
       const seat = slot && league.seats ? league.seats[slot.seatIdx] : null;
-      const seatName = seat && seat.name || (isAr ? "لاعب" : "Manager");
-      const humanSeats = (league.seats || []).filter((s) => s && !s.isAi).length;
-      badge = `${modeTag} · ${isAr ? "خطوة ٢ من ٣" : "STEP 2 OF 3"}`;
+      const seatName = seat && seat.teamName || "Manager";
+      const humanSeats = (league.seats || []).filter((s) => s && !s.isBot).length;
       if (league.localMode && humanSeats <= 1) {
-        title = isAr ? "دورك تختار لاعبك الجاي!" : "Your Pick! Draft Your Next 5v5 Star";
-        desc = isAr ? "اضغط على أي لاعب تحت عشان تضمه لتشكيلتك الخماسية في حدود الميزانية. الـ ٤ فرق الـ AI هيختاروا بعدك على طول!" : "Tap any player below to draft into your 5v5 squad within budget. The 4 AI teams pick automatically right after you!";
+        titleEn = "Your Pick! Draft, Block & Play Wild Cards";
+        titleAr = "دورك تختار، تقفل نجم أو تلعب كارتك السري!";
+        descEn = "Tap any star below to draft, use Block 1 Star to ban a rival target, or flip 1 of 4 Secret Wild Cards!";
+        descAr = "اختار لاعبك تحت، أو اضغط اقفل نجم عشان تمنعه، أو اسحب كارت سري من ٤ كروت!";
       } else if (league.localMode) {
-        title = isAr ? `دور ${seatName} في الاختيار` : `${seatName}'s Turn to Pick`;
-        desc = isAr ? `باصي الموبايل لـ ${seatName} عشان يختار لاعبه الجاي، وبعدها باصي للمدرب اللي بعده!` : `Pass the phone to ${seatName} to tap their next 5v5 star, then hand off to the next manager!`;
+        titleEn = `${seatName}'s Turn to Pick`;
+        titleAr = `دور ${seatName} في الاختيار`;
+        descEn = `Pass the phone to ${seatName} to draft, block 1 star, or play their Secret Wild Card!`;
+        descAr = `باصي الموبايل لـ ${seatName} عشان يختار، يمنع نجم، أو يلعب كارته السري!`;
       } else {
-        title = isAr ? "اختيار الخماسي ع الهوا" : "Live 5v5 Snake Draft";
-        desc = isAr ? "اختار لاعبك في دورك قبل ما الـ ١٥ ثانية يخلصوا، أو اضغط +قائمة عشان يختارلك أوتوماتيك!" : "Pick 1 star on your turn before the 15s clock expires, or tap +Queue while waiting for auto-pick!";
+        titleEn = "Live 5v5 Snake Draft";
+        titleAr = "اختيار الخماسي ع الهوا";
+        descEn = "Pick on your turn before 15s runs out, block 1 star, or flip your Secret Wild Card anytime!";
+        descAr = "اختار في دورك قبل ما الـ ١٥ ثانية يخلصوا، امنع نجم، أو اسحب كارتك السري في أي وقت!";
       }
       tone = "stage-draft";
-    } else {
-      badge = `${modeTag} · ${isAr ? "خطوة ٣ من ٣" : "STEP 3 OF 3"}`;
-      title = isAr ? "موسم الـ ٢٠ ماتش والجدول النهائي" : "20-Match Season & Final Table";
-      desc = isAr ? "اتفرج على الـ ١٠ جولات، شوف مين البطل ومين هبط، واضغط العب الموسم التاني أو غيّر المود!" : "Watch all 10 matchdays play out, check the Champion & Wooden Spoon, then tap Run It Back or Change Mode!";
+    } else if (phase === "finished") {
+      stepNum = 3;
+      titleEn = "20-Match Season & Drama Highlights";
+      titleAr = "موسم الـ ٢٠ ماتش ولقطات الدراما";
+      descEn = "Watch all 10 matchdays with live highlights, check the Champion & Wooden Spoon, then Run It Back or start a New Draft!";
+      descAr = "اتفرج على الـ ١٠ جولات بلقطات الدراما، شوف البطل والهبوط، والعب الموسم التاني أو اختار من جديد!";
       tone = "stage-kickoff";
     }
-    badgeEl.textContent = badge;
-    titleEl.textContent = title;
-    descEl.textContent = desc;
-    card.className = `stage-guide-card ${tone}`;
+    if (shell && shell.renderStageGuide) {
+      shell.renderStageGuide(
+        { card: $("leagueStageGuide"), badge: $("leagueStageBadge"), title: $("leagueStageTitle"), desc: $("leagueStageDesc") },
+        { modeKey: "khomasy", stepNum, totalSteps: 3, titleEn, titleAr, descEn, descAr, tone }
+      );
+    }
+  }
+  function handleLeagueTrumpEvent(league) {
+    var _a2, _b2, _c;
+    const ev = (_a2 = league == null ? void 0 : league.trumpState) == null ? void 0 : _a2.lastEvent;
+    if (!ev || !ev.id || ev.id === leagueState.lastTrumpEventId) return;
+    leagueState.lastTrumpEventId = ev.id;
+    if (window.ElTashkeelaMindGames && typeof window.ElTashkeelaMindGames.showCardSlam === "function") {
+      window.ElTashkeelaMindGames.showCardSlam({
+        cardId: ev.cardId,
+        casterTeamIdx: (Number(ev.seatIdx) || 0) % 2,
+        consequenceText: ev.detail || ""
+      });
+    }
+    if (ev.detail) {
+      (_c = (_b2 = appBridge()) == null ? void 0 : _b2.showBanner) == null ? void 0 : _c.call(_b2, ev.detail, "info");
+    }
+  }
+  function renderLeaguePowerBar(league) {
+    var _a2, _b2, _c, _d, _e, _f;
+    const row = $("leaguePowerRow");
+    const banBtn = $("btnToggleLeagueBan");
+    const banText = $("leagueBanPillText");
+    const trBtn = $("btnToggleLeagueTrumps");
+    const trText = $("leagueTrumpsPillText");
+    const banDrawer = $("leagueBanDrawer");
+    const trDrawer = $("leagueTrumpsDrawer");
+    const shell = window.ElTashkeelaModeShell;
+    const mg = window.ElTashkeelaMindGames;
+    if (shell && shell.renderBannedStrip) {
+      shell.renderBannedStrip($("leagueBannedStrip"), league.bans || []);
+    }
+    const isSpec = Boolean((_a2 = league.you) == null ? void 0 : _a2.isSpectator);
+    if (row) row.classList.toggle("hidden", isSpec || league.phase !== "drafting");
+    if (isSpec || league.phase !== "drafting") {
+      if (banDrawer) banDrawer.classList.add("hidden");
+      if (trDrawer) trDrawer.classList.add("hidden");
+      return;
+    }
+    const isAr = (((_c = (_b2 = i18n()) == null ? void 0 : _b2.getLang) == null ? void 0 : _c.call(_b2)) || "en") === "ar";
+    const banUsed = Boolean((_d = league.you) == null ? void 0 : _d.banUsed);
+    const ts = league.trumpState || {};
+    const cardId = ts.yourCardId || null;
+    const cardUsed = Boolean(ts.yourUsed);
+    const cardDef = cardId && mg && mg.TRUMP_CARDS ? mg.TRUMP_CARDS[cardId] : null;
+    if (banBtn) {
+      banBtn.classList.toggle("is-used", banUsed);
+      banBtn.classList.toggle("is-open", leagueState.banDrawerOpen && !banUsed);
+      banBtn.disabled = banUsed;
+      banBtn.setAttribute("aria-expanded", String(leagueState.banDrawerOpen && !banUsed));
+    }
+    if (banText) {
+      banText.textContent = banUsed ? isAr ? "تم منع نجم ✓" : "Star Blocked ✓" : isAr ? "اقفل نجم (١)" : "Block 1 Star";
+    }
+    if (trBtn) {
+      trBtn.classList.toggle("is-used", cardUsed);
+      trBtn.classList.toggle("is-open", leagueState.trumpsDrawerOpen && !cardUsed);
+      trBtn.disabled = cardUsed;
+      trBtn.setAttribute("aria-expanded", String(leagueState.trumpsDrawerOpen && !cardUsed));
+    }
+    if (trText) {
+      if (cardUsed) {
+        trText.textContent = isAr ? "اتلعب الكارت ✓" : "Wild Card Played ✓";
+      } else if (cardDef) {
+        trText.textContent = `${cardDef.badge} ${isAr ? cardDef.nameAr : cardDef.nameEn}`;
+      } else {
+        trText.textContent = isAr ? "كارتك السري (١ من ٤)" : "Secret Wild Card (1/4)";
+      }
+    }
+    if (banDrawer) {
+      const showBan = leagueState.banDrawerOpen && !banUsed;
+      banDrawer.classList.toggle("hidden", !showBan);
+      if (showBan) {
+        const catalog = ((_f = (_e = appBridge()) == null ? void 0 : _e.getCatalog) == null ? void 0 : _f.call(_e)) || [];
+        const drafted = getDraftedKeysSet(league);
+        const banned = localBannedKeys(league);
+        const q = (leagueState.banSearch || "").trim().toLowerCase();
+        const pool = catalog.filter((p) => {
+          if (!p || isLeaguePlayerDrafted(drafted, p) || isLeaguePlayerDrafted(banned, p)) return false;
+          if (!matchesPool(p, league.draftPool || "all")) return false;
+          if (!q) return true;
+          return `${p.name} ${p.nameAr || ""} ${p.club || ""}`.toLowerCase().includes(q);
+        }).sort((a, b) => Number(b.ovr || 0) - Number(a.ovr || 0)).slice(0, 6);
+        banDrawer.innerHTML = `<div class="league-drawer-head"><strong>🚫 ${esc(isAr ? "امنع نجم واحد من الخماسي" : "Block 1 Star from This League")}</strong><button type="button" class="btn btn-outline btn-xs" data-lg-close-ban="1">✕</button></div><input type="text" class="ac-input league-ban-search" value="${esc(leagueState.banSearch)}" placeholder="${esc(isAr ? "ابحث عن نجم لمنعه..." : "Search any star to block...")}" /><div class="league-ban-chips">` + pool.map((p, idx) => `<button type="button" class="league-ban-chip" data-lg-ban-idx="${idx}"><span>${esc(p.pos)} · ${esc(p.name)}</span><strong class="mono">${p.ovr}</strong></button>`).join("") + `</div>`;
+        const closeBtn = banDrawer.querySelector('[data-lg-close-ban="1"]');
+        if (closeBtn) closeBtn.addEventListener("click", () => {
+          leagueState.banDrawerOpen = false;
+          renderLeaguePowerBar(league);
+        });
+        const inp = banDrawer.querySelector(".league-ban-search");
+        if (inp) {
+          inp.addEventListener("input", (ev) => {
+            leagueState.banSearch = ev.target.value;
+            renderLeaguePowerBar(league);
+            const nextInp = $("leagueBanDrawer") && $("leagueBanDrawer").querySelector(".league-ban-search");
+            if (nextInp) {
+              nextInp.focus();
+              nextInp.selectionStart = nextInp.selectionEnd = nextInp.value.length;
+            }
+          });
+        }
+        banDrawer.querySelectorAll("[data-lg-ban-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const picked = pool[Number(btn.getAttribute("data-lg-ban-idx"))];
+            if (picked) sendAction({ type: "ban_player", player: picked });
+          });
+        });
+      }
+    }
+    if (trDrawer) {
+      const showTr = leagueState.trumpsDrawerOpen && !cardUsed;
+      trDrawer.classList.toggle("hidden", !showTr);
+      if (showTr && shell && mg && mg.TRUMP_CARDS) {
+        const mySeat = Number(league.you.seatIdx || 0);
+        const myTeam = (league.teams || [])[mySeat] || { name: "Squad", players: [] };
+        const teamCls = mySeat % 2 === 0 ? "is-team-blue" : "is-team-red";
+        if (!cardId) {
+          trDrawer.innerHTML = `<div class="league-drawer-head"><strong>🃏 ${esc(isAr ? "اختار ١ من الـ ٤ كروت السرية" : "Pick 1 of 4 Secret Wild Cards")}</strong><button type="button" class="btn btn-outline btn-xs" data-lg-close-tr="1">✕</button></div>` + shell.renderTrumpBackGrid({ count: 4, teamCls, isAr, attrName: "data-lg-draw" });
+          const cBtn = trDrawer.querySelector('[data-lg-close-tr="1"]');
+          if (cBtn) cBtn.addEventListener("click", () => {
+            leagueState.trumpsDrawerOpen = false;
+            renderLeaguePowerBar(league);
+          });
+          trDrawer.querySelectorAll("[data-lg-draw]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              sendAction({ type: "draw_trump_card", slot: Number(btn.getAttribute("data-lg-draw")) || 0 });
+            });
+          });
+        } else {
+          const def = mg.TRUMP_CARDS[cardId] || mg.TRUMP_CARDS.daght;
+          const myPlayers = myTeam.players || [];
+          const rivals = (league.teams || []).map((tm, idx) => ({ tm, idx })).filter((r) => r.idx !== mySeat && (r.tm.players || []).length > 0);
+          let canPlay = true;
+          let lockMsg = "";
+          if (cardId === "khatf" || cardId === "hakam") {
+            if (!myPlayers.length || !rivals.length) {
+              canPlay = false;
+              lockMsg = isAr ? "استنى لما إنت ومنافس تختاروا لاعب على الأقل" : "Wait until both you and a rival have drafted 1+ player";
+            }
+          } else if (cardId === "a3sabo") {
+            if (!rivals.length) {
+              canPlay = false;
+              lockMsg = isAr ? "استنى لما أي منافس يختار لاعب على الأقل" : "Wait until any rival has drafted 1+ player";
+            }
+          }
+          let pickerHtml = "";
+          if (canPlay && cardId === "daght") {
+            const topCands = findLeagueCandidates(league, "");
+            pickerHtml = `<div class="mg-inline-picker"><div class="mg-inline-picker-label">${esc(isAr ? "اختار النجم اللي هتقفله فوراً:" : "Tap any star to lock out immediately:")}</div><div class="mg-inline-chip-row">` + topCands.map((p, i) => `<button type="button" class="mg-inline-chip" data-lg-daght="${i}">${esc(p.pos)} · ${esc(p.name)} (${p.ovr})</button>`).join("") + `</div></div>`;
+          } else if (canPlay && (cardId === "khatf" || cardId === "hakam" || cardId === "a3sabo")) {
+            let giveHtml = "";
+            if (cardId === "hakam") {
+              if (!leagueState.selectedGiveId || !myPlayers.some((p) => String(p.id) === String(leagueState.selectedGiveId))) {
+                leagueState.selectedGiveId = String((myPlayers[0] || {}).id || "");
+              }
+              giveHtml = `<div class="mg-inline-picker-label">${esc(isAr ? "١. اختار لاعب من عندك للتبديل:" : "1. Pick 1 player from your squad to trade:")}</div><div class="mg-inline-chip-row">` + myPlayers.map((mp) => `<button type="button" class="mg-inline-chip ${String(mp.id) === String(leagueState.selectedGiveId) ? "is-selected" : ""}" data-lg-give="${esc(mp.id)}">${esc(mp.assignedPos || mp.pos)} · ${esc(mp.name)} (${mp.ovr})</button>`).join("") + `</div>`;
+            }
+            const targetPrompt = cardId === "khatf" ? isAr ? "اضغط على لاعب من منافس عشان تخطفه:" : "Tap any rival star to hijack:" : cardId === "hakam" ? isAr ? "٢. اضغط على لاعب من منافس عشان تبدّله:" : "2. Tap a rival player to swap immediately:" : isAr ? "اضغط على لاعب منافس عشان تدبّسه بمقلب ضعيف:" : "Tap a rival star to replace with a benchwarmer:";
+            const rivalChips = rivals.flatMap((r) => (r.tm.players || []).map(
+              (rp) => `<button type="button" class="mg-inline-chip is-opp" data-lg-rseat="${r.idx}" data-lg-rpid="${esc(rp.id)}">${esc(r.tm.name)} · ${esc(rp.name)} (${rp.ovr})</button>`
+            )).join("");
+            pickerHtml = `<div class="mg-inline-picker">${giveHtml}<div class="mg-inline-picker-label">${esc(targetPrompt)}</div><div class="mg-inline-chip-row">${rivalChips}</div></div>`;
+          }
+          trDrawer.innerHTML = `<div class="league-drawer-head"><strong>${def.badge} ${esc(isAr ? def.nameAr : def.nameEn)}</strong><button type="button" class="btn btn-outline btn-xs" data-lg-close-tr="1">✕</button></div><div class="mg-drawn-layout">` + shell.renderTrumpCardFace(def, { ownerLabel: myTeam.name, teamCls, isUsed: cardUsed, justFlipped: false, isAr }) + `<div class="mg-drawn-controls"><p class="mg-how-text">${esc(isAr ? def.shortAr : def.shortEn)}</p>${lockMsg ? `<div class="mg-unlock-hint">⏳ ${esc(lockMsg)}</div>` : ""}${pickerHtml}</div></div>`;
+          const cBtn = trDrawer.querySelector('[data-lg-close-tr="1"]');
+          if (cBtn) cBtn.addEventListener("click", () => {
+            leagueState.trumpsDrawerOpen = false;
+            renderLeaguePowerBar(league);
+          });
+          trDrawer.querySelectorAll("[data-lg-daght]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const cands = findLeagueCandidates(league, "");
+              const p = cands[Number(btn.getAttribute("data-lg-daght"))];
+              if (p) sendAction({ type: "play_trump_card", player: p });
+            });
+          });
+          trDrawer.querySelectorAll("[data-lg-give]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              leagueState.selectedGiveId = String(btn.getAttribute("data-lg-give") || "");
+              renderLeaguePowerBar(league);
+            });
+          });
+          trDrawer.querySelectorAll("[data-lg-rseat]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const targetSeat = Number(btn.getAttribute("data-lg-rseat"));
+              const targetPlayerId = String(btn.getAttribute("data-lg-rpid") || "");
+              sendAction({
+                type: "play_trump_card",
+                targetSeat,
+                targetPlayerId,
+                givePlayerId: leagueState.selectedGiveId
+              });
+            });
+          });
+        }
+      }
+    }
   }
   function handleLeagueSnapshot(league) {
     var _a2, _b2, _c, _d, _e;
@@ -725,6 +1125,7 @@
     renderLeagueBar(league);
     renderLeagueSeats(league);
     renderLeagueStageGuide(league);
+    handleLeagueTrumpEvent(league);
     const isLobby = league.phase === "lobby";
     const isDrafting = league.phase === "drafting";
     const isFinished = league.phase === "finished";
@@ -735,12 +1136,14 @@
     if (isDrafting && league.currentSlot) {
       clearTimeout(leagueState.tickerTimer);
       document.body.dataset.khomasyTurn = String(league.currentSlot.seatIdx);
+      renderLeaguePowerBar(league);
       renderLeagueDraft(league);
       renderLeagueSquads(league);
       if (!league.localMode) startLeagueCountdown();
     } else {
       delete document.body.dataset.khomasyTurn;
       clearInterval(leagueState.countdownTimer);
+      renderLeaguePowerBar(league);
     }
     if (isFinished && league.leagueSeed) {
       const key = `${league.code}:S${league.seasonNumber}:${league.leagueSeed}`;
@@ -855,14 +1258,7 @@ ${url}`;
     }).join("");
   }
   function getDraftedKeysSet(league) {
-    const set = /* @__PURE__ */ new Set();
-    for (const team of league.teams || []) {
-      for (const p of team.players || []) {
-        if (p.name) set.add(p.name.toLowerCase().trim());
-        if (p.id) set.add(String(p.id).toLowerCase().trim());
-      }
-    }
-    return set;
+    return localDraftedKeys(league);
   }
   function renderLeagueQueue(league) {
     var _a2, _b2;
@@ -932,12 +1328,13 @@ ${url}`;
     const catalog = ((_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b2.call(_a2)) || [];
     const slot = league.currentSlot;
     const drafted = getDraftedKeysSet(league);
+    const banned = localBannedKeys(league);
     const q = (queryText || "").trim();
     const activePool = league.draftPool || "all";
     const maxSpend = slot ? maxSpendableForSeat(league, slot.seatIdx) : null;
     const ok = (p) => {
       if (!p) return false;
-      if (isLeaguePlayerDrafted(drafted, p)) return false;
+      if (isLeaguePlayerDrafted(drafted, p) || isLeaguePlayerDrafted(banned, p)) return false;
       if (!matchesPool(p, activePool)) return false;
       if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
       return true;
@@ -1435,12 +1832,22 @@ ${url}`;
       finishLeagueTicker(simRes);
       return;
     }
+    leagueState.tickerSkipped = false;
+    clearTimeout(leagueState.tickerTimer);
     (_a2 = $("leagueTickerCard")) == null ? void 0 : _a2.classList.remove("hidden");
     (_b2 = $("leagueBanterBanner")) == null ? void 0 : _b2.classList.add("hidden");
     const isAr = ((_d = (_c = i18n()) == null ? void 0 : _c.getLang) == null ? void 0 : _d.call(_c)) === "ar";
+    const shell = window.ElTashkeelaModeShell;
+    const micEl = $("leagueAhwaMic");
+    if (shell && shell.updateAhwaMic && micEl) {
+      shell.updateAhwaMic(micEl, {
+        customEn: "Whistle's blown · pull up a chair, Khomasy 5v5 is LIVE!",
+        customAr: "الصافرة اتضربت، قعّدتك ولّعت وحجز الخماسي بدأ!",
+        tone: "default"
+      });
+    }
     let idx = 0;
     const step = () => {
-      var _a3, _b3;
       if (leagueState.tickerSkipped) return;
       if (idx >= matchdays.length) {
         finishLeagueTicker(simRes);
@@ -1470,21 +1877,28 @@ ${url}`;
       const hlEl = $("leagueLiveHighlight");
       const mdCard = (snap.fixtures || []).flatMap((fx) => fx.eventCards || [])[0];
       if (hlEl && mdCard) {
-        const title = isAr ? mdCard.titleAr || mdCard.titleEn : mdCard.titleEn || mdCard.titleAr;
-        const detail = isAr ? mdCard.detailAr || mdCard.detailEn : mdCard.detailEn || mdCard.detailAr;
-        hlEl.innerHTML = `
-          <img class="league-live-hl-img" src="${esc(cardArtForKind(mdCard.kind))}" alt="" width="96" height="72" />
-          <div class="league-live-hl-copy">
-            <strong>${esc(title)}</strong>
-            <span>${esc(detail)}</span>
-          </div>`;
-        hlEl.classList.remove("hidden");
-        (_b3 = (_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playCardPop) == null ? void 0 : _b3.call(_a3, mdCard.kind);
+        if (shell && shell.renderDramaSpotlightCard) {
+          shell.renderDramaSpotlightCard(hlEl, mdCard, {
+            artUrl: cardArtForKind(mdCard.kind),
+            matchdayLabel: `MD ${snap.matchday}`,
+            playSfx: true
+          });
+        }
+        if (shell && shell.updateAhwaMic && micEl) {
+          shell.updateAhwaMic(micEl, { kind: mdCard.kind });
+        }
       } else if (hlEl) {
         hlEl.classList.add("hidden");
+        if (shell && shell.updateAhwaMic && micEl) {
+          shell.updateAhwaMic(micEl, {
+            customEn: snap.highlightEn || "Goals flying in across the Khomasy pitches!",
+            customAr: snap.highlightAr || "أهداف بتطير على ملاعب الخماسي!",
+            tone: snap.pauseReason ? "hype" : "default"
+          });
+        }
       }
       renderLeagueStandingsRows(snap.standings || [], false);
-      const delay = snap.pauseReason ? 900 : 360;
+      const delay = mdCard || snap.pauseReason ? 960 : 420;
       idx += 1;
       leagueState.tickerTimer = setTimeout(step, delay);
     };
@@ -1759,6 +2173,46 @@ ${shareUrl}`
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     }
+    const btnLeagueNewDraft = $("btnLeagueNewDraft");
+    if (btnLeagueNewDraft) {
+      btnLeagueNewDraft.addEventListener("click", () => {
+        if (leagueState.localMode) {
+          startLocalKhomasy();
+        } else {
+          leaveLeague();
+          setHeroModeTab("league");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
+    }
+    const btnReplayLeague = $("btnReplayLeagueTheater");
+    if (btnReplayLeague) {
+      btnReplayLeague.addEventListener("click", () => {
+        if (leagueState.simResult) {
+          startLeagueTicker(leagueState.simResult);
+          const tc = $("leagueTickerCard");
+          if (tc) tc.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
+    }
+    const btnToggleBan = $("btnToggleLeagueBan");
+    if (btnToggleBan) {
+      btnToggleBan.addEventListener("click", () => {
+        if (!leagueState.snapshot) return;
+        leagueState.banDrawerOpen = !leagueState.banDrawerOpen;
+        if (leagueState.banDrawerOpen) leagueState.trumpsDrawerOpen = false;
+        renderLeaguePowerBar(leagueState.snapshot);
+      });
+    }
+    const btnToggleTrumps = $("btnToggleLeagueTrumps");
+    if (btnToggleTrumps) {
+      btnToggleTrumps.addEventListener("click", () => {
+        if (!leagueState.snapshot) return;
+        leagueState.trumpsDrawerOpen = !leagueState.trumpsDrawerOpen;
+        if (leagueState.trumpsDrawerOpen) leagueState.banDrawerOpen = false;
+        renderLeaguePowerBar(leagueState.snapshot);
+      });
+    }
     (_l = $("btnLeagueStartNow")) == null ? void 0 : _l.addEventListener("click", () => sendAction({ type: "start_draft" }));
     (_m = $("btnLeagueForcePick")) == null ? void 0 : _m.addEventListener("click", () => sendAction({ type: "force_pick" }));
     (_n = $("leagueSearchInput")) == null ? void 0 : _n.addEventListener("input", (e) => {
@@ -1779,6 +2233,8 @@ ${shareUrl}`
       if (leagueState.active && leagueState.snapshot) {
         renderLeagueBar(leagueState.snapshot);
         renderLeagueSeats(leagueState.snapshot);
+        renderLeagueStageGuide(leagueState.snapshot);
+        renderLeaguePowerBar(leagueState.snapshot);
         if (leagueState.snapshot.phase === "drafting") {
           renderLeagueDraft(leagueState.snapshot);
         } else if (leagueState.simResult) {

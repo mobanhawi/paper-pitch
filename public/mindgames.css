@@ -44,7 +44,7 @@
   align-items: center;
   padding: 2px 6px;
   background: var(--border-ink, #121417);
-  color: var(--gold-trophy, #eab308);
+  color: var(--bg-card, #fcf9f2);
   border-radius: var(--radius-xs, 3px);
   font-size: 0.66rem;
   font-weight: 900;
@@ -716,10 +716,10 @@
 
 .mg-privacy-peek-btn {
   padding: 5px 12px;
-  background: #121417;
-  color: #eab308;
-  border: 2px solid #121417;
-  border-radius: 6px;
+  background: var(--ink-primary, #121417);
+  color: var(--bg-card, #fcf9f2);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
   font-family: inherit;
   font-size: 0.76rem;
   font-weight: 900;
@@ -1027,11 +1027,11 @@ html[dir="rtl"] .mg-card-back-brand {
   position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
-  background: #f6f2e9;
+  background: var(--bg-card, #fcf9f2);
+  padding: 4px;
+  box-sizing: border-box;
   overflow: hidden;
-  border-bottom: 1.5px solid #121417;
-  outline: 1.5px solid #121417;
-  outline-offset: -1.5px;
+  border-bottom: 2px solid var(--border-ink, #121417);
 }
 
 .mg-card-art-img {
@@ -1144,8 +1144,10 @@ html[dir="rtl"] .mg-inline-picker-label {
 }
 
 .mg-inline-chip.is-masked {
-  background: #121417;
-  color: #eab308;
+  background: var(--bg-inset, #e8e0ce);
+  color: var(--ink-muted, #525861);
+  border: 1.5px dashed var(--border-rule, #cfc5b0);
+  box-shadow: none;
 }
 
 /* Spy Dossier Intel Card */
@@ -1423,15 +1425,16 @@ html[dir="rtl"] .mg-slam-stamp {
 .pitch-token.is-fog-masked .token-badge,
 .pitch-token.is-fog-masked .token-avatar-ring,
 .pitch-token.is-fog-masked .token-photo {
-  background: #121417 !important;
-  color: #eab308 !important;
-  border-color: #eab308 !important;
+  background: rgba(243, 237, 224, 0.92) !important;
+  color: var(--ink-muted, #525861) !important;
+  border: 1.5px dashed var(--ink-muted, #525861) !important;
   filter: none !important;
 }
 
 .pitch-token.is-fog-masked .token-name {
-  background: rgba(18, 20, 23, 0.92);
-  color: #eab308;
+  background: rgba(243, 237, 224, 0.94);
+  color: var(--ink-muted, #525861);
+  border: 1px dashed var(--border-rule, #cfc5b0);
   letter-spacing: 0.04em;
 }
 

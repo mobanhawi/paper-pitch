@@ -19,15 +19,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=51" />
-  <link rel="stylesheet" href="/theme-print.css?v=51" />
-  <link rel="stylesheet" href="/chemistry.css?v=51" />
-  <link rel="stylesheet" href="/theater.css?v=51" />
-  <link rel="stylesheet" href="/daily.css?v=51" />
-  <link rel="stylesheet" href="/titles.css?v=51" />
-  <link rel="stylesheet" href="/videos.css?v=51" />
-  <link rel="stylesheet" href="/mindgames.css?v=51" />
-  <link rel="stylesheet" href="/guide.css?v=51" />
+  <link rel="stylesheet" href="/styles.css?v=55" />
+  <link rel="stylesheet" href="/theme-print.css?v=55" />
+  <link rel="stylesheet" href="/chemistry.css?v=55" />
+  <link rel="stylesheet" href="/theater.css?v=55" />
+  <link rel="stylesheet" href="/daily.css?v=55" />
+  <link rel="stylesheet" href="/titles.css?v=55" />
+  <link rel="stylesheet" href="/videos.css?v=55" />
+  <link rel="stylesheet" href="/mindgames.css?v=55" />
+  <link rel="stylesheet" href="/guide.css?v=55" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body data-tip-url="https://ko-fi.com/n8bibo" data-tip-every="3">
@@ -332,6 +332,20 @@
             </div>
           </div>
 
+          <div id="leagueBannedStrip" class="banned-strip hidden" aria-live="polite"></div>
+
+          <!-- Unified Khomasy 5v5 Power Row: Block 1 Star + Secret Wild Card -->
+          <div id="leaguePowerRow" class="league-power-row">
+            <button id="btnToggleLeagueBan" class="btn btn-outline btn-xs league-power-pill" type="button" aria-expanded="false">
+              🚫 <span id="leagueBanPillText" data-i18n="leagueBanBtn">Block 1 Star</span>
+            </button>
+            <button id="btnToggleLeagueTrumps" class="btn btn-outline btn-xs league-power-pill" type="button" aria-expanded="false">
+              🃏 <span id="leagueTrumpsPillText" data-i18n="leagueTrumpsBtn">Secret Wild Card (1/4)</span>
+            </button>
+          </div>
+          <div id="leagueBanDrawer" class="league-power-drawer hidden" aria-live="polite"></div>
+          <div id="leagueTrumpsDrawer" class="league-power-drawer hidden" aria-live="polite"></div>
+
           <!-- 1-Tap Pre-Draft Queue -->
           <div id="leagueQueueBar" class="league-queue-bar">
             <div class="league-queue-head">
@@ -370,7 +384,7 @@
         <div id="leagueSquadsGrid" class="league-squads-grid"></div>
       </div>
 
-      <!-- League Season Reveal, 5-Second Matchday 1-10 Ticker & Final Table -->
+      <!-- League Season Reveal, Broadcast Drama Matchday 1-10 Ticker & Final Table -->
       <div id="leagueResultsArea" class="league-results-area hidden">
         <div id="leagueTickerCard" class="league-ticker-card">
           <div class="league-ticker-head">
@@ -379,6 +393,10 @@
               <h3 id="leagueTickerHeadline" class="league-ticker-headline">Kickoff!</h3>
             </div>
             <button id="btnSkipLeagueTicker" class="btn btn-outline btn-xs" type="button" data-i18n="leagueTickerSkip">Skip Ticker</button>
+          </div>
+          <div id="leagueAhwaMic" class="ahwa-ticker league-ahwa-mic" aria-live="polite">
+            <span class="ahwa-ticker-badge">☕ AHWA MIC</span>
+            <span id="leagueAhwaMicText" class="ahwa-ticker-text">Whistle's blown · pull up a chair, Khomasy 5v5 is LIVE!</span>
           </div>
           <div class="theater-progress-wrap">
             <div class="theater-progress-track">
@@ -412,8 +430,10 @@
           <div class="panel-head">
             <h3 data-i18n="leagueStandingsTitle">Final Mini-League Table (20 Matches)</h3>
             <div class="league-result-actions">
+              <button id="btnReplayLeagueTheater" class="btn btn-outline btn-xs" type="button" data-i18n="btnReplayHighlights">🎬 Replay Highlights</button>
               <button id="btnShareLeagueReceipt" class="btn btn-kickoff btn-xs" type="button" data-i18n="btnLeagueReceipt">Share League Card</button>
               <button id="btnLeagueRunItBack" class="btn btn-sun btn-xs hidden" type="button">Run It Back · Season 2 (5th Picks 1st)</button>
+              <button id="btnLeagueNewDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnNewDraft">🔄 New Draft</button>
               <button id="btnLeagueChangeMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnLeagueChangeMode">🏠 Change Mode</button>
             </div>
           </div>
@@ -448,6 +468,25 @@
 
     <!-- STEP 2 & 3: THE PITCH & TOURNAMENT CONTROLS -->
     <section id="pitchSection" class="tactics-section hidden">
+      <!-- 4-Step Guided Match Flow Stepper & Stage Guide Card (always at top across Ahwa, Daily & Online 1v1) -->
+      <nav id="matchFlowStepper" class="match-flow-stepper hidden" aria-label="Match progress">
+        <button type="button" class="flow-step-chip" data-flow-step="ban" data-i18n="flowStepBan">1. Ban</button>
+        <button type="button" class="flow-step-chip" data-flow-step="draft" data-i18n="flowStepDraft">2. Pick XI</button>
+        <button type="button" class="flow-step-chip" data-flow-step="locker" data-i18n="flowStepLocker">3. Locker Room</button>
+        <button type="button" class="flow-step-chip" data-flow-step="kickoff" data-i18n="flowStepKickoff">4. Kick Off</button>
+      </nav>
+      <div id="stageGuideBanner" class="stage-guide-card hidden" role="status" aria-live="polite">
+        <div class="stage-guide-top">
+          <span id="stageGuideBadge" class="stage-guide-badge">STEP 1 OF 4</span>
+          <strong id="stageGuideTitle" class="stage-guide-title">Ban 1 Star</strong>
+        </div>
+        <p id="stageGuideDesc" class="stage-guide-desc"></p>
+      </div>
+      <div id="guidedHintBar" class="guided-hint-bar hidden" role="status" aria-live="polite">
+        <span id="guidedHintText" class="guided-hint-text"></span>
+        <button id="btnGuidedHintsToggle" class="guided-hint-toggle is-on" type="button" aria-pressed="true" data-i18n="guidedHintsOn">Hints: On</button>
+      </div>
+
       <!-- LIVE 1v1 ROOM STATUS BAR (shown only when connected to a room) -->
       <div id="liveRoomBar" class="live-room-bar hidden">
         <div class="live-bar-top">
@@ -584,25 +623,6 @@
         </div>
       </div>
 
-      <!-- 4-Step Guided Match Flow Stepper & Stage Guide Card -->
-      <nav id="matchFlowStepper" class="match-flow-stepper hidden" aria-label="Match progress">
-        <button type="button" class="flow-step-chip" data-flow-step="ban" data-i18n="flowStepBan">1. Ban</button>
-        <button type="button" class="flow-step-chip" data-flow-step="draft" data-i18n="flowStepDraft">2. Pick XI</button>
-        <button type="button" class="flow-step-chip" data-flow-step="locker" data-i18n="flowStepLocker">3. Locker Room</button>
-        <button type="button" class="flow-step-chip" data-flow-step="kickoff" data-i18n="flowStepKickoff">4. Kick Off</button>
-      </nav>
-      <div id="stageGuideBanner" class="stage-guide-card hidden" role="status" aria-live="polite">
-        <div class="stage-guide-top">
-          <span id="stageGuideBadge" class="stage-guide-badge">STEP 1 OF 4</span>
-          <strong id="stageGuideTitle" class="stage-guide-title">Ban 1 Star</strong>
-        </div>
-        <p id="stageGuideDesc" class="stage-guide-desc"></p>
-      </div>
-      <div id="guidedHintBar" class="guided-hint-bar hidden" role="status" aria-live="polite">
-        <span id="guidedHintText" class="guided-hint-text"></span>
-        <button id="btnGuidedHintsToggle" class="guided-hint-toggle is-on" type="button" aria-pressed="true" data-i18n="guidedHintsOn">Hints: On</button>
-      </div>
-
       <!-- STEP 0: FOCUSED AHWA MATCH SETUP CARD -->
       <section id="ahwaSetupCard" class="ahwa-setup-card hidden" aria-labelledby="ahwaSetupTitle">
         <div class="ahwa-setup-head">
@@ -627,10 +647,10 @@
           <span class="ahwa-setup-label" data-i18n="ahwaSetupOppLbl">Opponent</span>
           <div id="ahwaOpponentBar" class="ahwa-opponent-bar" aria-label="Ahwa 11v11 opponent mode">
             <div class="ahwa-opp-mode-group" role="group" aria-label="Opponent mode">
-              <button type="button" class="ahwa-opp-pill active" data-ahwa-mode="pass_play" data-i18n="ahwaModePassPlay">Pass &amp; Play (2P)</button>
-              <button type="button" class="ahwa-opp-pill" data-ahwa-mode="ai" data-i18n="ahwaModeAi">vs Ahwa AI (1P)</button>
+              <button type="button" class="ahwa-opp-pill active" data-ahwa-mode="ai" data-i18n="ahwaModeAi">vs Ahwa AI (1P)</button>
+              <button type="button" class="ahwa-opp-pill" data-ahwa-mode="pass_play" data-i18n="ahwaModePassPlay">Pass &amp; Play (2P)</button>
             </div>
-            <div id="ahwaPersonaGroup" class="ahwa-persona-group hidden" role="group" aria-label="AI persona">
+            <div id="ahwaPersonaGroup" class="ahwa-persona-group" role="group" aria-label="AI persona">
               <button type="button" class="ahwa-persona-pill active" data-ahwa-persona="el_mo3allem">
                 <span>☕ El Mo3allem</span>
                 <span class="ahwa-persona-sub" data-i18n="personaMo3allemSub">Chem &amp; Press</span>
@@ -643,40 +663,6 @@
                 <span>⚡ El3alamy</span>
                 <span class="ahwa-persona-sub" data-i18n="persona3alamySub">Stars &amp; Attack</span>
               </button>
-            </div>
-          </div>
-        </div>
-
-        <div id="ahwaSetupNamesGroup" class="ahwa-setup-group">
-          <span class="ahwa-setup-label" data-i18n="ahwaSetupNamesLbl">Team Names</span>
-          <div class="ahwa-names-grid">
-            <div id="ahwaTeamAField" class="ahwa-name-field is-blue">
-              <label for="ahwaTeamAInput" class="ahwa-name-field-lbl" data-i18n="ahwaBlueNameLbl">🔵 Blue Team</label>
-              <input
-                id="ahwaTeamAInput"
-                class="ahwa-name-input"
-                type="text"
-                maxlength="24"
-                autocomplete="off"
-                data-i18n-placeholder="ahwaBlueNamePlaceholder"
-                placeholder="e.g. Bibo Tashkeela"
-              />
-            </div>
-            <div id="ahwaAiOppNameField" class="ahwa-name-field is-blue is-ai-readonly hidden">
-              <span class="ahwa-name-field-lbl" data-i18n="ahwaBlueNameLbl">🔵 Blue Team</span>
-              <div id="ahwaAiOppNameText" class="ahwa-ai-name-badge">🤖 El Mo3allem (AI)</div>
-            </div>
-            <div id="ahwaTeamBField" class="ahwa-name-field is-red">
-              <label id="ahwaTeamBLabel" for="ahwaTeamBInput" class="ahwa-name-field-lbl" data-i18n="ahwaRedNameLbl">🔴 Red Team</label>
-              <input
-                id="ahwaTeamBInput"
-                class="ahwa-name-input"
-                type="text"
-                maxlength="24"
-                autocomplete="off"
-                data-i18n-placeholder="ahwaRedNamePlaceholder"
-                placeholder="e.g. Yoyo Tashkeela"
-              />
             </div>
           </div>
         </div>
@@ -695,45 +681,84 @@
           </div>
         </div>
 
-        <div class="ahwa-setup-grid">
-          <div class="ahwa-setup-group">
-            <span class="ahwa-setup-label" data-i18n="lobbyBudgetLbl">Budget</span>
-            <div class="ahwa-setup-pills" role="group" aria-label="Budget">
-              <button type="button" class="setup-pill active" data-setup-budget="0" data-i18n="setupBudgetFree">Free</button>
-              <button type="button" class="setup-pill" data-setup-budget="120" data-i18n="setupBudget120">120M Cap</button>
-            </div>
-          </div>
-
-          <div class="ahwa-setup-group">
-            <label class="ahwa-setup-label" for="setupTimerSelect" data-i18n="lobbyTimerLbl">Pick Timer</label>
-            <select id="setupTimerSelect" class="ahwa-setup-select" aria-label="Pick timer">
-              <option value="0" selected data-i18n="timerNone">No Timer</option>
-              <option value="15" data-i18n="timer15">15s Clock</option>
-              <option value="30" data-i18n="timer30">30s Clock</option>
-              <option value="60" data-i18n="timer60">60s Clock</option>
-            </select>
-          </div>
-
-          <div class="ahwa-setup-group">
-            <span class="ahwa-setup-label" data-i18n="ahwaSetupSeriesLbl">Series Format</span>
-            <div class="ahwa-setup-pills" role="group" aria-label="Series format">
-              <button type="button" class="setup-pill" data-setup-series="1" data-i18n="seriesFmt1">1-Match Final</button>
-              <button type="button" class="setup-pill" data-setup-series="3" data-i18n="seriesFmt3">Best of 3</button>
-              <button type="button" class="setup-pill active" data-setup-series="100" data-i18n="seriesFmt100">100-Match Series</button>
-            </div>
-          </div>
-
-          <div class="ahwa-setup-group">
-            <span class="ahwa-setup-label" data-i18n="pkFormation">Formation</span>
-            <div class="ahwa-setup-pills" role="group" aria-label="Starting formation">
-              <button type="button" class="setup-pill active" data-setup-formation="4-3-3">4-3-3</button>
-              <button type="button" class="setup-pill" data-setup-formation="4-4-2">4-4-2</button>
-              <button type="button" class="setup-pill" data-setup-formation="3-5-2">3-5-2</button>
-              <button type="button" class="setup-pill" data-setup-formation="4-2-3-1">4-2-3-1</button>
-              <button type="button" class="setup-pill" data-setup-formation="5-3-2">5-3-2</button>
-            </div>
+        <div class="ahwa-setup-group">
+          <span class="ahwa-setup-label" data-i18n="lobbyBudgetLbl">Budget</span>
+          <div class="ahwa-setup-pills" role="group" aria-label="Budget">
+            <button type="button" class="setup-pill active" data-setup-budget="0" data-i18n="setupBudgetFree">Free</button>
+            <button type="button" class="setup-pill" data-setup-budget="120" data-i18n="setupBudget120">120M Cap</button>
           </div>
         </div>
+
+        <details id="ahwaCustomizeDetails" class="ahwa-customize-details">
+          <summary class="ahwa-customize-summary" data-i18n="ahwaCustomizeRules">⚙️ Customize Rules (Names, Format, Formation, Timer)</summary>
+          <div class="ahwa-customize-body">
+            <div id="ahwaSetupNamesGroup" class="ahwa-setup-group">
+              <span class="ahwa-setup-label" data-i18n="ahwaSetupNamesLbl">Team Names</span>
+              <div class="ahwa-names-grid">
+                <div id="ahwaTeamAField" class="ahwa-name-field is-blue hidden">
+                  <label for="ahwaTeamAInput" class="ahwa-name-field-lbl" data-i18n="ahwaBlueNameLbl">🔵 Blue Team</label>
+                  <input
+                    id="ahwaTeamAInput"
+                    class="ahwa-name-input"
+                    type="text"
+                    maxlength="24"
+                    autocomplete="off"
+                    data-i18n-placeholder="ahwaBlueNamePlaceholder"
+                    placeholder="e.g. Bibo Tashkeela"
+                  />
+                </div>
+                <div id="ahwaAiOppNameField" class="ahwa-name-field is-blue is-ai-readonly">
+                  <span class="ahwa-name-field-lbl" data-i18n="ahwaBlueNameLbl">🔵 Blue Team</span>
+                  <div id="ahwaAiOppNameText" class="ahwa-ai-name-badge">🤖 El Mo3allem (AI)</div>
+                </div>
+                <div id="ahwaTeamBField" class="ahwa-name-field is-red">
+                  <label id="ahwaTeamBLabel" for="ahwaTeamBInput" class="ahwa-name-field-lbl" data-i18n="ahwaRedNameLbl">🔴 Red Team</label>
+                  <input
+                    id="ahwaTeamBInput"
+                    class="ahwa-name-input"
+                    type="text"
+                    maxlength="24"
+                    autocomplete="off"
+                    data-i18n-placeholder="ahwaRedNamePlaceholder"
+                    placeholder="e.g. Yoyo Tashkeela"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="ahwa-setup-grid">
+              <div class="ahwa-setup-group">
+                <label class="ahwa-setup-label" for="setupTimerSelect" data-i18n="lobbyTimerLbl">Pick Timer</label>
+                <select id="setupTimerSelect" class="ahwa-setup-select" aria-label="Pick timer">
+                  <option value="0" selected data-i18n="timerNone">No Timer</option>
+                  <option value="15" data-i18n="timer15">15s Clock</option>
+                  <option value="30" data-i18n="timer30">30s Clock</option>
+                  <option value="60" data-i18n="timer60">60s Clock</option>
+                </select>
+              </div>
+
+              <div class="ahwa-setup-group">
+                <span class="ahwa-setup-label" data-i18n="ahwaSetupSeriesLbl">Series Format</span>
+                <div class="ahwa-setup-pills" role="group" aria-label="Series format">
+                  <button type="button" class="setup-pill active" data-setup-series="1" data-i18n="seriesFmt1">1-Match Final</button>
+                  <button type="button" class="setup-pill" data-setup-series="3" data-i18n="seriesFmt3">Best of 3</button>
+                  <button type="button" class="setup-pill" data-setup-series="100" data-i18n="seriesFmt100">100-Match Series</button>
+                </div>
+              </div>
+
+              <div class="ahwa-setup-group">
+                <span class="ahwa-setup-label" data-i18n="pkFormation">Formation</span>
+                <div class="ahwa-setup-pills" role="group" aria-label="Starting formation">
+                  <button type="button" class="setup-pill active" data-setup-formation="4-3-3">4-3-3</button>
+                  <button type="button" class="setup-pill" data-setup-formation="4-4-2">4-4-2</button>
+                  <button type="button" class="setup-pill" data-setup-formation="3-5-2">3-5-2</button>
+                  <button type="button" class="setup-pill" data-setup-formation="4-2-3-1">4-2-3-1</button>
+                  <button type="button" class="setup-pill" data-setup-formation="5-3-2">5-3-2</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
 
         <div class="ahwa-setup-foot">
           <button id="btnAhwaStartDraft" class="btn btn-kickoff ahwa-setup-start-btn" type="button" data-i18n="btnAhwaStartDraft">
@@ -767,7 +792,7 @@
             </select>
             <button id="btnToggleDraftBudget" class="budget-toggle-pill" type="button" aria-pressed="false" data-i18n="budgetFree">Budget: Free</button>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
-            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
+            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">⚡ Smart Auto-Fill XI</button>
             <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
             <button id="btnDraftClose" class="btn btn-text btn-xs" type="button" data-i18n="btnDraftClose">Done</button>
           </div>
@@ -1073,7 +1098,10 @@
           <button type="button" class="locker-substep-head" data-locker-toggle="1" aria-expanded="true">
             <span class="locker-step-num" data-locker-badge="1">1</span>
             <span class="locker-step-label">
-              <strong data-i18n="lockerStep1">Captain (C)</strong>
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep1">Captain (C)</strong>
+                <span class="locker-req-pill is-req" data-i18n="lockerTagRequired">Required</span>
+              </span>
               <small id="lockerSummary1" class="locker-step-summary"></small>
             </span>
             <span class="locker-step-chev" aria-hidden="true">▾</span>
@@ -1088,7 +1116,10 @@
           <button type="button" class="locker-substep-head" data-locker-toggle="2" aria-expanded="false">
             <span class="locker-step-num" data-locker-badge="2">2</span>
             <span class="locker-step-label">
-              <strong data-i18n="lockerStep2">Formation &amp; Tactics</strong>
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep2">Formation &amp; Tactics</strong>
+                <span class="locker-req-pill is-opt" data-i18n="lockerTagOptional">Optional</span>
+              </span>
               <small id="lockerSummary2" class="locker-step-summary"></small>
             </span>
             <span class="locker-step-chev" aria-hidden="true">▾</span>
@@ -1128,7 +1159,10 @@
           <button type="button" class="locker-substep-head" data-locker-toggle="3" aria-expanded="false">
             <span class="locker-step-num" data-locker-badge="3">3</span>
             <span class="locker-step-label">
-              <strong data-i18n="lockerStep3">Coach &amp; Stadium</strong>
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep3">Coach &amp; Stadium</strong>
+                <span class="locker-req-pill is-opt" data-i18n="lockerTagOptional">Optional</span>
+              </span>
               <small id="lockerSummary3" class="locker-step-summary"></small>
             </span>
             <span class="locker-step-chev" aria-hidden="true">▾</span>
@@ -1147,7 +1181,10 @@
           <button type="button" class="locker-substep-head" data-locker-toggle="4" aria-expanded="false">
             <span class="locker-step-num" data-locker-badge="4">4</span>
             <span class="locker-step-label">
-              <strong data-i18n="lockerStep4">War of Nerves</strong>
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep4">War of Nerves</strong>
+                <span class="locker-req-pill is-opt" data-i18n="lockerTagOptional">Optional</span>
+              </span>
               <small id="lockerSummary4" class="locker-step-summary"></small>
             </span>
             <span class="locker-step-chev" aria-hidden="true">▾</span>
@@ -1170,19 +1207,19 @@
       <!-- PRE-KICKOFF MATCHDAY CHECKLIST (Compact read-only summary in Live 1v1 / post-Locker) -->
       <div id="preKickoffSummaryBar" class="pre-kickoff-bar" aria-label="Pre-Kickoff Matchday Checklist"></div>
 
-      <!-- STEP 3: HARDCODED 100-MATCH KICKOFF BAR -->
+      <!-- STEP 3: MATCH SERIES KICKOFF BAR -->
       <div class="sim-controls sim-controls-single">
         <div class="sim-controls-left">
           <span class="kicker" id="simSeriesKicker" data-i18n="seriesKickoffSub">100-match series · Identical drama on every screen</span>
           <div id="ahwaSeriesFormatBar" class="ahwa-series-format-bar" role="group" aria-label="Match series format">
-            <button type="button" class="series-fmt-btn" data-series-n="1" aria-pressed="false" data-i18n="seriesFmt1">1-Match Final</button>
+            <button type="button" class="series-fmt-btn is-active" data-series-n="1" aria-pressed="true" data-i18n="seriesFmt1">1-Match Final</button>
             <button type="button" class="series-fmt-btn" data-series-n="3" aria-pressed="false" data-i18n="seriesFmt3">Best of 3</button>
-            <button type="button" class="series-fmt-btn is-active" data-series-n="100" aria-pressed="true" data-i18n="seriesFmt100">100-Match Series</button>
+            <button type="button" class="series-fmt-btn" data-series-n="100" aria-pressed="false" data-i18n="seriesFmt100">100-Match Series</button>
           </div>
         </div>
 
         <div class="sim-controls-right">
-          <input id="numGamesInput" type="hidden" value="100" />
+          <input id="numGamesInput" type="hidden" value="1" />
           <input id="dynamicEloCheck" type="checkbox" checked hidden aria-hidden="true" />
           <button id="btnSimulate" class="btn btn-kickoff" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -1860,20 +1897,21 @@
     </div>
   </div>
 
-  <script src="/compat.js?v=51"></script>
-  <script src="/i18n.js?v=51"></script>
-  <script src="/wasm_exec.js?v=51"></script>
-  <script src="/kit-avatars.js?v=51"></script>
-  <script src="/chemistry.js?v=51"></script>
-  <script src="/sfx.js?v=51"></script>
-  <script src="/theater.js?v=51"></script>
-  <script src="/titles.js?v=51"></script>
-  <script src="/videos.js?v=51"></script>
-  <script src="/receipt.js?v=51"></script>
-  <script src="/mindgames.js?v=51"></script>
-  <script src="/daily.js?v=51"></script>
-  <script src="/tipjar.js?v=51"></script>
-  <script src="/app.js?v=51"></script>
-  <script src="/league.js?v=51"></script>
+  <script src="/compat.js?v=55"></script>
+  <script src="/i18n.js?v=55"></script>
+  <script src="/mode-shell.js?v=55"></script>
+  <script src="/wasm_exec.js?v=55"></script>
+  <script src="/kit-avatars.js?v=55"></script>
+  <script src="/chemistry.js?v=55"></script>
+  <script src="/sfx.js?v=55"></script>
+  <script src="/theater.js?v=55"></script>
+  <script src="/titles.js?v=55"></script>
+  <script src="/videos.js?v=55"></script>
+  <script src="/receipt.js?v=55"></script>
+  <script src="/mindgames.js?v=55"></script>
+  <script src="/daily.js?v=55"></script>
+  <script src="/tipjar.js?v=55"></script>
+  <script src="/app.js?v=55"></script>
+  <script src="/league.js?v=55"></script>
 </body>
 </html>

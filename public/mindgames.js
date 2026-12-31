@@ -488,6 +488,10 @@
     var _a2, _b;
     const strip = document.getElementById("draftBannedStrip");
     if (!strip) return;
+    if (window.ElTashkeelaModeShell && typeof window.ElTashkeelaModeShell.renderBannedStrip === "function") {
+      window.ElTashkeelaModeShell.renderBannedStrip(strip, mgState.localBans, { getDisplayName: getPlayerDisplay });
+      return;
+    }
     if (!mgState.localBans.length) {
       strip.classList.add("hidden");
       strip.innerHTML = "";

@@ -53,6 +53,11 @@ from room_logic import (
 )
 
 ROOM_TTL_MS = 24 * 60 * 60 * 1000
+MAX_WS_MESSAGE_BYTES = 16_384
+MAX_POST_BODY_BYTES = 8_192
+MAX_TELEMETRY_BODY_BYTES = 2_048
+MAX_WS_PER_ROOM = 50
+REACTION_COOLDOWN_MS = 1_500
 ROOM_PATH_RE = re.compile(r"^/api/rooms/([^/]+)(/ws)?$")
 LEAGUE_PATH_RE = re.compile(r"^/api/leagues/([^/]+)(/ws)?$")
 PAGE_VIEW_MODES = {
@@ -286,6 +291,9 @@ class MatchRoom(DurableObject):
         if upgrade != "websocket":
             return _json_response({"error": "Expected WebSocket upgrade"}, status=426)
 
+        if len(self.ctx.getWebSockets()) >= MAX_WS_PER_ROOM:
+            return _json_response({"error": "Room is at spectator capacity"}, status=429)
+
         room = self._load_state()
         if room is None:
             return _json_response({"error": "Room not found or expired"}, status=404)
@@ -325,6 +333,9 @@ class MatchRoom(DurableObject):
     async def webSocketMessage(self, ws: Any, message: Any) -> None:
         if not isinstance(message, str):
             return
+        if len(message.encode("utf-8")) > MAX_WS_MESSAGE_BYTES:
+            self._send_error(ws, "Message payload too large")
+            return
         try:
             payload = json.loads(message)
         except Exception:
@@ -350,6 +361,16 @@ class MatchRoom(DurableObject):
         role = str(att.get("role") or "spectator")
         att_lang = str(att.get("lang") or "en")
         att_country = str(att.get("country") or "")
+        if payload.get("type") == "reaction":
+            now_ms = int(time.time() * 1000)
+            last_ms = int(att.get("lastReactionAt") or 0)
+            if now_ms - last_ms < REACTION_COOLDOWN_MS:
+                return
+            att["lastReactionAt"] = now_ms
+            try:
+                ws.serializeAttachment(json.dumps(att))
+            except Exception:
+                pass
         prev_phase = room.get("phase")
         outcome = apply_action(room, role, payload)
         kind = outcome.get("kind")
@@ -588,6 +609,9 @@ class LeagueRoom(DurableObject):
         if upgrade != "websocket":
             return _json_response({"error": "Expected WebSocket upgrade"}, status=426)
 
+        if len(self.ctx.getWebSockets()) >= MAX_WS_PER_ROOM:
+            return _json_response({"error": "League room is at spectator capacity"}, status=429)
+
         league = self._load_state()
         if league is None:
             return _json_response({"error": "League room not found or expired"}, status=404)
@@ -626,6 +650,9 @@ class LeagueRoom(DurableObject):
 
     async def webSocketMessage(self, ws: Any, message: Any) -> None:
         if not isinstance(message, str):
+            return
+        if len(message.encode("utf-8")) > MAX_WS_MESSAGE_BYTES:
+            self._send_error(ws, "Message payload too large")
             return
         try:
             payload = json.loads(message)
@@ -789,6 +816,7 @@ class Default(WorkerEntrypoint):
                     "Content-Type": "image/svg+xml; charset=utf-8",
                     "Cache-Control": "public, max-age=86400",
                     "X-Content-Type-Options": "nosniff",
+                    "Content-Security-Policy": "default-src 'none'; sandbox",
                 },
             )
 
@@ -859,6 +887,8 @@ class Default(WorkerEntrypoint):
     async def _handle_telemetry(self, request: Any) -> Response:
         try:
             raw = await request.text()
+            if len(raw.encode("utf-8")) > MAX_TELEMETRY_BODY_BYTES:
+                return _json_response({"error": "Payload too large"}, status=413)
             body = json.loads(raw) if raw else {}
         except Exception:
             return _json_response({"error": "Invalid JSON body"}, status=400)
@@ -881,6 +911,8 @@ class Default(WorkerEntrypoint):
         body: dict[str, Any] = {}
         try:
             raw = await request.text()
+            if len(raw.encode("utf-8")) > MAX_POST_BODY_BYTES:
+                return _json_response({"error": "Payload too large"}, status=413)
             if raw:
                 body = json.loads(raw)
                 if not isinstance(body, dict):
@@ -933,6 +965,8 @@ class Default(WorkerEntrypoint):
         body: dict[str, Any] = {}
         try:
             raw = await request.text()
+            if len(raw.encode("utf-8")) > MAX_POST_BODY_BYTES:
+                return _json_response({"error": "Payload too large"}, status=413)
             if raw:
                 body = json.loads(raw)
                 if not isinstance(body, dict):

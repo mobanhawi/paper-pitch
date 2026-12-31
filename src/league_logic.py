@@ -18,9 +18,15 @@ from typing import Any
 
 from room_logic import (
     AUTO_PICK_POOL,
+    CATALOG_MAX_OVR,
+    CATALOG_MIN_OVR,
+    CUSTOM_PLAYER_MAX_OVR,
+    CUSTOM_PLAYER_OUTFIELD_STAT,
     DRAFT_ROUNDS,
+    VALID_POSITIONS,
     clamp_int,
     normalize_key,
+    normalize_room_code,
     random_seed,
     role_for_pos,
     sanitize_player,
@@ -86,6 +92,23 @@ def get_league_slot(league: dict[str, Any], step: int | None = None) -> dict[str
     }
 
 
+def _parse_standings_order(order: Any) -> list[int] | None:
+    """Validate that standingsOrder is an exact permutation of 0..LEAGUE_SIZE-1."""
+    if not isinstance(order, list) or len(order) != LEAGUE_SIZE:
+        return None
+    parsed: list[int] = []
+    for item in order:
+        if isinstance(item, bool):
+            return None
+        try:
+            parsed.append(int(item))
+        except (TypeError, ValueError):
+            return None
+    if sorted(parsed) != list(range(LEAGUE_SIZE)):
+        return None
+    return parsed
+
+
 def create_league_state(
     code: str,
     *,
@@ -94,6 +117,7 @@ def create_league_state(
     now_ms: int | None = None,
 ) -> dict[str, Any]:
     ts = _now(now_ms)
+    clean_code = normalize_room_code(code) or str(code or "").strip().upper()[:10]
     fmt = "11v11" if str(draft_format).lower() == "11v11" else "5v5"
     turn_ms = FULL_TURN_DURATION_MS if fmt == "11v11" else BLITZ_TURN_DURATION_MS
     teams = []
@@ -101,7 +125,7 @@ def create_league_state(
         name = sanitize_team_name(host_team_name, DEFAULT_TEAM_NAMES[i]) if i == 0 else DEFAULT_TEAM_NAMES[i]
         teams.append({"name": name, "color": TEAM_COLORS[i], "players": []})
     return {
-        "code": code,
+        "code": clean_code,
         "format": fmt,
         "phase": "lobby",  # lobby -> drafting -> finished
         "seasonNumber": 1,
@@ -375,6 +399,8 @@ def apply_league_action(
     *,
     now_ms: int | None = None,
 ) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        return {"kind": "error", "message": "Invalid league action payload."}
     ts = _now(now_ms)
     action = str(payload.get("type") or "")
 
@@ -383,7 +409,7 @@ def apply_league_action(
             return {"kind": "broadcast"}
         return {"kind": "noop"}
 
-    if seat_idx is None or not (0 <= seat_idx < LEAGUE_SIZE):
+    if seat_idx is None or isinstance(seat_idx, bool) or not (0 <= seat_idx < LEAGUE_SIZE):
         return {"kind": "error", "message": "Spectators cannot modify the league."}
 
     if action == "rename_team":
@@ -430,21 +456,42 @@ def apply_league_action(
             if nk in seen:
                 continue
             seen.add(nk)
+            is_custom = bool(item.get("isCustom", False))
+            raw_pos = str(item.get("pos") or "CM").upper()[:6]
+            pos = raw_pos if raw_pos in VALID_POSITIONS else "CM"
+            if is_custom:
+                ovr = CUSTOM_PLAYER_MAX_OVR
+                pac = sho = pas = dri = dfn = phy = CUSTOM_PLAYER_OUTFIELD_STAT
+                gk = CUSTOM_PLAYER_MAX_OVR if pos == "GK" else 30
+                club = "Custom"
+                nation = ""
+            else:
+                ovr = clamp_int(item.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 80)
+                pac = clamp_int(item.get("pac"), 25, 99, ovr)
+                sho = clamp_int(item.get("sho"), 25, 99, ovr)
+                pas = clamp_int(item.get("pas"), 25, 99, ovr)
+                dri = clamp_int(item.get("dri"), 25, 99, ovr)
+                dfn = clamp_int(item.get("def"), 25, 99, ovr)
+                phy = clamp_int(item.get("phy"), 25, 99, ovr)
+                gk = clamp_int(item.get("gk"), 25, 99, 40)
+                club = str(item.get("club") or "")[:48]
+                nation = str(item.get("nation") or "")[:32]
             cleaned.append({
                 "id": str(item.get("id") or nk)[:64],
                 "name": name,
-                "club": str(item.get("club") or "")[:48],
-                "nation": str(item.get("nation") or "")[:32],
-                "pos": str(item.get("pos") or "CM").upper()[:6],
-                "ovr": clamp_int(item.get("ovr"), 40, 99, 80),
-                "pac": clamp_int(item.get("pac"), 25, 99, 80),
-                "sho": clamp_int(item.get("sho"), 25, 99, 80),
-                "pas": clamp_int(item.get("pas"), 25, 99, 80),
-                "dri": clamp_int(item.get("dri"), 25, 99, 80),
-                "def": clamp_int(item.get("def"), 25, 99, 80),
-                "phy": clamp_int(item.get("phy"), 25, 99, 80),
-                "gk": clamp_int(item.get("gk"), 25, 99, 40),
-                "wiki": str(item.get("wiki") or "")[:120],
+                "club": club,
+                "nation": nation,
+                "pos": pos,
+                "ovr": ovr,
+                "pac": pac,
+                "sho": sho,
+                "pas": pas,
+                "dri": dri,
+                "def": dfn,
+                "phy": phy,
+                "gk": gk,
+                "wiki": "" if is_custom else str(item.get("wiki") or "")[:120],
+                "isCustom": is_custom,
             })
         league["seats"][seat_idx]["queue"] = cleaned
         return {"kind": "broadcast"}
@@ -481,13 +528,11 @@ def apply_league_action(
         return {"kind": "broadcast"}
 
     if action == "report_standings":
-        order = payload.get("standingsOrder")
-        if (
-            isinstance(order, list)
-            and len(order) == LEAGUE_SIZE
-            and sorted(int(x) for x in order) == [0, 1, 2, 3, 4]
-        ):
-            league["standingsOrder"] = [int(x) for x in order]
+        if seat_idx != 0 or league["phase"] != "finished" or league.get("standingsOrder") is not None:
+            return {"kind": "noop"}
+        parsed = _parse_standings_order(payload.get("standingsOrder"))
+        if parsed is not None:
+            league["standingsOrder"] = parsed
             return {"kind": "broadcast"}
         return {"kind": "noop"}
 
@@ -496,14 +541,10 @@ def apply_league_action(
             return {"kind": "error", "message": "Only the host can start Season 2."}
         if league["phase"] != "finished":
             return {"kind": "error", "message": "Finish the current season before running it back!"}
-        order = payload.get("standingsOrder") or league.get("standingsOrder")
-        if (
-            isinstance(order, list)
-            and len(order) == LEAGUE_SIZE
-            and sorted(int(x) for x in order) == [0, 1, 2, 3, 4]
-        ):
+        parsed = _parse_standings_order(payload.get("standingsOrder") or league.get("standingsOrder"))
+        if parsed is not None:
             # Reverse order: 5th place picks 1st in Season 2!
-            league["draftOrder"] = [int(x) for x in reversed(order)]
+            league["draftOrder"] = list(reversed(parsed))
         else:
             league["draftOrder"] = list(reversed(league.get("draftOrder") or [0, 1, 2, 3, 4]))
 

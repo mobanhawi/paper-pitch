@@ -239,7 +239,6 @@
       if (e.target.closest?.("#btnSkipSim")) {
         if (typeof runtime.onFinish === "function") {
           const fn = runtime.onFinish;
-          cancelSimAnimation();
           fn();
         }
       }

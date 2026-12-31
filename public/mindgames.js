@@ -129,7 +129,8 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
   }
 
   function normKey(str) {
@@ -902,7 +903,7 @@
     const filtered = entries.filter((e) => !e.isYou);
     filtered.push(userEntry);
     filtered.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
-    store[dateKey] = filtered;
+    store[dateKey] = filtered.slice(0, 20);
     writeLbStore(store);
 
     const userRank = filtered.findIndex((e) => e.isYou) + 1;
@@ -1006,7 +1007,7 @@
         rankAr: String(data.ra || "منافس القهوة").slice(0, 24),
       });
       filtered.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
-      store[dateKey] = filtered;
+      store[dateKey] = filtered.slice(0, 20);
       writeLbStore(store);
 
       // Clean hash so reload doesn't re-toast

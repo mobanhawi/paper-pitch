@@ -112,6 +112,69 @@ class LeagueLogicTests(unittest.TestCase):
         self.assertEqual(get_league_slot(league)["seatIdx"], 0)
         self.assertEqual(league["draftStep"], 9)
 
+    def test_custom_queue_ovr_cap_and_malformed_standings_guards(self) -> None:
+        from room_logic import CUSTOM_PLAYER_MAX_OVR, CUSTOM_PLAYER_OUTFIELD_STAT
+
+        now = 1_700_000_000_000
+        league = create_league_state("  lg99ab ", now_ms=now)
+        self.assertEqual(league["code"], "LG99AB")
+        assign_league_seat(league, "tok-host", now_ms=now)
+        assign_league_seat(league, "tok-guest", now_ms=now + 1)
+
+        # Malformed payload returns error cleanly
+        self.assertEqual(apply_league_action(league, 0, "bad-payload")["kind"], "error")  # type: ignore[arg-type]
+
+        # Custom queued player cannot spoof 99 OVR or outfield stats
+        q_res = apply_league_action(
+            league,
+            0,
+            {
+                "type": "set_queue",
+                "queue": [{"name": "Cheat Custom", "pos": "INVALID", "ovr": 99, "pac": 99, "isCustom": True}],
+            },
+            now_ms=now + 10,
+        )
+        self.assertEqual(q_res["kind"], "broadcast")
+        queued = league["seats"][0]["queue"][0]
+        self.assertEqual(queued["ovr"], CUSTOM_PLAYER_MAX_OVR)
+        self.assertEqual(queued["pac"], CUSTOM_PLAYER_OUTFIELD_STAT)
+        self.assertEqual(queued["pos"], "CM")
+
+        # report_standings rejected before finished phase, by non-host, or with malformed data
+        self.assertEqual(
+            apply_league_action(league, 0, {"type": "report_standings", "standingsOrder": [0, 1, 2, 3, 4]})["kind"],
+            "noop",
+        )
+        league["phase"] = "finished"
+        self.assertEqual(
+            apply_league_action(league, 1, {"type": "report_standings", "standingsOrder": [0, 1, 2, 3, 4]})["kind"],
+            "noop",
+        )
+        bad_standings = apply_league_action(
+            league,
+            0,
+            {"type": "report_standings", "standingsOrder": ["a", "b", "c", "d", "e"]},
+            now_ms=now + 20,
+        )
+        self.assertEqual(bad_standings["kind"], "noop")
+        bool_standings = apply_league_action(
+            league,
+            0,
+            {"type": "report_standings", "standingsOrder": [True, False, 2, 3, 4]},
+            now_ms=now + 30,
+        )
+        self.assertEqual(bool_standings["kind"], "noop")
+        # Valid host report succeeds once, second overwrite is ignored
+        self.assertEqual(
+            apply_league_action(league, 0, {"type": "report_standings", "standingsOrder": [4, 3, 2, 1, 0]})["kind"],
+            "broadcast",
+        )
+        self.assertEqual(
+            apply_league_action(league, 0, {"type": "report_standings", "standingsOrder": [0, 1, 2, 3, 4]})["kind"],
+            "noop",
+        )
+        self.assertEqual(league["standingsOrder"], [4, 3, 2, 1, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

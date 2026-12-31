@@ -309,6 +309,15 @@
     return lang === "ar" ? `${titleObj.badge} ${titleObj.ar}` : `${titleObj.badge} ${titleObj.en}`;
   }
 
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   function renderCareerPill() {
     const el = document.getElementById("careerRankPill");
     if (!el) return;
@@ -323,9 +332,10 @@
       : lang === "ar"
         ? "أعلى لقب!"
         : "Top Rank!";
-    el.className = `career-rank-pill tier-${info.rank.tier}`;
+    const safeTier = String(info.rank.tier || "bronze").replace(/[^a-z0-9_-]/gi, "");
+    el.className = `career-rank-pill tier-${safeTier}`;
     el.title = nextHint;
-    el.innerHTML = `<span class="career-rank-badge" aria-hidden="true">${info.rank.badge}</span><span class="career-rank-name">${label}</span><span class="career-rank-wins">${winsTxt}</span>`;
+    el.innerHTML = `<span class="career-rank-badge" aria-hidden="true">${escapeHtml(info.rank.badge)}</span><span class="career-rank-name">${escapeHtml(label)}</span><span class="career-rank-wins">${escapeHtml(winsTxt)}</span>`;
   }
 
   function renderResultTitleBadge(res, matchup) {
@@ -337,12 +347,13 @@
     const winnerName = res.teams?.[winnerIdx]?.name || "";
     const label = lang === "ar" ? title.ar : title.en;
     const sub = lang === "ar" ? title.subAr : title.subEn;
-    container.className = `result-title-stamp tone-${title.tone}`;
+    const safeTone = String(title.tone || "gold").replace(/[^a-z0-9_-]/gi, "");
+    container.className = `result-title-stamp tone-${safeTone}`;
     container.innerHTML = `
-      <span class="rts-badge" aria-hidden="true">${title.badge}</span>
-      <span class="rts-main">${label}</span>
+      <span class="rts-badge" aria-hidden="true">${escapeHtml(title.badge)}</span>
+      <span class="rts-main">${escapeHtml(label)}</span>
       <span class="rts-sep" aria-hidden="true">·</span>
-      <span class="rts-sub">${winnerName ? `${winnerName} — ` : ""}${sub}</span>
+      <span class="rts-sub">${winnerName ? `${escapeHtml(winnerName)} — ` : ""}${escapeHtml(sub)}</span>
     `;
     container.classList.remove("hidden");
   }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -85,6 +86,21 @@ class PlayerETLTests(unittest.TestCase):
         names = {p["name"] for p in disk_players}
         for star in ("Mohamed Salah", "Mohamed Aboutrika", "Ahmed Sayed Zizo", "Emam Ashour", "Mahmoud El-Khatib"):
             self.assertIn(star, names)
+
+    def test_all_players_have_arabic_name_ar(self) -> None:
+        ar_re = re.compile(r"[\u0600-\u06ff]")
+        disk_players = json.loads((ROOT / "public" / "players.min.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(disk_players), 401)
+        missing = [p["id"] for p in disk_players if not str(p.get("nameAr") or "").strip()]
+        self.assertEqual(missing, [], f"Players missing nameAr: {missing}")
+        non_arabic = [p["id"] for p in disk_players if not ar_re.search(str(p.get("nameAr") or ""))]
+        self.assertEqual(non_arabic, [], f"Players with non-Arabic nameAr: {non_arabic}")
+        # Key international & Egyptian legends sanity check
+        by_id = {p["id"]: p["nameAr"] for p in disk_players}
+        self.assertEqual(by_id.get("maradona"), "دييجو مارادونا")
+        self.assertEqual(by_id.get("ronaldo"), "كريستيانو رونالدو")
+        self.assertEqual(by_id.get("di_stefano"), "ألفريدو دي ستيفانو")
+        self.assertEqual(by_id.get("salah"), "محمد صلاح")
 
 
 if __name__ == "__main__":

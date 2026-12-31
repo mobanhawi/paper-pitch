@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/daily.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -53,6 +54,16 @@
   </header>
 
   <main class="container no-print">
+    <!-- DAILY TASHKEELA TRIGGER & CLUB ALLEGIANCE BAR -->
+    <div class="daily-growth-strip" aria-label="Daily challenge and club badge">
+      <button id="btnOpenDaily" class="daily-trigger-btn" type="button">
+        <span class="daily-trigger-kicker">DAILY</span>
+        <span>Daily Tashkeela</span>
+      </button>
+      <div id="clubBadgeBar" class="club-badge-bar" role="group" aria-label="Club allegiance badge"></div>
+    </div>
+    <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
+
     <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
       <div class="hero-banner-frame">
@@ -465,6 +476,7 @@
               <option value="30">30s Clock</option>
               <option value="60">60s Clock</option>
             </select>
+            <button id="btnTogglePassAndPlay" class="pass-play-toggle" type="button" aria-pressed="false">Pass &amp; Play</button>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
             <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
             <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
@@ -1117,6 +1129,7 @@
 
   <script src="/i18n.js"></script>
   <script src="/wasm_exec.js"></script>
+  <script src="/daily.js"></script>
   <script src="/app.js"></script>
   <script src="/league.js"></script>
 </body>

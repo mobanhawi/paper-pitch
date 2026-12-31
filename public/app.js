@@ -49,6 +49,15 @@ const state = {
     active: false,
     frozenTeam: null,
   },
+  daily: {
+    active: false,
+    dateKey: "",
+    seed: null,
+    numGames: 1,
+    onComplete: null,
+  },
+  telemetryLandingSent: false,
+  telemetryFirstPickSent: false,
   revealTimers: [],
   oddsTimer: null,
   opponentToastTimer: null,
@@ -76,12 +85,21 @@ const state = {
 
 function trackTelemetry(event, meta = {}) {
   try {
+    const inferredMode = state.daily?.active
+      ? "daily"
+      : state.ghost.active
+        ? "ghost"
+        : state.live.active
+          ? "1v1"
+          : "solo";
     const payload = JSON.stringify({
       event,
-      mode: meta.mode || (state.live.active ? "1v1" : "solo"),
+      mode: meta.mode || inferredMode,
       lang: i18n()?.getLang() || "en",
       ...(meta.numGames ? { numGames: meta.numGames } : {}),
       ...(meta.matchNumber ? { matchNumber: meta.matchNumber } : {}),
+      ...(typeof meta.streak === "number" ? { streak: meta.streak } : {}),
+      ...(meta.date ? { date: meta.date } : {}),
     });
     if (navigator.sendBeacon) {
       const blob = new Blob([payload], { type: "application/json" });
@@ -275,8 +293,42 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function getPlayerDisplayName(player, langOverride) {
+  if (!player) return "";
+  const lang = langOverride || i18n()?.getLang() || "en";
+  let enriched = player;
+  if (lang === "ar" && !player.nameAr && Array.isArray(state.catalog) && state.catalog.length) {
+    const baseId = String(player.id || "").split("-")[0];
+    const hit =
+      state.catalog.find((c) => c.id === player.id || (baseId && c.id === baseId)) ||
+      state.catalog.find((c) => normalizeKey(c.name) === normalizeKey(player.name));
+    if (hit?.nameAr) {
+      enriched = { ...player, nameAr: hit.nameAr };
+    }
+  }
+  if (window.ElTashkeelaDaily?.getDisplayName) {
+    return window.ElTashkeelaDaily.getDisplayName(enriched, lang);
+  }
+  return lang === "ar" && enriched.nameAr ? enriched.nameAr : String(enriched.name || enriched.rawName || "");
+}
+
 function getPitchShortName(name) {
   const clean = String(name || "").trim();
+  const isArabic = /[\u0600-\u06ff]/.test(clean);
+  if (isArabic) {
+    if (clean.length <= 14) return clean;
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      const last = parts[parts.length - 1];
+      const prev = parts[parts.length - 2];
+      if (["أبو", "ابو", "عبد", "بن", "دي", "فان", "ديل", "تير", "ماك"].includes(prev)) {
+        const pair = `${prev} ${last}`;
+        return pair.length <= 15 ? pair : `${pair.slice(0, 14)}…`;
+      }
+      return last.length <= 14 ? last : `${last.slice(0, 13)}…`;
+    }
+    return `${clean.slice(0, 13)}…`;
+  }
   if (clean.length <= 12) return clean;
   const parts = clean.split(/\s+/);
   if (parts.length >= 2) {
@@ -672,6 +724,7 @@ function buildResolvedFromSelection(pick, teamIdx, assignedPos, coords) {
     if (fresh) {
       fresh.id = `${fresh.id}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       if (pick.img) fresh.img = pick.img;
+      if (pick.nameAr) fresh.nameAr = pick.nameAr;
       return fresh;
     }
   }
@@ -755,12 +808,13 @@ function attachPlayerAutocomplete({
         ? `<span class="ac-taken-tag">On ${escapeHtml(clash.teamName)}</span>`
         : `<span class="ac-ovr">${badgeOverride || p.ovr}</span>`;
 
+      const acNameText = getPlayerDisplayName(p);
       return `
         <div class="ac-item ${isTaken ? "is-taken" : ""}" role="option" data-ac-idx="${entryIdx}">
           <span class="ac-pos">${escapeHtml(p.pos || "CM")}</span>
           <div class="ac-thumb">${thumb}</div>
           <div class="ac-main">
-            <div class="ac-name">${highlightMatch(p.name, query)}</div>
+            <div class="ac-name">${highlightMatch(acNameText, query)}</div>
             <div class="ac-meta">${escapeHtml(meta || "World Football")}</div>
           </div>
           ${rightSlot}
@@ -947,6 +1001,9 @@ function startDraftMode() {
   if (state.live.active) {
     leaveLiveRoom();
   }
+  state.ghost.active = false;
+  state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
+  window.ElTashkeelaDaily?.setDailyActive?.(false);
   hideBanner();
 
   const resolved = JSON.parse(
@@ -1101,7 +1158,7 @@ function getRemainingSoloSlots() {
   }
   return DRAFT_SLOTS.map((s, idx) => ({ ...s, slotIdx: idx })).filter((s) => {
     if (pickedKeys.has(s.slotIdx)) return false;
-    if (state.ghost.active && s.teamIdx !== 1) return false;
+    if ((state.ghost.active || state.daily?.active) && s.teamIdx !== 1) return false;
     return true;
   });
 }
@@ -1163,6 +1220,11 @@ function draftPickPlayer(pick, opts = {}) {
   const fresh = buildResolvedFromSelection(pick, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
   if (!fresh) return;
 
+  if (!state.telemetryFirstPickSent) {
+    state.telemetryFirstPickSent = true;
+    const fpMode = state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo";
+    trackTelemetry("first_pick", { mode: fpMode });
+  }
   state.draft.firstPickDone = true;
   try {
     localStorage.setItem("eltashkeela_first_pick_done", "1");
@@ -1193,13 +1255,48 @@ function draftPickPlayer(pick, opts = {}) {
 
   if (nextSlot) {
     selectSquadTab(nextSlot.teamIdx);
-    startDraftPickTimer();
+    const shouldPassHandoff =
+      !state.live.active &&
+      !state.ghost.active &&
+      !state.daily?.active &&
+      nextSlot.teamIdx !== slot.teamIdx &&
+      Boolean(window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
+
+    if (shouldPassHandoff) {
+      stopDraftPickTimer();
+      const pickerBody = $("draftPickerBody");
+      pickerBody?.classList.add("hidden");
+      const nextTeam = state.matchup.teams[nextSlot.teamIdx];
+      const nextTeamName = nextTeam?.name || (nextSlot.teamIdx === 1 ? "Red Squad" : "Blue Squad");
+      const nextColor = nextTeam?.color || (nextSlot.teamIdx === 1 ? "#c81d25" : "#1b499b");
+      window.ElTashkeelaDaily.showPassHandoffOverlay(nextTeamName, nextColor, () => {
+        pickerBody?.classList.remove("hidden");
+        startDraftPickTimer();
+      });
+    } else {
+      startDraftPickTimer();
+    }
   } else {
     stopDraftPickTimer();
-    const mode = state.ghost.active ? "ghost" : "solo";
-    trackTelemetry("draft_completed", { mode, numGames: Number($("numGamesInput")?.value) || 100 });
+    const isDaily = Boolean(state.daily?.active);
+    const mode = isDaily ? "daily" : state.ghost.active ? "ghost" : "solo";
+    trackTelemetry("draft_completed", {
+      mode,
+      numGames: isDaily ? state.daily.numGames || 1 : Number($("numGamesInput")?.value) || 100,
+      ...(isDaily && state.daily.dateKey ? { date: state.daily.dateKey } : {}),
+    });
     flashPreKickoffOdds(() => {
-      if (state.ghost.active) {
+      if (isDaily) {
+        const dailyCfg = {
+          seed: state.daily.seed,
+          numGames: state.daily.numGames || 1,
+          dynamicElo: false,
+          mode: "daily",
+          onComplete: state.daily.onComplete,
+        };
+        closeDraftMode();
+        runTournament(dailyCfg);
+      } else if (state.ghost.active) {
         closeDraftMode();
         runTournament();
       }
@@ -1263,12 +1360,27 @@ function autoFillRemainingDraft() {
     state.draft.focusedSlotIdx = null;
   }
   state.draft.firstPickDone = true;
-  const mode = state.ghost.active ? "ghost" : "solo";
-  trackTelemetry("draft_completed", { mode, numGames: Number($("numGamesInput")?.value) || 100 });
+  const isDaily = Boolean(state.daily?.active);
+  const mode = isDaily ? "daily" : state.ghost.active ? "ghost" : "solo";
+  trackTelemetry("draft_completed", {
+    mode,
+    numGames: isDaily ? state.daily.numGames || 1 : Number($("numGamesInput")?.value) || 100,
+    ...(isDaily && state.daily.dateKey ? { date: state.daily.dateKey } : {}),
+  });
   recalculateAndRender();
   renderDraftBar();
   flashPreKickoffOdds(() => {
-    if (state.ghost.active) {
+    if (isDaily) {
+      const dailyCfg = {
+        seed: state.daily.seed,
+        numGames: state.daily.numGames || 1,
+        dynamicElo: false,
+        mode: "daily",
+        onComplete: state.daily.onComplete,
+      };
+      closeDraftMode();
+      runTournament(dailyCfg);
+    } else if (state.ghost.active) {
       closeDraftMode();
       runTournament();
     }
@@ -1548,6 +1660,7 @@ function renderDraftBar() {
     $("btnDraftUndo").classList.toggle("hidden", room.you?.role === "spectator" || room.phase === "banning");
     $("btnDraftAutoFill").classList.add("hidden");
     $("btnDraftClose").classList.add("hidden");
+    $("btnTogglePassAndPlay")?.classList.add("hidden");
     $("draftTimerSelect")?.classList.add("hidden");
     if ($("draftPoolCount")) {
       $("draftPoolCount").textContent = `${themePool.length} players`;
@@ -1655,6 +1768,7 @@ function renderDraftBar() {
   $("btnDraftUndo").classList.remove("hidden");
   $("btnDraftClose").classList.remove("hidden");
   $("draftTimerSelect")?.classList.remove("hidden");
+  $("btnTogglePassAndPlay")?.classList.toggle("hidden", Boolean(state.ghost.active || state.daily?.active));
 
   if (!state.draft.active) {
     stopDraftPickTimer();
@@ -1778,7 +1892,8 @@ function openPlayerStatDrawer(player) {
   const drawer = $("playerStatDrawer");
   if (!drawer || !player) return;
   const lang = i18n()?.getLang() || "en";
-  const displayName = lang === "ar" && player.nameAr ? `${player.nameAr} (${player.name})` : player.name;
+  const arName = getPlayerDisplayName(player, "ar");
+  const displayName = lang === "ar" && arName && arName !== player.name ? `${arName} (${player.name})` : getPlayerDisplayName(player, lang);
   $("statDrawerName").textContent = displayName;
   $("statDrawerScope").textContent = player.scope || "2026/27 Modern";
   const st = player.stats || { g: 0, a: 0, apps: 0 };
@@ -1833,7 +1948,7 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
   const confirmBtn = $("btnDraftConfirmPick");
   if (confirmBtn) {
     confirmBtn.classList.remove("hidden");
-    const shortName = getPitchShortName(candidate.name);
+    const shortName = getPitchShortName(getPlayerDisplayName(candidate));
     confirmBtn.textContent =
       deltaInfo.chemDelta > 0
         ? t("lockInDelta", { name: shortName, delta: deltaInfo.chemDelta })
@@ -1871,18 +1986,27 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
   const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
   const candidateBase = (roleFiltered.length >= 5 ? roleFiltered : rawPool).slice(0, 30);
 
-  // Pre-sort 5 candidates by ovr + live linkDelta
-  const ranked = candidateBase
-    .map((p) => {
-      const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
-      return {
-        player: p,
-        deltaInfo,
-        fitScore: p.ovr + deltaInfo.linkScore,
-      };
-    })
-    .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr)
-    .slice(0, 5);
+  const dailyTray =
+    state.daily?.active && window.ElTashkeelaDaily?.getDailyTrayForSlot
+      ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool)
+      : null;
+
+  const ranked = (dailyTray && dailyTray.length
+    ? dailyTray.map((p) => {
+        const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+        return { player: p, deltaInfo, fitScore: p.ovr + deltaInfo.linkScore };
+      })
+    : candidateBase
+        .map((p) => {
+          const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+          return {
+            player: p,
+            deltaInfo,
+            fitScore: p.ovr + deltaInfo.linkScore,
+          };
+        })
+        .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr)
+        .slice(0, 5));
 
   quickWrap.innerHTML = "";
   const prevId = state.draft.previewCandidate?.id;
@@ -1901,8 +2025,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       deltaInfo.chemDelta > 0
         ? `<span class="cand-chem-delta">+${deltaInfo.chemDelta}</span>`
         : "";
-    const lang = i18n()?.getLang() || "en";
-    const displayName = lang === "ar" && p.nameAr ? p.nameAr : getPitchShortName(p.name);
+    const displayName = getPlayerDisplayName(p);
 
     card.innerHTML = `
       <div class="cand-top">
@@ -2436,11 +2559,80 @@ function showGhostChallengeBanner(frozenTeam) {
   card.classList.remove("hidden");
 }
 
+function startDailyDraftWithSeed({ dateKey, seed, numGames = 1, opponent, onComplete } = {}) {
+  if (!state.wasmReady || !opponent || !Array.isArray(opponent.players)) return;
+  if (state.live.active) leaveLiveRoom();
+  hideBanner();
+
+  state.ghost.active = false;
+  state.daily = {
+    active: true,
+    dateKey: dateKey || "",
+    seed: Number(seed) || 1,
+    numGames: Math.max(1, Number(numGames) || 1),
+    onComplete: typeof onComplete === "function" ? onComplete : null,
+  };
+  window.ElTashkeelaDaily?.setDailyActive?.(true);
+
+  const lang = i18n()?.getLang() || "en";
+  state.matchup = JSON.parse(
+    window.PaperSoccerSim.resolveTeams(
+      JSON.stringify({
+        teams: [
+          {
+            name: opponent.name || "Daily XI",
+            color: opponent.color || "#1b499b",
+            players: opponent.players.map((p) => ({
+              rawName: p.rawName || p.name,
+              pos: p.assignedPos || p.pos || "CM",
+              x: p.x,
+              y: p.y,
+            })),
+          },
+          { name: lang === "ar" ? "تشكيلتك" : "Your Daily XI", color: "#c81d25", players: [] },
+        ],
+      })
+    )
+  );
+  // Restore nameAr onto resolved opponent players for crisp Arabic rendering
+  if (state.matchup?.teams?.[0]?.players) {
+    state.matchup.teams[0].players.forEach((rp, idx) => {
+      const src = opponent.players[idx];
+      if (src?.nameAr) rp.nameAr = src.nameAr;
+    });
+  }
+  state.lastResult = null;
+  stopDraftPickTimer();
+  state.draft = {
+    active: true,
+    step: 0,
+    history: [],
+    theme: "all",
+    timerSeconds: 0,
+    timerRemaining: 0,
+    timerId: null,
+    previewCandidate: null,
+    previewLinks: [],
+    focusedSlotIdx: null,
+    firstPickDone: state.draft.firstPickDone,
+  };
+  $("ghostChallengeCard")?.classList.add("hidden");
+  $("pitchSection").classList.remove("hidden");
+  $("simTheater")?.classList.add("hidden");
+  $("resultsSection").classList.add("hidden");
+  selectSquadTab(1);
+  recalculateAndRender();
+  renderDraftBar();
+  $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function startGhostChallengeDraft() {
   if (!state.wasmReady || !state.matchup || !state.ghost.frozenTeam) return;
   if (state.live.active) leaveLiveRoom();
   hideBanner();
 
+  state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
+  window.ElTashkeelaDaily?.setDailyActive?.(false);
   const frozen = state.ghost.frozenTeam;
   state.ghost.active = true;
   state.matchup = JSON.parse(
@@ -2533,8 +2725,14 @@ async function boot() {
       showBanner,
       escapeHtml,
       drawRoundRect,
+      startDailyDraftWithSeed,
     };
     window.dispatchEvent(new CustomEvent("eltashkeela:ready"));
+
+    if (!state.telemetryLandingSent) {
+      state.telemetryLandingSent = true;
+      trackTelemetry("landing_view", { mode: "solo" });
+    }
 
     // Auto-join if user opened a /league/<CODE> or /room/<CODE> invite link
     const leagueMatch = window.location.pathname.match(/^\/league\/([A-Za-z0-9]{4,10})\/?$/);
@@ -2693,11 +2891,12 @@ function renderPitchAndRosters() {
       token.style.top = `${p.y}%`;
       token.dataset.teamIdx = String(tIdx);
       token.dataset.playerIdx = String(pIdx);
-      token.title = `${p.name} (${p.assignedPos})${p.isCaptain ? " (C)" : ""}`;
+      const pDisplay = getPlayerDisplayName(p);
+      token.title = `${pDisplay} (${p.assignedPos})${p.isCaptain ? " (C)" : ""}`;
 
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
       const avatarInner = cachedImg
-        ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
+        ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(pDisplay)}" />`
         : `<span>${escapeHtml(getInitials(p.name))}</span>`;
 
       const oopBadge = p.positionFit < 0.85
@@ -2713,7 +2912,7 @@ function renderPitchAndRosters() {
         ${capBadge}
         ${oopBadge}
         <div class="token-plate">
-          <div class="token-name">${escapeHtml(getPitchShortName(p.name))}</div>
+          <div class="token-name">${escapeHtml(getPitchShortName(pDisplay))}</div>
           <div class="token-pos">${escapeHtml(p.assignedPos)}</div>
         </div>
       `;
@@ -2736,8 +2935,9 @@ function renderRosterList(container, team, teamIdx) {
   }
   team.players.forEach((p, pIdx) => {
     const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
+    const pDisplay = getPlayerDisplayName(p);
     const thumbHtml = cachedImg
-      ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
+      ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(pDisplay)}" />`
       : `<span>${escapeHtml(getInitials(p.name))}</span>`;
 
     const subHtml = p.positionFit < 0.85
@@ -2753,7 +2953,7 @@ function renderRosterList(container, team, teamIdx) {
       <span class="roster-pos">${escapeHtml(p.assignedPos)}</span>
       <div class="roster-thumb" data-photo-id="${escapeHtml(p.id)}">${thumbHtml}</div>
       <div class="roster-info">
-        <div class="roster-name">${escapeHtml(p.name)} ${capTag}</div>
+        <div class="roster-name">${escapeHtml(pDisplay)} ${capTag}</div>
         <div class="roster-sub">${subHtml}</div>
       </div>
       <div class="roster-elo">
@@ -2767,7 +2967,7 @@ function renderRosterList(container, team, teamIdx) {
 }
 
 function canEditTeam(teamIdx) {
-  if (state.ghost.active && teamIdx === 0) return false;
+  if ((state.ghost.active || state.daily?.active) && teamIdx === 0) return false;
   if (!state.live.active) return true;
   const room = state.live.room;
   if (!room || room.phase === "finished") return false;
@@ -3173,6 +3373,15 @@ function playSimulationTheater(res) {
     renderResults(res);
     results.classList.remove("hidden");
     results.scrollIntoView({ behavior: "smooth", block: "start" });
+    trackTelemetry("sim_viewed", {
+      mode: res._mode || (state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo"),
+      numGames: res.numGames,
+    });
+    if (typeof res._onComplete === "function") {
+      const cb = res._onComplete;
+      res._onComplete = null;
+      cb(res);
+    }
   };
   state.simAnimFinish = finish;
 
@@ -3263,6 +3472,16 @@ function runTournament(overrideCfg = null) {
   if (res.error) {
     showBanner(`Could not play tournament: ${res.error}`, "error");
     return;
+  }
+  if (overrideCfg?.mode) {
+    res._mode = overrideCfg.mode;
+  }
+  res._matchupRatings = [
+    state.matchup?.teams?.[0]?.ratings ? { ...state.matchup.teams[0].ratings } : null,
+    state.matchup?.teams?.[1]?.ratings ? { ...state.matchup.teams[1].ratings } : null,
+  ];
+  if (typeof overrideCfg?.onComplete === "function") {
+    res._onComplete = overrideCfg.onComplete;
   }
   state.lastResult = res;
   if (state.live.active && state.live.room?.phase === "finished" && state.live.room?.seed) {
@@ -4076,6 +4295,9 @@ function wireEvents() {
       $("btnSimulateLabel").textContent = t("btnKickoff");
     }
     renderDraftBar();
+    if (state.matchup) {
+      renderPitchAndRosters();
+    }
   });
 
   // Live 1v1 Draft Room controls
@@ -4154,6 +4376,9 @@ function wireEvents() {
 
   $("btnDemoMatchup")?.addEventListener("click", () => {
     if (state.live.active) leaveLiveRoom();
+    state.ghost.active = false;
+    state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
+    window.ElTashkeelaDaily?.setDailyActive?.(false);
     hideBanner();
     closeDraftMode();
     loadScanIntoPitch(DEMO_SCAN);
@@ -4161,6 +4386,9 @@ function wireEvents() {
 
   $("btnBlankTeams")?.addEventListener("click", () => {
     if (state.live.active) leaveLiveRoom();
+    state.ghost.active = false;
+    state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
+    window.ElTashkeelaDaily?.setDailyActive?.(false);
     hideBanner();
     closeDraftMode();
     loadScanIntoPitch({

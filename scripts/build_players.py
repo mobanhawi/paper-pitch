@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_BASE_PATH = ROOT / "public" / "players.min.json"
 DEFAULT_CSV_PATH = ROOT / "scripts" / "data" / "epl_2026_27.csv"
 DEFAULT_LEGENDS_PATH = ROOT / "scripts" / "data" / "egypt_legends.json"
+DEFAULT_AR_NAMES_PATH = ROOT / "scripts" / "data" / "ar_names_map.json"
 
 MIN_MINUTES_FLOOR = 450
 
@@ -250,6 +251,7 @@ def build_players(
     base_path: Path = DEFAULT_BASE_PATH,
     csv_path: Path = DEFAULT_CSV_PATH,
     legends_path: Path = DEFAULT_LEGENDS_PATH,
+    ar_names_path: Path = DEFAULT_AR_NAMES_PATH,
 ) -> list[dict[str, Any]]:
     base_players: list[dict[str, Any]] = json.loads(base_path.read_text(encoding="utf-8")) if base_path.exists() else []
     by_norm_name: dict[str, dict[str, Any]] = {}
@@ -313,15 +315,40 @@ def build_players(
             entry["stats"] = synthesize_stats_if_missing(entry)
             upsert(entry, prefer_incoming_ratings=True)
 
+    # 4. Merge curated Arabic names map (keyed by player id or normalized English name)
+    ar_by_id: dict[str, str] = {}
+    ar_by_norm_name: dict[str, str] = {}
+    if ar_names_path.exists():
+        raw_ar_map: dict[str, str] = json.loads(ar_names_path.read_text(encoding="utf-8"))
+        for raw_k, raw_v in raw_ar_map.items():
+            val = str(raw_v or "").strip()
+            if not val:
+                continue
+            k_str = str(raw_k or "").strip()
+            if k_str:
+                ar_by_id[k_str] = val
+                ar_by_id[k_str.lower()] = val
+                nk = normalize_key(k_str)
+                if nk:
+                    ar_by_norm_name[nk] = val
+
     # Finalize clean compact schema sorted by OVR desc then name
     final_list: list[dict[str, Any]] = []
     for key in ordered_keys:
         p = by_norm_name[key]
+        pid = str(p["id"])
+        mapped_ar = (
+            ar_by_id.get(pid)
+            or ar_by_id.get(pid.lower())
+            or ar_by_norm_name.get(key)
+            or ""
+        )
+        name_ar = str(p.get("nameAr") or "").strip() or mapped_ar
         att, def_split = compute_att_def_split(p)
         rec: dict[str, Any] = {
-            "id": str(p["id"]),
+            "id": pid,
             "name": str(p["name"]),
-            "aliases": merge_aliases(p.get("aliases", []), [], p.get("nameAr", "")),
+            "aliases": merge_aliases(p.get("aliases", []), [], name_ar),
             "club": str(p.get("club") or "World Football"),
             "nation": str(p.get("nation") or "World"),
             "era": str(p.get("era") or "modern"),
@@ -339,8 +366,8 @@ def build_players(
             "gk": int(p.get("gk", 20)),
             "stats": synthesize_stats_if_missing(p),
         }
-        if p.get("nameAr"):
-            rec["nameAr"] = str(p["nameAr"])
+        if name_ar:
+            rec["nameAr"] = name_ar
         if p.get("wiki"):
             rec["wiki"] = str(p["wiki"])
         final_list.append(rec)

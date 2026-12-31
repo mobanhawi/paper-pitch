@@ -2153,6 +2153,11 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			laneDuelScoreA       [3]int
 			laneDuelScoreB       [3]int
 			penIncidentIdx       = -1
+			htScoreA, htScoreB   int
+			htShotsA, htShotsB   int
+			htXGA, htXGB         float64
+			htStamA, htStamB     int
+			htApplied            bool
 		)
 
 		matchGoals := make([]GoalEvent, 0, 8)
@@ -2176,6 +2181,62 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 		const totalPhases = 34
 		for phase := 0; phase < totalPhases; phase++ {
+			if phase == 17 && !htApplied {
+				htApplied = true
+				htScoreA, htScoreB = goalsA, goalsB
+				htShotsA, htShotsB = shotsA, shotsB
+				htXGA, htXGB = xgA, xgB
+				htStamA, htStamB = int(math.Round(staminaA)), int(math.Round(staminaB))
+				if n == 1 && (cfg.SecondHalfTacticA != "" || cfg.SecondHalfTacticB != "") {
+					tac2A := tacticA
+					if cfg.SecondHalfTacticA != "" {
+						tac2A = normalizeTactic(cfg.SecondHalfTacticA)
+						if tac2A == TacticAuto {
+							tac2A = tacticA
+						}
+					}
+					tac2B := tacticB
+					if cfg.SecondHalfTacticB != "" {
+						tac2B = normalizeTactic(cfg.SecondHalfTacticB)
+						if tac2B == TacticAuto {
+							tac2B = tacticB
+						}
+					}
+					if tac2A != tacticA || tac2B != tacticB {
+						tacticA, tacticB = tac2A, tac2B
+						tacModA = computeTacticalModifiers(tacticA, tacticB)
+						tacModB = computeTacticalModifiers(tacticB, tacticA)
+						styleA = styleStaminaProfileFor(tacticA)
+						styleB = styleStaminaProfileFor(tacticB)
+						sf2A, _, _ := computeTeamStyleFit(teamA, tacticA)
+						sf2B, _, _ := computeTeamStyleFit(teamB, tacticB)
+						_, mEdge2A, mDrain2A, bOff2A := computeManagerBonus(teamA, tacticA)
+						_, mEdge2B, mDrain2B, bOff2B := computeManagerBonus(teamB, tacticB)
+						sDrain2A := computeTeamStyleDrainMult(teamA, tacticA)
+						sDrain2B := computeTeamStyleDrainMult(teamB, tacticB)
+						tacModA.matchupEdge += clampFloat((float64(sf2A)-52.0)*0.055, -2.0, 2.6) + mEdge2A + crowdEdgeA
+						tacModB.matchupEdge += clampFloat((float64(sf2B)-52.0)*0.055, -2.0, 2.6) + mEdge2B + crowdEdgeB
+						if tacticA == TacticBalanced && bOff2A > 0 {
+							tacModA.shotCreateDelta += 0.014 * bOff2A
+							tacModA.xgMult *= 1.0 + 0.04*bOff2A
+						}
+						if tacticB == TacticBalanced && bOff2B > 0 {
+							tacModB.shotCreateDelta += 0.014 * bOff2B
+							tacModB.xgMult *= 1.0 + 0.04*bOff2B
+						}
+						styleA.baseMult *= mDrain2A * sDrain2A
+						styleA.lateMult *= mDrain2A * sDrain2A
+						styleB.baseMult *= mDrain2B * sDrain2B
+						styleB.lateMult *= mDrain2B * sDrain2B
+						profA = buildTeamProfile(teamA)
+						profB = buildTeamProfile(teamB)
+						applyTacticalModifiersToProfile(&profA, tacModA)
+						applyTacticalModifiersToProfile(&profB, tacModB)
+						baseDrainsA = computePlayerBaseDrains(teamA, profA)
+						baseDrainsB = computePlayerBaseDrains(teamB, profB)
+					}
+				}
+			}
 			minStart := (phase * 92) / totalPhases
 			minEnd := ((phase + 1) * 92) / totalPhases
 			if minEnd <= minStart {
@@ -3105,26 +3166,34 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				return matchIncidents[i].Minute < matchIncidents[j].Minute
 			})
 			mr := MatchResult{
-				GameNumber:     g,
-				ScoreA:         goalsA,
-				ScoreB:         goalsB,
-				EloAAfter:      math.Round(liveEloA),
-				EloBAfter:      math.Round(liveEloB),
-				PossessionA:    possPctA,
-				PossessionB:    possPctB,
-				ShotsA:         shotsA,
-				ShotsB:         shotsB,
-				ShotsOnTargetA: sotA,
-				ShotsOnTargetB: sotB,
-				XGA:            math.Round(xgA*100) / 100,
-				XGB:            math.Round(xgB*100) / 100,
-				EndStaminaA:    int(math.Round(staminaA)),
-				EndStaminaB:    int(math.Round(staminaB)),
-				Venue:          venue,
-				Goals:          matchGoals,
-				Events:         matchIncidents,
-				MVPName:        motmName,
-				MVPRating:      math.Round(motmRating*10) / 10,
+				GameNumber:       g,
+				ScoreA:           goalsA,
+				ScoreB:           goalsB,
+				EloAAfter:        math.Round(liveEloA),
+				EloBAfter:        math.Round(liveEloB),
+				PossessionA:      possPctA,
+				PossessionB:      possPctB,
+				ShotsA:           shotsA,
+				ShotsB:           shotsB,
+				ShotsOnTargetA:   sotA,
+				ShotsOnTargetB:   sotB,
+				XGA:              math.Round(xgA*100) / 100,
+				XGB:              math.Round(xgB*100) / 100,
+				EndStaminaA:      int(math.Round(staminaA)),
+				EndStaminaB:      int(math.Round(staminaB)),
+				HalftimeScoreA:   htScoreA,
+				HalftimeScoreB:   htScoreB,
+				HalftimeShotsA:   htShotsA,
+				HalftimeShotsB:   htShotsB,
+				HalftimeXGA:      math.Round(htXGA*100) / 100,
+				HalftimeXGB:      math.Round(htXGB*100) / 100,
+				HalftimeStaminaA: htStamA,
+				HalftimeStaminaB: htStamB,
+				Venue:            venue,
+				Goals:            matchGoals,
+				Events:           matchIncidents,
+				MVPName:          motmName,
+				MVPRating:        math.Round(motmRating*10) / 10,
 			}
 			if g == 1 {
 				headlineMatch = mr

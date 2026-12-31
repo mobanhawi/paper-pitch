@@ -332,15 +332,144 @@
     ],
   };
 
+  const DERBY_CLUBS = new Set([
+    "al ahly", "al ahly legends", "zamalek", "zamalek legends", "ismaily", "ismaily legends",
+    "real madrid", "real madrid legends", "barcelona", "barcelona legends",
+    "ac milan", "ac milan legends", "inter milan", "inter milan legends",
+    "liverpool", "liverpool legends", "manchester united", "manchester united legends",
+    "arsenal", "arsenal legends", "tottenham", "bayern munich", "bayern munich legends",
+    "borussia dortmund",
+  ]);
+  const WC_NATIONS = new Set(["brazil", "argentina", "france", "germany", "italy", "spain", "england", "uruguay"]);
+  const MED_NATIONS = new Set([
+    "egypt", "morocco", "algeria", "tunisia", "libya", "italy", "spain", "france",
+    "greece", "turkey", "croatia", "serbia", "bosnia", "bosnia and herzegovina",
+    "slovenia", "montenegro", "albania", "palestine",
+  ]);
+  const CHAMPIONS_CLUBS = new Set([
+    "real madrid", "barcelona", "ac milan", "inter milan", "juventus", "bayern munich",
+    "liverpool", "manchester united", "chelsea", "ajax", "manchester city", "psg",
+    "paris saint-germain", "borussia dortmund", "arsenal", "fc porto", "benfica", "as roma",
+  ]);
+  const isChampionsClub = (c) => {
+    const clean = String(c || "").trim().toLowerCase().replace(/\s+legends$/i, "");
+    return CHAMPIONS_CLUBS.has(clean);
+  };
+  const AHWA_CLUBS = new Set([
+    "al ahly", "al ahly legends", "zamalek", "zamalek legends", "pyramids", "pyramids fc",
+    "ismaily", "ismaily legends",
+  ]);
+
   const DAILY_THEMES = [
-    { en: "Nile Legends XI", ar: "أساطير النيل" },
-    { en: "Derby Classics XI", ar: "كلاسيكو الكبار" },
-    { en: "World Cup Icons XI", ar: "أيقونات المونديال" },
-    { en: "Golden Generation XI", ar: "الجيل الذهبي" },
-    { en: "Ahwa Night All-Stars", ar: "نجوم القهوة" },
-    { en: "Mediterranean XI", ar: "نجوم المتوسط" },
-    { en: "Champions Era XI", ar: "جيل الأبطال" },
+    {
+      id: "nile_legends",
+      en: "Nile Legends XI",
+      ar: "أساطير النيل",
+      poolCompat: ["all", "egypt", "egypt_legends", "legends"],
+      capMin: 60,
+      capMax: 125,
+      managerIds: ["hassan_shehata", "mahmoud_el_gohary", "manuel_jose", "hossam_hassan", "hector_cuper", "jesualdo_ferreira"],
+      stadiumIds: ["borg_el_arab", "al_salam", "air_defense", "ismailia_stadium"],
+      tactics: ["counter_attack", "park_the_bus", "high_press", "all_out_attack"],
+      matchFn: (p) => String(p.nation || "").toLowerCase() === "egypt" && isLegendPlayer(p),
+    },
+    {
+      id: "derby_classics",
+      en: "Derby Classics XI",
+      ar: "كلاسيكو الكبار",
+      poolCompat: ["all", "legends", "premier_league", "champions_league", "la_liga", "modern"],
+      capMin: 75,
+      capMax: 165,
+      managerIds: ["manuel_jose", "jesualdo_ferreira", "carlo_ancelotti", "zinedine_zidane", "johan_cruyff", "alex_ferguson", "jurgen_klopp", "arsene_wenger", "jose_mourinho", "arrigo_sacchi"],
+      stadiumIds: ["borg_el_arab", "al_salam", "bernabeu", "camp_nou", "san_siro", "anfield", "old_trafford", "emirates", "allianz_arena", "signal_iduna"],
+      tactics: ["high_press", "all_out_attack", "counter_attack", "park_the_bus"],
+      matchFn: (p) => DERBY_CLUBS.has(String(p.club || "").trim().toLowerCase()),
+    },
+    {
+      id: "world_cup_icons",
+      en: "World Cup Icons XI",
+      ar: "أيقونات المونديال",
+      poolCompat: ["all", "legends", "premier_league", "champions_league", "la_liga", "modern"],
+      capMin: 85,
+      capMax: 175,
+      preferLegendsAtCap: 110,
+      managerIds: ["lionel_scaloni", "didier_deschamps", "vicente_del_bosque", "mario_zagallo", "fabio_capello", "luis_enrique"],
+      stadiumIds: ["maracana", "monumental", "wembley", "parc_des_princes", "bernabeu", "san_siro", "allianz_arena"],
+      tactics: ["balanced", "counter_attack", "all_out_attack", "high_press"],
+      matchFn: (p) => WC_NATIONS.has(String(p.nation || "").trim().toLowerCase()) && (isLegendPlayer(p) || (Number(p.ovr) || 0) >= 80),
+    },
+    {
+      id: "golden_generation",
+      en: "Golden Generation XI",
+      ar: "الجيل الذهبي",
+      poolCompat: ["all", "legends", "egypt_legends"],
+      capMin: 80,
+      capMax: 165,
+      managerIds: ["hassan_shehata", "manuel_jose", "alex_ferguson", "arsene_wenger", "jose_mourinho", "zinedine_zidane", "vicente_del_bosque", "jupp_heynckes", "arrigo_sacchi", "fabio_capello"],
+      stadiumIds: ["borg_el_arab", "old_trafford", "bernabeu", "camp_nou", "san_siro", "anfield", "allianz_arena"],
+      tactics: ["balanced", "counter_attack", "all_out_attack", "park_the_bus"],
+      matchFn: (p) => ["90s", "2000s", "2010s"].includes(String(p.era || "").trim().toLowerCase()),
+    },
+    {
+      id: "ahwa_night",
+      en: "Ahwa Night All-Stars",
+      ar: "نجوم القهوة",
+      poolCompat: ["all", "egypt", "premier_league", "champions_league", "la_liga", "modern"],
+      capMin: 80,
+      capMax: 165,
+      managerIds: ["manuel_jose", "marcel_koller", "hassan_shehata", "pep_guardiola", "jurgen_klopp", "carlo_ancelotti", "zinedine_zidane", "jose_mourinho"],
+      stadiumIds: ["borg_el_arab", "al_salam", "anfield", "etihad", "bernabeu", "camp_nou", "san_siro", "old_trafford"],
+      tactics: ["high_press", "all_out_attack", "counter_attack", "balanced"],
+      matchFn: (p) => (String(p.nation || "").toLowerCase() === "egypt" || AHWA_CLUBS.has(String(p.club || "").trim().toLowerCase()) || isChampionsClub(p.club)) && (Number(p.ovr) || 0) >= 78,
+    },
+    {
+      id: "mediterranean",
+      en: "Mediterranean XI",
+      ar: "نجوم المتوسط",
+      poolCompat: ["all", "egypt", "legends", "champions_league", "la_liga", "modern"],
+      capMin: 65,
+      capMax: 145,
+      managerIds: ["carlo_ancelotti", "luis_enrique", "didier_deschamps", "simone_inzaghi", "massimiliano_allegri", "hassan_shehata", "hossam_hassan", "xabi_alonso"],
+      stadiumIds: ["camp_nou", "bernabeu", "san_siro", "stadio_maradona", "borg_el_arab", "parc_des_princes", "ismailia_stadium"],
+      tactics: ["balanced", "high_press", "counter_attack", "park_the_bus"],
+      matchFn: (p) => MED_NATIONS.has(String(p.nation || "").trim().toLowerCase()),
+    },
+    {
+      id: "champions_era",
+      en: "Champions Era XI",
+      ar: "جيل الأبطال",
+      poolCompat: ["all", "legends", "premier_league", "champions_league", "la_liga", "modern"],
+      capMin: 80,
+      capMax: 170,
+      preferLegendsAtCap: 110,
+      managerIds: ["carlo_ancelotti", "pep_guardiola", "hansi_flick", "jupp_heynckes", "zinedine_zidane", "jurgen_klopp", "jose_mourinho", "simone_inzaghi", "mikel_arteta", "arne_slot"],
+      stadiumIds: ["bernabeu", "camp_nou", "allianz_arena", "san_siro", "anfield", "old_trafford", "etihad", "stamford_bridge", "emirates", "signal_iduna", "parc_des_princes", "allianz_turin"],
+      tactics: ["high_press", "all_out_attack", "balanced", "counter_attack"],
+      matchFn: (p) => isChampionsClub(p.club),
+    },
   ];
+
+  const ROLE_BUDGET_SHARES_11V11 = { FWD: 0.38, MID: 0.29, DEF: 0.24, GK: 0.09 };
+  function computeRoleSlotCap(cap, spent, slot, remainingSlotsForTeam, shares = ROLE_BUDGET_SHARES_11V11) {
+    const openAll = [slot, ...(Array.isArray(remainingSlotsForTeam) ? remainingSlotsForTeam : [])];
+    const roleCounts = {};
+    for (const s of openAll) {
+      const r = s.role || getRoleForPos(s.pos);
+      roleCounts[r] = (roleCounts[r] || 0) + 1;
+    }
+    const weightSum = openAll.reduce((sum, s) => {
+      const r = s.role || getRoleForPos(s.pos);
+      return sum + (shares[r] || 0.25) / Math.max(1, roleCounts[r]);
+    }, 0);
+    const slotRole = slot.role || getRoleForPos(slot.pos);
+    const slotWeight = ((shares[slotRole] || 0.25) / Math.max(1, roleCounts[slotRole])) / (weightSum || 1);
+    const remBudget = Math.max(0, cap - spent);
+    const remainingCount = Array.isArray(remainingSlotsForTeam) ? remainingSlotsForTeam.length : 0;
+    const reserve = remainingCount * 1.5;
+    const maxLegal = Math.max(0, Math.round((remBudget - reserve) * 10) / 10);
+    const target = Math.min(maxLegal, Math.max(1.0, Math.round(remBudget * slotWeight * 10) / 10));
+    return { target, maxLegal };
+  }
 
   let dailyActive = false;
   let passAndPlayEnabled = true;
@@ -578,7 +707,19 @@
     const budgetCap = Number.isFinite(specOpts.budgetCap) ? Number(specOpts.budgetCap) : 120;
 
     const rng = mulberry32(fnv1aHash(`eltashkeela-daily-xi-v2:${dateKey}:${poolKey}`));
-    const theme = DAILY_THEMES[fnv1aHash(`daily-theme:${dateKey}`) % DAILY_THEMES.length];
+    const compatThemes = DAILY_THEMES.filter((th) => !th.poolCompat || th.poolCompat.includes(poolKey));
+    const theme =
+      specOpts.theme && DAILY_THEMES.some((th) => th.id === specOpts.theme.id)
+        ? specOpts.theme
+        : (compatThemes.length ? compatThemes : DAILY_THEMES)[
+            fnv1aHash(`daily-theme:${dateKey}:${poolKey}`) % (compatThemes.length || DAILY_THEMES.length)
+          ];
+    const themePool = typeof theme.matchFn === "function" ? poolPlayers.filter((p) => theme.matchFn(p)) : poolPlayers;
+    const activeThemePool = themePool.length >= 22 ? themePool : poolPlayers;
+    const resolvedOppTactic =
+      specOpts.oppTactic && DAILY_TACTICS.includes(specOpts.oppTactic)
+        ? specOpts.oppTactic
+        : (theme.tactics || DAILY_TACTICS)[Math.floor(rng() * (theme.tactics || DAILY_TACTICS).length)];
     const usedKeys = new Set();
     const players = [];
     let spent = 0;
@@ -589,54 +730,66 @@
       const avail = poolPlayers.filter((p) => !usedKeys.has(uniqueHumanKey(p)));
       if (!avail.length) break;
 
+      const themeAvail = activeThemePool.filter((p) => !usedKeys.has(uniqueHumanKey(p)));
+      const { target: roleTarget, maxLegal: roleMaxLegal } = computeRoleSlotCap(
+        budgetCap,
+        spent,
+        slot,
+        remainingSlots,
+        ROLE_BUDGET_SHARES_11V11
+      );
       const remMinCost = computeRemainingMinCost(avail, remainingSlots);
-      const maxSpendable = Math.round((budgetCap - spent - remMinCost) * 10) / 10;
+      const maxSpendable = Math.min(roleMaxLegal || budgetCap, Math.round((budgetCap - spent - remMinCost) * 10) / 10);
 
-      const affordable = avail.filter((p) => getPlayerBudgetPrice(p.ovr) <= maxSpendable + 1e-6);
+      const pickSource = themeAvail.length >= remainingSlots.length + 1 ? themeAvail : avail;
+      const affordable = pickSource.filter((p) => getPlayerBudgetPrice(p.ovr) <= Math.max(1, maxSpendable) + 1e-6);
       const exactAff = affordable.filter((p) => p.pos === slot.pos);
       const roleAff = affordable.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
 
-      let candidates = exactAff.length
-        ? exactAff
-        : roleAff.length
-          ? roleAff
-          : affordable;
-
+      let candidates = exactAff.length ? exactAff : roleAff.length ? roleAff : affordable;
       if (!candidates.length) {
-        // Fallback strictly to cheapest remaining candidate in role/pool
-        const roleAll = avail.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
-        candidates = (roleAll.length ? roleAll : avail)
-          .slice()
-          .sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || (b.ovr || 0) - (a.ovr || 0));
-      } else {
-        // Sort by OVR desc and pick from a deterministic window suited to the daily cap
-        candidates = candidates.slice().sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || String(a.id).localeCompare(String(b.id)));
-        const windowSize = budgetCap >= 130 ? Math.min(candidates.length, 8) : Math.min(candidates.length, 14);
-        const startOffset = budgetCap <= 85 && candidates.length > 6 ? Math.floor(candidates.length * 0.25) : 0;
-        const sliced = candidates.slice(startOffset, Math.min(candidates.length, startOffset + windowSize));
-        candidates = sliced.length ? sliced : candidates.slice(0, windowSize);
+        const fbAff = avail.filter((p) => getPlayerBudgetPrice(p.ovr) <= Math.max(1, maxSpendable) + 1e-6);
+        const fbRole = fbAff.filter((p) => (p.role || getRoleForPos(p.pos)) === slot.role);
+        candidates = fbRole.length ? fbRole : fbAff.length ? fbAff : avail.slice().sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
       }
 
-      // If this pool is small (e.g. La Liga), double-check cheapest user 4-3-3 can still fit inside budgetCap
+      // Score by role budget target fit + chemistry links + theme match + OVR (with legend preference for World Cup / Champions Era)
+      const scored = candidates.map((p) => {
+        const price = getPlayerBudgetPrice(p.ovr);
+        let chem = 0;
+        const pc = String(p.club || "").toLowerCase();
+        const pn = String(p.nation || "").toLowerCase();
+        for (const m of players) {
+          const sameC = pc && pc === String(m.club || "").toLowerCase();
+          const sameN = pn && pn === String(m.nation || "").toLowerCase();
+          if (sameC && sameN) chem += 7;
+          else if (sameC || sameN) chem += 3;
+        }
+        const themeBonus = typeof theme.matchFn === "function" && theme.matchFn(p) ? 14 : 0;
+        const legendBonus = theme.preferLegendsAtCap && budgetCap >= theme.preferLegendsAtCap && isLegendPlayer(p) ? 6 : 0;
+        const budgetDist = Math.abs(price - roleTarget) * 1.65;
+        return {
+          p,
+          score: (Number(p.ovr) || 75) * 0.72 + chem * 0.55 + themeBonus + legendBonus - budgetDist + rng() * 2.2,
+        };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      const topWindow = scored.slice(0, Math.min(scored.length, 4));
+
+      // Double-check cheapest user 4-3-3 can still fit inside budgetCap on tight pools
       const userSlots = DAILY_FORMATIONS["4-3-3"];
-      let picked = candidates[Math.floor(rng() * candidates.length)];
+      let picked = topWindow[Math.floor(rng() * topWindow.length)].p;
       if (poolPlayers.length <= 90) {
-        const pickedPrice = getPlayerBudgetPrice(picked.ovr);
-        const nextSpent = spent + pickedPrice;
-        if (nextSpent > budgetCap + 1e-6) {
-          picked = avail.slice().sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr))[0];
-        } else {
-          const checkOrder = [picked, ...candidates.filter((c) => c.id !== picked.id)];
-          for (const cand of checkOrder) {
-            const pCost = getPlayerBudgetPrice(cand.ovr);
-            if (spent + pCost > budgetCap - remMinCost + 1e-6) continue;
-            const afterRem = poolPlayers.filter(
-              (p) => !usedKeys.has(uniqueHumanKey(p)) && uniqueHumanKey(p) !== uniqueHumanKey(cand)
-            );
-            if (computeCheapestXI(afterRem, userSlots) <= budgetCap + 1e-6) {
-              picked = cand;
-              break;
-            }
+        const checkOrder = [picked, ...scored.map((s) => s.p).filter((c) => c.id !== picked.id)];
+        for (const cand of checkOrder) {
+          const pCost = getPlayerBudgetPrice(cand.ovr);
+          if (spent + pCost > budgetCap - remMinCost + 1e-6) continue;
+          const afterRem = poolPlayers.filter(
+            (p) => !usedKeys.has(uniqueHumanKey(p)) && uniqueHumanKey(p) !== uniqueHumanKey(cand)
+          );
+          if (computeCheapestXI(afterRem, userSlots) <= budgetCap + 1e-6) {
+            picked = cand;
+            break;
           }
         }
       }
@@ -672,7 +825,7 @@
       captainId = players[capIdx].id;
     }
 
-    // Deterministically pick an authentic Coach & Home Stadium matching today's pool/tactic
+    // Deterministically pick an authentic Coach & Home Stadium matching today's theme & tactic
     let oppManager = "";
     let oppStadium = "";
     try {
@@ -683,22 +836,17 @@
         ? JSON.parse(managersRaw)
         : [];
       if (managers.length) {
-        const styleMatched = managers.filter((m) => m.signatureStyle === oppTactic);
-        const poolMatched =
-          poolKey === "egypt_legends"
-            ? managers.filter((m) => m.category === "egypt")
-            : poolKey === "premier_league"
-            ? managers.filter((m) => m.category === "premier_league")
-            : poolKey === "la_liga"
-            ? managers.filter((m) => m.category === "la_liga")
-            : [];
-        const bothMatched = poolMatched.filter((m) => m.signatureStyle === oppTactic);
-        const mgrCandidates = bothMatched.length
-          ? bothMatched
-          : styleMatched.length
+        const themeMgrs = Array.isArray(theme.managerIds)
+          ? managers.filter((m) => theme.managerIds.includes(m.id))
+          : [];
+        const styleMatched = themeMgrs.filter((m) => m.signatureStyle === resolvedOppTactic);
+        const globalStyle = managers.filter((m) => m.signatureStyle === resolvedOppTactic);
+        const mgrCandidates = styleMatched.length
           ? styleMatched
-          : poolMatched.length
-          ? poolMatched
+          : themeMgrs.length
+          ? themeMgrs
+          : globalStyle.length
+          ? globalStyle
           : managers;
         oppManager = mgrCandidates[Math.floor(rng() * mgrCandidates.length)]?.id || "";
       }
@@ -709,15 +857,10 @@
         ? JSON.parse(stadiumsRaw)
         : [];
       if (stadiums.length) {
-        const stdMatched =
-          poolKey === "egypt_legends"
-            ? stadiums.filter((s) => s.category === "egypt")
-            : poolKey === "premier_league"
-            ? stadiums.filter((s) => s.category === "premier_league")
-            : poolKey === "la_liga"
-            ? stadiums.filter((s) => s.category === "la_liga")
-            : stadiums;
-        const stdCandidates = stdMatched.length ? stdMatched : stadiums;
+        const themeStds = Array.isArray(theme.stadiumIds)
+          ? stadiums.filter((s) => theme.stadiumIds.includes(s.id))
+          : [];
+        const stdCandidates = themeStds.length ? themeStds : stadiums;
         oppStadium = stdCandidates[Math.floor(rng() * stdCandidates.length)]?.id || "";
       }
     } catch {
@@ -747,6 +890,7 @@
     return {
       dateKey,
       pool: poolKey,
+      themeId: theme.id,
       budgetCap,
       totalCost: spent,
       name: getLang() === "ar" ? theme.ar : theme.en,
@@ -754,7 +898,7 @@
       nameAr: theme.ar,
       color: "#1b499b",
       formation: oppFormation,
-      tactic: oppTactic,
+      tactic: resolvedOppTactic,
       manager: oppManager,
       stadium: oppStadium,
       captainId,
@@ -794,31 +938,40 @@
       ? eligiblePools[Math.floor(rng() * eligiblePools.length)]
       : "all";
 
-    // 2. Random opponent formation & style of play
+    // 2. Compatible theme, formation & tactic
+    const compatThemes = DAILY_THEMES.filter((th) => !th.poolCompat || th.poolCompat.includes(pool));
+    const themePoolList = compatThemes.length ? compatThemes : DAILY_THEMES;
+    const theme = themePoolList[Math.floor(rng() * themePoolList.length)];
     const oppFormation = DAILY_FORMATION_KEYS[Math.floor(rng() * DAILY_FORMATION_KEYS.length)];
-    const oppTactic = DAILY_TACTICS[Math.floor(rng() * DAILY_TACTICS.length)];
+    const tacticList = Array.isArray(theme.tactics) && theme.tactics.length ? theme.tactics : DAILY_TACTICS;
+    const oppTactic = tacticList[Math.floor(rng() * tacticList.length)];
     const oppSlots = DAILY_FORMATIONS[oppFormation];
 
-    // 3. Budget cap in 60M-180M (5M increments), clamped to max(60, minSafePoolCost)
+    // 3. Budget cap clamped to theme safe range & pool solvability (60M-180M, 5M increments)
     const poolPlayers = list.filter((p) => playerMatchesPool(p, pool));
-    const rawCap = 60 + Math.floor(rng() * 25) * 5; // 60, 65, ..., 180
+    const minC = theme.capMin || 60;
+    const maxC = theme.capMax || 180;
+    const steps = Math.max(0, Math.floor((maxC - minC) / 5));
+    const rawCap = minC + Math.floor(rng() * (steps + 1)) * 5;
     const userMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, DAILY_FORMATIONS["4-3-3"]) : 48;
     const oppMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, oppSlots) : 48;
     const minSafePoolCost = Math.ceil((Math.max(userMin11, oppMin11) + 12) / 5) * 5;
     const budgetCap = Math.min(180, Math.max(60, rawCap, minSafePoolCost));
 
-    // 4. Deterministic opponent XI inside pool & budgetCap
+    // 4. Deterministic theme-true opponent XI inside pool & budgetCap
     const opponent = buildDailyOpponent(list, dateKey, {
       pool,
       budgetCap,
       oppFormation,
       oppTactic,
+      theme,
     });
 
     return {
       dateKey,
       seed,
       pool,
+      themeId: theme.id,
       budgetCap,
       minSafePoolCost: Math.max(60, minSafePoolCost),
       oppTactic,
@@ -1414,6 +1567,9 @@
     playerMatchesPool,
     getPoolLabel,
     getPlayerBudgetPrice,
+    ROLE_BUDGET_SHARES_11V11,
+    computeRoleSlotCap,
+    DAILY_THEMES,
   };
 
   if (document.readyState === "loading") {

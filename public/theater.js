@@ -926,10 +926,11 @@
 
     const [tA, tB] = res.teams;
     const isSingle = res.numGames === 1;
-    const checkpoints = Array.isArray(res.checkpoints) ? res.checkpoints : [];
-    const eventCards = Array.isArray(res.eventCards) ? res.eventCards : [];
-    const singleMatch = isSingle && res.sampleMatches?.[0] ? res.sampleMatches[0] : null;
-    const singleGoals = singleMatch?.goals ? [...singleMatch.goals].sort((a, b) => a.minute - b.minute) : [];
+    let activeResRef = res;
+    let checkpoints = Array.isArray(res.checkpoints) ? res.checkpoints : [];
+    let eventCards = Array.isArray(res.eventCards) ? res.eventCards : [];
+    let singleMatch = isSingle && res.sampleMatches?.[0] ? res.sampleMatches[0] : null;
+    let singleGoals = singleMatch?.goals ? [...singleMatch.goals].sort((a, b) => a.minute - b.minute) : [];
 
     // Build fallback ticker stream from sample matches for quiet gaps between event cards
     const tickerMoments = [];
@@ -944,7 +945,7 @@
       });
     });
 
-    const maxMin = isSingle
+    let maxMin = isSingle
       ? Math.max(
           90,
           ...singleGoals.map((g) => g.minute || 0),
@@ -952,9 +953,10 @@
         )
       : 90;
 
-    runtime.activeRes = res;
+    runtime.activeRes = activeResRef;
     runtime.activeOpts = opts;
     runtime.paused = false;
+    runtime.halftimeHandled = false;
     runtime.holdRemainingMs = 0;
     runtime.liveDeckCards = [];
     runtime.popupShownCount = 0;
@@ -962,7 +964,7 @@
     runtime.leadFlipBannerUntil = 0;
     runtime.leadFlipTeamName = "";
 
-    const holdEligible = pickHoldEligibleIds(eventCards, res.numGames);
+    let holdEligible = pickHoldEligibleIds(eventCards, res.numGames);
     const revealedIds = new Set();
     const baseRunMs = getBaseRunDurationMs(res.numGames, eventCards.length);
 
@@ -973,7 +975,7 @@
       runtime.activeRes = null;
       theater.classList.remove("is-beat-hold", "is-paused");
       if (typeof opts.onFinish === "function") {
-        opts.onFinish();
+        opts.onFinish(activeResRef);
       } else {
         theater.classList.add("hidden");
         results?.classList.remove("hidden");
@@ -1001,7 +1003,7 @@
     let completed = false;
 
     const step = (now) => {
-      if (runtime.activeRes !== res) return;
+      if (runtime.activeRes !== activeResRef) return;
       const dt = Math.min(100, Math.max(0, now - lastFrameTs));
       lastFrameTs = now;
 
@@ -1026,6 +1028,44 @@
 
       const curMin = isSingle ? Math.min(maxMin, Math.round(progress * maxMin)) : 90;
       const curGame = isSingle ? 1 : Math.min(res.numGames, Math.max(1, Math.round(progress * res.numGames)));
+
+      if (
+        isSingle &&
+        opts.enableHalftimeAdjust &&
+        !runtime.halftimeHandled &&
+        curMin >= 45 &&
+        raw < 1 &&
+        typeof opts.onHalftime === "function"
+      ) {
+        runtime.halftimeHandled = true;
+        runtime.paused = true;
+        runtime.holdRemainingMs = 0;
+        theater.classList.remove("is-beat-hold");
+        syncControlButtons();
+        window.ElTashkeelaSfx?.playWhistle?.();
+        opts.onHalftime(activeResRef, (updatedRes) => {
+          if (runtime.activeRes !== activeResRef) return;
+          if (updatedRes && updatedRes !== activeResRef) {
+            activeResRef = updatedRes;
+            runtime.activeRes = updatedRes;
+            checkpoints = Array.isArray(updatedRes.checkpoints) ? updatedRes.checkpoints : checkpoints;
+            eventCards = Array.isArray(updatedRes.eventCards) ? updatedRes.eventCards : eventCards;
+            singleMatch = updatedRes.sampleMatches?.[0] ? updatedRes.sampleMatches[0] : singleMatch;
+            singleGoals = singleMatch?.goals ? [...singleMatch.goals].sort((a, b) => a.minute - b.minute) : singleGoals;
+            maxMin = Math.max(
+              90,
+              ...singleGoals.map((g) => g.minute || 0),
+              ...eventCards.map((c) => c.minute || 0)
+            );
+            holdEligible = pickHoldEligibleIds(eventCards, updatedRes.numGames);
+          }
+          runtime.paused = false;
+          lastFrameTs = performance.now();
+          syncControlButtons();
+        });
+        runtime.rafId = requestAnimationFrame(step);
+        return;
+      }
 
       // Check newly triggered event cards
       const newlyAdded = new Set();
@@ -1127,17 +1167,17 @@
         }
         dispMid = `${curMin}'`;
         dispGoals = dispA + dispB;
-        const sc = interpolateStaminaCurve(res.staminaCurve, curMin);
+        const sc = interpolateStaminaCurve(activeResRef.staminaCurve, curMin);
         stamA = Math.round(sc.a);
         stamB = Math.round(sc.b);
-        activeCP = getCheckpointForGame(checkpoints, progress >= 1 ? 1 : 0, res);
+        activeCP = getCheckpointForGame(checkpoints, progress >= 1 ? 1 : 0, activeResRef);
       } else {
-        activeCP = getCheckpointForGame(checkpoints, curGame, res);
+        activeCP = getCheckpointForGame(checkpoints, curGame, activeResRef);
         dispA = activeCP.winsA;
         dispB = activeCP.winsB;
         dispMid = activeCP.draws;
         dispGoals = activeCP.goalsA + activeCP.goalsB;
-        const sc = interpolateStaminaCurve(res.staminaCurve, 90);
+        const sc = interpolateStaminaCurve(activeResRef.staminaCurve, 90);
         // Subtle live stamina variation anchored to real checkpoint end stamina
         stamA = Math.round(activeCP.game > 0 ? activeCP.staminaA : sc.a);
         stamB = Math.round(activeCP.game > 0 ? activeCP.staminaB : sc.b);
@@ -1187,12 +1227,12 @@
         lastVisualDraw = now;
         const hmBox = $("simLiveHeatmap");
         if (hmBox && typeof opts.renderHeatmap === "function") {
-          hmBox.innerHTML = opts.renderHeatmap(res, "both", Math.max(0.12, progress), now / 1000);
+          hmBox.innerHTML = opts.renderHeatmap(activeResRef, "both", Math.max(0.12, progress), now / 1000);
         }
         const spBox = $("simLiveSparkline");
         if (spBox && typeof opts.renderSparkline === "function") {
           const visibleMarkerCards = runtime.liveDeckCards.filter((c) => c.severity >= 2);
-          spBox.innerHTML = opts.renderSparkline(res, Math.max(0.06, progress), visibleMarkerCards);
+          spBox.innerHTML = opts.renderSparkline(activeResRef, Math.max(0.06, progress), visibleMarkerCards);
         }
       }
 

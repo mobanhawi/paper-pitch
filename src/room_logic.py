@@ -159,6 +159,60 @@ def player_matches_pool(player: dict[str, Any] | None, pool: str) -> bool:
     return False
 
 
+ROLE_BUDGET_SHARES_11V11: dict[str, float] = {
+    "FWD": 0.38,
+    "MID": 0.29,
+    "DEF": 0.24,
+    "GK": 0.09,
+}
+
+
+def get_player_budget_price(ovr: Any) -> float:
+    """Shared budget price curve matching public/daily.js and src/league_logic.py."""
+    try:
+        r = int(round(float(ovr)))
+    except Exception:
+        r = 75
+    if r >= 95:
+        return 26.0
+    if r == 94:
+        return 23.0
+    if r == 93:
+        return 20.0
+    if r == 92:
+        return 18.0
+    if r == 91:
+        return 16.0
+    if r == 90:
+        return 14.0
+    if r == 89:
+        return 12.5
+    if r == 88:
+        return 11.0
+    if r == 87:
+        return 10.0
+    if r == 86:
+        return 9.0
+    if r == 85:
+        return 8.0
+    if r == 84:
+        return 7.0
+    if r == 83:
+        return 6.0
+    if r == 82:
+        return 5.0
+    if r == 81:
+        return 4.5
+    if r == 80:
+        return 4.0
+    if r >= 78:
+        return 3.0
+    if r >= 75:
+        return 2.0
+    return 1.0
+
+
+
 BAN_DURATION_MS = 20_000
 TURN_DURATION_MS = 25_000
 CAPTAIN_DURATION_MS = 35_000
@@ -921,6 +975,10 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
         }
     if room.get("draftPool") not in VALID_POOL_SET:
         room["draftPool"] = "all"
+    if "budgetCap" not in room:
+        room["budgetCap"] = 0
+    if "warOfNerves" not in room:
+        room["warOfNerves"] = True
     for team in room.get("teams", []):
         if "captainId" not in team:
             team["captainId"] = None
@@ -932,15 +990,38 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
         team["stadium"] = std if _SLUG_RE.match(std) else ""
 
 
+def _normalize_room_budget(raw: Any) -> int:
+    val = clamp_int(raw, 0, 200, 0)
+    return val if val in {0, 100, 120, 150} else 0
+
+
+def _normalize_room_timer_ms(raw: Any, default_ms: int = TURN_DURATION_MS) -> int:
+    if raw is None or isinstance(raw, bool):
+        return default_ms
+    try:
+        ms = int(raw)
+    except (TypeError, ValueError):
+        return default_ms
+    if ms <= 0:
+        return 0
+    return clamp_int(ms, 5_000, 120_000, default_ms)
+
+
 def create_room_state(
     code: str,
     *,
     host_team_name: str | None = None,
     num_games: int = 100,
     turn_duration_ms: int = TURN_DURATION_MS,
+    draft_pool: str = "all",
+    budget_cap: int = 0,
+    war_of_nerves: bool = True,
     now_ms: int | None = None,
 ) -> dict[str, Any]:
     ts = int(now_ms if now_ms is not None else time.time() * 1000)
+    pool = str(draft_pool or "all").strip().lower()
+    if pool not in VALID_POOL_SET:
+        pool = "all"
     return {
         "code": code,
         "phase": "lobby",
@@ -948,12 +1029,14 @@ def create_room_state(
         "updatedAt": ts,
         "firstPickRole": "red",
         "draftStep": 0,
-        "draftPool": "all",
+        "draftPool": pool,
+        "budgetCap": _normalize_room_budget(budget_cap),
+        "warOfNerves": bool(war_of_nerves),
         "numGames": clamp_int(num_games, 1, 10000, 100),
         "dynamicElo": True,
         "seed": None,
         "matchNumber": 1,
-        "turnDurationMs": clamp_int(turn_duration_ms, 5_000, 120_000, TURN_DURATION_MS),
+        "turnDurationMs": _normalize_room_timer_ms(turn_duration_ms, TURN_DURATION_MS),
         "turnDeadline": None,
         "pendingBans": {"red": None, "blue": None},
         "bans": [],
@@ -992,7 +1075,8 @@ def _enter_banning_phase(room: dict[str, Any], now_ms: int | None = None) -> Non
 def _enter_drafting_phase(room: dict[str, Any], now_ms: int | None = None) -> None:
     ts = _now(now_ms)
     room["phase"] = "drafting"
-    room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
+    dur = int(room.get("turnDurationMs") if room.get("turnDurationMs") is not None else TURN_DURATION_MS)
+    room["turnDeadline"] = (ts + dur) if dur > 0 else None
 
 
 def _enter_captain_phase(room: dict[str, Any], now_ms: int | None = None) -> None:
@@ -1121,6 +1205,14 @@ def choose_deterministic_autopick(room: dict[str, Any], slot: dict[str, Any]) ->
     pos = slot["pos"]
     role = slot["role"]
     draft_pool = room.get("draftPool", "all")
+    cap = int(room.get("budgetCap") or 0)
+    team_players = room["teams"][slot["teamIdx"]]["players"]
+    spent = sum(get_player_budget_price(p.get("ovr", 75)) for p in team_players)
+    open_after = max(0, len(DRAFT_ROUNDS) - len(team_players) - 1)
+    max_spendable = (cap - spent - open_after * 1.0) if cap > 0 else None
+    role_counts = {"GK": 1, "DEF": 4, "MID": 3, "FWD": 3}
+    role_share = ROLE_BUDGET_SHARES_11V11.get(role, 0.25)
+    target_price = (cap * role_share / role_counts.get(role, 3)) if cap > 0 else 999.0
 
     def _is_available(cand: dict[str, Any]) -> bool:
         if draft_pool != "all" and not player_matches_pool(cand, draft_pool):
@@ -1129,6 +1221,8 @@ def choose_deterministic_autopick(room: dict[str, Any], slot: dict[str, Any]) ->
             return False
         if find_clash_team(room, cand["name"], cand.get("wiki", "")):
             return False
+        if max_spendable is not None and get_player_budget_price(cand.get("ovr", 75)) > max_spendable + 1e-6:
+            return False
         return True
 
     exact = [p for p in AUTO_PICK_POOL if p["pos"] == pos and _is_available(p)]
@@ -1136,15 +1230,38 @@ def choose_deterministic_autopick(room: dict[str, Any], slot: dict[str, Any]) ->
     any_avail = [p for p in AUTO_PICK_POOL if _is_available(p)]
 
     pool = exact or same_role or any_avail
+    if not pool:
+        # Fallback ignoring budget only if the static fallback pool has no ultra-cheap player left
+        def _is_open_no_budget(cand: dict[str, Any]) -> bool:
+            if draft_pool != "all" and not player_matches_pool(cand, draft_pool):
+                return False
+            if is_player_banned(room, cand["name"], cand.get("wiki", "")):
+                return False
+            if find_clash_team(room, cand["name"], cand.get("wiki", "")):
+                return False
+            return True
+        exact = [p for p in AUTO_PICK_POOL if p["pos"] == pos and _is_open_no_budget(p)]
+        same_role = [p for p in AUTO_PICK_POOL if role_for_pos(p["pos"]) == role and _is_open_no_budget(p)]
+        any_avail = [p for p in AUTO_PICK_POOL if _is_open_no_budget(p)]
+        pool = exact or same_role or any_avail
     if pool:
-        # Sort by OVR desc, then deterministic hash tie-break based on room + match + step
+        # Sort by role-paced value + chemistry when budget-capped, else OVR desc
         seed_prefix = f"{room['code']}:{room.get('matchNumber', 1)}:{slot['step']}"
-        pool.sort(
-            key=lambda p: (
-                -int(p["ovr"]),
-                hashlib.sha256(f"{seed_prefix}:{p['id']}".encode()).hexdigest(),
-            )
-        )
+        clubs = {str(p.get("club") or "").strip().lower() for p in team_players if p.get("club")}
+        nations = {str(p.get("nation") or "").strip().lower() for p in team_players if p.get("nation")}
+
+        def _score_key(p: dict[str, Any]) -> tuple[float, str]:
+            ovr = float(p["ovr"])
+            price = get_player_budget_price(ovr)
+            club_hit = 1.0 if str(p.get("club") or "").strip().lower() in clubs else 0.0
+            nat_hit = 1.0 if str(p.get("nation") or "").strip().lower() in nations else 0.0
+            chem_bonus = 3.5 if (club_hit and nat_hit) else 1.5 * (club_hit + nat_hit)
+            pace_penalty = max(0.0, price - target_price * 1.25) * 1.35 if cap > 0 else 0.0
+            score = ovr + chem_bonus - pace_penalty
+            tie = hashlib.sha256(f"{seed_prefix}:{p['id']}".encode()).hexdigest()
+            return (-score, tie)
+
+        pool.sort(key=_score_key)
         chosen = dict(pool[0])
         chosen["id"] = f"{chosen['id']}_auto_{slot['step']}"
         chosen["assignedPos"] = pos
@@ -1159,7 +1276,7 @@ def choose_deterministic_autopick(room: dict[str, Any], slot: dict[str, Any]) ->
             "club": "El Tashkeela XI",
             "nation": "Egypt",
             "pos": pos,
-            "ovr": 80,
+            "ovr": 74 if cap > 0 else 80,
             "isCustom": True,
         },
         pos,
@@ -1212,7 +1329,9 @@ def apply_timeout(room: dict[str, Any], now_ms: int | None = None) -> bool:
         if len(room["teams"][0]["players"]) >= len(DRAFT_ROUNDS) and len(room["teams"][1]["players"]) >= len(DRAFT_ROUNDS):
             _enter_captain_phase(room, now_ms=ts)
         else:
-            room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
+            raw_dur = room.get("turnDurationMs")
+            dur = TURN_DURATION_MS if raw_dur is None else int(raw_dur)
+            room["turnDeadline"] = (ts + dur) if dur > 0 else None
         return True
 
     if phase == "captain":
@@ -1277,6 +1396,9 @@ def build_public_info(
         "canPickTeam": bool(room["phase"] == "lobby" and (not red_taken or not blue_taken)),
         "draftStep": int(room["draftStep"]),
         "draftPool": room.get("draftPool", "all"),
+        "budgetCap": int(room.get("budgetCap", 0)),
+        "turnDurationMs": int(room.get("turnDurationMs") if room.get("turnDurationMs") is not None else TURN_DURATION_MS),
+        "warOfNerves": bool(room.get("warOfNerves", True)),
         "poolLocked": bool(int(room.get("draftStep", 0)) > 0),
         "totalPicks": TOTAL_DRAFT_PICKS,
         "matchNumber": int(room.get("matchNumber", 1)),
@@ -1399,10 +1521,12 @@ def build_snapshot(
         "phase": room["phase"],
         "serverNow": ts,
         "turnDeadline": room.get("turnDeadline"),
-        "turnDurationMs": int(room.get("turnDurationMs") or TURN_DURATION_MS),
+        "turnDurationMs": int(room.get("turnDurationMs") if room.get("turnDurationMs") is not None else TURN_DURATION_MS),
         "firstPickRole": room["firstPickRole"],
         "draftStep": room["draftStep"],
         "draftPool": room.get("draftPool", "all"),
+        "budgetCap": int(room.get("budgetCap", 0)),
+        "warOfNerves": bool(room.get("warOfNerves", True)),
         "forceNeutralVenue": bool(room.get("forceNeutralVenue", False)),
         "poolLocked": bool(room["draftStep"] > 0),
         "totalPicks": TOTAL_DRAFT_PICKS,
@@ -1546,6 +1670,19 @@ def apply_action(
             room["numGames"] = clamp_int(payload.get("numGames"), 1, 10000, room["numGames"])
         if "dynamicElo" in payload:
             room["dynamicElo"] = bool(payload.get("dynamicElo"))
+        if room["phase"] == "lobby":
+            if role != "red":
+                return {"kind": "error", "message": "Only the room host can change lobby settings."}
+            if "draftPool" in payload:
+                p_key = str(payload.get("draftPool") or "all").strip().lower()
+                if p_key in VALID_POOL_SET:
+                    room["draftPool"] = p_key
+            if "budgetCap" in payload:
+                room["budgetCap"] = _normalize_room_budget(payload.get("budgetCap"))
+            if "turnDurationMs" in payload:
+                room["turnDurationMs"] = _normalize_room_timer_ms(payload.get("turnDurationMs"), TURN_DURATION_MS)
+            if "warOfNerves" in payload:
+                room["warOfNerves"] = bool(payload.get("warOfNerves"))
         return {"kind": "broadcast"}
 
     if action == "set_tactic":
@@ -1651,6 +1788,19 @@ def apply_action(
                 "message": f"{clean['name']} is already on {clash_team}. Pick someone else!",
             }
 
+        cap = int(room.get("budgetCap") or 0)
+        if cap > 0:
+            cur_players = room["teams"][slot["teamIdx"]]["players"]
+            spent = sum(get_player_budget_price(p.get("ovr", 75)) for p in cur_players)
+            open_after = max(0, len(DRAFT_ROUNDS) - len(cur_players) - 1)
+            price = get_player_budget_price(clean.get("ovr", 75))
+            if spent + price + open_after * 1.0 > cap + 1e-6:
+                max_ok = round(max(0.0, cap - spent - open_after * 1.0) * 2) / 2
+                return {
+                    "kind": "error",
+                    "message": f"{clean['name']} ({price}M) exceeds remaining spendable budget ({max_ok}M max)!",
+                }
+
         room["teams"][slot["teamIdx"]]["players"].append(clean)
         room["history"].append({
             "teamIdx": slot["teamIdx"],
@@ -1667,7 +1817,8 @@ def apply_action(
         if len(room["teams"][0]["players"]) >= len(DRAFT_ROUNDS) and len(room["teams"][1]["players"]) >= len(DRAFT_ROUNDS):
             _enter_captain_phase(room, now_ms=ts)
         else:
-            room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
+            dur = int(room.get("turnDurationMs") if room.get("turnDurationMs") is not None else TURN_DURATION_MS)
+            room["turnDeadline"] = (ts + dur) if dur > 0 else None
 
         return {"kind": "broadcast"}
 
@@ -1846,6 +1997,8 @@ def apply_action(
         return {"kind": "noop"}
 
     if action == "draw_trump_card":
+        if not room.get("warOfNerves", True):
+            return {"kind": "error", "message": "War of Nerves is turned off for this room."}
         if room["phase"] not in {"banning", "drafting", "ready", "captain"}:
             return {"kind": "noop"}
         tc = room["trumpCards"]
@@ -1861,6 +2014,8 @@ def apply_action(
         return {"kind": "broadcast"}
 
     if action == "play_trump_card":
+        if not room.get("warOfNerves", True):
+            return {"kind": "error", "message": "War of Nerves is turned off for this room."}
         if room["phase"] not in {"drafting", "ready", "captain"}:
             return {"kind": "error", "message": "Trump cards can only be played during draft or before kickoff."}
         tc = room["trumpCards"]

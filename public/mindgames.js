@@ -2176,9 +2176,10 @@
     return { offInDaily: false, trumps, bans };
   }
 
-  function getUnusedHumanTeams(liveRoom = null, isDaily = false, isGhost = false) {
+  function getUnusedHumanTeams(liveRoom = null, isDaily = false, isGhost = false, isAiOpponent = false) {
     if (isDaily || isGhost) return [];
     if (liveRoom) {
+      if (liveRoom.warOfNerves === false) return [];
       const role = liveRoom.you?.role;
       if (role !== "red" && role !== "blue") return [];
       const ts = liveRoom.trumpState || {};
@@ -2188,7 +2189,7 @@
       return [];
     }
     const unused = [];
-    if ((mgState.tokens[0] || 0) > 0) unused.push(0);
+    if (!isAiOpponent && (mgState.tokens[0] || 0) > 0) unused.push(0);
     if ((mgState.tokens[1] || 0) > 0) unused.push(1);
     return unused;
   }
@@ -2223,6 +2224,98 @@
     renderLocalBannedStrip();
   }
 
+  function playAiTrumpTurn(ctx, aiTeamIdx, personaId = "el_mo3allem") {
+    if (!ctx || !ctx.matchup) return null;
+    if ((mgState.tokens[aiTeamIdx] || 0) <= 0) return null;
+    const oppIdx = 1 - aiTeamIdx;
+    const aiTeam = ctx.matchup.teams?.[aiTeamIdx];
+    const oppTeam = ctx.matchup.teams?.[oppIdx];
+    if (!aiTeam || !oppTeam) return null;
+
+    const preferredOrder =
+      personaId === "el_hafez"
+        ? ["neutral_ground", "daght", "armband", "a3sabo", "sack_coach", "hakam", "spy", "khatf"]
+        : personaId === "el3alamy"
+          ? ["khatf", "hakam", "daght", "sack_coach", "armband", "a3sabo", "neutral_ground", "spy"]
+          : ["sack_coach", "daght", "armband", "neutral_ground", "hakam", "spy", "khatf", "a3sabo"];
+
+    const deck = Array.isArray(mgState.decks[aiTeamIdx]) && mgState.decks[aiTeamIdx].length
+      ? mgState.decks[aiTeamIdx]
+      : preferredOrder;
+    const chosenId = preferredOrder.find((id) => deck.includes(id)) || deck[0] || "daght";
+
+    if (chosenId === "daght") {
+      const target = (ctx.rankedTray || []).find((p) => p && !ctx.findPlayerClash?.(p.name, p.wiki) && !ctx.isPlayerBanned?.(p.name, p.wiki));
+      if (target) {
+        executeBlock(ctx, aiTeamIdx, target);
+        return chosenId;
+      }
+    }
+    if (chosenId === "armband" && (oppTeam.players || []).length >= 2) {
+      executeArmband(ctx, aiTeamIdx, oppIdx);
+      return chosenId;
+    }
+    if (chosenId === "sack_coach" && (oppTeam.manager || (oppTeam.players || []).length >= 8)) {
+      executeSackCoach(ctx, aiTeamIdx, oppIdx);
+      return chosenId;
+    }
+    if (chosenId === "neutral_ground") {
+      executeNeutralGround(ctx, aiTeamIdx, oppIdx);
+      return chosenId;
+    }
+    if (chosenId === "hakam" && (aiTeam.players || []).length >= 2 && (oppTeam.players || []).length >= 2) {
+      const give = aiTeam.players.slice().sort((a, b) => (Number(a.ovr) || 80) - (Number(b.ovr) || 80))[0];
+      const take = oppTeam.players.slice().sort((a, b) => (Number(b.ovr) || 80) - (Number(a.ovr) || 80))[0];
+      if (give && take && Number(take.ovr || 0) > Number(give.ovr || 0)) {
+        const giveIdx = aiTeam.players.indexOf(give);
+        const takeIdx = oppTeam.players.indexOf(take);
+        mgState.tokens[aiTeamIdx] = Math.max(0, (mgState.tokens[aiTeamIdx] || 0) - 1);
+        mgState.selectedGiveId = String(give.id || "");
+        mgState.activeMode = "swap";
+        executeTargetTap({ ...ctx, isLive: false }, aiTeamIdx, oppIdx, takeIdx);
+        mgState.activeMode = null;
+        if (mgState.lastPlayedByTeam[aiTeamIdx]?.cardId === "hakam") return chosenId;
+        // Fallback direct state swap if executeTargetTap needed UI state
+        if (giveIdx >= 0 && takeIdx >= 0) {
+          const mp = aiTeam.players[giveIdx];
+          const op = oppTeam.players[takeIdx];
+          const mx = mp.x, my = mp.y, mpos = mp.assignedPos, mrole = mp.role;
+          mp.x = op.x; mp.y = op.y; mp.assignedPos = op.assignedPos; mp.role = op.role; mp.isCaptain = false;
+          op.x = mx; op.y = my; op.assignedPos = mpos; op.role = mrole; op.isCaptain = false;
+          aiTeam.players[giveIdx] = op;
+          oppTeam.players[takeIdx] = mp;
+          const detail = `${getPlayerDisplay(op)} ↔ ${getPlayerDisplay(mp)}`;
+          mgState.lastPlayedByTeam[aiTeamIdx] = { cardId: "hakam", detail };
+          showCardSlam({ cardId: "hakam", casterTeamIdx: aiTeamIdx, consequenceText: detail });
+          if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: true });
+          return chosenId;
+        }
+      }
+    }
+    if (chosenId === "spy") {
+      executeSpy(ctx, aiTeamIdx, oppIdx);
+      return chosenId;
+    }
+    if (chosenId === "a3sabo" && Array.isArray(ctx.remainingSlots)) {
+      const oppOpen = ctx.remainingSlots.filter((s) => s.teamIdx === oppIdx);
+      if (oppOpen.length) {
+        const pool = (ctx.catalog || []).filter((p) => {
+          if (ctx.activePool && ctx.activePool !== "all" && ctx.matchesPool && !ctx.matchesPool(p, ctx.activePool)) return false;
+          if (ctx.findPlayerClash?.(p.name, p.wiki) || ctx.isPlayerBanned?.(p.name, p.wiki)) return false;
+          return true;
+        });
+        pool.sort((a, b) => (Number(a.ovr) || 75) - (Number(b.ovr) || 75));
+        if (pool[0]) {
+          executeStickEm(ctx, aiTeamIdx, oppOpen[0], pool[0]);
+          return chosenId;
+        }
+      }
+    }
+    // Ultimate zero-fail fallback: Neutral Ground
+    executeNeutralGround(ctx, aiTeamIdx, oppIdx);
+    return "neutral_ground";
+  }
+
   window.ElTashkeelaMindGames = {
     TRUMP_CARDS,
     resetForNewDraft,
@@ -2238,6 +2331,7 @@
     getPreKickoffStatus,
     getUnusedHumanTeams,
     focusPreKickoffTrumpBar,
+    playAiTrumpTurn,
     sayDraft,
     sayTheater,
     clearHesitationNudge,

@@ -1188,6 +1188,69 @@ class RoomLogicTests(unittest.TestCase):
         apply_action(room, "blue", {"type": "set_ready", "ready": True})
         self.assertEqual(room["phase"], "finished")
 
+    def test_online_lobby_settings_budget_timer_and_war_of_nerves(self) -> None:
+        room = create_room_state("RULES1", now_ms=40_000)
+        assign_seat(room, "red_tok", "Red Host", now_ms=40_100)
+
+        # Host configures 100M budget cap, No Timer (0), and War of Nerves OFF before guest joins
+        cfg_res = apply_action(
+            room,
+            "red",
+            {
+                "type": "set_config",
+                "draftPool": "premier_league",
+                "budgetCap": 100,
+                "turnDurationMs": 0,
+                "warOfNerves": False,
+            },
+            now_ms=40_200,
+        )
+        self.assertEqual(cfg_res["kind"], "broadcast")
+        self.assertEqual(room["draftPool"], "premier_league")
+        self.assertEqual(room["budgetCap"], 100)
+        self.assertEqual(room["turnDurationMs"], 0)
+        self.assertFalse(room["warOfNerves"])
+
+        # Guest joins -> enters banning/drafting with settings visible in snapshot
+        assign_seat(room, "blue_tok", "Blue Guest", now_ms=40_300)
+        _complete_ban_round(room, now_ms=40_400)
+        self.assertIsNone(room["turnDeadline"], "No Timer (turnDurationMs=0) must leave turnDeadline None")
+
+        snap = build_snapshot(room, "red", {"redOnline": True, "blueOnline": True})
+        self.assertEqual(snap["budgetCap"], 100)
+        self.assertEqual(snap["turnDurationMs"], 0)
+        self.assertFalse(snap["warOfNerves"])
+
+        # War of Nerves OFF blocks draw_trump_card and play_trump_card
+        draw_res = apply_action(room, "red", {"type": "draw_trump_card", "slot": 0}, now_ms=40_500)
+        self.assertEqual(draw_res["kind"], "error")
+        play_res = apply_action(room, "red", {"type": "play_trump_card"}, now_ms=40_510)
+        self.assertEqual(play_res["kind"], "error")
+
+        # Budget cap enforced on draft_pick: 4*94(23)=92M + 6*74(1)=6M -> 98M spent, 2M left!
+        room["teams"][1]["players"] = [
+            {"id": f"s{i}", "name": f"Star {i}", "club": "Liverpool", "nation": "England", "pos": "CB", "ovr": 94}
+            for i in range(4)
+        ] + [
+            {"id": f"f{i}", "name": f"Bench {i}", "club": "Arsenal", "nation": "England", "pos": "CM", "ovr": 74}
+            for i in range(6)
+        ]
+        # Next pick must cost <= 2M -> 90 OVR (14M) must fail
+        over_res = apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "pos": "GK", "ovr": 90}},
+            now_ms=40_600,
+        )
+        self.assertEqual(over_res["kind"], "error")
+
+        # Verify rematch preserves budgetCap, turnDurationMs, and warOfNerves
+        room["phase"] = "finished"
+        apply_action(room, "red", {"type": "rematch"}, now_ms=41_000)
+        self.assertEqual(room["budgetCap"], 100)
+        self.assertEqual(room["turnDurationMs"], 0)
+        self.assertFalse(room["warOfNerves"])
+
 
 if __name__ == "__main__":
     unittest.main()

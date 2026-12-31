@@ -50,6 +50,11 @@ const state = {
     budgetEnabled: false,
     budgetCap: 120,
     trumpNudgeDismissed: false,
+    ahwaOpponentMode: "pass_play",
+    ahwaPersona: "el_mo3allem",
+    ahwaAiTimerId: null,
+    ahwaAiTrumpPlayed: false,
+    practiceAi: false,
   },
   swap: {
     active: false,
@@ -128,7 +133,7 @@ function isTacticTeamLocked(teamIdx) {
       state.live.room?.phase === "finished"
     );
   }
-  if (state.daily?.active || state.ghost?.active) {
+  if (state.daily?.active || state.ghost?.active || (!state.live.active && state.draft?.ahwaOpponentMode === "ai")) {
     return teamIdx === 0;
   }
   return false;
@@ -495,7 +500,7 @@ function isTeamCaptainRequired(teamIdx) {
     const myIdx = state.live.room?.you?.teamIdx;
     return state.live.room?.phase !== "finished" && myIdx === teamIdx;
   }
-  if ((state.daily?.active || state.ghost?.active) && teamIdx === 0) return false;
+  if ((state.daily?.active || state.ghost?.active || state.draft?.ahwaOpponentMode === "ai") && teamIdx === 0) return false;
   return true;
 }
 
@@ -1211,8 +1216,16 @@ function formatBudgetNum(n) {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
+function getActiveDraftBudgetCap() {
+  if (state.live.active) {
+    return Math.max(0, Number(state.live.room?.budgetCap || 0));
+  }
+  return state.draft.budgetEnabled ? (state.draft.budgetCap || DRAFT_BUDGET_CAP) : 0;
+}
+
 function getTeamBudgetInfo(teamIdx) {
-  const cap = state.draft.budgetCap || DRAFT_BUDGET_CAP;
+  const activeCap = getActiveDraftBudgetCap();
+  const cap = activeCap > 0 ? activeCap : (state.draft.budgetCap || DRAFT_BUDGET_CAP);
   const players = state.matchup?.teams?.[teamIdx]?.players || [];
   let spent = 0;
   for (const p of players) {
@@ -1228,9 +1241,9 @@ function getTeamBudgetInfo(teamIdx) {
 
 function canAffordInDraft(teamIdx, player) {
   const price = getPlayerBudgetPrice(player?.ovr);
-  if (!state.draft.budgetEnabled || state.live.active) {
-    const cap = state.draft.budgetCap || DRAFT_BUDGET_CAP;
-    return { ok: true, price, remaining: cap, maxSpendable: cap, reserve: 0 };
+  const cap = getActiveDraftBudgetCap();
+  if (!cap) {
+    return { ok: true, price, remaining: DRAFT_BUDGET_CAP, maxSpendable: DRAFT_BUDGET_CAP, reserve: 0 };
   }
   const info = getTeamBudgetInfo(teamIdx);
   return {
@@ -1245,6 +1258,7 @@ function updateDraftBudgetUI(slot) {
   const badge = $("draftBudgetBadge");
   const isDaily = Boolean(state.daily?.active);
   const isLocalDraft = Boolean(state.draft.active && !state.live.active);
+  const activeCap = getActiveDraftBudgetCap();
 
   if (toggleBtn) {
     toggleBtn.classList.toggle("hidden", !isLocalDraft);
@@ -1259,7 +1273,7 @@ function updateDraftBudgetUI(slot) {
   }
 
   if (badge) {
-    if (!isLocalDraft || !state.draft.budgetEnabled || !slot) {
+    if (!activeCap || !slot) {
       badge.classList.add("hidden");
     } else {
       const info = getTeamBudgetInfo(slot.teamIdx);
@@ -2151,7 +2165,7 @@ function attachPlayerAutocomplete({
       ]
         .filter(Boolean)
         .join(" · ");
-      const showBudgetPrice = Boolean(state.draft.active && state.draft.budgetEnabled && !state.live.active);
+      const showBudgetPrice = Boolean(getActiveDraftBudgetCap() > 0 && (state.draft.active || state.live.active));
       const curSlot = showBudgetPrice ? getCurrentDraftSlot() : null;
       const afford = curSlot ? canAffordInDraft(curSlot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) };
       const priceBadge = showBudgetPrice
@@ -2365,7 +2379,9 @@ function isTeamMaskedInAhwa(teamIdx) {
   if (!state.draft.active && t0Len === 0 && t1Len === 0) return false;
   const activeSlot = getCurrentDraftSlot();
   let viewerTeamIdx = activeSlot ? activeSlot.teamIdx : (state.draft.lockerSetupTeamIdx ?? 1);
-  if (state.draft.localBanTurn === 0 || state.draft.localBanTurn === 1) {
+  if (state.draft.ahwaOpponentMode === "ai") {
+    viewerTeamIdx = 1;
+  } else if (state.draft.localBanTurn === 0 || state.draft.localBanTurn === 1) {
     viewerTeamIdx = state.draft.localBanTurn;
   }
   if (teamIdx === viewerTeamIdx) return false;
@@ -2500,8 +2516,11 @@ function resetModeSwitchState({ keepDaily = false, keepGhost = false, keepMindGa
     $("ghostChallengeCard")?.classList.add("hidden");
   }
   state.forceNeutralVenue = false;
+  clearAhwaAiTimer();
   if (state.draft) {
     state.draft.ahwaRevealAll = false;
+    state.draft.ahwaAiTrumpPlayed = false;
+    state.draft.practiceAi = false;
     state.draft.localBanTurn = 2;
     state.draft.localPendingBans = [null, null];
   }
@@ -2510,8 +2529,204 @@ function resetModeSwitchState({ keepDaily = false, keepGhost = false, keepMindGa
   }
 }
 
+const AHWA_AI_PERSONAS = {
+  el_mo3allem: {
+    id: "el_mo3allem",
+    name: "El Mo3allem",
+    nameAr: "المعلم",
+    tactic: "high_press",
+    altTactic: "balanced",
+    managers: ["hassan_shehata", "pep_guardiola", "carlo_ancelotti"],
+    stadiums: ["wembley", "camp_nou", "anfield"],
+    shares: { FWD: 0.34, MID: 0.31, DEF: 0.25, GK: 0.10 },
+    chemWeight: 1.9,
+    ovrWeight: 1.0,
+    attBias: 0,
+    defBias: 0,
+  },
+  el_hafez: {
+    id: "el_hafez",
+    name: "El Hafez",
+    nameAr: "الحافظ",
+    tactic: "park_the_bus",
+    altTactic: "counter_attack",
+    managers: ["jose_mourinho", "hassan_shehata", "carlo_ancelotti"],
+    stadiums: ["anfield", "wembley", "bernabeu"],
+    shares: { FWD: 0.30, MID: 0.27, DEF: 0.30, GK: 0.13 },
+    chemWeight: 1.4,
+    ovrWeight: 1.0,
+    attBias: -0.5,
+    defBias: 2.2,
+  },
+  el3alamy: {
+    id: "el3alamy",
+    name: "El3alamy",
+    nameAr: "العالمي",
+    tactic: "all_out_attack",
+    altTactic: "high_press",
+    managers: ["pep_guardiola", "carlo_ancelotti", "hossam_hassan"],
+    stadiums: ["bernabeu", "camp_nou", "wembley"],
+    shares: { FWD: 0.44, MID: 0.29, DEF: 0.19, GK: 0.08 },
+    chemWeight: 0.85,
+    ovrWeight: 1.25,
+    attBias: 2.4,
+    defBias: -0.5,
+  },
+};
+
+function clearAhwaAiTimer() {
+  if (state.draft?.ahwaAiTimerId) {
+    clearTimeout(state.draft.ahwaAiTimerId);
+    state.draft.ahwaAiTimerId = null;
+  }
+}
+
+function getAhwaPersonaDef(personaId) {
+  return AHWA_AI_PERSONAS[personaId || state.draft?.ahwaPersona] || AHWA_AI_PERSONAS.el_mo3allem;
+}
+
+function isAhwaAiTurn() {
+  if (state.live.active || !state.draft.active || state.daily?.active || state.ghost?.active) return false;
+  if (state.draft.ahwaOpponentMode !== "ai") return false;
+  if (state.draft.localBanTurn === 0) return true;
+  const slot = getCurrentDraftSlot();
+  return Boolean(slot && slot.teamIdx === 0);
+}
+
+function pickRolePacedCandidate(teamIdx, slot, candidates, personaOverride = null) {
+  const available = (candidates || []).filter(
+    (p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki)
+  );
+  if (!available.length) return null;
+  const cap = getActiveDraftBudgetCap();
+  const affordable = cap > 0 ? available.filter((p) => canAffordInDraft(teamIdx, p).ok) : available;
+  const pool = affordable.length ? affordable : [...available].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
+
+  const dailyShares = window.ElTashkeelaDaily?.ROLE_BUDGET_SHARES_11V11 || { FWD: 0.38, MID: 0.29, DEF: 0.24, GK: 0.09 };
+  const shares = personaOverride?.shares || dailyShares;
+  const roleCounts = { GK: 1, DEF: 4, MID: 3, FWD: 3 };
+  const targetPrice = cap > 0
+    ? (cap * (shares[slot.role] || 0.25)) / (roleCounts[slot.role] || 3)
+    : 999;
+
+  const chemW = personaOverride?.chemWeight ?? 1.25;
+  const ovrW = personaOverride?.ovrWeight ?? 1.0;
+  const attBias = personaOverride?.attBias ?? 0;
+  const defBias = personaOverride?.defBias ?? 0;
+
+  let best = pool[0];
+  let bestScore = -1e9;
+  const scan = pool.slice(0, Math.min(pool.length, 60));
+  for (const cand of scan) {
+    const ovr = Number(cand.ovr || 75);
+    const price = getPlayerBudgetPrice(ovr);
+    const delta = computeCandidateLinkDelta(teamIdx, cand, slot);
+    const chemPts = Math.min(8, Number(delta?.linkScore || 0)) * 0.55 * chemW;
+    const roleBias = (slot.role === "FWD" ? attBias : (slot.role === "DEF" || slot.role === "GK") ? defBias : 0);
+    const pacePenalty = cap > 0 ? Math.max(0, price - targetPrice * 1.22) * 1.4 : 0;
+    const score = ovr * ovrW + chemPts + roleBias - pacePenalty;
+    if (score > bestScore) {
+      bestScore = score;
+      best = cand;
+    }
+  }
+  return best;
+}
+
+function finalizeAhwaAiSetup() {
+  if (!state.matchup?.teams?.[0]) return;
+  const aiTeam = state.matchup.teams[0];
+  const persona = getAhwaPersonaDef();
+  aiTeam.tactic = persona.tactic;
+  const mgrCatalog = state.managers || window.ElTashkeelaCatalogs?.MANAGERS || [];
+  const chosenMgr = persona.managers.find((id) => mgrCatalog.some((m) => m.id === id)) || (mgrCatalog[0]?.id || "");
+  if (!aiTeam.managerLocked && chosenMgr) aiTeam.manager = chosenMgr;
+  const stdCatalog = state.stadiums || window.ElTashkeelaCatalogs?.STADIUMS || [];
+  const chosenStd = persona.stadiums.find((id) => stdCatalog.some((s) => s.id === id)) || (stdCatalog[0]?.id || "");
+  if (!aiTeam.stadiumLocked && chosenStd) aiTeam.stadium = chosenStd;
+  if (!aiTeam.captainLocked && aiTeam.players.length) {
+    const star = aiTeam.players.reduce((a, b) => ((Number(b.ovr) || 0) > (Number(a.ovr) || 0) ? b : a), aiTeam.players[0]);
+    aiTeam.players.forEach((p) => { p.isCaptain = String(p.id) === String(star.id); });
+    aiTeam.captainId = star.id;
+    aiTeam.captainConfirmed = true;
+  }
+  if (Array.isArray(state.draft.lockerSetupLocked)) {
+    state.draft.lockerSetupLocked[0] = true;
+  }
+  state.draft.lockerSetupTeamIdx = 1;
+}
+
+function scheduleAhwaAiStep() {
+  clearAhwaAiTimer();
+  if (!isAhwaAiTurn()) return;
+  const delay = state.draft.localBanTurn === 0 ? 450 : 500;
+  state.draft.ahwaAiTimerId = setTimeout(() => {
+    state.draft.ahwaAiTimerId = null;
+    if (!isAhwaAiTurn() || !state.matchup) return;
+    const persona = getAhwaPersonaDef();
+    if (state.draft.localBanTurn === 0) {
+      const topStars = searchLocalCatalog("", { theme: state.draft.theme || "all", limit: 25 });
+      const banPick = topStars[Math.min(1, topStars.length - 1)] || topStars[0];
+      state.draft.localPendingBans = state.draft.localPendingBans || [null, null];
+      state.draft.localPendingBans[0] = banPick || null;
+      state.draft.localBanTurn = 1;
+      selectSquadTab(1);
+      renderPitchAndRosters();
+      renderDraftBar();
+      return;
+    }
+    const slot = getCurrentDraftSlot();
+    if (!slot || slot.teamIdx !== 0) return;
+
+    // Play 1 War of Nerves card mid-draft once if still holding it
+    if (!state.draft.ahwaAiTrumpPlayed && state.draft.step >= 8 && state.draft.step <= 16) {
+      const trayCandidates = searchLocalCatalog("", {
+        preferredPos: slot.pos,
+        preferredRole: slot.role,
+        theme: state.draft.theme || "all",
+        limit: 40,
+      }).filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki));
+      const played = window.ElTashkeelaMindGames?.playAiTrumpTurn?.({
+        active: true,
+        isLive: false,
+        activePool: state.draft.theme || "all",
+        matchesPool: playerMatchesPool,
+        slot,
+        matchup: state.matchup,
+        rankedTray: trayCandidates,
+        remainingSlots: getRemainingSoloSlots(),
+        catalog: state.catalog,
+        findPlayerClash,
+        isPlayerBanned: isPlayerBannedInRoom,
+        forcePickForSlot,
+        stealOpponentPlayer,
+        setForceNeutralVenue: (v) => { state.forceNeutralVenue = Boolean(v); },
+        onMutated: () => {
+          recalculateAndRender();
+          renderDraftBar();
+        },
+      }, 0, persona.id);
+      if (played) {
+        state.draft.ahwaAiTrumpPlayed = true;
+      }
+    }
+
+    const activeSlotAfter = getCurrentDraftSlot();
+    if (!activeSlotAfter || activeSlotAfter.teamIdx !== 0) return;
+    const candidates = searchLocalCatalog("", {
+      preferredPos: activeSlotAfter.pos,
+      preferredRole: activeSlotAfter.role,
+      theme: state.draft.theme || "all",
+      limit: state.catalog.length || 600,
+    });
+    const chosen = pickRolePacedCandidate(0, activeSlotAfter, candidates, persona);
+    if (!chosen) return;
+    draftPickPlayer(chosen, { autoPicked: false, fromAhwaAi: true });
+  }, delay);
+}
+
 // --- Alternating 11v11 Draft Mode (Solo + Live 1v1 Room) ---
-function startDraftMode() {
+function startDraftMode(opts = {}) {
   if (!state.wasmReady) {
     showBanner(t("statusLoading"), "info");
     return;
@@ -2520,15 +2735,23 @@ function startDraftMode() {
     leaveLiveRoom();
   }
   resetModeSwitchState();
+  const isAiPractice = Boolean(opts.practiceAi);
+  const nextOppMode = isAiPractice || opts.ahwaMode === "ai" ? "ai" : (state.draft.ahwaOpponentMode || "pass_play");
+  const nextPersona = opts.persona || state.draft.ahwaPersona || "el_mo3allem";
+  const personaDef = getAhwaPersonaDef(nextPersona);
   state.soloMode = "solo";
-  trackTelemetry("draft_started", { mode: "solo" });
+  trackTelemetry("draft_started", {
+    mode: "solo",
+    source: isAiPractice ? "practice_ai" : (nextOppMode === "ai" ? `ai_${nextPersona.replace(/^el_?/, "")}` : "pass_play"),
+  });
   hideBanner();
 
+  const blueName = nextOppMode === "ai" ? `${personaDef.name} (AI)` : "Blue Tashkeela";
   const resolved = JSON.parse(
     window.PaperSoccerSim.resolveTeams(
       JSON.stringify({
         teams: [
-          { name: "Blue Tashkeela", color: "#1b499b", players: [] },
+          { name: blueName, color: "#1b499b", players: [] },
           { name: "Red Tashkeela", color: "#c81d25", players: [] },
         ],
       })
@@ -2555,14 +2778,19 @@ function startDraftMode() {
     active: true,
     step: 0,
     history: [],
-    theme: state.draft.theme || "all",
+    theme: opts.theme || state.draft.theme || "all",
     timerSeconds: selectedSec,
     timerRemaining: selectedSec,
     timerId: null,
     trumpNudgeDismissed: false,
     ahwaRevealAll: false,
+    ahwaOpponentMode: nextOppMode,
+    ahwaPersona: nextPersona,
+    ahwaAiTimerId: null,
+    ahwaAiTrumpPlayed: false,
+    practiceAi: isAiPractice,
     lockerSetupTeamIdx: 1,
-    lockerSetupLocked: [false, false],
+    lockerSetupLocked: [nextOppMode === "ai", false],
     localBanTurn: 0, // 0 = Blue Ban/Skip, 1 = Red Ban/Skip, 2 = Done (start Pick #1)
     localPendingBans: [null, null],
   };
@@ -2571,16 +2799,17 @@ function startDraftMode() {
   $("pitchSection").classList.remove("hidden");
   $("simTheater")?.classList.add("hidden");
   $("resultsSection").classList.add("hidden");
-  selectSquadTab(0); // Blue opens 1-Star Ban Round!
+  selectSquadTab(nextOppMode === "ai" ? 1 : 0);
   window.ElTashkeelaMindGames?.resetForNewDraft?.();
   renderPitchAndRosters();
   renderDraftBar();
-  startDraftPickTimer();
+  if (nextOppMode === "ai") {
+    scheduleAhwaAiStep();
+  } else {
+    startDraftPickTimer();
+  }
 
   $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
-  if (window.innerWidth > 768) {
-    setTimeout(() => $("draftSearchInput")?.focus(), 200);
-  }
 }
 
 function formatDraftTime(sec) {
@@ -2634,11 +2863,8 @@ function autoPickCurrentDraftSlot() {
     theme: state.draft.theme || "all",
     limit: 300,
   });
-  const avail = candidates.filter((p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki));
-  const affordable = state.draft.budgetEnabled && !state.live.active
-    ? avail.filter((p) => canAffordInDraft(slot.teamIdx, p).ok)
-    : avail;
-  const chosen = affordable[0] || avail[avail.length - 1];
+  const persona = state.draft.ahwaOpponentMode === "ai" && slot.teamIdx === 0 ? getAhwaPersonaDef() : null;
+  const chosen = pickRolePacedCandidate(slot.teamIdx, slot, candidates, persona);
   if (!chosen) {
     stopDraftPickTimer();
     return;
@@ -2650,7 +2876,7 @@ function autoPickCurrentDraftSlot() {
 function startDraftPickTimer() {
   stopDraftPickTimer();
   const slot = getCurrentDraftSlot();
-  if (!state.draft.active || !slot || !state.draft.timerSeconds) {
+  if (!state.draft.active || !slot || !state.draft.timerSeconds || isAhwaAiTurn()) {
     return;
   }
   state.draft.timerRemaining = state.draft.timerSeconds;
@@ -2738,8 +2964,12 @@ function draftPickPlayer(pick, opts = {}) {
   const slot = getCurrentDraftSlot();
   if (!slot || !state.matchup) return;
 
+  if (!opts.fromAhwaAi && !opts.autoPicked && isAhwaAiTurn()) {
+    return;
+  }
+
   if (state.live.active && !isMyLiveTurn()) {
-    showBanner("Hold on — it is your opponent's turn to pick!", "info");
+    showBanner("Hold on - it is your opponent's turn to pick!", "info");
     return;
   }
 
@@ -2773,7 +3003,7 @@ function draftPickPlayer(pick, opts = {}) {
     }
     return;
   }
-  if (!opts.autoPicked && state.draft.budgetEnabled && !state.live.active) {
+  if (!opts.autoPicked && getActiveDraftBudgetCap() > 0) {
     const afford = canAffordInDraft(slot.teamIdx, pick);
     if (!afford.ok) {
       showBanner(
@@ -2838,14 +3068,19 @@ function draftPickPlayer(pick, opts = {}) {
 
   if (nextSlot) {
     selectSquadTab(nextSlot.teamIdx);
+    const isAiNext = state.draft.ahwaOpponentMode === "ai" && !state.live.active && !state.ghost.active && !state.daily?.active && nextSlot.teamIdx === 0;
     const shouldPassHandoff =
       !state.live.active &&
       !state.ghost.active &&
       !state.daily?.active &&
+      state.draft.ahwaOpponentMode !== "ai" &&
       nextSlot.teamIdx !== slot.teamIdx &&
       Boolean(window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
 
-    if (shouldPassHandoff) {
+    if (isAiNext) {
+      stopDraftPickTimer();
+      scheduleAhwaAiStep();
+    } else if (shouldPassHandoff) {
       stopDraftPickTimer();
       const pickerBody = $("draftPickerBody");
       pickerBody?.classList.add("hidden");
@@ -2861,16 +3096,21 @@ function draftPickPlayer(pick, opts = {}) {
     }
   } else {
     stopDraftPickTimer();
+    clearAhwaAiTimer();
+    if (!state.live.active && !state.daily?.active && !state.ghost?.active && state.draft.ahwaOpponentMode === "ai") {
+      finalizeAhwaAiSetup();
+      recalculateAndRender();
+    }
     const isDaily = Boolean(state.daily?.active);
     const mode = isDaily ? "daily" : state.ghost.active ? "ghost" : "solo";
     trackTelemetry("draft_completed", {
       mode,
+      source: state.draft.practiceAi ? "practice_ai" : (state.draft.ahwaOpponentMode === "ai" ? `ai_${(state.draft.ahwaPersona || "mo3allem").replace(/^el_?/, "")}` : "pass_play"),
       numGames: isDaily ? state.daily.numGames || 1 : Number($("numGamesInput")?.value) || 100,
       ...(isDaily && state.daily.dateKey ? { date: state.daily.dateKey } : {}),
     });
     flashPreKickoffOdds(() => {
-      if (isDaily || state.ghost.active) {
-        // Keep #captainChoicePrompt + #tacticPickerPanel + #preKickoffSummaryBar open so user picks Captain (C), Coach, Stadium & Style!
+      if (isDaily || state.ghost.active || state.draft.ahwaOpponentMode === "ai") {
         ($("captainChoicePrompt") && !$("captainChoicePrompt").classList.contains("hidden")
           ? $("captainChoicePrompt")
           : $("tacticPickerPanel")
@@ -2887,6 +3127,7 @@ function draftPickPlayer(pick, opts = {}) {
 
 function undoDraftPick() {
   clearDraftPreview();
+  clearAhwaAiTimer();
   if (state.live.active) {
     sendLiveAction({ type: "undo_pick" });
     return;
@@ -2894,7 +3135,7 @@ function undoDraftPick() {
   if (!state.draft.active || !state.draft.history.length || !state.matchup) return;
   const last = state.draft.history[state.draft.history.length - 1];
   const curSlot = getCurrentDraftSlot();
-  if (curSlot && !state.daily?.active && !state.ghost.active && !state.draft.ahwaRevealAll && last.teamIdx !== curSlot.teamIdx) {
+  if (curSlot && !state.daily?.active && !state.ghost.active && !state.draft.ahwaRevealAll && state.draft.ahwaOpponentMode !== "ai" && last.teamIdx !== curSlot.teamIdx) {
     const isAr = (i18n()?.getLang?.() || "en") === "ar";
     showBanner(isAr ? "تقدر تتراجع عن اختيارك انت بس" : "You can only undo your own last pick.", "info");
     return;
@@ -2914,6 +3155,7 @@ function undoDraftPick() {
 
 function autoFillRemainingDraft() {
   if (state.live.active || !state.draft.active || !state.matchup) return;
+  clearAhwaAiTimer();
   if (state.draft.localBanTurn === 0 || state.draft.localBanTurn === 1) {
     state.draft.localBanTurn = 2;
   }
@@ -2931,18 +3173,8 @@ function autoFillRemainingDraft() {
       theme: activeTheme,
       limit: state.catalog.length || 600,
     });
-    const available = candidates.filter(
-      (p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki)
-    );
-    let chosen = null;
-    if (state.draft.budgetEnabled) {
-      chosen = available.find((p) => canAffordInDraft(slot.teamIdx, p).ok);
-      if (!chosen && available.length) {
-        chosen = [...available].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr))[0];
-      }
-    } else {
-      chosen = available[0];
-    }
+    const persona = state.draft.ahwaOpponentMode === "ai" && slot.teamIdx === 0 ? getAhwaPersonaDef() : null;
+    const chosen = pickRolePacedCandidate(slot.teamIdx, slot, candidates, persona);
     if (!chosen) break;
     const fresh = buildResolvedFromSelection(chosen, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
     if (!fresh) break;
@@ -2956,11 +3188,15 @@ function autoFillRemainingDraft() {
     state.draft.step += 1;
     state.draft.focusedSlotIdx = null;
   }
+  if (!state.daily?.active && !state.ghost?.active && state.draft.ahwaOpponentMode === "ai") {
+    finalizeAhwaAiSetup();
+  }
   state.draft.firstPickDone = true;
   const isDaily = Boolean(state.daily?.active);
   const mode = isDaily ? "daily" : state.ghost.active ? "ghost" : "solo";
   trackTelemetry("draft_completed", {
     mode,
+    source: state.draft.practiceAi ? "practice_ai" : (state.draft.ahwaOpponentMode === "ai" ? `ai_${(state.draft.ahwaPersona || "mo3allem").replace(/^el_?/, "")}` : "pass_play"),
     numGames: isDaily ? state.daily.numGames || 1 : Number($("numGamesInput")?.value) || 100,
     ...(isDaily && state.daily.dateKey ? { date: state.daily.dateKey } : {}),
   });
@@ -3454,12 +3690,16 @@ function renderDraftBar() {
     bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
     $("draftStepBadge").textContent = t("draftPickCount", { current: done + 1, total });
     $("draftCompleteBanner").classList.add("hidden");
+    $("ahwaOpponentBar")?.classList.add("hidden");
+    updateDraftBudgetUI(slot);
 
+    const warEnabled = room.warOfNerves !== false;
     if (mine) {
       $("draftTurnTitle").textContent = t("turnYourTurn", { label: locPosLabel, pos: slot.pos });
       $("draftPickerBody").classList.remove("hidden");
       $("draftWaitingOpponent").classList.add("hidden");
       renderQuickPicksForSlot(slot, locPosLabel, activeTheme, themeDef);
+      if (!warEnabled) $("draftMindGamesBar")?.classList.add("hidden");
     } else {
       const waitMsg =
         room.you?.role === "spectator"
@@ -3469,19 +3709,23 @@ function renderDraftBar() {
       $("draftPickerBody").classList.add("hidden");
       $("draftWaitingOpponent").classList.remove("hidden");
       $("draftWaitingText").textContent = waitMsg;
-      window.ElTashkeelaMindGames?.renderMindGamesBar?.({
-        active: true,
-        isLive: true,
-        liveRoom: room,
-        sendLiveAction,
-        activePool: activeTheme,
-        matchesPool: playerMatchesPool,
-        slot,
-        matchup: state.matchup,
-        catalog: state.catalog,
-        findPlayerClash,
-        isPlayerBanned: isPlayerBannedInRoom,
-      });
+      if (!warEnabled) {
+        $("draftMindGamesBar")?.classList.add("hidden");
+      } else {
+        window.ElTashkeelaMindGames?.renderMindGamesBar?.({
+          active: true,
+          isLive: true,
+          liveRoom: room,
+          sendLiveAction,
+          activePool: activeTheme,
+          matchesPool: playerMatchesPool,
+          slot,
+          matchup: state.matchup,
+          catalog: state.catalog,
+          findPlayerClash,
+          isPlayerBanned: isPlayerBannedInRoom,
+        });
+      }
     }
 
     renderPitchGhostSlot();
@@ -3499,7 +3743,19 @@ function renderDraftBar() {
   $("btnDraftUndo").classList.remove("hidden");
   $("btnDraftClose").classList.remove("hidden");
   $("draftTimerSelect")?.classList.remove("hidden");
-  $("btnTogglePassAndPlay")?.classList.toggle("hidden", Boolean(state.ghost.active || state.daily?.active));
+  const isLocalAhwa = !state.ghost.active && !state.daily?.active;
+  $("btnTogglePassAndPlay")?.classList.toggle("hidden", !isLocalAhwa || state.draft.ahwaOpponentMode === "ai");
+  const oppBar = $("ahwaOpponentBar");
+  if (oppBar) {
+    oppBar.classList.toggle("hidden", !state.draft.active || !isLocalAhwa);
+    oppBar.querySelectorAll(".ahwa-opp-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ahwaMode === (state.draft.ahwaOpponentMode || "pass_play"));
+    });
+    $("ahwaPersonaGroup")?.classList.toggle("hidden", state.draft.ahwaOpponentMode !== "ai");
+    oppBar.querySelectorAll(".ahwa-persona-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ahwaPersona === (state.draft.ahwaPersona || "el_mo3allem"));
+    });
+  }
 
   if (!state.draft.active) {
     stopDraftPickTimer();
@@ -3562,6 +3818,16 @@ function renderDraftBar() {
       const lockedNote = $("draftBanLockedNote");
       inputRow?.classList.add("hidden");
       lockedNote?.classList.add("hidden");
+      if (isAhwaAiTurn()) {
+        const persona = getAhwaPersonaDef();
+        $("draftTurnTitle").textContent = isAr
+          ? `🤖 ${persona.nameAr} بيحظر نجم...`
+          : `🤖 ${persona.name} is banning a star...`;
+        quickWrap?.classList.add("hidden");
+        if (!state.draft.ahwaAiTimerId) scheduleAhwaAiStep();
+        renderPitchGhostSlot();
+        return;
+      }
       if (quickWrap) {
         quickWrap.classList.remove("hidden");
         const topStars = searchLocalCatalog("", { theme: activeTheme, limit: 80 }).slice(0, 8);
@@ -3587,7 +3853,8 @@ function renderDraftBar() {
             }
             renderPitchAndRosters();
             renderDraftBar();
-            startDraftPickTimer();
+            if (isAhwaAiTurn()) scheduleAhwaAiStep();
+            else startDraftPickTimer();
           });
           quickWrap.appendChild(chip);
         });
@@ -3610,7 +3877,8 @@ function renderDraftBar() {
           }
           renderPitchAndRosters();
           renderDraftBar();
-          startDraftPickTimer();
+          if (isAhwaAiTurn()) scheduleAhwaAiStep();
+          else startDraftPickTimer();
         });
         quickWrap.appendChild(skipChip);
       }
@@ -3674,12 +3942,29 @@ function renderDraftBar() {
   const locPosLabel = posLabelLocalized(slot.pos, slot.label);
   bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
   $("draftStepBadge").textContent = t("draftPickCount", { current: done + 1, total });
-  $("draftTurnTitle").textContent = `${teamName} — ${locPosLabel} (${slot.pos})`;
-  $("draftPickerBody").classList.remove("hidden");
   $("draftCompleteBanner").classList.add("hidden");
   $("btnDraftAutoFill").classList.remove("hidden");
-  updateDraftTimerUI();
   updateDraftBudgetUI(slot);
+
+  if (isAhwaAiTurn()) {
+    stopDraftPickTimer();
+    const isAr = (i18n()?.getLang?.() || "en") === "ar";
+    const persona = getAhwaPersonaDef();
+    const aiMsg = isAr
+      ? `🤖 ${persona.nameAr} بيختار ${locPosLabel} (${slot.pos})...`
+      : `🤖 ${persona.name} is picking ${locPosLabel} (${slot.pos})...`;
+    $("draftTurnTitle").textContent = aiMsg;
+    $("draftPickerBody").classList.add("hidden");
+    $("draftWaitingOpponent").classList.remove("hidden");
+    if ($("draftWaitingText")) $("draftWaitingText").textContent = aiMsg;
+    if (!state.draft.ahwaAiTimerId) scheduleAhwaAiStep();
+    renderPitchGhostSlot();
+    return;
+  }
+
+  $("draftTurnTitle").textContent = `${teamName} - ${locPosLabel} (${slot.pos})`;
+  $("draftPickerBody").classList.remove("hidden");
+  updateDraftTimerUI();
 
   document.body.classList.add("mobile-drafting");
   renderQuickPicksForSlot(slot, locPosLabel, activeTheme, themeDef);
@@ -3963,7 +4248,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     return seen.size;
   };
   const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
-  const showBudgetPrice = Boolean(state.draft.budgetEnabled && !state.live.active);
+  const showBudgetPrice = getActiveDraftBudgetCap() > 0;
   const poolForSlot = countUniqueHumans(roleFiltered) >= 5 ? roleFiltered : rawPool;
   const budgetCtx = showBudgetPrice ? getTeamBudgetInfo(slot.teamIdx) : null;
   const affordableAll = showBudgetPrice ? poolForSlot.filter((p) => canAffordInDraft(slot.teamIdx, p).ok) : poolForSlot;
@@ -4631,7 +4916,46 @@ function renderLiveRoomBar(room) {
   blueStatusEl.classList.toggle("is-online", blueStatus.online);
   blueStatusEl.classList.toggle("is-reconnecting", blueStatus.reconnecting);
 
-  $("liveLobbyNotice").classList.toggle("hidden", room.phase !== "lobby");
+  const isLobby = room.phase === "lobby";
+  $("liveLobbyNotice").classList.toggle("hidden", !isLobby);
+  const settingsBox = $("liveLobbySettings");
+  if (settingsBox) {
+    settingsBox.classList.toggle("hidden", !isLobby);
+    if (isLobby) {
+      const isHost = role === "red";
+      const poolSel = $("lobbyPoolSelect");
+      const budgetSel = $("lobbyBudgetSelect");
+      const timerSel = $("lobbyTimerSelect");
+      const trumpBtn = $("btnLobbyToggleTrumps");
+      const noteEl = $("lobbySettingsNote");
+      if (poolSel) {
+        poolSel.value = room.draftPool || "all";
+        poolSel.disabled = !isHost;
+      }
+      if (budgetSel) {
+        budgetSel.value = String(room.budgetCap || 0);
+        budgetSel.disabled = !isHost;
+      }
+      if (timerSel) {
+        const dur = room.turnDurationMs === undefined || room.turnDurationMs === null ? 25000 : Number(room.turnDurationMs);
+        timerSel.value = String(dur);
+        timerSel.disabled = !isHost;
+      }
+      if (trumpBtn) {
+        const wOn = room.warOfNerves !== false;
+        trumpBtn.disabled = !isHost;
+        trumpBtn.setAttribute("aria-pressed", String(wOn));
+        trumpBtn.classList.toggle("is-on", wOn);
+        trumpBtn.classList.toggle("is-off", !wOn);
+        trumpBtn.textContent = isAr ? (wOn ? "شغالة" : "مقفولة") : (wOn ? "ON" : "OFF");
+      }
+      if (noteEl) {
+        noteEl.textContent = isHost
+          ? (isAr ? "المضيف يقدر يعدّل الإعدادات قبل ما صاحبك يدخل" : "Host can adjust rules before your friend joins")
+          : (isAr ? "إعدادات الغرفة من المضيف" : "Room rules set by Host");
+      }
+    }
+  }
 }
 
 function showReactionToast(evt) {
@@ -5944,7 +6268,12 @@ function quickAddPlayerToTeam(teamIdx, pick) {
 }
 
 // --- Live Simulation Progress Theater ---
+function closeHalftimeAdjustModal() {
+  $("halftimeAdjustModal")?.classList.add("hidden");
+}
+
 function cancelSimAnimation() {
+  closeHalftimeAdjustModal();
   if (window.ElTashkeelaTheater?.cancelSimAnimation) {
     window.ElTashkeelaTheater.cancelSimAnimation();
   }
@@ -6305,8 +6634,8 @@ function showResultOutcomeModal(res) {
   } else if (role === "blue") {
     showingIdx = 0;
     canToggle = false;
-  } else if (state.daily?.active || state.ghost?.active) {
-    showingIdx = 1; // User is always Team 1 (Red) in Daily & Ghost modes
+  } else if (state.daily?.active || state.ghost?.active || state.draft?.ahwaOpponentMode === "ai") {
+    showingIdx = 1; // User is always Team 1 (Red) in Daily, Ghost & Ahwa AI modes
     canToggle = false;
   }
 
@@ -6319,46 +6648,139 @@ function closeResultOutcomeModal() {
   $("resultOutcomeModal")?.classList.add("hidden");
 }
 
+function openHalftimeAdjustModal(curRes, resumeCb) {
+  const modal = $("halftimeAdjustModal");
+  const body = $("halftimeAdjustBody");
+  const resumeBtn = $("btnHalftimeResume");
+  if (!modal || !body || !resumeBtn || !curRes?.teams || curRes.teams.length < 2) {
+    resumeCb?.(curRes);
+    return;
+  }
+  const isAr = (i18n()?.getLang?.() || "en") === "ar";
+  const [tA, tB] = curRes.teams;
+  const m = curRes.sampleMatches?.[0] || {};
+  const htA = Number(m.halftimeScoreA ?? 0);
+  const htB = Number(m.halftimeScoreB ?? 0);
+  const xgA = Number(m.halftimeXgA ?? 0).toFixed(2);
+  const xgB = Number(m.halftimeXgB ?? 0).toFixed(2);
+  const shA = Number(m.halftimeShotsA ?? 0);
+  const shB = Number(m.halftimeShotsB ?? 0);
+  const stA = Number(m.halftimeStaminaA ?? 80);
+  const stB = Number(m.halftimeStaminaB ?? 80);
+
+  const initTactic = getEffectiveTacticForTeam(state.matchup?.teams?.[1]);
+  let selectedTactic = initTactic;
+
+  const edge = computeTacticEdgeSummary(state.matchup?.teams?.[0], state.matchup?.teams?.[1]);
+  const options = [
+    { id: "balanced", en: "Balanced", ar: "متوازن" },
+    { id: "high_press", en: "High Press", ar: "ضغط عالي" },
+    { id: "counter_attack", en: "Counter-Attack", ar: "مرتدات" },
+    { id: "park_the_bus", en: "Park the Bus", ar: "أوتوبيس دفاعي" },
+    { id: "all_out_attack", en: "All-Out Attack", ar: "هجوم كاسح" },
+  ];
+
+  body.innerHTML =
+    `<div class="halftime-score-strip">` +
+    `<span class="halftime-score-team">${escapeHtml(tA.name)}</span>` +
+    `<span class="halftime-score-mid">${htA} - ${htB}</span>` +
+    `<span class="halftime-score-team is-right">${escapeHtml(tB.name)}</span>` +
+    `</div>` +
+    `<div class="halftime-metrics-grid">` +
+    `<div class="halftime-metric-box"><span class="halftime-metric-kicker">xG</span><span class="halftime-metric-val">${xgA} - ${xgB}</span></div>` +
+    `<div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "تسديدات" : "Shots"}</span><span class="halftime-metric-val">${shA} - ${shB}</span></div>` +
+    `<div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "لياقة" : "Stamina"}</span><span class="halftime-metric-val">${stA}% - ${stB}%</span></div>` +
+    `</div>` +
+    `<div class="halftime-edge-note">${escapeHtml(edge.text || "")}</div>` +
+    `<div class="halftime-tactic-label">${isAr ? `غيّر أسلوب ${escapeHtml(tB.name)} للشوط التاني:` : `Switch ${escapeHtml(tB.name)} stance for the 2nd half:`}</div>` +
+    `<div class="halftime-tactic-grid">` +
+    options.map((o) => `<button type="button" class="halftime-tactic-btn ${o.id === selectedTactic ? "active" : ""}" data-ht-tactic="${o.id}">${isAr ? o.ar : o.en}</button>`).join("") +
+    `</div>`;
+
+  body.querySelectorAll("[data-ht-tactic]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedTactic = btn.dataset.htTactic || initTactic;
+      body.querySelectorAll("[data-ht-tactic]").forEach((b) => b.classList.toggle("active", b === btn));
+      window.ElTashkeelaSfx?.playClick?.();
+    });
+  });
+
+  resumeBtn.onclick = () => {
+    resumeBtn.onclick = null;
+    closeHalftimeAdjustModal();
+    if (selectedTactic !== initTactic && state.lastSimCfg && window.PaperSoccerSim?.simulateTournament) {
+      try {
+        const nextCfg = { ...state.lastSimCfg, secondHalfTacticB: selectedTactic };
+        const updated = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(nextCfg)));
+        if (updated && !updated.error) {
+          updated.seed = curRes.seed;
+          updated.dynamicElo = curRes.dynamicElo;
+          updated.winsA = Number(updated.teams?.[0]?.wins ?? 0);
+          updated.winsB = Number(updated.teams?.[1]?.wins ?? 0);
+          updated.draws = Number(updated.teams?.[0]?.draws ?? 0);
+          updated._mode = curRes._mode;
+          updated._matchupRatings = curRes._matchupRatings;
+          updated._onComplete = curRes._onComplete;
+          state.lastResult = updated;
+          trackTelemetry("halftime_adjusted", {
+            mode: curRes._mode || (state.daily?.active ? "daily" : state.ghost?.active ? "ghost" : "solo"),
+            tactic: selectedTactic,
+          });
+          resumeCb?.(updated);
+          return;
+        }
+      } catch {
+        // Keep original result on error
+      }
+    }
+    resumeCb?.(curRes);
+  };
+  modal.classList.remove("hidden");
+  window.ElTashkeelaSfx?.playPop?.();
+}
+
 function playSimulationTheater(res) {
   cancelSimAnimation();
   const theater = $("simTheater");
   const results = $("resultsSection");
-  const finish = () => {
+  const finish = (finalRes) => {
+    const effectiveRes = finalRes || state.lastResult || res;
     cancelSimAnimation();
+    state.lastResult = effectiveRes;
     theater?.classList.add("hidden");
     $("sharedReportBanner")?.classList.add("hidden");
-    renderResults(res);
+    renderResults(effectiveRes);
     results?.classList.remove("hidden");
     results?.scrollIntoView({ behavior: "smooth", block: "start" });
     window.ElTashkeelaTipJar?.recordRoundCompleted?.();
-    showResultOutcomeModal(res);
+    showResultOutcomeModal(effectiveRes);
     const sfx = window.ElTashkeelaSfx;
     if (sfx) {
       const role = state.live.active ? state.live.room?.you?.role : null;
       if (role === "blue" || role === "red") {
-        const myWins = role === "red" ? res.winsB : res.winsA;
-        const oppWins = role === "red" ? res.winsA : res.winsB;
+        const myWins = role === "red" ? effectiveRes.winsB : effectiveRes.winsA;
+        const oppWins = role === "red" ? effectiveRes.winsA : effectiveRes.winsB;
         if (myWins > oppWins) sfx.playWinnerFanfare();
         else if (oppWins > myWins) sfx.playLoserTrombone();
         else sfx.playFullTimeWhistle?.("draw") ?? sfx.playWhistle();
-      } else if (state.daily?.active || state.ghost?.active) {
-        if (res.winsB > res.winsA) sfx.playWinnerFanfare();
-        else if (res.winsA > res.winsB) sfx.playLoserTrombone();
+      } else if (state.daily?.active || state.ghost?.active || state.draft?.ahwaOpponentMode === "ai") {
+        if (effectiveRes.winsB > effectiveRes.winsA) sfx.playWinnerFanfare();
+        else if (effectiveRes.winsA > effectiveRes.winsB) sfx.playLoserTrombone();
         else sfx.playFullTimeWhistle?.("draw") ?? sfx.playWhistle();
-      } else if (res.winsA === res.winsB) {
+      } else if (effectiveRes.winsA === effectiveRes.winsB) {
         sfx.playFullTimeWhistle?.("draw") ?? sfx.playWhistle();
       } else {
         sfx.playWinnerFanfare();
       }
     }
     trackTelemetry("sim_viewed", {
-      mode: res._mode || (state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo"),
-      numGames: res.numGames,
+      mode: effectiveRes._mode || (state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo"),
+      numGames: effectiveRes.numGames,
     });
-    if (typeof res._onComplete === "function") {
-      const cb = res._onComplete;
-      res._onComplete = null;
-      cb(res);
+    if (typeof effectiveRes._onComplete === "function") {
+      const cb = effectiveRes._onComplete;
+      effectiveRes._onComplete = null;
+      cb(effectiveRes);
     }
   };
   state.simAnimFinish = finish;
@@ -6366,6 +6788,8 @@ function playSimulationTheater(res) {
   if (window.ElTashkeelaTheater?.playSimulationTheater) {
     window.ElTashkeelaTheater.playSimulationTheater(res, {
       onFinish: finish,
+      enableHalftimeAdjust: Boolean(res.numGames === 1 && !state.live.active),
+      onHalftime: (curRes, resumeCb) => openHalftimeAdjustModal(curRes, resumeCb),
       renderHeatmap: renderPitchHeatmapSvg,
       renderSparkline: renderLiveSparklineSvg,
     });
@@ -6373,7 +6797,7 @@ function playSimulationTheater(res) {
   }
 
   // Fallback if theater.js failed to load
-  finish();
+  finish(res);
 }
 
 // --- Pre-Match Opta Expert Analysis Modal ---
@@ -6642,7 +7066,8 @@ function triggerMatchKickoffFlow({ skipTrumpNudge = false } = {}) {
     const unused = window.ElTashkeelaMindGames?.getUnusedHumanTeams?.(
       state.live.active ? state.live.room : null,
       Boolean(state.daily?.active),
-      Boolean(state.ghost?.active)
+      Boolean(state.ghost?.active),
+      state.draft?.ahwaOpponentMode === "ai"
     ) || [];
     if (unused.length > 0 && openTrumpNudgeModal(unused)) {
       return;
@@ -6784,6 +7209,7 @@ function runTournament(overrideCfg = null) {
     forceNeutralVenue: Boolean(overrideCfg?.forceNeutralVenue ?? state.forceNeutralVenue),
   };
 
+  state.lastSimCfg = cfg;
   const res = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(cfg)));
   if (res.error) {
     showBanner(`Could not play tournament: ${res.error}`, "error");
@@ -6806,13 +7232,20 @@ function runTournament(overrideCfg = null) {
   }
   state.lastResult = res;
   if (!state.live.active) {
+    const src = state.daily?.active || state.ghost.active
+      ? "local"
+      : state.draft.practiceAi
+        ? "practice_ai"
+        : state.draft.ahwaOpponentMode === "ai"
+          ? `ai_${(state.draft.ahwaPersona || "mo3allem").replace(/^el_?/, "")}`
+          : "pass_play";
     trackTelemetry("sim_run", {
       mode: state.daily?.active ? "daily" : state.ghost.active ? "ghost" : (state.soloMode || "solo"),
       numGames,
       matchNumber: cfg.matchNumber,
       pool: state.daily?.active ? state.daily.pool : (state.draft.theme || "all"),
       budgetCap: state.daily?.active ? state.daily.budgetCap : (state.draft.budgetEnabled ? (state.draft.budgetCap || DRAFT_BUDGET_CAP) : 0),
-      source: state.daily?.active ? "local" : state.ghost.active ? "local" : "pass_play",
+      source: src,
     });
   }
   if (state.live.active && state.live.room?.phase === "finished" && state.live.room?.seed) {
@@ -7520,8 +7953,8 @@ function wireEvents() {
   });
 
   // Solo Start Mode: Ahwa Pass-and-Play Draft (11v11)
-  $("btnDraftTeams")?.addEventListener("click", startDraftMode);
-  $("btnStartDraft")?.addEventListener("click", startDraftMode);
+  $("btnDraftTeams")?.addEventListener("click", () => startDraftMode());
+  $("btnStartDraft")?.addEventListener("click", () => startDraftMode());
   $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
 
   // 4-Mode Hub quick shortcuts to Live 1v1 & 5-Player League card
@@ -7876,6 +8309,113 @@ function wireEvents() {
     window.ElTashkeelaSfx?.playClick?.();
     renderDraftBar();
   });
+
+  // Ahwa 11v11 opponent mode (Pass & Play vs Ahwa AI) & personas
+  document.querySelectorAll("#ahwaOpponentBar [data-ahwa-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.live.active || state.daily?.active || state.ghost?.active) return;
+      const nextMode = btn.dataset.ahwaMode === "ai" ? "ai" : "pass_play";
+      state.draft.ahwaOpponentMode = nextMode;
+      const persona = getAhwaPersonaDef();
+      if (state.matchup?.teams?.[0]) {
+        state.matchup.teams[0].name = nextMode === "ai" ? `${persona.name} (AI)` : "Blue Tashkeela";
+      }
+      if (Array.isArray(state.draft.lockerSetupLocked)) {
+        state.draft.lockerSetupLocked[0] = nextMode === "ai";
+      }
+      if (nextMode === "ai") {
+        if (!getCurrentDraftSlot() && state.draft.active && state.draft.localBanTurn >= 2) {
+          finalizeAhwaAiSetup();
+        }
+        recalculateAndRender();
+        renderDraftBar();
+        if (isAhwaAiTurn()) scheduleAhwaAiStep();
+      } else {
+        clearAhwaAiTimer();
+        recalculateAndRender();
+        renderDraftBar();
+        startDraftPickTimer();
+      }
+      window.ElTashkeelaSfx?.playClick?.();
+    });
+  });
+
+  document.querySelectorAll("#ahwaOpponentBar [data-ahwa-persona]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextPersona = btn.dataset.ahwaPersona || "el_mo3allem";
+      if (!AHWA_AI_PERSONAS[nextPersona]) return;
+      state.draft.ahwaPersona = nextPersona;
+      if (state.draft.ahwaOpponentMode === "ai" && state.matchup?.teams?.[0]) {
+        state.matchup.teams[0].name = `${AHWA_AI_PERSONAS[nextPersona].name} (AI)`;
+      }
+      recalculateAndRender();
+      renderDraftBar();
+      window.ElTashkeelaSfx?.playClick?.();
+    });
+  });
+
+  // Online 1v1 lobby settings (Host only in lobby)
+  const sendLobbyConfig = (overrides = {}) => {
+    if (!state.live.active || state.live.room?.phase !== "lobby" || state.live.room?.you?.role !== "red") return;
+    const room = state.live.room;
+    sendLiveAction({
+      type: "set_config",
+      draftPool: overrides.draftPool ?? ($("lobbyPoolSelect")?.value || room.draftPool || "all"),
+      budgetCap: overrides.budgetCap ?? (parseInt($("lobbyBudgetSelect")?.value || "0", 10) || 0),
+      turnDurationMs: overrides.turnDurationMs ?? (parseInt($("lobbyTimerSelect")?.value || "25000", 10)),
+      warOfNerves: overrides.warOfNerves !== undefined ? overrides.warOfNerves : room.warOfNerves !== false,
+    });
+  };
+  $("lobbyPoolSelect")?.addEventListener("change", () => sendLobbyConfig());
+  $("lobbyBudgetSelect")?.addEventListener("change", () => sendLobbyConfig());
+  $("lobbyTimerSelect")?.addEventListener("change", () => sendLobbyConfig());
+  $("btnLobbyToggleTrumps")?.addEventListener("click", () => {
+    const cur = state.live.room?.warOfNerves !== false;
+    sendLobbyConfig({ warOfNerves: !cur });
+  });
+  $("btnLobbyPracticeAi")?.addEventListener("click", () => {
+    const room = state.live.room;
+    const pool = room?.draftPool || "all";
+    const cap = Number(room?.budgetCap || 0);
+    if (state.live.active) leaveLiveRoom();
+    state.draft.budgetEnabled = cap > 0;
+    if (cap > 0) state.draft.budgetCap = cap;
+    startDraftMode({ practiceAi: true, ahwaMode: "ai", persona: "el_mo3allem", theme: pool });
+  });
+
+  window.ElTashkeelaI18n?.registerStrings?.(
+    {
+      lobbyPoolLbl: "League",
+      lobbyBudgetLbl: "Budget",
+      lobbyTimerLbl: "Pick Timer",
+      lobbyTrumpsLbl: "War of Nerves",
+      lobbyPracticeAi: "Practice vs AI",
+      ahwaModePassPlay: "Pass & Play (2P)",
+      ahwaModeAi: "vs Ahwa AI (1P)",
+      personaMo3allemSub: "Chem & Press",
+      personaHafezSub: "Def & Counter",
+      persona3alamySub: "Stars & Attack",
+      htKicker: "HALF-TIME · 45'",
+      htTitle: "Touchline Adjustment",
+      htResumeBtn: "Resume 2nd Half ▶",
+    },
+    {
+      lobbyPoolLbl: "الدوري",
+      lobbyBudgetLbl: "الميزانية",
+      lobbyTimerLbl: "وقت الاختيار",
+      lobbyTrumpsLbl: "كروت الضغط",
+      lobbyPracticeAi: "جرّب ضد AI",
+      ahwaModePassPlay: "تليفون واحد (٢)",
+      ahwaModeAi: "ضد القهوة AI",
+      personaMo3allemSub: "كيمستري وضغط",
+      personaHafezSub: "دفاع ومرتدات",
+      persona3alamySub: "نجوم وهجوم",
+      htKicker: "بين الشوطين · ٤٥'",
+      htTitle: "تعديل من الخط",
+      htResumeBtn: "كمّل الشوط التاني ▶",
+    }
+  );
+
   window.addEventListener("eltashkeela:langchange", () => {
     renderTeamTacticPills();
     renderTeamFitPills();

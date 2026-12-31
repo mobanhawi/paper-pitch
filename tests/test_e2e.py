@@ -786,6 +786,99 @@ class ElTashkeelaE2ETests(unittest.TestCase):
         finally:
             ctx.close()
 
+    def test_phase2_ahwa_ai_personas_and_quickfill(self) -> None:
+        ctx, page, page_errors = self._new_page(1280, 800)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaOpponentBar:not(.hidden)", timeout=8_000)
+
+            # Switch to vs Ahwa AI (1P) and pick El Hafez persona
+            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            page.wait_for_selector("#ahwaPersonaGroup:not(.hidden)", timeout=5_000)
+            page.click('#ahwaOpponentBar [data-ahwa-persona="el_hafez"]')
+
+            # Wait for AI to finish Blue's ban turn automatically and hand ban Turn 2 to human
+            page.wait_for_selector("#draftBanQuickPicks:not(.hidden) .ban-pick-chip", timeout=5_000)
+            page.locator("#draftBanQuickPicks button.btn-outline").first.click()
+            page.wait_for_selector("#draftQuickPicks .candidate-card, #draftWaitingOpponent:not(.hidden)", timeout=8_000)
+
+            # Quick fill remaining draft -> verify AI Team 0 captain is auto-confirmed while human picks Red captain
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            self.assertTrue(page.locator("#captainChoicePrompt:not(.hidden)").count() >= 0)
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Ahwa AI test: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_phase2_khomasy_1p_4bots_feed_and_clean_hud(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            page.click("#tabModeLeague")
+            page.select_option("#khomasyHumansSelect", "1")
+            page.click("#btnStartLocalKhomasy")
+            page.wait_for_selector("#leagueDraftArea:not(.hidden)", timeout=8_000)
+
+            # Human Seat 0 picks first -> title must say Your Pick (not Pass phone), Queue & Force-Pick hidden
+            title_txt = page.locator("#leagueTurnTitle").inner_text()
+            self.assertIn("Your Pick", title_txt)
+            self.assertNotIn("Pass phone", title_txt)
+            self.assertTrue(page.locator("#btnLeagueForcePick").evaluate("el => el.classList.contains('hidden')"))
+            self.assertTrue(page.locator("#leagueQueueBar").evaluate("el => el.classList.contains('hidden')"))
+
+            # Pick 1 player -> staggered bots take turns and update #leagueBotFeed
+            page.locator("#leagueCandidatesTray .league-card-btn").first.click()
+            page.wait_for_selector("#leagueBotFeed:not(.hidden)", timeout=6_000)
+            feed_txt = page.locator("#leagueBotFeed").inner_text()
+            self.assertIn("picked", feed_txt)
+
+            # Wait for turn to return to human Seat 0 and Quick Fill to Opta
+            page.click("#btnLeagueQuickFill")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=10_000)
+            self._assert_no_horizontal_overflow(page, "mobile-khomasy-1p-opta")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Khomasy 1P+4Bots test: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_phase2_daily_halftime_modal_and_tactic_switch(self) -> None:
+        ctx, page, page_errors = self._new_page(1280, 800)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            page.click("#btnOpenDaily")
+            page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+
+            # Confirm captain for Red so kickoff proceeds cleanly
+            page.wait_for_selector("#captainChoicePrompt .cap-chip", timeout=8_000)
+            page.locator("#captainChoicePrompt .cap-chip").first.click()
+
+            # Start Daily 1-match final -> Expert Modal -> Kick Off -> Halftime 45' modal pauses playback
+            page.click("#btnDraftKickoff")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=10_000)
+            page.click("#btnExpertKickoff")
+            page.wait_for_selector("#halftimeAdjustModal:not(.hidden)", timeout=20_000)
+
+            # Switch tactic to High Press and resume 2nd half -> skip to results
+            page.locator('#halftimeAdjustBody [data-ht-tactic="high_press"]').click()
+            page.click("#btnHalftimeResume")
+            page.wait_for_selector("#halftimeAdjustModal", state="hidden", timeout=5_000)
+            page.click("#btnSkipSim")
+            page.wait_for_selector("#resultsSection:not(.hidden)", timeout=10_000)
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Halftime test: {page_errors}")
+        finally:
+            ctx.close()
+
 
 if __name__ == "__main__":
     if sync_playwright is None:

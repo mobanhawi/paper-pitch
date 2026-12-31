@@ -4995,4 +4995,311 @@ html[dir="rtl"] .join-picker-kicker {
   }
 }
 
+/* ========================================================================== */
+/* PR #37: Ahwa AI Personas, Online Lobby Settings, Khomasy Feed & Halftime   */
+/* ========================================================================== */
+
+.ahwa-opponent-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: #f4eee1;
+  border: 2px solid #121417;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #121417;
+}
+
+.ahwa-opp-mode-group,
+.ahwa-persona-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ahwa-opp-pill,
+.ahwa-persona-pill {
+  appearance: none;
+  border: 1.5px solid #121417;
+  border-radius: 999px;
+  background: #fcf9f2;
+  color: #121417;
+  padding: 6px 12px;
+  min-height: 36px;
+  font-family: var(--font-display);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+.ahwa-opp-pill.active {
+  background: #121417;
+  color: #eab308;
+}
+
+.ahwa-persona-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.74rem;
+}
+
+.ahwa-persona-pill.active {
+  background: #eab308;
+  color: #121417;
+  box-shadow: 2px 2px 0 #121417;
+}
+
+.ahwa-persona-sub {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #525861;
+}
+
+.ahwa-persona-pill.active .ahwa-persona-sub {
+  color: #121417;
+}
+
+.live-lobby-settings {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(252, 249, 242, 0.08);
+  border: 1.5px solid rgba(252, 249, 242, 0.28);
+  border-radius: 6px;
+}
+
+.lobby-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lobby-setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #fef3c7;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.live-input-sm {
+  min-height: 36px;
+  padding: 5px 8px;
+  font-size: 0.78rem;
+}
+
+.lobby-trump-pill {
+  min-height: 36px;
+  font-weight: 900;
+  justify-content: center;
+}
+
+.lobby-trump-pill.is-on {
+  background: #0e6334 !important;
+  color: #fcf9f2 !important;
+  border-color: #eab308 !important;
+}
+
+.lobby-trump-pill.is-off {
+  background: #3b4048 !important;
+  color: #fcf9f2 !important;
+}
+
+.lobby-settings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.lobby-settings-note {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #f4eee1;
+}
+
+.league-bot-feed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin: 6px 0 8px;
+  background: #121417;
+  color: #fcf9f2;
+  border: 2px solid #eab308;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.league-bot-feed-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.league-bot-feed-price {
+  margin-inline-start: auto;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #eab308;
+  color: #121417;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.halftime-modal-card {
+  max-width: 500px;
+}
+
+.halftime-score-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #121417;
+  color: #fcf9f2;
+  border: 2px solid #121417;
+  border-radius: 6px;
+  margin-bottom: 10px;
+}
+
+.halftime-score-team {
+  flex: 1;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.halftime-score-team.is-right {
+  text-align: end;
+}
+
+.halftime-score-mid {
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #eab308;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: rgba(252, 249, 242, 0.1);
+}
+
+.halftime-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.halftime-metric-box {
+  background: #f4eee1;
+  border: 1.5px solid #121417;
+  border-radius: 5px;
+  padding: 7px 6px;
+  text-align: center;
+}
+
+.halftime-metric-kicker {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #525861;
+  text-transform: uppercase;
+}
+
+.halftime-metric-val {
+  display: block;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #121417;
+  margin-top: 2px;
+}
+
+.halftime-edge-note {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0e6334;
+  background: #e6f6ec;
+  border: 1.5px solid #0e6334;
+  border-radius: 5px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+}
+
+.halftime-tactic-label {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #121417;
+  margin-bottom: 6px;
+}
+
+.halftime-tactic-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.halftime-tactic-btn {
+  appearance: none;
+  min-height: 44px;
+  padding: 7px 10px;
+  text-align: start;
+  border: 2px solid #121417;
+  border-radius: 6px;
+  background: #fcf9f2;
+  color: #121417;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.halftime-tactic-btn.active {
+  background: #121417;
+  color: #eab308;
+  box-shadow: 2px 2px 0 #eab308;
+}
+
+@media (max-width: 640px) {
+  .lobby-settings-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .ea-duels-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .ahwa-opponent-bar {
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  .ahwa-opp-pill,
+  .ahwa-persona-pill {
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+  .halftime-tactic-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 

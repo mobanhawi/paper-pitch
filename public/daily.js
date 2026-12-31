@@ -587,9 +587,14 @@
   let currentDailySpec = null;
   let currentDailyOpponent = null;
   let dailyPanelOpen = false;
+  let lastRenderedDateKey = "";
   function getDailyDateKey(now = /* @__PURE__ */ new Date()) {
     const dt = now instanceof Date ? now : new Date(now);
-    return dt.toISOString().slice(0, 10);
+    if (Number.isNaN(dt.getTime())) return "";
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
   }
   function shiftDateKey(dateKey, deltaDays) {
     const parts = String(dateKey || "").split("-").map(Number);
@@ -1166,11 +1171,21 @@ ${cta}`;
     const btn = document.getElementById("btnOpenDaily");
     if (!btn) return;
     const dateKey = getDailyDateKey();
+    lastRenderedDateKey = dateKey;
     const store = readDailyStore();
     const doneToday = Boolean(store.history[dateKey]);
     const streak = store.streak || 0;
     const badgeText = doneToday ? `✓ 🔥${streak}` : streak > 0 ? `🔥${streak}` : dateKey.slice(5);
     btn.innerHTML = `<span class="mode-card-top"><span class="daily-trigger-kicker mode-card-kicker">${esc(tr("dailyKicker"))}</span><span class="daily-trigger-streak mode-card-badge ${doneToday ? "is-done" : ""}">${esc(badgeText)}</span></span><span class="mode-card-title">${esc(tr("dailyTriggerLabel"))}</span><span class="mode-card-sub">${esc(tr("dailyTriggerSub"))}</span>`;
+  }
+  function refreshDailyIfDateChanged() {
+    const dateKey = getDailyDateKey();
+    if (!dateKey || dateKey === lastRenderedDateKey) return false;
+    currentDailySpec = null;
+    currentDailyOpponent = null;
+    renderDailyTrigger();
+    if (dailyPanelOpen) renderDailyPanel();
+    return true;
   }
   function renderClubBadgeBar() {
     const bar = document.getElementById("clubBadgeBar");
@@ -1399,9 +1414,20 @@ ${cta}`;
       renderDailyTrigger();
       if (dailyPanelOpen) renderDailyPanel();
     });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refreshDailyIfDateChanged();
+    });
+    window.addEventListener("pageshow", () => {
+      refreshDailyIfDateChanged();
+    });
+    window.addEventListener("focus", () => {
+      refreshDailyIfDateChanged();
+    });
+    setInterval(refreshDailyIfDateChanged, 6e4);
   }
   window.ElTashkeelaDaily = {
     openDailyChallenge,
+    refreshDailyIfDateChanged,
     isDailyActive: () => dailyActive,
     setDailyActive: (flag) => {
       dailyActive = Boolean(flag);

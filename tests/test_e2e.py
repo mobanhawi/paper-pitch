@@ -421,6 +421,23 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
+            # Verify Daily date uses local calendar date (not stale UTC) & reflects Australia/Sydney ahead of UTC
+            local_date_check = page.evaluate(
+                """() => {
+                    const now = new Date();
+                    const expectedLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                    const got = window.ElTashkeelaDaily.getDailyDateKey(now);
+                    // Simulate 23:00 UTC on Dec 31: in UTC+11 (Australia/Sydney) local date is Jan 1
+                    const probe = new Date(2026, 0, 1, 9, 22, 0);
+                    const probeKey = window.ElTashkeelaDaily.getDailyDateKey(probe);
+                    const badgeTxt = (document.querySelector('#btnOpenDaily .daily-trigger-streak')?.textContent || '').trim();
+                    return { expectedLocal, got, probeKey, badgeTxt };
+                }"""
+            )
+            self.assertEqual(local_date_check["got"], local_date_check["expectedLocal"])
+            self.assertEqual(local_date_check["probeKey"], "2026-01-01")
+            self.assertEqual(local_date_check["badgeTxt"], local_date_check["expectedLocal"][5:])
+
             # Seed legacy fake rival row and confirm it gets stripped automatically
             page.evaluate(
                 """() => {

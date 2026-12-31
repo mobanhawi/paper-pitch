@@ -580,8 +580,8 @@
     drawBarcode(ctx, 84, 1796, 260, 44);
     ctx.textAlign = "right";
     ctx.fillStyle = INK;
-    ctx.font = `800 28px ${FONT_MONO}`;
-    ctx.fillText("eltashkeela.com", 996, 1829);
+    ctx.font = `800 24px ${FONT_MONO}`;
+    ctx.fillText("eltashkeela.com · @eltashkeela", 996, 1829);
 
     ctx.textAlign = "center";
     ctx.fillStyle = RULE;

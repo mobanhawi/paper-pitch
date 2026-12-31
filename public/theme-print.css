@@ -3945,3 +3945,106 @@ html[dir="rtl"] .tipjar-kicker {
   outline: 2.5px solid var(--turf-primary);
   outline-offset: 2px;
 }
+
+
+/* ================================================================== */
+/* Wave 3 — Footer Contact, NYT Declutter & Mobile Active Draft Fix   */
+/* ================================================================== */
+.footer-contact {
+  margin: 0.28rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.footer-contact a {
+  color: var(--ink-primary);
+  text-decoration: underline;
+  text-decoration-color: rgba(18, 20, 23, 0.35);
+  text-underline-offset: 2px;
+}
+
+.footer-contact a:hover {
+  color: var(--turf-primary);
+  text-decoration-color: var(--turf-primary);
+}
+
+/* Quiet #wasmStatus once loaded so topbar feels calm like NYT Games */
+#wasmStatus.is-ready {
+  padding: 0.16rem 0.42rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  gap: 0.28rem;
+}
+
+#wasmStatus.is-ready .status-label {
+  font-size: 0.68rem;
+  color: var(--ink-muted);
+  opacity: 0.72;
+}
+
+/* Hide redundant Start Draft button while draft is open */
+#pitchSection:has(#draftBar:not(.hidden)) #btnStartDraft {
+  display: none;
+}
+
+/* Collapse draft theme pills & draw tray once draft completes (keeps DOM intact) */
+#draftBar:has(#draftCompleteBanner:not(.hidden)) #draftThemeRow,
+#draftBar:has(#draftCompleteBanner:not(.hidden)) .mg-draw-section {
+  display: none;
+}
+
+/* Fix RTL bidi placeholder on room/league code inputs */
+#joinRoomCodeInput:placeholder-shown,
+#joinLeagueCodeInput:placeholder-shown {
+  text-align: start;
+}
+
+#joinRoomCodeInput:not(:placeholder-shown),
+#joinLeagueCodeInput:not(:placeholder-shown) {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Soften nested shadows inside bordered panels */
+.tactic-card,
+.daily-spec-pill,
+.receipt-flair-bar .club-badge-btn {
+  box-shadow: none;
+}
+
+.tactic-card:hover,
+.tactic-card.is-selected {
+  box-shadow: 2px 2px 0 var(--border-ink);
+}
+
+/* Single-row mobile horizontal scroll strip for 11 club flair badges */
+@media (max-width: 768px) {
+  body.mobile-drafting #tacticPickerPanel,
+  body.mobile-drafting #preKickoffSummaryBar {
+    order: 6;
+  }
+
+  body.mobile-drafting #pitchSection:not(:has(#draftCompleteBanner:not(.hidden))) #tacticPickerPanel,
+  body.mobile-drafting #pitchSection:not(:has(#draftCompleteBanner:not(.hidden))) #preKickoffSummaryBar {
+    display: none;
+  }
+
+  .receipt-flair-bar .club-badge-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.25rem;
+    scrollbar-width: thin;
+  }
+
+  .receipt-flair-bar .club-badge-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  #wasmStatus.is-ready .status-label {
+    display: none;
+  }
+}

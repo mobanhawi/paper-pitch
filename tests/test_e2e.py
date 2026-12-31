@@ -395,14 +395,44 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Footer button visible on 390px LTR
+            # 1. Footer button + IG + email visible on 390px LTR & RTL, live Ko-fi configured
             footer_btn = page.locator("#btnFooterTipJar")
             footer_btn.scroll_into_view_if_needed()
             self.assertTrue(footer_btn.is_visible())
             self.assertEqual(footer_btn.inner_text().strip(), "☕ Buy me coffee")
+            self.assertEqual(
+                page.locator("footer a[href='https://instagram.com/eltashkeela']").count(),
+                1,
+            )
+            self.assertEqual(
+                page.locator("footer a[href='mailto:me@eltashkeela.com']").count(),
+                1,
+            )
             self._assert_no_horizontal_overflow(page, "mobile-tipjar-footer-ltr")
 
-            # Open modal in LTR and check contents + overflow + Escape close
+            # Live Ko-fi click opens externally via window.open
+            live_open = page.evaluate(
+                """() => {
+                    const calls = [];
+                    const origOpen = window.open;
+                    window.open = (url, target, features) => { calls.push({ url, target, features }); return null; };
+                    try {
+                        const defaultUrl = window.ElTashkeelaTipJar.getTipUrl();
+                        document.getElementById('btnFooterTipJar').click();
+                        return { defaultUrl, calls };
+                    } finally {
+                        window.open = origOpen;
+                    }
+                }"""
+            )
+            self.assertEqual(live_open["defaultUrl"], "https://ko-fi.com/n8bibo")
+            self.assertEqual(
+                live_open["calls"],
+                [{"url": "https://ko-fi.com/n8bibo", "target": "_blank", "features": "noopener,noreferrer"}],
+            )
+
+            # Temporarily unset dataset.tipUrl to verify fallback modal + copy
+            page.evaluate("() => { delete document.body.dataset.tipUrl; }")
             footer_btn.click()
             page.wait_for_selector("#tipJarModal:not(.hidden)", timeout=5_000)
             self.assertEqual(page.locator("#tipJarModalTitle").inner_text().strip(), "☕ Buy me coffee")
@@ -431,11 +461,10 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertIn("ببلاش للأبد ومن غير تسجيل دخول", modal_text_ar)
             self.assertNotIn("اعزمني على شاي", modal_text_ar)
             self._assert_no_horizontal_overflow(page, "mobile-tipjar-modal-rtl")
-            # Click backdrop corner (outside card) to dismiss
             page.mouse.click(4, 4)
             page.wait_for_selector("#tipJarModal.hidden", state="attached", timeout=5_000)
 
-            # Toggle back to EN for sim flow
+            # Toggle back to EN for validation + round-gated post-match flow
             page.click("#btnLangToggle")
             page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
 
@@ -495,11 +524,25 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 ],
             )
 
-            # 3. Outcome modal link + Escape stacking + Results tip card (390px mobile LTR & RTL)
+            # 3. Round 1: post-match Tip Jar MUST stay hidden (not shown every round!)
+            page.evaluate("() => localStorage.removeItem('eltashkeela_completed_rounds_v1')")
             page.click("#btnDraftTeams")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            page.click("#btnSimulate")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
+            page.click("#btnExpertKickoff")
+            page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
+            page.click("#btnSkipSim")
+            page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=15_000)
+            self.assertTrue("hidden" in (page.locator("#btnOutcomeTipJar").get_attribute("class") or ""))
+            self.assertTrue("hidden" in (page.locator("#resultsTipCard").get_attribute("class") or ""))
+            page.click("#btnCloseOutcomeModal")
+            page.wait_for_selector("#resultOutcomeModal.hidden", state="attached", timeout=5_000)
+
+            # 4. Round 3: seed completed rounds = 2, run another match -> Tip Jar shows!
+            page.evaluate("() => localStorage.setItem('eltashkeela_completed_rounds_v1', '2')")
             page.click("#btnSimulate")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             page.click("#btnExpertKickoff")
@@ -540,6 +583,55 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self._assert_no_horizontal_overflow(page, "mobile-tipjar-results-rtl")
 
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Tip Jar test: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_nyt_chem_link_tooltip_and_mobile_draft_order(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. On mobile active draft, #tacticPickerPanel MUST NOT sit above #soccerPitch
+            page.click("#btnDraftTeams")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            tactic_hidden_or_below = page.evaluate(
+                """() => {
+                    const pitch = document.getElementById('soccerPitch');
+                    const tac = document.getElementById('tacticPickerPanel');
+                    if (!pitch || !tac) return true;
+                    const tacStyle = window.getComputedStyle(tac);
+                    if (tacStyle.display === 'none' || tacStyle.visibility === 'hidden') return true;
+                    return tac.getBoundingClientRect().top >= pitch.getBoundingClientRect().top;
+                }"""
+            )
+            self.assertTrue(tactic_hidden_or_below, "Expected #tacticPickerPanel not above #soccerPitch on 390px active draft")
+            self._assert_no_horizontal_overflow(page, "mobile-draft-active-ltr")
+
+            # 2. Quick-fill XI -> verify Gabriel-filtered interactive chem links + EN/AR color tooltip
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            self.assertEqual(page.locator("#pitchChemLayer .chem-beam-group[role='button']").count() > 0, True)
+            self.assertEqual(page.locator("#pitchChemBadgesLayer .chem-mid-pill:not(.is-preview)").count(), 0)
+
+            page.evaluate(
+                """() => {
+                    const g = document.querySelector('#pitchChemLayer .chem-beam-group[data-team-idx]');
+                    if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                }"""
+            )
+            page.wait_for_selector("#pitchChemTooltip:not(.hidden)", timeout=5_000)
+            tt_en = page.locator("#pitchChemTooltip").inner_text()
+            self.assertTrue(any(w in tt_en for w in ("Gold", "Green", "Blue", "Purple")), f"Unexpected EN tooltip: {tt_en!r}")
+            self._assert_no_horizontal_overflow(page, "mobile-chem-tooltip-ltr")
+
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            tt_ar = page.locator("#pitchChemTooltip").inner_text()
+            self.assertTrue(any(w in tt_ar for w in ("ذهبي", "أخضر", "أزرق", "بنفسجي")), f"Unexpected AR tooltip: {tt_ar!r}")
+            self._assert_no_horizontal_overflow(page, "mobile-chem-tooltip-rtl")
+
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in NYT/chem test: {page_errors}")
         finally:
             ctx.close()
 

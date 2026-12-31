@@ -2,6 +2,8 @@
 (function () {
   const MODAL_ID = "tipJarModal";
   const TRIGGER_SELECTOR = "[data-tip-trigger]";
+  const ROUNDS_STORAGE_KEY = "eltashkeela_completed_rounds_v1";
+  const DEFAULT_PROMPT_INTERVAL = 3;
   let lastFocused = null;
 
   function t(key, fallback) {
@@ -36,6 +38,47 @@
       return isValidHttpsUrl(datasetUrl);
     }
     return "";
+  }
+
+  function getPromptInterval() {
+    const raw = parseInt(document.body?.dataset?.tipEvery || "", 10);
+    return Number.isFinite(raw) && raw >= 1 ? raw : DEFAULT_PROMPT_INTERVAL;
+  }
+
+  function getCompletedRounds() {
+    try {
+      const raw = parseInt(localStorage.getItem(ROUNDS_STORAGE_KEY) || "0", 10);
+      return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function shouldShowPostMatch(rounds) {
+    const count = Number(rounds);
+    if (!Number.isFinite(count) || count <= 0) return false;
+    return count % getPromptInterval() === 0;
+  }
+
+  function syncPostMatchVisibility(rounds) {
+    const count = rounds === undefined ? getCompletedRounds() : Number(rounds);
+    const visible = shouldShowPostMatch(count);
+    const outcomeBtn = document.getElementById("btnOutcomeTipJar");
+    const resultsCard = document.getElementById("resultsTipCard");
+    if (outcomeBtn) outcomeBtn.classList.toggle("hidden", !visible);
+    if (resultsCard) resultsCard.classList.toggle("hidden", !visible);
+    return visible;
+  }
+
+  function recordRoundCompleted() {
+    const rounds = getCompletedRounds() + 1;
+    try {
+      localStorage.setItem(ROUNDS_STORAGE_KEY, String(rounds));
+    } catch {
+      // Ignore storage quota/private-mode errors
+    }
+    const visible = syncPostMatchVisibility(rounds);
+    return { rounds, visible };
   }
 
   function isConfigured() {
@@ -97,6 +140,7 @@
 
   function init() {
     syncAriaLabels();
+    syncPostMatchVisibility(getCompletedRounds());
 
     document.addEventListener("click", (e) => {
       const target = e.target;
@@ -143,6 +187,11 @@
 
   window.ElTashkeelaTipJar = {
     getTipUrl,
+    getPromptInterval,
+    getCompletedRounds,
+    shouldShowPostMatch,
+    syncPostMatchVisibility,
+    recordRoundCompleted,
     isConfigured,
     open,
     openModal,

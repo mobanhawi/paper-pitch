@@ -111,6 +111,13 @@
     { id: "ahly", labelEn: "Al Ahly", labelAr: "أهلاوي", color: "#c81d25" },
     { id: "zamalek", labelEn: "Zamalek", labelAr: "زملكاوي", color: "#121417" },
     { id: "egypt", labelEn: "Egypt NT", labelAr: "منتخب مصر", color: "#0e6334" },
+    { id: "ismaily", labelEn: "Ismaily", labelAr: "إسماعيلاوي", color: "#d97706" },
+    { id: "pyramids", labelEn: "Pyramids", labelAr: "بيراميدز", color: "#1d4ed8" },
+    { id: "madrid", labelEn: "Real Madrid", labelAr: "مدريدي", color: "#b45309" },
+    { id: "barca", labelEn: "Barcelona", labelAr: "كتالوني", color: "#7f1d1d" },
+    { id: "liverpool", labelEn: "Liverpool", labelAr: "ليفربول", color: "#b91c1c" },
+    { id: "arsenal", labelEn: "Arsenal", labelAr: "أرسنال", color: "#dc2626" },
+    { id: "mancity", labelEn: "Man City", labelAr: "السيتي", color: "#0284c7" },
     { id: "neutral", labelEn: "Neutral", labelAr: "محايد", color: "#1b499b" },
   ];
 

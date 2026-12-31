@@ -1,0 +1,120 @@
+/* El Tashkeela (التشكيلة) — El3alamy Egyptian Ranking & Titles Stamps */
+
+.career-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  padding: 0.24rem 0.58rem;
+  background: #fcf9f2;
+  border: 1.5px solid #121417;
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 #121417;
+  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #121417;
+  white-space: nowrap;
+}
+
+.career-rank-pill.tier-gold,
+.career-rank-pill.tier-legend {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border-color: #121417;
+}
+
+.career-rank-wins {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.08rem 0.34rem;
+  border-radius: 4px;
+  background: #121417;
+  color: #fcf9f2;
+}
+
+.result-title-stamp {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0.45rem auto 0.15rem;
+  padding: 0.34rem 0.78rem;
+  border: 2px solid #121417;
+  border-radius: 6px;
+  box-shadow: 3px 3px 0 #121417;
+  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #121417;
+  background: #fef3c7;
+  transform: rotate(-0.8deg);
+}
+
+.result-title-stamp.hidden {
+  display: none !important;
+}
+
+.result-title-stamp.tone-gold {
+  background: linear-gradient(135deg, #fef3c7 0%, #facc15 100%);
+}
+
+.result-title-stamp.tone-emerald {
+  background: #d1fae5;
+  color: #064e3b;
+}
+
+.result-title-stamp.tone-crimson {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.result-title-stamp.tone-blue {
+  background: #dbeafe;
+  color: #1e3a8a;
+}
+
+.result-title-stamp.tone-purple {
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.result-title-stamp.tone-muted {
+  background: #e8e0ce;
+  color: #3b4048;
+}
+
+.rts-main {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+html[dir="rtl"] .rts-main {
+  letter-spacing: 0;
+}
+
+.rts-sub {
+  font-weight: 700;
+  font-size: 0.78rem;
+  opacity: 0.88;
+}
+
+.league-title-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  margin-inline-start: 0.35rem;
+  padding: 0.08rem 0.38rem;
+  border-radius: 4px;
+  border: 1px solid #121417;
+  background: #fef3c7;
+  color: #121417;
+  font-size: 0.66rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+.league-title-pill.tone-muted {
+  background: #e8e0ce;
+  color: #4b5563;
+}

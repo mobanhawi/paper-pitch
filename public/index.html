@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/chemistry.css" />
   <link rel="stylesheet" href="/theater.css" />
   <link rel="stylesheet" href="/daily.css" />
+  <link rel="stylesheet" href="/titles.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -60,44 +61,32 @@
   </header>
 
   <main class="container no-print">
-    <!-- DAILY TASHKEELA TRIGGER & CLUB ALLEGIANCE BAR -->
-    <div class="daily-growth-strip" aria-label="Daily challenge and club badge">
+    <!-- DAILY TASHKEELA & EL3ALAMY RANK STRIP -->
+    <div class="daily-growth-strip" aria-label="Daily challenge and career rank">
       <button id="btnOpenDaily" class="daily-trigger-btn" type="button">
         <span class="daily-trigger-kicker">DAILY</span>
         <span>Daily Tashkeela</span>
       </button>
-      <div id="clubBadgeBar" class="club-badge-bar" role="group" aria-label="Club allegiance badge"></div>
+      <span id="careerRankPill" class="career-rank-pill tier-bronze" aria-label="Your career rank"></span>
     </div>
     <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
 
     <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
-      <div class="masthead-strip">
-        <div class="masthead-meta-row">
-          <span class="masthead-issue" data-i18n="mastheadIssue">MATCHDAY EXTRA · ISSUE</span>
-          <span class="masthead-rule-dots" aria-hidden="true"></span>
-          <span class="masthead-edition" data-i18n="mastheadDate">FREE EDITION · NO LOGIN</span>
-        </div>
-        <div class="masthead-title-row">
-          <span class="masthead-wordmark-main" data-i18n="mastheadBrand">EL TASHKEELA</span>
-          <span class="masthead-sep" aria-hidden="true">·</span>
-          <span class="masthead-wordmark-alt" data-i18n="mastheadSubBrand">التشكيلة</span>
-        </div>
-        <div class="masthead-tagline-row">
-          <span class="masthead-tagline" data-i18n="mastheadTagline">Cairo Football Draft &amp; Cup Desk</span>
-        </div>
-      </div>
-
       <div class="entry-grid">
         <div class="entry-copy">
+          <div class="hero-poster-frame" aria-hidden="true">
+            <img src="/assets/banner.webp" alt="" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
+            <div class="hero-poster-vignette"></div>
+          </div>
           <h2 data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
           <p class="lead" data-i18n="heroLead">
-            Draft Egyptian icons &amp; world legends solo or live 1v1, then simulate one final or a 1,000-game cup.
+            Pick Egyptian icons &amp; world legends on the ahwa or live 1v1, then play out one final or a 1,000-match cup.
           </p>
 
           <div class="entry-actions">
             <button id="btnDraftTeams" class="btn btn-primary" type="button">
-              <span data-i18n="btnDraftSolo">Play Now — Draft XI</span>
+              <span data-i18n="btnDraftSolo">Play Now — Ahwa Pass &amp; Play</span>
               <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
@@ -106,16 +95,16 @@
 
           <dl class="process-strip">
             <div>
-              <dt data-i18n="step1Title">1. Draft Live or Solo</dt>
-              <dd data-i18n="step1Desc">Open a 1v1 room with a friend or draft both XIs yourself</dd>
+              <dt data-i18n="step1Title">1. Draft Live or Ahwa</dt>
+              <dd data-i18n="step1Desc">Pass the phone on the ahwa, open a 1v1 room, or start a 5-player league</dd>
             </div>
             <div>
               <dt data-i18n="step2Title">2. Pick Any Star</dt>
-              <dd data-i18n="step2Desc">Search World Cup legends, Egyptian icons, or add custom players</dd>
+              <dd data-i18n="step2Desc">Draft Egyptian icons, World Cup legends, or add your own friends</dd>
             </div>
             <div>
-              <dt data-i18n="step3Title">3. Play the Cup</dt>
-              <dd data-i18n="step3Desc">Simulate 1 final or 10,000 matches with full Elo &amp; trophy awards</dd>
+              <dt data-i18n="step3Title">3. Hear the Roar</dt>
+              <dd data-i18n="step3Desc">Watch goals, hat-tricks, red cards, and trophy drama unfold live</dd>
             </div>
           </dl>
 
@@ -799,6 +788,8 @@
         <span id="theaterProgressPct" class="theater-progress-pct">0%</span>
       </div>
 
+      <div id="theaterDramaPopup" class="theater-drama-popup hidden" role="status" aria-live="assertive"></div>
+
       <div class="theater-grid">
         <!-- Live Pulsing Pitch Heat Map -->
         <div class="theater-card">
@@ -883,6 +874,7 @@
             <h2 id="championName">Blue Squad</h2>
             <p id="championHeadline" class="champion-headline"></p>
             <div id="verdictRoastPill" class="verdict-roast-pill hidden"></div>
+            <div id="resultTitleStamp" class="result-title-stamp hidden"></div>
           </div>
         </div>
         <div class="champion-actions">
@@ -899,6 +891,11 @@
       </div>
 
       <div id="shareReceiptToast" class="share-receipt-toast hidden" aria-live="polite"></div>
+
+      <!-- Optional Club Flair Stamp for your 9:16 Share Receipt -->
+      <div class="receipt-flair-bar">
+        <div id="clubBadgeBar" class="club-badge-bar" role="group" aria-label="Optional club flair badge for share receipt"></div>
+      </div>
 
       <!-- Staged Reveal: Match Report & Series Highlights -->
       <div id="simHighlightsPanel" class="highlights-panel">
@@ -1170,6 +1167,7 @@
   <script src="/chemistry.js"></script>
   <script src="/sfx.js"></script>
   <script src="/theater.js"></script>
+  <script src="/titles.js"></script>
   <script src="/receipt.js"></script>
   <script src="/daily.js"></script>
   <script src="/app.js"></script>

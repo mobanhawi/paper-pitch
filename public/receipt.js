@@ -367,8 +367,25 @@
     }
     ctx.restore();
 
+    // Egyptian Title rubber-stamp badge (El3alamy / El3ameed / El Joker / etc.)
+    const matchTitle = window.ElTashkeelaTitles?.evaluateMatchTitle?.(res, matchup);
+    if (matchTitle) {
+      const stampText = isAr ? `${matchTitle.badge} ${matchTitle.ar}` : `${matchTitle.badge} ${matchTitle.en}`;
+      ctx.save();
+      ctx.translate(540, 604);
+      ctx.rotate(-0.025);
+      ctx.font = `900 24px ${FONT_DISPLAY}`;
+      const tw = Math.min(460, ctx.measureText(stampText).width + 44);
+      drawPrintBox(ctx, -tw / 2, -22, tw, 44, GOLD_SOFT, 6, 3);
+      ctx.fillStyle = INK;
+      ctx.textAlign = "center";
+      ctx.direction = isAr ? "rtl" : "ltr";
+      ctx.fillText(stampText, 0, 8);
+      ctx.restore();
+    }
+
     // Ticket stub serrated perforation #1
-    drawTicketNotchDivider(ctx, sheetX, sheetX + sheetW, 636, 24, INK);
+    drawTicketNotchDivider(ctx, sheetX, sheetX + sheetW, 646, 24, INK);
 
     // --- WIN-RATE BAR ---
     const totalDecided = Math.max(1, tA.wins + tB.wins + tA.draws);

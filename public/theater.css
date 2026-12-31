@@ -931,3 +931,209 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Illustrated Drama Popup Card & Event Deck Art Thumbnails           */
+/* ------------------------------------------------------------------ */
+.sim-theater {
+  position: relative;
+}
+
+.theater-drama-popup {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: transparent;
+  pointer-events: none;
+}
+
+.theater-drama-popup.hidden {
+  display: none !important;
+}
+
+.drama-popup-card {
+  pointer-events: auto;
+  cursor: pointer;
+  width: min(350px, 90vw);
+  background: var(--bg-card, #fcf9f2);
+  border: 3px solid var(--border-ink, #121417);
+  border-radius: 12px;
+  box-shadow: 0 18px 42px rgba(18, 20, 23, 0.38), 6px 6px 0 var(--border-ink, #121417);
+  overflow: hidden;
+  transform: scale(0.84) rotate(-1.5deg);
+  opacity: 0;
+}
+
+.theater-drama-popup.is-visible .drama-popup-card {
+  animation: dramaPopupSlam 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
+}
+
+.drama-popup-art-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #f3ede0;
+  border-bottom: 2.5px solid var(--border-ink, #121417);
+  overflow: hidden;
+}
+
+.drama-popup-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.drama-popup-stamp {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 0.24rem 0.62rem;
+  font-family: "Cairo", "Nunito", system-ui, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fcf9f2;
+  background: var(--team-b, #c81d25);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: 4px;
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+  transform: rotate(-3deg);
+}
+
+html[dir="rtl"] .drama-popup-stamp {
+  letter-spacing: 0;
+  left: auto;
+  right: 10px;
+  transform: rotate(3deg);
+}
+
+.drama-popup-card.kind-hat_trick .drama-popup-stamp,
+.drama-popup-card.kind-late_winner .drama-popup-stamp,
+.drama-popup-card.kind-penalty_goal .drama-popup-stamp {
+  background: var(--turf-primary, #0e6334);
+}
+
+.drama-popup-card.kind-gk_masterclass .drama-popup-stamp,
+.drama-popup-card.kind-penalty_saved .drama-popup-stamp,
+.drama-popup-card.kind-clean_sheet_run .drama-popup-stamp {
+  background: var(--team-a, #1b499b);
+}
+
+.drama-popup-card.kind-momentum_switch .drama-popup-stamp,
+.drama-popup-card.kind-comeback .drama-popup-stamp,
+.drama-popup-card.kind-upset .drama-popup-stamp {
+  background: #e0a81b;
+  color: #121417;
+}
+
+.drama-popup-meta {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  padding: 0.14rem 0.45rem;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #121417;
+  background: #fcf9f2;
+  border: 1.5px solid #121417;
+  border-radius: 4px;
+  box-shadow: 1.5px 1.5px 0 #121417;
+}
+
+html[dir="rtl"] .drama-popup-meta {
+  right: auto;
+  left: 10px;
+}
+
+.drama-popup-body {
+  padding: 0.72rem 0.85rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.drama-popup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.drama-popup-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1.25;
+  color: var(--ink-primary, #121417);
+}
+
+.drama-popup-score {
+  flex-shrink: 0;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0.14rem 0.46rem;
+  background: var(--gold-soft, #fef3c7);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: 4px;
+  color: var(--ink-primary, #121417);
+}
+
+.drama-popup-detail {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.38;
+  color: var(--ink-secondary, #3b4048);
+}
+
+@keyframes dramaPopupSlam {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) rotate(-2.5deg) translateY(14px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03) rotate(0.6deg) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg) translateY(0);
+  }
+}
+
+.ev-card-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.ev-card-thumb {
+  width: 72px;
+  height: 54px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-ink, #121417);
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+  background: #f3ede0;
+}
+
+.ev-card-content {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+@media (max-width: 480px) {
+  .ev-card-thumb {
+    width: 60px;
+    height: 45px;
+  }
+}
+

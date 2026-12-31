@@ -177,6 +177,7 @@
 
   function cancelSimAnimation() {
     clearTimers();
+    hideDramaPopup();
     runtime.onFinish = null;
     runtime.activeRes = null;
     runtime.paused = false;
@@ -264,6 +265,87 @@
     syncControlButtons();
   }
 
+  const CARD_ART_MAP = {
+    momentum_switch: { src: "/assets/cards/card-momentum.webp", stampEn: "MOMENTUM FLIP", stampAr: "انقلاب الماتش" },
+    comeback: { src: "/assets/cards/card-momentum.webp", stampEn: "REMONTADA!", stampAr: "ريمونتادا!" },
+    upset: { src: "/assets/cards/card-momentum.webp", stampEn: "GIANT KILLER", stampAr: "مفاجأة مدوية" },
+    chem_clash: { src: "/assets/cards/card-momentum.webp", stampEn: "CHEM CLASH", stampAr: "صراع التناغم" },
+    penalty_goal: { src: "/assets/cards/card-penalty.webp", stampEn: "PENALTY GOAL!", stampAr: "هدف جزاء!" },
+    penalty_saved: { src: "/assets/cards/card-penalty.webp", stampEn: "PENALTY SAVED!", stampAr: "صد جزاء!" },
+    penalty_missed: { src: "/assets/cards/card-penalty.webp", stampEn: "PENALTY MISSED!", stampAr: "ضاعت الجزاء!" },
+    red_card: { src: "/assets/cards/card-red-card.webp", stampEn: "RED CARD!", stampAr: "طرد مباشر!" },
+    hat_trick: { src: "/assets/cards/card-hattrick.webp", stampEn: "HAT-TRICK!", stampAr: "هاتريك!" },
+    win_streak: { src: "/assets/cards/card-streak.webp", stampEn: "ON FIRE!", stampAr: "مولع نار!" },
+    streak_snapped: { src: "/assets/cards/card-streak.webp", stampEn: "STREAK SNAPPED", stampAr: "انتهت السلسلة" },
+    gk_masterclass: { src: "/assets/cards/card-gk-wall.webp", stampEn: "BRICK WALL", stampAr: "السد العالي" },
+    clean_sheet_run: { src: "/assets/cards/card-gk-wall.webp", stampEn: "CLEAN SHEET", stampAr: "شباك نظيفة" },
+    injury: { src: "/assets/cards/card-injury.webp", stampEn: "FORCED SUB", stampAr: "إصابة وتبديل" },
+    late_winner: { src: "/assets/cards/card-drama.webp", stampEn: "90'+ STUNNER!", stampAr: "هدف قاتل +٩٠!" },
+    chaos_thriller: { src: "/assets/cards/card-drama.webp", stampEn: "CHAOS THRILLER", stampAr: "ماتش مجنون!" },
+  };
+
+  function getCardArtInfo(kind) {
+    return CARD_ART_MAP[kind] || CARD_ART_MAP.chaos_thriller;
+  }
+
+  let popupHideTimerId = null;
+
+  function hideDramaPopup() {
+    if (popupHideTimerId !== null) {
+      clearTimeout(popupHideTimerId);
+      popupHideTimerId = null;
+    }
+    const el = $("theaterDramaPopup");
+    if (el) {
+      el.classList.add("hidden");
+      el.classList.remove("is-visible");
+    }
+  }
+
+  function showDramaPopup(card, lang, holdMs) {
+    const el = $("theaterDramaPopup");
+    if (!el || !card) return;
+    const art = getCardArtInfo(card.kind);
+    const title = lang === "ar" ? card.titleAr || card.titleEn : card.titleEn || card.titleAr;
+    const detail = lang === "ar" ? card.detailAr || card.detailEn : card.detailEn || card.detailAr;
+    const stamp = lang === "ar" ? art.stampAr : art.stampEn;
+    const safeKind = String(card.kind || "event").replace(/[^a-z0-9_]/gi, "");
+    const metaLabel = card.minute > 0
+      ? `${card.minute}'`
+      : card.gameNumber
+        ? (lang === "ar" ? `ماتش #${card.gameNumber}` : `Game #${card.gameNumber}`)
+        : "";
+
+    el.innerHTML = `
+      <div class="drama-popup-card kind-${safeKind}" role="button" tabindex="0" aria-label="Dismiss drama card">
+        <div class="drama-popup-art-wrap">
+          <img class="drama-popup-art" src="${escapeHtml(art.src)}" alt="" width="480" height="360" loading="eager" decoding="async" />
+          <span class="drama-popup-stamp">${escapeHtml(stamp)}</span>
+          ${metaLabel ? `<span class="drama-popup-meta">${escapeHtml(metaLabel)}</span>` : ""}
+        </div>
+        <div class="drama-popup-body">
+          <div class="drama-popup-head">
+            <h4 class="drama-popup-title">${escapeHtml(title)}</h4>
+            <span class="drama-popup-score">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
+          </div>
+          <p class="drama-popup-detail">${escapeHtml(detail)}</p>
+        </div>
+      </div>
+    `;
+    el.classList.remove("hidden");
+    // Restart slam animation cleanly
+    el.classList.remove("is-visible");
+    void el.offsetWidth;
+    el.classList.add("is-visible");
+    el.onclick = () => hideDramaPopup();
+
+    if (popupHideTimerId !== null) clearTimeout(popupHideTimerId);
+    const dur = Math.max(950, Math.min(2200, Math.round((holdMs || 1100) + 450)));
+    popupHideTimerId = setTimeout(() => {
+      if (!runtime.paused) hideDramaPopup();
+    }, dur);
+  }
+
   function buildEventCardHtml(card, lang, ageIdx = -1, isEntering = false) {
     const title = lang === "ar" ? card.titleAr || card.titleEn : card.titleEn || card.titleAr;
     const detail = lang === "ar" ? card.detailAr || card.detailEn : card.detailEn || card.detailAr;
@@ -272,6 +354,7 @@
     const sevCls = card.severity >= 3 ? "sev-3" : "sev-2";
     const ageCls = ageIdx >= 1 ? `is-aged-${Math.min(3, ageIdx)}` : "";
     const enterCls = isEntering ? "is-entering" : "";
+    const art = getCardArtInfo(card.kind);
 
     const metaParts = [];
     if (card.gameNumber) {
@@ -285,14 +368,19 @@
 
     return `
       <article class="ev-card kind-${safeKind} ${sevCls} ${ageCls} ${enterCls}" data-card-id="${escapeHtml(card.id)}">
-        <div class="ev-card-top">
-          <span class="ev-team-dot team-${teamDotIdx}" aria-hidden="true"></span>
-          <span class="ev-cat-pill">${escapeHtml(tag)}</span>
-          ${metaLabel ? `<span class="ev-meta-badge">${escapeHtml(metaLabel)}</span>` : ""}
-          <span class="ev-score-badge">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
+        <div class="ev-card-layout">
+          <img class="ev-card-thumb" src="${escapeHtml(art.src)}" alt="" width="84" height="63" loading="lazy" decoding="async" />
+          <div class="ev-card-content">
+            <div class="ev-card-top">
+              <span class="ev-team-dot team-${teamDotIdx}" aria-hidden="true"></span>
+              <span class="ev-cat-pill">${escapeHtml(tag)}</span>
+              ${metaLabel ? `<span class="ev-meta-badge">${escapeHtml(metaLabel)}</span>` : ""}
+              <span class="ev-score-badge">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
+            </div>
+            <h4 class="ev-card-title">${escapeHtml(title)}</h4>
+            <p class="ev-card-detail">${escapeHtml(detail)}</p>
+          </div>
         </div>
-        <h4 class="ev-card-title">${escapeHtml(title)}</h4>
-        <p class="ev-card-detail">${escapeHtml(detail)}</p>
       </article>
     `;
   }
@@ -550,6 +638,7 @@
     runtime.paused = false;
     runtime.holdRemainingMs = 0;
     runtime.liveDeckCards = [];
+    runtime.popupShownCount = 0;
     runtime.lastLeadTeam = -1;
     runtime.leadFlipBannerUntil = 0;
     runtime.leadFlipTeamName = "";
@@ -622,6 +711,7 @@
       // Check newly triggered event cards
       const newlyAdded = new Set();
       let maxNewHoldSev = 0;
+      let popupCandidate = null;
       for (const card of eventCards) {
         if (revealedIds.has(card.id)) continue;
         const triggered = isSingle ? curMin >= (card.minute || 1) : curGame >= card.gameNumber;
@@ -629,8 +719,9 @@
           revealedIds.add(card.id);
           runtime.liveDeckCards.push(card);
           newlyAdded.add(card.id);
-          if (holdEligible.has(card.id) && card.severity > maxNewHoldSev) {
+          if (holdEligible.has(card.id) && card.severity >= maxNewHoldSev) {
             maxNewHoldSev = card.severity;
+            popupCandidate = card;
           }
         }
       }
@@ -647,9 +738,14 @@
           $("theaterTicker").textContent = `${prefix}${title}`;
         }
         if (maxNewHoldSev >= 2 && raw < 1) {
-          const baseHold = maxNewHoldSev >= 3 ? 850 : 450;
-          runtime.holdRemainingMs = Math.max(runtime.holdRemainingMs, baseHold / runtime.speed);
+          const baseHold = maxNewHoldSev >= 3 ? 950 : 520;
+          const scaledHold = baseHold / runtime.speed;
+          runtime.holdRemainingMs = Math.max(runtime.holdRemainingMs, scaledHold);
           theater.classList.add("is-beat-hold");
+          if (popupCandidate && (runtime.popupShownCount || 0) < 6) {
+            runtime.popupShownCount = (runtime.popupShownCount || 0) + 1;
+            showDramaPopup(popupCandidate, lang, scaledHold);
+          }
         }
       } else if ($("theaterTicker") && runtime.liveDeckCards.length === 0 && tickerMoments.length > 0) {
         let bestTick = null;

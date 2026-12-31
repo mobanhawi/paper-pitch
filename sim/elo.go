@@ -172,6 +172,7 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 			Name:      name,
 			Color:     color,
 			Formation: DetectFormation(resolvedPlayers),
+			Tactic:    normalizeTactic(st.Tactic),
 			Players:   resolvedPlayers,
 		}
 		applyTeamRatingsAndChem(&rt)
@@ -208,6 +209,8 @@ func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 			rt.Players[i].ChemPips = chem.PlayerPips[i]
 		}
 	}
+	rt.Tactic = normalizeTactic(rt.Tactic)
+	rt.InferredTactic = inferTeamTactic(*rt)
 }
 
 func normalizeNationKey(nation string) string {
@@ -843,6 +846,270 @@ func pickWeightedIndex(rng *rand.Rand, weights []float64) int {
 	return len(weights) - 1
 }
 
+// normalizeTactic canonicalizes user/API tactic inputs to one of the supported stances.
+func normalizeTactic(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", TacticAuto:
+		return TacticAuto
+	case TacticBalanced:
+		return TacticBalanced
+	case TacticParkTheBus, "bus", "park":
+		return TacticParkTheBus
+	case TacticCounter, "counter":
+		return TacticCounter
+	case TacticHighPress, "press", "gegenpress":
+		return TacticHighPress
+	case TacticAllOutAttack, "all_out", "attack":
+		return TacticAllOutAttack
+	default:
+		return TacticAuto
+	}
+}
+
+// inferTeamTactic infers a manager's natural tactical stance from squad shape,
+// ATT/MID/DEF line Elos, forward pace, and attacking chemistry.
+func inferTeamTactic(team ResolvedTeam) string {
+	if len(team.Players) == 0 {
+		return TacticBalanced
+	}
+
+	var defCnt, midCnt, fwdCnt int
+	var fwdPacSum, midPasSum float64
+	for _, p := range team.Players {
+		switch p.AssignedRole {
+		case RoleDEF:
+			defCnt++
+		case RoleMID:
+			midCnt++
+			midPasSum += effStat(p.PAS, p.PositionFit)
+		case RoleFWD:
+			fwdCnt++
+			fwdPacSum += effStat(p.PAC, p.PositionFit)
+		}
+	}
+
+	avgFwdPac := 0.0
+	if fwdCnt > 0 {
+		avgFwdPac = fwdPacSum / float64(fwdCnt)
+	}
+	avgMidPas := 0.0
+	if midCnt > 0 {
+		avgMidPas = midPasSum / float64(midCnt)
+	}
+
+	att := team.Ratings.Attack
+	mid := team.Ratings.Midfield
+	def := team.Ratings.Defense
+	attChem := team.Ratings.AttChem
+
+	// 1. Park the Bus: 5+ defenders OR Defense heavily outweighs Attack & Midfield
+	if defCnt >= 5 || (def >= att+75 && def >= mid+45) {
+		return TacticParkTheBus
+	}
+
+	// 2. All-Out Attack: 4+ forwards OR Attack heavily outweighs Defense & Midfield
+	if fwdCnt >= 4 || (att >= def+85 && att >= mid+45) {
+		return TacticAllOutAttack
+	}
+
+	// 3. Counter Attack: rapid forwards + solid defense without tiki-taka midfield dominance
+	if avgFwdPac >= 85.0 && defCnt >= 4 && fwdCnt >= 2 && def >= att-40 && (avgFwdPac >= avgMidPas+4.0 || def >= mid+25) {
+		return TacticCounter
+	}
+
+	// 4. High Press: packed/dominant midfield + strong attacking chemistry
+	if (midCnt >= 4 && mid >= def+25 && attChem >= 65) ||
+		(mid >= att+55 && mid >= def+55) ||
+		(mid >= 1720 && attChem >= 75 && avgMidPas >= 84.0) {
+		return TacticHighPress
+	}
+
+	return TacticBalanced
+}
+
+// resolveEffectiveTactic returns the active non-auto stance for a team.
+func resolveEffectiveTactic(team ResolvedTeam) string {
+	norm := normalizeTactic(team.Tactic)
+	if norm == TacticAuto {
+		if team.InferredTactic != "" && team.InferredTactic != TacticAuto {
+			return team.InferredTactic
+		}
+		return inferTeamTactic(team)
+	}
+	return norm
+}
+
+func tacticalLabelEn(tactic string) string {
+	switch tactic {
+	case TacticParkTheBus:
+		return "Park the Bus"
+	case TacticCounter:
+		return "Counter Attack"
+	case TacticHighPress:
+		return "High Press"
+	case TacticAllOutAttack:
+		return "All-Out Attack"
+	default:
+		return "Balanced"
+	}
+}
+
+func tacticalLabelAr(tactic string) string {
+	switch tactic {
+	case TacticParkTheBus:
+		return "ركن الأتوبيس"
+	case TacticCounter:
+		return "المرتدات"
+	case TacticHighPress:
+		return "ضغط عالي"
+	case TacticAllOutAttack:
+		return "هجوم كاسح"
+	default:
+		return "متوازن"
+	}
+}
+
+type tacticalModifiers struct {
+	controlDelta      float64
+	buildUpDelta      float64
+	paceThreatDelta   float64
+	aerialDelta       float64
+	setPieceDelta     float64
+	boxDefDelta       float64
+	paceDefDelta      float64
+	pressingDelta     float64
+	keeperDelta       float64
+	shotCreateDelta   float64
+	xgMult            float64
+	counterWeightAdd  float64
+	setPieceWeightAdd float64
+	earlyHalfEdge     float64
+	staminaDrainMult  float64
+	lateDrainMult     float64
+	redCardWeight     float64
+	redCardProbAdd    float64
+	matchupEdge       float64
+}
+
+// computeTacticalModifiers applies both base managerial stance traits and
+// Rock-Paper-Scissors matchup physics against the opponent's stance.
+// Balanced vs Balanced is an exact neutral baseline (0 deltas, 1.0 multipliers).
+func computeTacticalModifiers(myTactic, oppTactic string) tacticalModifiers {
+	m := tacticalModifiers{
+		xgMult:           1.0,
+		staminaDrainMult: 1.0,
+		lateDrainMult:    1.0,
+		redCardWeight:    1.0,
+	}
+
+	// 1. Base stance traits (each stance trades off strengths & vulnerabilities around a neutral ~50% baseline)
+	switch myTactic {
+	case TacticParkTheBus:
+		m.controlDelta = -3.0
+		m.buildUpDelta = -2.2
+		m.boxDefDelta = 3.2
+		m.paceDefDelta = 2.8
+		m.keeperDelta = 2.2
+		m.shotCreateDelta = -0.035
+		m.xgMult = 0.94
+		m.staminaDrainMult = 0.92
+		m.lateDrainMult = 0.96
+		m.redCardWeight = 0.95
+	case TacticCounter:
+		m.controlDelta = -2.5
+		m.buildUpDelta = -1.0
+		m.paceThreatDelta = 3.0
+		m.boxDefDelta = 0.8
+		m.paceDefDelta = 0.6
+		m.xgMult = 1.02
+		m.counterWeightAdd = 0.12
+		m.staminaDrainMult = 0.97
+	case TacticHighPress:
+		m.controlDelta = 3.2
+		m.buildUpDelta = 0.4
+		m.pressingDelta = 2.4
+		m.paceDefDelta = -1.6
+		m.shotCreateDelta = 0.006
+		m.earlyHalfEdge = 1.4
+		m.staminaDrainMult = 1.12
+		m.lateDrainMult = 1.42
+		m.redCardWeight = 1.10
+	case TacticAllOutAttack:
+		m.controlDelta = 1.2
+		m.buildUpDelta = 2.2
+		m.aerialDelta = 1.8
+		m.setPieceDelta = 2.2
+		m.boxDefDelta = -3.0
+		m.paceDefDelta = -3.4
+		m.shotCreateDelta = 0.025
+		m.xgMult = 1.02
+		m.setPieceWeightAdd = 0.05
+		m.staminaDrainMult = 1.08
+		m.lateDrainMult = 1.15
+		m.redCardWeight = 1.40
+		m.redCardProbAdd = 0.020
+	}
+
+	// 2. Rock-Paper-Scissors matchup interactions (~±3.5–5.0% hard counter, ~±2.0% soft counter)
+	switch {
+	case myTactic == TacticParkTheBus && oppTactic == TacticCounter:
+		m.matchupEdge += 2.2
+		m.paceDefDelta += 1.8
+	case myTactic == TacticCounter && oppTactic == TacticParkTheBus:
+		m.matchupEdge -= 2.2
+		m.counterWeightAdd -= 0.08
+		m.shotCreateDelta -= 0.02
+	case myTactic == TacticAllOutAttack && oppTactic == TacticParkTheBus:
+		m.matchupEdge += 1.0
+		m.setPieceDelta += 1.6
+		m.setPieceWeightAdd += 0.04
+	case myTactic == TacticParkTheBus && oppTactic == TacticAllOutAttack:
+		m.matchupEdge -= 0.8
+		m.boxDefDelta -= 0.8
+	case myTactic == TacticCounter && oppTactic == TacticHighPress:
+		m.matchupEdge += 3.6
+		m.paceThreatDelta += 2.8
+		m.counterWeightAdd += 0.10
+		m.xgMult *= 1.03
+	case myTactic == TacticHighPress && oppTactic == TacticCounter:
+		m.matchupEdge -= 2.8
+		m.paceDefDelta -= 2.0
+	case myTactic == TacticCounter && oppTactic == TacticAllOutAttack:
+		m.matchupEdge += 2.6
+		m.paceThreatDelta += 2.0
+		m.counterWeightAdd += 0.08
+		m.xgMult *= 1.02
+	case myTactic == TacticAllOutAttack && oppTactic == TacticCounter:
+		m.matchupEdge -= 2.2
+		m.paceDefDelta -= 1.6
+	case myTactic == TacticHighPress && oppTactic == TacticBalanced:
+		m.matchupEdge += 0.2
+	case myTactic == TacticBalanced && oppTactic == TacticHighPress:
+		m.matchupEdge -= 0.1
+	}
+
+	// Park the Bus lowers match tempo/xG for opponents other than All-Out Attack
+	if oppTactic == TacticParkTheBus && myTactic != TacticAllOutAttack {
+		m.shotCreateDelta -= 0.022
+		m.xgMult *= 0.96
+	}
+
+	return m
+}
+
+func applyTacticalModifiersToProfile(prof *teamTacticalProfile, mod tacticalModifiers) {
+	prof.control = clampFloat(prof.control+mod.controlDelta, 30, 99)
+	prof.buildUp = clampFloat(prof.buildUp+mod.buildUpDelta, 30, 99)
+	prof.paceThreat = clampFloat(prof.paceThreat+mod.paceThreatDelta, 30, 99)
+	prof.aerialThreat = clampFloat(prof.aerialThreat+mod.aerialDelta, 30, 99)
+	prof.setPiece = clampFloat(prof.setPiece+mod.setPieceDelta, 40, 99)
+	prof.boxDefense = clampFloat(prof.boxDefense+mod.boxDefDelta, 25, 99)
+	prof.paceDefense = clampFloat(prof.paceDefense+mod.paceDefDelta, 25, 99)
+	prof.pressing = clampFloat(prof.pressing+mod.pressingDelta, 25, 99)
+	prof.keeperStop = clampFloat(prof.keeperStop+mod.keeperDelta, 26, 99)
+	prof.staminaDrain *= mod.staminaDrainMult
+}
+
 type teamTacticalProfile struct {
 	control        float64
 	buildUp        float64
@@ -1208,8 +1475,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	rngEvents := streams.events
 	rngInjuries := streams.injuries
 
+	tacticA := resolveEffectiveTactic(teamA)
+	tacticB := resolveEffectiveTactic(teamB)
+	tacModA := computeTacticalModifiers(tacticA, tacticB)
+	tacModB := computeTacticalModifiers(tacticB, tacticA)
+
 	profA := buildTeamProfile(teamA)
 	profB := buildTeamProfile(teamB)
+	applyTacticalModifiersToProfile(&profA, tacModA)
+	applyTacticalModifiersToProfile(&profB, tacModB)
 
 	venue := resolveVenueForConfig(cfg)
 	venueEdgeA, venueEdgeB, derbyTempo := 0.0, 0.0, 0.0
@@ -1229,20 +1503,24 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	liveEloB := teamB.Ratings.Overall
 
 	summaryA := TeamTournamentSummary{
-		Name:      teamA.Name,
-		Color:     teamA.Color,
-		StartElo:  liveEloA,
-		Chemistry: teamA.Ratings.Chemistry,
-		AttChem:   teamA.Ratings.AttChem,
-		DefChem:   teamA.Ratings.DefChem,
+		Name:           teamA.Name,
+		Color:          teamA.Color,
+		Tactic:         tacticA,
+		InferredTactic: teamA.InferredTactic,
+		StartElo:       liveEloA,
+		Chemistry:      teamA.Ratings.Chemistry,
+		AttChem:        teamA.Ratings.AttChem,
+		DefChem:        teamA.Ratings.DefChem,
 	}
 	summaryB := TeamTournamentSummary{
-		Name:      teamB.Name,
-		Color:     teamB.Color,
-		StartElo:  liveEloB,
-		Chemistry: teamB.Ratings.Chemistry,
-		AttChem:   teamB.Ratings.AttChem,
-		DefChem:   teamB.Ratings.DefChem,
+		Name:           teamB.Name,
+		Color:          teamB.Color,
+		Tactic:         tacticB,
+		InferredTactic: teamB.InferredTactic,
+		StartElo:       liveEloB,
+		Chemistry:      teamB.Ratings.Chemistry,
+		AttChem:        teamB.Ratings.AttChem,
+		DefChem:        teamB.Ratings.DefChem,
 	}
 
 	type accStat struct {
@@ -1431,14 +1709,21 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			})
 		}
 
-		// Fixed Entropy Event 2: Red Card (~6.5% of matches)
+		// Fixed Entropy Event 2: Red Card (~6.5% baseline, elevated for exposed All-Out Attack lines)
 		redCardMinute := -1
 		redCardTeam := -1
-		if rngEvents.Float64() < probRedCardPerMatch {
+		redCardProb := clampFloat(probRedCardPerMatch+tacModA.redCardProbAdd+tacModB.redCardProbAdd, 0.03, 0.14)
+		if rngEvents.Float64() < redCardProb {
 			totalRedCards++
 			hadChaosThisMatch = true
 			redCardMinute = 14 + rngEvents.IntN(68)
-			redCardTeam = rngEvents.IntN(2)
+			if tacModA.redCardWeight == tacModB.redCardWeight {
+				redCardTeam = rngEvents.IntN(2)
+			} else if rngEvents.Float64() < tacModA.redCardWeight/(tacModA.redCardWeight+tacModB.redCardWeight) {
+				redCardTeam = 0
+			} else {
+				redCardTeam = 1
+			}
 			victimTeam := teamA
 			if redCardTeam == 1 {
 				victimTeam = teamB
@@ -1624,6 +1909,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			} else if pushB < 0 {
 				drainMultB *= 0.82
 			}
+			if minute >= 65 {
+				drainMultA *= tacModA.lateDrainMult
+				drainMultB *= tacModB.lateDrainMult
+			}
 			staminaA = clampFloat(staminaA-profA.staminaDrain*drainMultA*(0.78+rngMatch.Float64()*0.46), 18.0, 100.0)
 			staminaB = clampFloat(staminaB-profB.staminaDrain*drainMultB*(0.78+rngMatch.Float64()*0.46), 18.0, 100.0)
 
@@ -1649,6 +1938,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				attTeamIdx          int
 				attTeam, defTeam    ResolvedTeam
 				attProf, defProf    teamTacticalProfile
+				attTac              tacticalModifiers
 				attSharp, defSharp  float64
 				attPush, defPush    float64
 				attFat, defFat      float64
@@ -1682,6 +1972,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			if attTeamIdx == 0 {
 				attTeam, defTeam = teamA, teamB
 				attProf, defProf = profA, profB
+				attTac = tacModA
 				attSharp, defSharp = sharpA-redPenA-injPenA, sharpB-redPenB-injPenB
 				attPush, defPush = pushA, pushB
 				attFat, defFat = fatA, defFatB
@@ -1691,6 +1982,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			} else {
 				attTeam, defTeam = teamB, teamA
 				attProf, defProf = profB, profA
+				attTac = tacModB
 				attSharp, defSharp = sharpB-redPenB-injPenB, sharpA-redPenA-injPenA
 				attPush, defPush = pushB, pushA
 				attFat, defFat = fatB, defFatA
@@ -1731,9 +2023,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				}
 			} else {
 				wBuild := 0.43 + math.Max(0, (attProf.buildUp-attProf.paceThreat)*0.006)
-				wCounter := 0.26 + math.Max(0, (attProf.paceThreat-defProf.paceDefense)*0.008) + math.Max(0, defPush*0.028) + math.Max(0, (defFat-attFat)*0.014)
+				wCounter := math.Max(0.08, 0.26+math.Max(0, (attProf.paceThreat-defProf.paceDefense)*0.008)+math.Max(0, defPush*0.028)+math.Max(0, (defFat-attFat)*0.014)+attTac.counterWeightAdd)
 				wWing := 0.19 + math.Max(0, (attProf.aerialThreat-defProf.boxDefense)*0.005)
-				wSetPiece := 0.12 + clampFloat(attProf.setPieceEdge*0.006, 0, 0.04)
+				wSetPiece := math.Max(0.08, 0.12+clampFloat(attProf.setPieceEdge*0.006, 0, 0.04)+attTac.setPieceWeightAdd)
 
 				rType := rngMatch.Float64() * (wBuild + wCounter + wWing + wSetPiece)
 				switch {
@@ -1776,22 +2068,26 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				recordHeat(attTeamIdx, midX, midY, 1.0)
 
 				phaseChaos := rngMatch.NormFloat64() * 4.2
+				tacticPhaseBonus := attTac.matchupEdge
+				if minute <= 45 {
+					tacticPhaseBonus += attTac.earlyHalfEdge
+				}
 				switch attackKind {
 				case 0:
 					matchEdge = (attProf.buildUp + attSharp + attChemEdge + attMom*0.8 + attPush*0.6 - attFat*0.65) -
-						(0.45*defProf.pressing + 0.55*defProf.boxDefense + defSharp + defMom*0.5 - defPush*0.4 - defFat*1.18) + phaseChaos
+						(0.45*defProf.pressing + 0.55*defProf.boxDefense + defSharp + defMom*0.5 - defPush*0.4 - defFat*1.18) + tacticPhaseBonus + phaseChaos
 				case 1:
 					matchEdge = (attProf.paceThreat + attSharp + attChemEdge*0.8 + attMom*0.7 + attPush*0.4 - attFat*0.82) -
-						(defProf.paceDefense + defSharp + defMom*0.4 - defPush*0.95 - defFat*1.32) + phaseChaos
+						(defProf.paceDefense + defSharp + defMom*0.4 - defPush*0.95 - defFat*1.32) + tacticPhaseBonus + phaseChaos
 				case 2:
 					matchEdge = (attProf.aerialThreat + attSharp + attChemEdge*0.7 + attMom*0.6 + attPush*0.5 - attFat*0.62) -
-						(defProf.boxDefense + defSharp + defMom*0.4 - defPush*0.3 - defFat*1.10) + phaseChaos
+						(defProf.boxDefense + defSharp + defMom*0.4 - defPush*0.3 - defFat*1.10) + tacticPhaseBonus + phaseChaos
 				case 3:
 					matchEdge = (attProf.setPiece + attSharp*0.6 + attMom*0.5 - attFat*0.30) -
-						(0.65*defProf.boxDefense + 0.35*defProf.keeperStop + defSharp*0.5 - defFat*0.65) + phaseChaos*0.8
+						(0.65*defProf.boxDefense + 0.35*defProf.keeperStop + defSharp*0.5 - defFat*0.65) + tacticPhaseBonus*0.75 + phaseChaos*0.8
 				}
 
-				shotCreateProb := clampFloat(0.66*sigmoid(matchEdge/18.0)+0.22, 0.20, 0.86)
+				shotCreateProb := clampFloat(0.66*sigmoid(matchEdge/18.0)+0.22+attTac.shotCreateDelta, 0.18, 0.88)
 				if rngMatch.Float64() > shotCreateProb {
 					recordHeat(1-attTeamIdx, midX, midY, 0.65)
 					if len(defTeam.Players) > 0 {
@@ -1882,7 +2178,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				shotXG = clampFloat(0.76+(shooterSho-80.0)*0.004-(defProf.keeperStop-82.0)*0.004, 0.62, 0.88)
 			} else if isFreeKick {
 				fkSkill := 0.55*shooterSho + 0.45*effStat(shooter.PAS, shooter.PositionFit)
-				shotXG = clampFloat(0.080*math.Pow(10.0, (fkSkill-80.0)/48.0)*(0.75+rngMatch.Float64()*0.55), 0.04, 0.24)
+				shotXG = clampFloat(0.080*math.Pow(10.0, (fkSkill-80.0)/48.0)*(0.75+rngMatch.Float64()*0.55)*attTac.xgMult, 0.04, 0.26)
 			} else {
 				baseXG := 0.095
 				if attackKind == 1 {
@@ -1891,7 +2187,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 					baseXG = 0.089
 				}
 				shotXG = baseXG * math.Pow(10.0, (matchEdge*0.60+(shooterSho-80.0)*0.52)/76.0)
-				shotXG = clampFloat(shotXG*(0.38+rngMatch.Float64()*1.46), 0.03, 0.48)
+				shotXG = clampFloat(shotXG*(0.38+rngMatch.Float64()*1.46)*attTac.xgMult, 0.03, 0.50)
 			}
 
 			if attTeamIdx == 0 {
@@ -2247,6 +2543,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			DynamicElo:      cfg.DynamicElo,
 			TeamA:           teamA,
 			TeamB:           teamB,
+			TacticA:         tacticA,
+			TacticB:         tacticB,
 			ScoreA:          goalsA,
 			ScoreB:          goalsB,
 			EloABefore:      eloABefore,

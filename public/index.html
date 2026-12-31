@@ -473,6 +473,7 @@
           <div class="draft-turn-info">
             <span id="draftStepBadge" class="draft-step-pill">Pick 1 of 22</span>
             <span id="draftTimerBadge" class="draft-timer-pill hidden" aria-label="Pick timer">0:25</span>
+            <span id="draftBudgetBadge" class="draft-budget-pill hidden" aria-live="polite">120M left</span>
             <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn &mdash; Pick a Goalkeeper (GK)</div>
           </div>
           <div class="draft-controls">
@@ -482,6 +483,7 @@
               <option value="30" data-i18n="timer30">30s Clock</option>
               <option value="60" data-i18n="timer60">60s Clock</option>
             </select>
+            <button id="btnToggleDraftBudget" class="budget-toggle-pill" type="button" aria-pressed="false" data-i18n="budgetFree">Budget: Free</button>
             <button id="btnTogglePassAndPlay" class="pass-play-toggle" type="button" aria-pressed="true">Pass &amp; Play</button>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
             <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
@@ -614,6 +616,9 @@
           </div>
           <div id="teamAMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
           <div id="teamAChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
+          <div class="tactic-row">
+            <button id="teamATacticBtn" class="tactic-pill tactic-auto" type="button" data-team="0" title="Tap to switch managerial tactic">Auto (Balanced)</button>
+          </div>
         </div>
 
         <div class="vs-block" aria-hidden="true">
@@ -632,6 +637,9 @@
           </div>
           <div id="teamBMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
           <div id="teamBChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
+          <div class="tactic-row">
+            <button id="teamBTacticBtn" class="tactic-pill tactic-auto" type="button" data-team="1" title="Tap to switch managerial tactic">Auto (Balanced)</button>
+          </div>
         </div>
       </div>
 

@@ -49,6 +49,15 @@ const state = {
     active: false,
     frozenTeam: null,
   },
+  daily: {
+    active: false,
+    dateKey: "",
+    seed: null,
+    numGames: 1,
+    onComplete: null,
+  },
+  telemetryLandingSent: false,
+  telemetryFirstPickSent: false,
   revealTimers: [],
   oddsTimer: null,
   opponentToastTimer: null,
@@ -77,13 +86,22 @@ const state = {
 
 function trackTelemetry(event, meta = {}) {
   try {
+    const inferredMode = state.daily?.active
+      ? "daily"
+      : state.ghost.active
+        ? "ghost"
+        : state.live.active
+          ? "1v1"
+          : state.soloMode || "solo";
     const matchNumber = meta.matchNumber ?? meta.seasonNumber;
     const payload = JSON.stringify({
       event,
-      mode: meta.mode || (state.live.active ? "1v1" : (state.soloMode || "solo")),
+      mode: meta.mode || inferredMode,
       lang: i18n()?.getLang() || "en",
       ...(meta.numGames ? { numGames: meta.numGames } : {}),
       ...(matchNumber ? { matchNumber } : {}),
+      ...(typeof meta.streak === "number" ? { streak: meta.streak } : {}),
+      ...(meta.date ? { date: meta.date } : {}),
       ...(meta.format ? { format: meta.format } : {}),
       ...(meta.shareChannel ? { shareChannel: meta.shareChannel } : {}),
     });
@@ -279,8 +297,50 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+function renderKitOrInitials(club, nation, teamIdx, name) {
+  const initials = getInitials(name);
+  if (window.ElTashkeelaKits?.renderKitSvg) {
+    return window.ElTashkeelaKits.renderKitSvg(club, nation, teamIdx, initials);
+  }
+  return `<span>${escapeHtml(initials)}</span>`;
+}
+
+function getPlayerDisplayName(player, langOverride) {
+  if (!player) return "";
+  const lang = langOverride || i18n()?.getLang() || "en";
+  let enriched = player;
+  if (lang === "ar" && !player.nameAr && Array.isArray(state.catalog) && state.catalog.length) {
+    const baseId = String(player.id || "").split("-")[0];
+    const hit =
+      state.catalog.find((c) => c.id === player.id || (baseId && c.id === baseId)) ||
+      state.catalog.find((c) => normalizeKey(c.name) === normalizeKey(player.name));
+    if (hit?.nameAr) {
+      enriched = { ...player, nameAr: hit.nameAr };
+    }
+  }
+  if (window.ElTashkeelaDaily?.getDisplayName) {
+    return window.ElTashkeelaDaily.getDisplayName(enriched, lang);
+  }
+  return lang === "ar" && enriched.nameAr ? enriched.nameAr : String(enriched.name || enriched.rawName || "");
+}
+
 function getPitchShortName(name) {
   const clean = String(name || "").trim();
+  const isArabic = /[\u0600-\u06ff]/.test(clean);
+  if (isArabic) {
+    if (clean.length <= 14) return clean;
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      const last = parts[parts.length - 1];
+      const prev = parts[parts.length - 2];
+      if (["أبو", "ابو", "عبد", "بن", "دي", "فان", "ديل", "تير", "ماك"].includes(prev)) {
+        const pair = `${prev} ${last}`;
+        return pair.length <= 15 ? pair : `${pair.slice(0, 14)}…`;
+      }
+      return last.length <= 14 ? last : `${last.slice(0, 13)}…`;
+    }
+    return `${clean.slice(0, 13)}…`;
+  }
   if (clean.length <= 12) return clean;
   const parts = clean.split(/\s+/);
   if (parts.length >= 2) {
@@ -532,14 +592,40 @@ function skeletonClose(a, b) {
   if (b.startsWith(a)) return true;
   return a.length >= 4 && levenshtein(a, b.slice(0, a.length + 1)) <= 1;
 }
-// 0 = no match, 2 = exact skeleton match, 1 = close match.
-function arabicMatch(qTokens, player) {
+function normalizeArabicDirect(str) {
+  return String(str || "")
+    .replace(/[\u064B-\u065F\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .trim();
+}
+function stripArabicAl(tok) {
+  return tok.length > 3 && tok.startsWith("ال") ? tok.slice(2) : tok;
+}
+// 0 = no match, 4 = exact Arabic name/alias match, 3 = prefix/word Arabic match, 2 = exact skeleton, 1 = close skeleton.
+function arabicMatch(qTokens, player, rawQuery = "") {
+  const normQ = normalizeArabicDirect(rawQuery);
+  if (normQ) {
+    const qWords = normQ.split(/\s+/).filter(Boolean).map(stripArabicAl);
+    const arFields = [player.nameAr || "", ...(player.aliases || [])]
+      .filter((s) => ARABIC_RE.test(s))
+      .map(normalizeArabicDirect);
+    for (const f of arFields) {
+      if (!f) continue;
+      if (f === normQ) return 4;
+      const fWords = f.split(/\s+/).filter(Boolean).map(stripArabicAl);
+      if (fWords.some((fw) => fw === stripArabicAl(normQ))) return 4;
+      if (qWords.length && qWords.every((qw) => fWords.some((fw) => fw.startsWith(qw)))) return 3;
+      if (f.includes(normQ)) return 3;
+    }
+  }
   const joinedQ = qTokens.join("");
   let best = 0;
   for (const c of [player.name, ...(player.aliases || [])]) {
     const ct = latinSkeletonTokens(c);
-    if (ct.join("") === joinedQ || (ct.length === qTokens.length && qTokens.every((qt, i) => qt === ct[i]))) return 2;
-    if (qTokens.every((qt) => ct.some((w) => skeletonClose(qt, w))) || (joinedQ.length >= 4 && ct.join("").startsWith(joinedQ))) best = 1;
+    if (ct.join("") === joinedQ || (ct.length === qTokens.length && qTokens.every((qt, i) => qt === ct[i]))) return Math.max(best, 2);
+    if (qTokens.every((qt) => ct.some((w) => skeletonClose(qt, w))) || (joinedQ.length >= 4 && ct.join("").startsWith(joinedQ))) best = Math.max(best, 1);
   }
   return best;
 }
@@ -555,7 +641,7 @@ function searchLocalCatalog(query, opts = {}) {
     const qTokens = arabicSkeletonTokens(query);
     if (!qTokens.length) return [];
     return pool
-      .map((p) => ({ p, m: arabicMatch(qTokens, p) }))
+      .map((p) => ({ p, m: arabicMatch(qTokens, p, query) }))
       .filter((x) => x.m)
       .sort((a, b) => b.m - a.m || b.p.ovr - a.p.ovr)
       .slice(0, limit)
@@ -676,6 +762,7 @@ function buildResolvedFromSelection(pick, teamIdx, assignedPos, coords) {
     if (fresh) {
       fresh.id = `${fresh.id}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       if (pick.img) fresh.img = pick.img;
+      if (pick.nameAr) fresh.nameAr = pick.nameAr;
       return fresh;
     }
   }
@@ -753,18 +840,19 @@ function attachPlayerAutocomplete({
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
       const thumb = cachedImg
         ? `<img src="${escapeHtml(cachedImg)}" alt="" />`
-        : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+        : renderKitOrInitials(p.club, p.nation, undefined, p.name);
       const meta = [p.club, p.nation].filter(Boolean).join(" · ");
       const rightSlot = isTaken
         ? `<span class="ac-taken-tag">On ${escapeHtml(clash.teamName)}</span>`
         : `<span class="ac-ovr">${badgeOverride || p.ovr}</span>`;
 
+      const acNameText = getPlayerDisplayName(p);
       return `
         <div class="ac-item ${isTaken ? "is-taken" : ""}" role="option" data-ac-idx="${entryIdx}">
           <span class="ac-pos">${escapeHtml(p.pos || "CM")}</span>
           <div class="ac-thumb">${thumb}</div>
           <div class="ac-main">
-            <div class="ac-name">${highlightMatch(p.name, query)}</div>
+            <div class="ac-name">${highlightMatch(acNameText, query)}</div>
             <div class="ac-meta">${escapeHtml(meta || "World Football")}</div>
           </div>
           ${rightSlot}
@@ -951,6 +1039,9 @@ function startDraftMode() {
   if (state.live.active) {
     leaveLiveRoom();
   }
+  state.ghost.active = false;
+  state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
+  window.ElTashkeelaDaily?.setDailyActive?.(false);
   state.soloMode = "solo";
   trackTelemetry("draft_started", { mode: "solo" });
   hideBanner();
@@ -1107,7 +1198,7 @@ function getRemainingSoloSlots() {
   }
   return DRAFT_SLOTS.map((s, idx) => ({ ...s, slotIdx: idx })).filter((s) => {
     if (pickedKeys.has(s.slotIdx)) return false;
-    if (state.ghost.active && s.teamIdx !== 1) return false;
+    if ((state.ghost.active || state.daily?.active) && s.teamIdx !== 1) return false;
     return true;
   });
 }
@@ -1169,6 +1260,11 @@ function draftPickPlayer(pick, opts = {}) {
   const fresh = buildResolvedFromSelection(pick, slot.teamIdx, slot.pos, { x: slot.x, y: slot.y });
   if (!fresh) return;
 
+  if (!state.telemetryFirstPickSent) {
+    state.telemetryFirstPickSent = true;
+    const fpMode = state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo";
+    trackTelemetry("first_pick", { mode: fpMode });
+  }
   state.draft.firstPickDone = true;
   try {
     localStorage.setItem("eltashkeela_first_pick_done", "1");
@@ -1199,13 +1295,48 @@ function draftPickPlayer(pick, opts = {}) {
 
   if (nextSlot) {
     selectSquadTab(nextSlot.teamIdx);
-    startDraftPickTimer();
+    const shouldPassHandoff =
+      !state.live.active &&
+      !state.ghost.active &&
+      !state.daily?.active &&
+      nextSlot.teamIdx !== slot.teamIdx &&
+      Boolean(window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
+
+    if (shouldPassHandoff) {
+      stopDraftPickTimer();
+      const pickerBody = $("draftPickerBody");
+      pickerBody?.classList.add("hidden");
+      const nextTeam = state.matchup.teams[nextSlot.teamIdx];
+      const nextTeamName = nextTeam?.name || (nextSlot.teamIdx === 1 ? "Red Squad" : "Blue Squad");
+      const nextColor = nextTeam?.color || (nextSlot.teamIdx === 1 ? "#c81d25" : "#1b499b");
+      window.ElTashkeelaDaily.showPassHandoffOverlay(nextTeamName, nextColor, () => {
+        pickerBody?.classList.remove("hidden");
+        startDraftPickTimer();
+      });
+    } else {
+      startDraftPickTimer();
+    }
   } else {
     stopDraftPickTimer();
-    const mode = state.ghost.active ? "ghost" : "solo";
-    trackTelemetry("draft_completed", { mode, numGames: Number($("numGamesInput")?.value) || 100 });
+    const isDaily = Boolean(state.daily?.active);
+    const mode = isDaily ? "daily" : state.ghost.active ? "ghost" : "solo";
+    trackTelemetry("draft_completed", {
+      mode,
+      numGames: isDaily ? state.daily.numGames || 1 : Number($("numGamesInput")?.value) || 100,
+      ...(isDaily && state.daily.dateKey ? { date: state.daily.dateKey } : {}),
+    });
     flashPreKickoffOdds(() => {
-      if (state.ghost.active) {
+      if (isDaily) {
+        const dailyCfg = {
+          seed: state.daily.seed,
+          numGames: state.daily.numGames || 1,
+          dynamicElo: false,
+          mode: "daily",
+          onComplete: state.daily.onComplete,
+        };
+        closeDraftMode();
+        runTournament(dailyCfg);
+      } else if (state.ghost.active) {
         closeDraftMode();
         runTournament();
       }
@@ -1269,12 +1400,27 @@ function autoFillRemainingDraft() {
     state.draft.focusedSlotIdx = null;
   }
   state.draft.firstPickDone = true;
-  const mode = state.ghost.active ? "ghost" : "solo";
-  trackTelemetry("draft_completed", { mode, numGames: Number($("numGamesInput")?.value) || 100 });
+  const isDaily = Boolean(state.daily?.active);
+  const mode = isDaily ? "daily" : state.ghost.active ? "ghost" : "solo";
+  trackTelemetry("draft_completed", {
+    mode,
+    numGames: isDaily ? state.daily.numGames || 1 : Number($("numGamesInput")?.value) || 100,
+    ...(isDaily && state.daily.dateKey ? { date: state.daily.dateKey } : {}),
+  });
   recalculateAndRender();
   renderDraftBar();
   flashPreKickoffOdds(() => {
-    if (state.ghost.active) {
+    if (isDaily) {
+      const dailyCfg = {
+        seed: state.daily.seed,
+        numGames: state.daily.numGames || 1,
+        dynamicElo: false,
+        mode: "daily",
+        onComplete: state.daily.onComplete,
+      };
+      closeDraftMode();
+      runTournament(dailyCfg);
+    } else if (state.ghost.active) {
       closeDraftMode();
       runTournament();
     }
@@ -1554,6 +1700,7 @@ function renderDraftBar() {
     $("btnDraftUndo").classList.toggle("hidden", room.you?.role === "spectator" || room.phase === "banning");
     $("btnDraftAutoFill").classList.add("hidden");
     $("btnDraftClose").classList.add("hidden");
+    $("btnTogglePassAndPlay")?.classList.add("hidden");
     $("draftTimerSelect")?.classList.add("hidden");
     if ($("draftPoolCount")) {
       $("draftPoolCount").textContent = `${themePool.length} players`;
@@ -1661,6 +1808,7 @@ function renderDraftBar() {
   $("btnDraftUndo").classList.remove("hidden");
   $("btnDraftClose").classList.remove("hidden");
   $("draftTimerSelect")?.classList.remove("hidden");
+  $("btnTogglePassAndPlay")?.classList.toggle("hidden", Boolean(state.ghost.active || state.daily?.active));
 
   if (!state.draft.active) {
     stopDraftPickTimer();
@@ -1690,7 +1838,8 @@ function renderDraftBar() {
   });
   const searchInput = $("draftSearchInput");
   if (searchInput) {
-    searchInput.placeholder = themeDef.placeholder;
+    const lang = i18n()?.getLang() || "en";
+    searchInput.placeholder = lang === "ar" || activeTheme === "all" ? t("searchDraftPlaceholder") : themeDef.placeholder;
   }
 
   const slot = getCurrentDraftSlot();
@@ -1711,7 +1860,13 @@ function renderDraftBar() {
     return;
   }
 
-  const teamName = state.matchup?.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Squad" : "Blue Squad");
+  const rawTeamName = state.matchup?.teams[slot.teamIdx]?.name;
+  const teamName =
+    rawTeamName && rawTeamName !== "Red Squad" && rawTeamName !== "Blue Squad"
+      ? rawTeamName
+      : slot.teamIdx === 1
+        ? t("teamRed")
+        : t("teamBlue");
   const locPosLabel = posLabelLocalized(slot.pos, slot.label);
   bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
   $("draftStepBadge").textContent = t("draftPickCount", { current: done + 1, total });
@@ -1737,17 +1892,18 @@ function normalizeClubChemKey(club, nation) {
 
 function computeCandidateLinkDelta(teamIdx, candidate, slot) {
   const team = state.matchup?.teams?.[teamIdx];
-  if (!team || !slot) return { chemDelta: 0, linkScore: 0, previewLinks: [] };
+  if (!team || !slot) return { chemDelta: 0, linkScore: 0, unitTag: "", previewLinks: [] };
 
   const candClub = normalizeClubChemKey(candidate.club, candidate.nation);
   const candNation = String(candidate.nation || "").trim().toLowerCase();
   const candEra = String(candidate.era || "").trim().toLowerCase();
+  const cleanCandClub = String(candidate.club || "").replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim();
 
   let linkPoints = 0;
   const previewLinks = [];
-  for (const mate of team.players) {
+  team.players.forEach((mate, mateIdx) => {
     const dist = Math.hypot((mate.x || 50) - slot.x, (mate.y || 50) - slot.y);
-    if (dist > 52) continue;
+    if (dist > 32) return;
     const mateClub = normalizeClubChemKey(mate.club, mate.nation);
     const mateNation = String(mate.nation || "").trim().toLowerCase();
     const mateEra = String(mate.era || "").trim().toLowerCase();
@@ -1761,21 +1917,47 @@ function computeCandidateLinkDelta(teamIdx, candidate, slot) {
     if (sameEra) w += 1;
     if (w > 0) {
       linkPoints += w;
+      let tier = "era";
+      let label = String(candidate.era || "").toUpperCase();
+      if (sameClub && sameNation) {
+        tier = "perfect";
+        label = cleanCandClub || candidate.nation || "";
+      } else if (sameClub) {
+        tier = "club";
+        label = cleanCandClub;
+      } else if (sameNation) {
+        tier = "country";
+        label = candidate.nation || "";
+      }
       previewLinks.push({
+        teamIdx,
+        toIdx: mateIdx,
         fromX: slot.x,
         fromY: slot.y,
         toX: mate.x,
         toY: mate.y,
-        tier: sameClub ? "green" : "amber",
+        tier,
+        weight: w,
+        label,
       });
     }
-  }
+  });
 
   const posBonus = candidate.pos === slot.pos ? 3 : candidate.role === slot.role ? 1 : -4;
   const chemDelta = Math.max(0, Math.min(18, Math.round(linkPoints * 1.1 + (posBonus > 0 ? 1 : 0))));
+  const slotPos = String(slot.pos || "").toUpperCase();
+  const isAtt = slot.role === "FWD" || ["CAM", "CM", "LM", "RM", "AM"].includes(slotPos);
+  const isDef = slot.role === "GK" || slot.role === "DEF" || ["CDM", "CM", "DM"].includes(slotPos);
+  const lang = i18n()?.getLang() || "en";
+  let unitTag = "";
+  if (isAtt && !isDef) unitTag = lang === "ar" ? "هجوم" : "ATT";
+  else if (isDef && !isAtt) unitTag = lang === "ar" ? "دفاع" : "DEF";
+  else if (isAtt && isDef) unitTag = lang === "ar" ? "وسط" : "MID";
+
   return {
     chemDelta,
     linkScore: linkPoints * 1.6 + posBonus,
+    unitTag,
     previewLinks,
   };
 }
@@ -1784,7 +1966,8 @@ function openPlayerStatDrawer(player) {
   const drawer = $("playerStatDrawer");
   if (!drawer || !player) return;
   const lang = i18n()?.getLang() || "en";
-  const displayName = lang === "ar" && player.nameAr ? `${player.nameAr} (${player.name})` : player.name;
+  const arName = getPlayerDisplayName(player, "ar");
+  const displayName = lang === "ar" && arName && arName !== player.name ? `${arName} (${player.name})` : getPlayerDisplayName(player, lang);
   $("statDrawerName").textContent = displayName;
   $("statDrawerScope").textContent = player.scope || "2026/27 Modern";
   const st = player.stats || { g: 0, a: 0, apps: 0 };
@@ -1831,6 +2014,7 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
   state.draft.previewCandidate = candidate;
   state.draft.previewLinks = deltaInfo.previewLinks || [];
   renderPitchChemLinks();
+  window.ElTashkeelaChem?.highlightPreviewTeammates(state.draft.previewLinks);
 
   document.querySelectorAll("#draftQuickPicks .candidate-card").forEach((el) => {
     el.classList.toggle("is-selected", el.dataset.playerId === candidate.id);
@@ -1839,11 +2023,14 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
   const confirmBtn = $("btnDraftConfirmPick");
   if (confirmBtn) {
     confirmBtn.classList.remove("hidden");
-    const shortName = getPitchShortName(candidate.name);
-    confirmBtn.textContent =
-      deltaInfo.chemDelta > 0
-        ? t("lockInDelta", { name: shortName, delta: deltaInfo.chemDelta })
-        : t("lockIn", { name: shortName });
+    const shortName = getPitchShortName(getPlayerDisplayName(candidate));
+    if (deltaInfo.chemDelta > 0) {
+      confirmBtn.textContent = deltaInfo.unitTag
+        ? t("lockInDelta", { name: shortName, delta: `${deltaInfo.chemDelta} ${deltaInfo.unitTag}` })
+        : t("lockInDelta", { name: shortName, delta: deltaInfo.chemDelta });
+    } else {
+      confirmBtn.textContent = t("lockIn", { name: shortName });
+    }
     confirmBtn.onclick = () => draftPickPlayer(candidate);
   }
 }
@@ -1877,18 +2064,27 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
   const roleFiltered = rawPool.filter((p) => p.pos === slot.pos || p.role === slot.role);
   const candidateBase = (roleFiltered.length >= 5 ? roleFiltered : rawPool).slice(0, 30);
 
-  // Pre-sort 5 candidates by ovr + live linkDelta
-  const ranked = candidateBase
-    .map((p) => {
-      const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
-      return {
-        player: p,
-        deltaInfo,
-        fitScore: p.ovr + deltaInfo.linkScore,
-      };
-    })
-    .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr)
-    .slice(0, 5);
+  const dailyTray =
+    state.daily?.active && window.ElTashkeelaDaily?.getDailyTrayForSlot
+      ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool)
+      : null;
+
+  const ranked = (dailyTray && dailyTray.length
+    ? dailyTray.map((p) => {
+        const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+        return { player: p, deltaInfo, fitScore: p.ovr + deltaInfo.linkScore };
+      })
+    : candidateBase
+        .map((p) => {
+          const deltaInfo = computeCandidateLinkDelta(slot.teamIdx, p, slot);
+          return {
+            player: p,
+            deltaInfo,
+            fitScore: p.ovr + deltaInfo.linkScore,
+          };
+        })
+        .sort((a, b) => b.fitScore - a.fitScore || b.player.ovr - a.player.ovr)
+        .slice(0, 5));
 
   quickWrap.innerHTML = "";
   const prevId = state.draft.previewCandidate?.id;
@@ -1907,8 +2103,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       deltaInfo.chemDelta > 0
         ? `<span class="cand-chem-delta">+${deltaInfo.chemDelta}</span>`
         : "";
-    const lang = i18n()?.getLang() || "en";
-    const displayName = lang === "ar" && p.nameAr ? p.nameAr : getPitchShortName(p.name);
+    const displayName = getPlayerDisplayName(p);
 
     card.innerHTML = `
       <div class="cand-top">
@@ -2223,7 +2418,8 @@ function applyLiveRoomSnapshot(room) {
   // Sync series config inputs
   if ($("numGamesInput")) $("numGamesInput").value = String(room.numGames);
   if ($("dynamicEloCheck")) $("dynamicEloCheck").checked = Boolean(room.dynamicElo);
-  document.querySelectorAll(".btn-chip").forEach((b) => {
+  document.querySelectorAll(".preset-group .btn-chip").forEach((b) => {
+    if (!b.dataset.n) return;
     b.classList.toggle("active", Number(b.dataset.n) === Number(room.numGames));
   });
 
@@ -2446,11 +2642,80 @@ function showGhostChallengeBanner(frozenTeam) {
   card.classList.remove("hidden");
 }
 
+function startDailyDraftWithSeed({ dateKey, seed, numGames = 1, opponent, onComplete } = {}) {
+  if (!state.wasmReady || !opponent || !Array.isArray(opponent.players)) return;
+  if (state.live.active) leaveLiveRoom();
+  hideBanner();
+
+  state.ghost.active = false;
+  state.daily = {
+    active: true,
+    dateKey: dateKey || "",
+    seed: Number(seed) || 1,
+    numGames: Math.max(1, Number(numGames) || 1),
+    onComplete: typeof onComplete === "function" ? onComplete : null,
+  };
+  window.ElTashkeelaDaily?.setDailyActive?.(true);
+
+  const lang = i18n()?.getLang() || "en";
+  state.matchup = JSON.parse(
+    window.PaperSoccerSim.resolveTeams(
+      JSON.stringify({
+        teams: [
+          {
+            name: opponent.name || "Daily XI",
+            color: opponent.color || "#1b499b",
+            players: opponent.players.map((p) => ({
+              rawName: p.rawName || p.name,
+              pos: p.assignedPos || p.pos || "CM",
+              x: p.x,
+              y: p.y,
+            })),
+          },
+          { name: lang === "ar" ? "تشكيلتك" : "Your Daily XI", color: "#c81d25", players: [] },
+        ],
+      })
+    )
+  );
+  // Restore nameAr onto resolved opponent players for crisp Arabic rendering
+  if (state.matchup?.teams?.[0]?.players) {
+    state.matchup.teams[0].players.forEach((rp, idx) => {
+      const src = opponent.players[idx];
+      if (src?.nameAr) rp.nameAr = src.nameAr;
+    });
+  }
+  state.lastResult = null;
+  stopDraftPickTimer();
+  state.draft = {
+    active: true,
+    step: 0,
+    history: [],
+    theme: "all",
+    timerSeconds: 0,
+    timerRemaining: 0,
+    timerId: null,
+    previewCandidate: null,
+    previewLinks: [],
+    focusedSlotIdx: null,
+    firstPickDone: state.draft.firstPickDone,
+  };
+  $("ghostChallengeCard")?.classList.add("hidden");
+  $("pitchSection").classList.remove("hidden");
+  $("simTheater")?.classList.add("hidden");
+  $("resultsSection").classList.add("hidden");
+  selectSquadTab(1);
+  recalculateAndRender();
+  renderDraftBar();
+  $("pitchSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function startGhostChallengeDraft() {
   if (!state.wasmReady || !state.matchup || !state.ghost.frozenTeam) return;
   if (state.live.active) leaveLiveRoom();
   hideBanner();
 
+  state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
+  window.ElTashkeelaDaily?.setDailyActive?.(false);
   const frozen = state.ghost.frozenTeam;
   state.ghost.active = true;
   state.matchup = JSON.parse(
@@ -2543,8 +2808,14 @@ async function boot() {
       showBanner,
       escapeHtml,
       drawRoundRect,
+      startDailyDraftWithSeed,
     };
     window.dispatchEvent(new CustomEvent("eltashkeela:ready"));
+
+    if (!state.telemetryLandingSent) {
+      state.telemetryLandingSent = true;
+      trackTelemetry("landing_view", { mode: "solo" });
+    }
 
     // Auto-join if user opened a /league/<CODE> or /room/<CODE> invite link
     const leagueMatch = window.location.pathname.match(/^\/league\/([A-Za-z0-9]{4,10})\/?$/);
@@ -2607,44 +2878,9 @@ function chemTierClass(chem) {
 }
 
 function renderPitchChemLinks() {
-  const svg = $("pitchChemLayer");
-  const legend = $("pitchChemLegend");
-  if (!svg || !state.matchup) return;
-  const lines = [];
-  state.matchup.teams.forEach((team) => {
-    const links = team.chemLinks || [];
-    links.forEach((lk) => {
-      const p1 = team.players[lk.fromIndex];
-      const p2 = team.players[lk.toIndex];
-      if (!p1 || !p2) return;
-      let stroke = "rgba(255,255,255,0.72)";
-      let dash = 'stroke-dasharray="1.8 1.3"';
-      let width = "0.52";
-      if (lk.kind === "perfect") {
-        stroke = "#ffd41a";
-        dash = "";
-        width = "0.82";
-      } else if (lk.kind === "club") {
-        stroke = "#42f587";
-        dash = "";
-        width = "0.66";
-      }
-      lines.push(
-        `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" ${dash} opacity="0.88" />`
-      );
-    });
-  });
-  // Render preview green/amber links when tapping a candidate card in the draft tray
-  (state.draft.previewLinks || []).forEach((pl) => {
-    const stroke = pl.tier === "green" ? "#22c55e" : "#f59e0b";
-    lines.push(
-      `<line x1="${pl.fromX}" y1="${pl.fromY}" x2="${pl.toX}" y2="${pl.toY}" stroke="${stroke}" stroke-width="1.05" stroke-dasharray="2.2 1.2" stroke-linecap="round" opacity="0.96" />`
-    );
-  });
-
-  svg.innerHTML = lines.join("");
-  if (legend) {
-    legend.classList.toggle("hidden", lines.length === 0);
+  if (!state.matchup) return;
+  if (window.ElTashkeelaChem?.renderPitchChemLinks) {
+    window.ElTashkeelaChem.renderPitchChemLinks(state.matchup, state.draft.previewLinks);
   }
 }
 
@@ -2691,7 +2927,7 @@ function renderPitchAndRosters() {
   $("rosterHeadingA").textContent = `${defendingChamp === "blue" ? "👑 " : ""}${teamA.name} (${teamA.players.length})`;
   $("rosterHeadingB").textContent = `${defendingChamp === "red" ? "👑 " : ""}${teamB.name} (${teamB.players.length})`;
 
-  renderPitchChemLinks();
+  window.ElTashkeelaChem?.renderPitchZoneChemBadges(state.matchup);
 
   const layer = $("pitchPlayersLayer");
   layer.innerHTML = "";
@@ -2703,12 +2939,16 @@ function renderPitchAndRosters() {
       token.style.top = `${p.y}%`;
       token.dataset.teamIdx = String(tIdx);
       token.dataset.playerIdx = String(pIdx);
-      token.title = `${p.name} (${p.assignedPos})${p.isCaptain ? " (C)" : ""}`;
+      if (typeof p.chemPips === "number") {
+        token.dataset.chemPips = String(p.chemPips);
+      }
+      const pDisplay = getPlayerDisplayName(p);
+      token.title = `${pDisplay} (${p.assignedPos})${p.isCaptain ? " (C)" : ""}`;
 
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
       const avatarInner = cachedImg
-        ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
-        : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+        ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(pDisplay)}" />`
+        : renderKitOrInitials(p.club, p.nation, tIdx, p.name);
 
       const oopBadge = p.positionFit < 0.85
         ? `<span class="token-oop" title="Out of position (${Math.round(p.positionFit * 100)}% fit)">OOP</span>`
@@ -2716,14 +2956,18 @@ function renderPitchAndRosters() {
       const capBadge = p.isCaptain
         ? `<span class="token-captain" title="Captain (C)">C</span>`
         : "";
+      const pipsHtml = window.ElTashkeelaChem?.renderTokenChemPips
+        ? window.ElTashkeelaChem.renderTokenChemPips(p)
+        : "";
 
       token.innerHTML = `
         <div class="token-avatar" data-photo-id="${escapeHtml(p.id)}">${avatarInner}</div>
         <span class="token-ovr">${p.ovr}</span>
         ${capBadge}
         ${oopBadge}
+        ${pipsHtml}
         <div class="token-plate">
-          <div class="token-name">${escapeHtml(getPitchShortName(p.name))}</div>
+          <div class="token-name">${escapeHtml(getPitchShortName(pDisplay))}</div>
           <div class="token-pos">${escapeHtml(p.assignedPos)}</div>
         </div>
       `;
@@ -2733,6 +2977,7 @@ function renderPitchAndRosters() {
     });
   });
 
+  renderPitchChemLinks();
   renderRosterList($("rosterListA"), teamA, 0);
   renderRosterList($("rosterListB"), teamB, 1);
   renderPitchGhostSlot();
@@ -2746,9 +2991,10 @@ function renderRosterList(container, team, teamIdx) {
   }
   team.players.forEach((p, pIdx) => {
     const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
+    const pDisplay = getPlayerDisplayName(p);
     const thumbHtml = cachedImg
-      ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(p.name)}" />`
-      : `<span>${escapeHtml(getInitials(p.name))}</span>`;
+      ? `<img src="${escapeHtml(cachedImg)}" alt="${escapeHtml(pDisplay)}" />`
+      : renderKitOrInitials(p.club, p.nation, teamIdx, p.name);
 
     const subHtml = p.positionFit < 0.85
       ? `<span class="oop-flag">Out of position (plays ${escapeHtml(p.naturalPos)})</span>`
@@ -2763,7 +3009,7 @@ function renderRosterList(container, team, teamIdx) {
       <span class="roster-pos">${escapeHtml(p.assignedPos)}</span>
       <div class="roster-thumb" data-photo-id="${escapeHtml(p.id)}">${thumbHtml}</div>
       <div class="roster-info">
-        <div class="roster-name">${escapeHtml(p.name)} ${capTag}</div>
+        <div class="roster-name">${escapeHtml(pDisplay)} ${capTag}</div>
         <div class="roster-sub">${subHtml}</div>
       </div>
       <div class="roster-elo">
@@ -2777,7 +3023,7 @@ function renderRosterList(container, team, teamIdx) {
 }
 
 function canEditTeam(teamIdx) {
-  if (state.ghost.active && teamIdx === 0) return false;
+  if ((state.ghost.active || state.daily?.active) && teamIdx === 0) return false;
   if (!state.live.active) return true;
   const room = state.live.room;
   if (!room || room.phase === "finished") return false;
@@ -2829,10 +3075,26 @@ function handleSwapTap(teamIdx, playerIdx, tokenEl) {
   toggleSwapMode(false);
 }
 
-// --- Drag-on-Pitch or Click-to-Edit ---
+// --- Drag-on-Pitch or Click-to-Edit (+ non-blocking Chemistry Inspection) ---
 function attachDragOrClick(token, teamIdx, playerIdx) {
+  // Desktop hover inspection (mouse only so touch taps stay crisp)
+  token.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse" && !token.classList.contains("dragging")) {
+      window.ElTashkeelaChem?.inspectPlayerLinks(teamIdx, playerIdx, state.matchup);
+    }
+  });
+  token.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") {
+      window.ElTashkeelaChem?.clearInspection();
+    }
+  });
+
   if (!canEditTeam(teamIdx)) {
     token.classList.add("is-locked");
+    token.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.ElTashkeelaChem?.inspectPlayerLinks(teamIdx, playerIdx, state.matchup);
+    });
     return;
   }
 
@@ -2853,7 +3115,10 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
     const onMove = (ev) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
-      if (Math.hypot(dx, dy) > 6) moved = true;
+      if (Math.hypot(dx, dy) > 6) {
+        if (!moved) window.ElTashkeelaChem?.clearInspection();
+        moved = true;
+      }
       if (!moved) return;
 
       const pctX = Math.max(5, Math.min(95, ((ev.clientX - pitchRect.left) / pitchRect.width) * 100));
@@ -2871,6 +3136,8 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
       if (!moved) {
         if (state.swap.active) {
           handleSwapTap(teamIdx, playerIdx, token);
+        } else if (window.ElTashkeelaChem?.isChemXrayActive()) {
+          window.ElTashkeelaChem.inspectPlayerLinks(teamIdx, playerIdx, state.matchup);
         } else {
           openEditModal(teamIdx, playerIdx);
         }
@@ -3006,6 +3273,9 @@ function addNewPlayer(teamIdx) {
 
 // --- Live Simulation Progress Theater ---
 function cancelSimAnimation() {
+  if (window.ElTashkeelaTheater?.cancelSimAnimation) {
+    window.ElTashkeelaTheater.cancelSimAnimation();
+  }
   if (state.simAnimRaf) {
     cancelAnimationFrame(state.simAnimRaf);
     state.simAnimRaf = null;
@@ -3104,137 +3374,212 @@ function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
   `;
 }
 
-function renderLiveSparklineSvg(res, progress) {
-  const pts = res.eloHistory || [];
+function renderLiveSparklineSvg(res, progress, eventCards = []) {
   const w = 260;
   const h = 190;
-  const pad = { top: 16, right: 12, bottom: 24, left: 12 };
-  if (pts.length < 2) {
-    return `<svg viewBox="0 0 ${w} ${h}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="12" fill="#5e6b85" font-weight="700">Live Match Pace</text></svg>`;
-  }
-  const count = Math.max(2, Math.ceil(pts.length * progress));
-  const slice = pts.slice(0, count);
-  const allVals = pts.flatMap((p) => [p.eloA, p.eloB]);
-  const minV = Math.min(...allVals) - 12;
-  const maxV = Math.max(...allVals) + 12;
-  const span = Math.max(30, maxV - minV);
-  const maxGame = Math.max(1, pts[pts.length - 1].game);
+  const pad = { top: 18, right: 14, bottom: 24, left: 14 };
+  const eventColor = (kind) => {
+    if (kind === "red_card" || kind === "chaos_thriller") return "#dc2626";
+    if (kind === "injury" || kind === "penalty_missed") return "#ea580c";
+    if (kind === "gk_masterclass" || kind === "penalty_saved") return "#0284c7";
+    if (kind === "hat_trick" || kind === "late_winner" || kind === "penalty_goal" || kind === "chem_clash") return "#eab308";
+    return "#7c3aed";
+  };
+  const lang = i18n()?.getLang?.() || "en";
 
+  // Single-match mode: plot real minute-by-minute goal difference (0' → 90'+)
+  if (res.numGames === 1) {
+    const match = res.sampleMatches?.[0];
+    const goals = [...(match?.goals || [])].sort((a, b) => a.minute - b.minute);
+    const maxMin = Math.max(90, ...goals.map((g) => g.minute || 0), ...(eventCards || []).map((c) => c.minute || 0));
+    const curMin = Math.max(1, Math.round(maxMin * Math.min(1, progress)));
+    const pts = [{ min: 0, diff: 0 }];
+    let diff = 0;
+    for (const g of goals) {
+      if (g.minute <= curMin) {
+        pts.push({ min: Math.max(0, g.minute - 0.1), diff });
+        diff += g.teamIndex === 0 ? 1 : -1;
+        pts.push({ min: g.minute, diff });
+      }
+    }
+    pts.push({ min: curMin, diff });
+    const absMax = Math.max(2, ...goals.map((_, idx) => idx + 1));
+    const sx = (m) => pad.left + (m / maxMin) * (w - pad.left - pad.right);
+    const sy = (d) => pad.top + ((absMax - d) / (absMax * 2)) * (h - pad.top - pad.bottom);
+    const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.min).toFixed(1)},${sy(p.diff).toFixed(1)}`).join(" ");
+    const diffAtMin = (m) => {
+      let d = 0;
+      for (const g of goals) {
+        if (g.minute <= m) d += g.teamIndex === 0 ? 1 : -1;
+      }
+      return d;
+    };
+    const dots = (eventCards || [])
+      .filter((c) => c.severity >= 2 && (c.minute || 0) <= curMin)
+      .map((c) => {
+        const cm = Math.max(0, Math.min(maxMin, c.minute || 0));
+        return `<circle cx="${sx(cm).toFixed(1)}" cy="${sy(diffAtMin(cm)).toFixed(1)}" r="${c.severity >= 3 ? "4.6" : "3.4"}" fill="${eventColor(c.kind)}" stroke="#121417" stroke-width="1.3" />`;
+      })
+      .join("");
+    const last = pts[pts.length - 1];
+    return `
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live match flow graph">
+        <line x1="${pad.left}" y1="${sy(0).toFixed(1)}" x2="${w - pad.right}" y2="${sy(0).toFixed(1)}" stroke="#cfc5b0" stroke-dasharray="4 4" />
+        <path d="${pathD}" fill="none" stroke="${diff > 0 ? "#1b499b" : diff < 0 ? "#c81d25" : "#0e6334"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        <circle cx="${sx(last.min).toFixed(1)}" cy="${sy(last.diff).toFixed(1)}" r="4.2" fill="${diff > 0 ? "#1b499b" : diff < 0 ? "#c81d25" : "#0e6334"}" stroke="#fcf9f2" stroke-width="1.5" />
+        <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? "البداية" : "0'"}</text>
+        <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#666c75" font-weight="700">${curMin}'</text>
+      </svg>
+    `;
+  }
+
+  // Multi-game series: prefer real checkpoints; fall back to eloHistory.
+  const cps = Array.isArray(res.checkpoints) && res.checkpoints.length >= 2 ? res.checkpoints : null;
+  const rawPts = cps
+    ? [
+        { game: 0, eloA: res.teams[0].startElo || 1000, eloB: res.teams[1].startElo || 1000, lead: 0 },
+        ...cps.map((cp) => ({ game: cp.game, eloA: cp.eloA, eloB: cp.eloB, lead: cp.winsA - cp.winsB })),
+      ]
+    : (res.eloHistory || []).map((p) => ({ game: p.game, eloA: p.eloA, eloB: p.eloB, lead: 0 }));
+
+  if (rawPts.length < 2) {
+    return `<svg viewBox="0 0 ${w} ${h}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="12" fill="#666c75" font-weight="700">${lang === "ar" ? "إيقاع السلسلة" : "Series Pace"}</text></svg>`;
+  }
+
+  const allElos = rawPts.flatMap((p) => [p.eloA, p.eloB]);
+  const eloSpanRaw = Math.max(...allElos) - Math.min(...allElos);
+  const useLeadMode = cps && eloSpanRaw < 2;
+
+  const count = Math.max(2, Math.ceil(rawPts.length * Math.min(1, progress)));
+  const slice = rawPts.slice(0, count);
+  const maxGame = Math.max(1, rawPts[rawPts.length - 1].game);
   const sx = (game) => pad.left + (game / maxGame) * (w - pad.left - pad.right);
+
+  if (useLeadMode) {
+    const absMax = Math.max(2, ...rawPts.map((p) => Math.abs(p.lead)));
+    const sy = (lead) => pad.top + ((absMax - lead) / (absMax * 2)) * (h - pad.top - pad.bottom);
+    const leadAtGame = (g) => {
+      let best = rawPts[0];
+      for (const p of rawPts) {
+        if (p.game <= g) best = p;
+        else break;
+      }
+      return best.lead;
+    };
+    const pathD = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.lead).toFixed(1)}`).join(" ");
+    const last = slice[slice.length - 1];
+    const dots = (eventCards || [])
+      .filter((c) => c.severity >= 2 && c.gameNumber <= last.game)
+      .map((c) => {
+        const y = sy(leadAtGame(c.gameNumber));
+        return `<circle cx="${sx(c.gameNumber).toFixed(1)}" cy="${y.toFixed(1)}" r="${c.severity >= 3 ? "4.2" : "3.1"}" fill="${eventColor(c.kind)}" stroke="#121417" stroke-width="1.2" />`;
+      })
+      .join("");
+    const lineCol = last.lead > 0 ? "#1b499b" : last.lead < 0 ? "#c81d25" : "#0e6334";
+    return `
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live series win-lead graph">
+        <line x1="${pad.left}" y1="${sy(0).toFixed(1)}" x2="${w - pad.right}" y2="${sy(0).toFixed(1)}" stroke="#cfc5b0" stroke-dasharray="4 4" />
+        <path d="${pathD}" fill="none" stroke="${lineCol}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.lead).toFixed(1)}" r="4.2" fill="${lineCol}" stroke="#fcf9f2" stroke-width="1.5" />
+        <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? "البداية" : "Kickoff"}</text>
+        <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? `ماتش ${last.game}` : `Game ${last.game}`}</text>
+      </svg>
+    `;
+  }
+
+  const minV = Math.min(...allElos) - 12;
+  const maxV = Math.max(...allElos) + 12;
+  const span = Math.max(30, maxV - minV);
   const sy = (val) => h - pad.bottom - ((val - minV) / span) * (h - pad.top - pad.bottom);
 
   const lineA = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloA).toFixed(1)}`).join(" ");
   const lineB = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloB).toFixed(1)}`).join(" ");
   const last = slice[slice.length - 1];
+  const pointAtGame = (g) => {
+    let best = rawPts[0];
+    for (const p of rawPts) {
+      if (p.game <= g) best = p;
+      else break;
+    }
+    return best;
+  };
+  const dots = (eventCards || [])
+    .filter((c) => c.severity >= 2 && c.gameNumber <= last.game)
+    .map((c) => {
+      const pt = pointAtGame(c.gameNumber);
+      const val = c.teamIndex === 1 ? pt.eloB : c.teamIndex === 0 ? pt.eloA : (pt.eloA + pt.eloB) / 2;
+      return `<circle cx="${sx(c.gameNumber).toFixed(1)}" cy="${sy(val).toFixed(1)}" r="${c.severity >= 3 ? "4.1" : "3.0"}" fill="${eventColor(c.kind)}" stroke="#121417" stroke-width="1.2" />`;
+    })
+    .join("");
 
   return `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live momentum progress graph">
-      <line x1="${pad.left}" y1="${h / 2}" x2="${w - pad.right}" y2="${h / 2}" stroke="#dfd6c3" stroke-dasharray="4 4" />
-      <path d="${lineA}" fill="none" stroke="#1246a0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="${lineB}" fill="none" stroke="#d43232" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloA).toFixed(1)}" r="4.2" fill="#1246a0" stroke="#ffffff" stroke-width="1.5" />
-      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloB).toFixed(1)}" r="4.2" fill="#d43232" stroke="#ffffff" stroke-width="1.5" />
-      <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#5e6b85" font-weight="700">Kickoff</text>
-      <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#5e6b85" font-weight="700">Game ${last.game}</text>
+      <line x1="${pad.left}" y1="${h / 2}" x2="${w - pad.right}" y2="${h / 2}" stroke="#cfc5b0" stroke-dasharray="4 4" />
+      <path d="${lineA}" fill="none" stroke="#1b499b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${lineB}" fill="none" stroke="#c81d25" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      ${dots}
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloA).toFixed(1)}" r="4.0" fill="#1b499b" stroke="#fcf9f2" stroke-width="1.4" />
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloB).toFixed(1)}" r="4.0" fill="#c81d25" stroke="#fcf9f2" stroke-width="1.4" />
+      <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? "البداية" : "Kickoff"}</text>
+      <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? `ماتش ${last.game}` : `Game ${last.game}`}</text>
     </svg>
   `;
 }
 
 function playSimulationTheater(res) {
   cancelSimAnimation();
-  const [tA, tB] = res.teams;
   const theater = $("simTheater");
   const results = $("resultsSection");
-
-  // Build real play-by-play ticker lines from simulated sample matches
-  const tickerEvents = [];
-  (res.sampleMatches || []).forEach((m) => {
-    (m.goals || []).forEach((g) => {
-      const teamLabel = g.teamIndex === 0 ? tA.name : tB.name;
-      const tag = g.goalType ? ` (${g.goalType})` : "";
-      tickerEvents.push(`Match #${m.gameNumber} · ${g.minute}' ${g.scorerName} scores for ${teamLabel}${tag}!`);
-    });
-    if (!m.goals || !m.goals.length) {
-      tickerEvents.push(`Match #${m.gameNumber} · Goalless thriller — keepers on fire!`);
-    }
-  });
-  if (!tickerEvents.length) {
-    tickerEvents.push(`Tight midfield battle between ${tA.name} and ${tB.name}!`);
-  }
-
-  $("theaterNameA").textContent = tA.name;
-  $("theaterNameB").textContent = tB.name;
-  $("theaterStamLabelA").textContent = tA.name;
-  $("theaterStamLabelB").textContent = tB.name;
-
-  results.classList.add("hidden");
-  theater.classList.remove("hidden");
-  theater.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  const durationMs = res.numGames === 1 ? 2100 : res.numGames <= 10 ? 2500 : 3000;
-  const startTs = performance.now();
-  const totalGoals = (tA.goalsFor || 0) + (tB.goalsFor || 0);
-  const endStamA = Math.round(tA.avgEndStamina || 68);
-  const endStamB = Math.round(tB.avgEndStamina || 68);
-
   const finish = () => {
     cancelSimAnimation();
-    theater.classList.add("hidden");
+    theater?.classList.add("hidden");
     renderResults(res);
-    results.classList.remove("hidden");
-    results.scrollIntoView({ behavior: "smooth", block: "start" });
+    results?.classList.remove("hidden");
+    results?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const sfx = window.ElTashkeelaSfx;
+    if (sfx) {
+      const role = state.live.active ? state.live.room?.you?.role : null;
+      if (role === "blue" || role === "red") {
+        const myWins = role === "red" ? res.winsB : res.winsA;
+        const oppWins = role === "red" ? res.winsA : res.winsB;
+        if (myWins > oppWins) sfx.playWinnerFanfare();
+        else if (oppWins > myWins) sfx.playLoserTrombone();
+        else sfx.playWhistle();
+      } else if (state.daily?.active || state.ghost?.active) {
+        if (res.winsA > res.winsB) sfx.playWinnerFanfare();
+        else if (res.winsB > res.winsA) sfx.playLoserTrombone();
+        else sfx.playWhistle();
+      } else if (res.winsA === res.winsB) {
+        sfx.playWhistle();
+      } else {
+        sfx.playWinnerFanfare();
+      }
+    }
+    trackTelemetry("sim_viewed", {
+      mode: res._mode || (state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo"),
+      numGames: res.numGames,
+    });
+    if (typeof res._onComplete === "function") {
+      const cb = res._onComplete;
+      res._onComplete = null;
+      cb(res);
+    }
   };
   state.simAnimFinish = finish;
 
-  let lastSparkDraw = 0;
-  const step = (now) => {
-    const raw = Math.min(1, (now - startTs) / durationMs);
-    // Smooth ease-out curve so final matches feel dramatic
-    const eased = 1 - Math.pow(1 - raw, 2.2);
-    const pct = Math.round(eased * 100);
-    const curGame = Math.max(1, Math.round(eased * res.numGames));
-    const curMin = Math.min(90, Math.max(1, Math.round((raw * 90 * (res.numGames === 1 ? 1 : 3)) % 91) || 90));
+  if (window.ElTashkeelaTheater?.playSimulationTheater) {
+    window.ElTashkeelaTheater.playSimulationTheater(res, {
+      onFinish: finish,
+      renderHeatmap: renderPitchHeatmapSvg,
+      renderSparkline: renderLiveSparklineSvg,
+    });
+    return;
+  }
 
-    $("theaterTitle").textContent =
-      res.numGames === 1
-        ? `Playing Match — Minute ${Math.min(90, Math.round(eased * 90))}'`
-        : `Simulating Match ${curGame.toLocaleString()} of ${res.numGames.toLocaleString()}...`;
-    $("theaterProgressFill").style.width = `${pct}%`;
-    $("theaterProgressPct").textContent = `${pct}%`;
-    $("theaterMatchCounter").textContent = `Match ${curGame.toLocaleString()} / ${res.numGames.toLocaleString()}`;
-    $("theaterClockBadge").textContent = `${res.numGames === 1 ? Math.min(90, Math.round(eased * 90)) : curMin}'`;
-
-    $("theaterWinsA").textContent = String(Math.round(tA.wins * eased));
-    $("theaterWinsB").textContent = String(Math.round(tB.wins * eased));
-    $("theaterDraws").textContent = String(Math.round(tA.draws * eased));
-    $("theaterGoalsBadge").textContent = `${Math.round(totalGoals * eased)} Goals`;
-
-    const curStamA = Math.round(100 - (100 - endStamA) * eased);
-    const curStamB = Math.round(100 - (100 - endStamB) * eased);
-    $("theaterStamBarA").style.width = `${curStamA}%`;
-    $("theaterStamBarB").style.width = `${curStamB}%`;
-    $("theaterStamValA").textContent = `${curStamA}%`;
-    $("theaterStamValB").textContent = `${curStamB}%`;
-
-    const tickIdx = Math.min(tickerEvents.length - 1, Math.floor(eased * tickerEvents.length));
-    $("theaterTicker").textContent = tickerEvents[tickIdx];
-
-    if (now - lastSparkDraw > 95 || raw >= 1) {
-      lastSparkDraw = now;
-      $("simLiveHeatmap").innerHTML = renderPitchHeatmapSvg(res, "both", Math.max(0.15, eased), now / 1000);
-      $("simLiveSparkline").innerHTML = renderLiveSparklineSvg(res, Math.max(0.08, eased));
-    }
-
-    if (raw < 1) {
-      state.simAnimRaf = requestAnimationFrame(step);
-    } else {
-      setTimeout(() => {
-        if (state.simAnimFinish === finish) finish();
-      }, 260);
-    }
-  };
-
-  state.simAnimRaf = requestAnimationFrame(step);
+  // Fallback if theater.js failed to load
+  finish();
 }
 
 // --- Run Tournament ---
@@ -3273,6 +3618,16 @@ function runTournament(overrideCfg = null) {
   if (res.error) {
     showBanner(`Could not play tournament: ${res.error}`, "error");
     return;
+  }
+  if (overrideCfg?.mode) {
+    res._mode = overrideCfg.mode;
+  }
+  res._matchupRatings = [
+    state.matchup?.teams?.[0]?.ratings ? { ...state.matchup.teams[0].ratings } : null,
+    state.matchup?.teams?.[1]?.ratings ? { ...state.matchup.teams[1].ratings } : null,
+  ];
+  if (typeof overrideCfg?.onComplete === "function") {
+    res._onComplete = overrideCfg.onComplete;
   }
   state.lastResult = res;
   if (!state.live.active) {
@@ -3613,6 +3968,9 @@ function renderResults(res) {
       .join("");
   }
 
+  // Filterable Broadcast Event Card Deck
+  window.ElTashkeelaTheater?.renderSeriesEventDeck?.(res, $("seriesEventDeckContainer"));
+
   startStagedReveal();
 
   $("h2hGrid").innerHTML = res.teams
@@ -3661,9 +4019,12 @@ function renderResults(res) {
     .filter((a) => a.p)
     .map((a) => {
       const img = a.p.img || (a.p.wiki && state.photoCache.get(a.p.wiki));
+      const matchedPlayer =
+        state.matchup?.teams?.[a.p.teamIndex]?.players?.find((pl) => pl.id === a.p.playerId || pl.name === a.p.name) ||
+        state.catalog?.find((pl) => pl.id === a.p.playerId || pl.name === a.p.name);
       const av = img
         ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(a.p.name)}" />`
-        : `<span>${escapeHtml(getInitials(a.p.name))}</span>`;
+        : renderKitOrInitials(a.p.club || matchedPlayer?.club, a.p.nation || matchedPlayer?.nation, a.p.teamIndex, a.p.name);
       return `
         <div class="award-card">
           <div class="award-visual">
@@ -3738,6 +4099,9 @@ function renderResults(res) {
         typeof m.possessionA === "number"
           ? `<div class="match-stats-line">${m.possessionA}%–${m.possessionB}% poss &middot; ${m.shotsA}–${m.shotsB} shots (${m.shotsOnTargetA}–${m.shotsOnTargetB} on target)</div>`
           : "";
+      const eventBadgesHtml = window.ElTashkeelaTheater?.renderMatchEventsBadges
+        ? window.ElTashkeelaTheater.renderMatchEventsBadges(m.events, lang)
+        : "";
       return `
         <div class="match-item">
           <div class="match-scoreline">
@@ -3746,6 +4110,7 @@ function renderResults(res) {
           </div>
           ${statsHtml}
           <div class="match-goals">${goalsHtml}</div>
+          ${eventBadgesHtml}
           <div class="match-motm">Player of the Match: <strong>${escapeHtml(m.mvpName)}</strong> (${formatRating(m.mvpRating)})</div>
         </div>
       `;
@@ -3832,245 +4197,19 @@ function showShareReceiptToast(msg) {
   setTimeout(() => el.classList.add("hidden"), 3600);
 }
 
-// --- 9:16 Viral Story Receipt (1080x1920 Canvas PNG + Web Share + Clipboard Link) ---
+// --- 9:16 Viral Story Card (delegated to Cairo Matchday Print receipt module) ---
 async function exportResultCardPng() {
-  const res = state.lastResult;
-  if (!res) return;
-  const [tA, tB] = res.teams;
-  const mA = state.matchup?.teams?.[0];
-  const mB = state.matchup?.teams?.[1];
-  const lang = i18n()?.getLang() || "en";
-  const roast = generateVerdictRoast(res);
-  const hl = res.highlights || {};
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1920;
-  const ctx = canvas.getContext("2d");
-
-  const [trophyImg, logoImg] = await Promise.all([
-    loadImage("/assets/badge-champion.png"),
-    loadImage("/assets/logo.png"),
-  ]);
-
-  // Rich stadium-night gradient background (zero ads on canvas)
-  const bg = ctx.createLinearGradient(0, 0, 0, 1920);
-  bg.addColorStop(0, "#071a42");
-  bg.addColorStop(0.45, "#0d3b26");
-  bg.addColorStop(1, "#07152e");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 1080, 1920);
-
-  // Gold top accent stripe & subtle pitch frame
-  ctx.fillStyle = "#ffd41a";
-  ctx.fillRect(0, 0, 1080, 16);
-  ctx.strokeStyle = "rgba(255,255,255,0.16)";
-  ctx.lineWidth = 4;
-  drawRoundRect(ctx, 44, 52, 992, 1816, 36);
-  ctx.stroke();
-
-  // Brand Header
-  if (logoImg) ctx.drawImage(logoImg, 84, 92, 96, 96);
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText("EL TASHKEELA · التشكيلة", 204, 134);
-  ctx.fillStyle = "rgba(255,255,255,0.78)";
-  ctx.font = "700 24px 'Nunito', 'Cairo', system-ui, sans-serif";
-  const seriesLabel = res.numGames === 1 ? "FINAL MATCH RECEIPT" : `${res.numGames.toLocaleString()}-GAME SERIES RECEIPT`;
-  ctx.fillText(seriesLabel, 204, 174);
-
-  // Champion Hero Block
-  if (trophyImg) ctx.drawImage(trophyImg, 446, 232, 188, 188);
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 24px 'Nunito', system-ui, sans-serif";
-  ctx.fillText("CHAMPION", 540, 464);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 66px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText(res.winnerName.slice(0, 24), 540, 536);
-
-  // Bilingual Verdict Roast Pill
-  drawRoundRect(ctx, 110, 572, 860, 110, 24);
-  ctx.fillStyle = "rgba(255, 212, 26, 0.16)";
-  ctx.fill();
-  ctx.strokeStyle = "#ffd41a";
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-  ctx.fillStyle = "#fef08a";
-  ctx.font = "800 30px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText(`🔥 "${roast.en}"`, 540, 618);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 26px 'Cairo', 'Nunito', system-ui, sans-serif";
-  ctx.fillText(roast.ar, 540, 662);
-
-  // Win-Rate Bar
-  const totalDecided = Math.max(1, tA.wins + tB.wins + tA.draws);
-  const wPctA = Math.round((tA.wins / totalDecided) * 100);
-  const wPctB = Math.round((tB.wins / totalDecided) * 100);
-  const barX = 92;
-  const barY = 740;
-  const barW = 896;
-  const barH = 44;
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#93c5fd";
-  ctx.font = "800 26px 'Nunito', system-ui, sans-serif";
-  ctx.fillText(`${tA.name} · ${tA.winRate}%`, barX, barY - 16);
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#fca5a5";
-  ctx.fillText(`${tB.winRate}% · ${tB.name}`, barX + barW, barY - 16);
-
-  drawRoundRect(ctx, barX, barY, barW, barH, 22);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.fill();
-  const fillAW = Math.max(24, Math.round((wPctA / 100) * barW));
-  const fillBW = Math.max(24, Math.round((wPctB / 100) * barW));
-  ctx.fillStyle = "#2563eb";
-  ctx.fillRect(barX, barY, Math.min(barW, fillAW), barH);
-  ctx.fillStyle = "#dc2626";
-  ctx.fillRect(barX + barW - Math.min(barW - fillAW, fillBW), barY, Math.min(barW - fillAW, fillBW), barH);
-
-  // Two Squad Cards with Formations & ATT/DEF Chemistry Pills
-  const drawTeamCard = (x, y, team, matchTeam, accent) => {
-    drawRoundRect(ctx, x, y, 428, 300, 24);
-    ctx.fillStyle = "rgba(255,255,255,0.09)";
-    ctx.fill();
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 30px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText(team.name.slice(0, 18), x + 26, y + 52);
-
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "700 22px 'JetBrains Mono', monospace";
-    ctx.fillText(`${matchTeam?.formation || "4-3-3"}  ·  ${team.wins}W-${team.draws}D-${team.losses}L`, x + 26, y + 96);
-    ctx.fillText(`${team.goalsFor} Goals  ·  Elo ${team.endElo}`, x + 26, y + 132);
-
-    // ATT / DEF Chem Pill
-    drawRoundRect(ctx, x + 26, y + 162, 376, 56, 14);
-    ctx.fillStyle = "rgba(34,197,94,0.22)";
-    ctx.fill();
-    ctx.fillStyle = "#86efac";
-    ctx.font = "800 24px 'JetBrains Mono', monospace";
-    ctx.fillText(`ATT ${team.attChem ?? team.chemistry}  ·  DEF ${team.defChem ?? team.chemistry}`, x + 48, y + 198);
-
-    ctx.fillStyle = "rgba(255,255,255,0.72)";
-    ctx.font = "600 20px 'Nunito', system-ui, sans-serif";
-    ctx.fillText(`Possession ${Math.round(team.avgPossession || 50)}%  ·  Energy ${Math.round(team.avgEndStamina || 68)}%`, x + 26, y + 260);
-  };
-  drawTeamCard(92, 830, tA, mA, "#3b82f6");
-  drawTeamCard(560, 830, tB, mB, "#ef4444");
-
-  // Top Sim Highlight Box
-  drawRoundRect(ctx, 92, 1172, 896, 184, 24);
-  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.2)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 22px 'Nunito', system-ui, sans-serif";
-  ctx.fillText("TOP SIM HIGHLIGHT", 124, 1218);
-
-  const topBeat = (hl.singleMatchBeats && hl.singleMatchBeats[1]) || (hl.singleMatchBeats && hl.singleMatchBeats[0]);
-  const highlightText = topBeat
-    ? (lang === "ar" ? topBeat.ar || topBeat.en : topBeat.en)
-    : (hl.wildest_match || res.biggestWin || `${tA.name} vs ${tB.name}`);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "700 26px 'Nunito', 'Cairo', system-ui, sans-serif";
-  ctx.fillText(highlightText.slice(0, 56), 124, 1266);
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "600 22px 'Nunito', system-ui, sans-serif";
-  ctx.fillText(
-    `Wildest: ${(hl.wildest_match || "—").slice(0, 42)}  ·  Chaos ${Math.round(hl.late_or_chaos_rate || 0)}%`,
-    124,
-    1318
-  );
-
-  // Awards Section
-  const awards = [
-    res.tournamentMvp && ["MVP", `${res.tournamentMvp.name} (${formatRating(res.tournamentMvp.avgRating)})`],
-    res.goldenBoot && ["GOLDEN BOOT", `${res.goldenBoot.name} (${res.goldenBoot.goals}G)`],
-    res.playmaker && ["PLAYMAKER", `${res.playmaker.name} (${res.playmaker.assists}A)`],
-    res.goldenGlove && ["GOLDEN GLOVE", `${res.goldenGlove.name} (${res.goldenGlove.cleanSheets} CS)`],
-  ].filter(Boolean);
-
-  awards.forEach(([label, val], idx) => {
-    const col = idx % 2;
-    const row = Math.floor(idx / 2);
-    const x = 92 + col * 462;
-    const y = 1400 + row * 140;
-    drawRoundRect(ctx, x, y, 434, 114, 18);
-    ctx.fillStyle = "rgba(255,255,255,0.08)";
-    ctx.fill();
-    ctx.fillStyle = "#86efac";
-    ctx.font = "800 18px 'Nunito', system-ui, sans-serif";
-    ctx.fillText(label, x + 22, y + 38);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 26px 'Fredoka', system-ui, sans-serif";
-    ctx.fillText(val.slice(0, 26), x + 22, y + 82);
-  });
-
-  // Footer Challenge CTA
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#ffd41a";
-  ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
-  ctx.fillText("BEAT THIS XI · تقدر تكسب التشكيلة دي؟", 540, 1748);
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
-  ctx.font = "700 26px 'JetBrains Mono', monospace";
-  ctx.fillText("eltashkeela.com", 540, 1804);
-
-  // Copy challenge link to clipboard with IG Link Sticker toast
-  let shareUrl = "https://eltashkeela.com/";
-  if (state.matchup) {
-    try {
-      const encoded = encodeMatchupForUrl(state.matchup);
-      shareUrl = `${window.location.origin}/#m=${encoded}`;
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-        showShareReceiptToast(t("receiptCopiedToast"));
-      }
-    } catch {
-      // Clipboard optional
-    }
-  }
-
-  // Trigger Web Share API with PNG file on mobile, fallback to download on desktop
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-  const filename = `eltashkeela-receipt-${res.numGames}.png`;
-  let sharedNatively = false;
-  if (blob && navigator.share && navigator.canShare) {
-    try {
-      const file = new File([blob], filename, { type: "image/png" });
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: "El Tashkeela (التشكيلة) — Beat This XI!",
-          text: `${res.winnerName} — ${roast.en} | ${roast.ar}\n${shareUrl}`,
-        });
-        sharedNatively = true;
-      }
-    } catch {
-      // User canceled or browser fell back
-    }
-  }
-
-  if (!sharedNatively) {
-    const link = document.createElement("a");
-    link.download = filename;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  }
-
-  trackTelemetry("sim_shared", {
-    mode: state.ghost.active ? "ghost" : state.live.active ? "1v1" : (state.soloMode || "solo"),
-    numGames: res.numGames,
+  if (!state.lastResult || !window.ElTashkeelaReceipt?.exportResultCardPng) return;
+  await window.ElTashkeelaReceipt.exportResultCardPng(state.lastResult, state.matchup, {
+    lang: i18n()?.getLang() || "en",
+    roast: generateVerdictRoast(state.lastResult),
+    ghostActive: state.ghost.active,
+    liveActive: state.live.active,
     matchNumber: state.live.room?.matchNumber,
-    shareChannel: "png",
+    encodeMatchupForUrl,
+    showShareReceiptToast,
+    trackTelemetry,
+    t,
   });
 }
 
@@ -4095,6 +4234,9 @@ function wireEvents() {
       $("btnSimulateLabel").textContent = t("btnKickoff");
     }
     renderDraftBar();
+    if (state.matchup) {
+      renderPitchAndRosters();
+    }
   });
 
   // Live 1v1 Draft Room controls
@@ -4166,49 +4308,16 @@ function wireEvents() {
     });
   });
 
-  // Solo Start Modes: Draft 11v11 | Play Demo Match | Build Manually
+  // Sound effects mute toggle
+  window.ElTashkeelaSfx?.syncButton?.();
+  $("btnSfxToggle")?.addEventListener("click", () => {
+    window.ElTashkeelaSfx?.toggleMute?.();
+  });
+
+  // Solo Start Mode: Ahwa Pass-and-Play Draft (11v11)
   $("btnDraftTeams")?.addEventListener("click", startDraftMode);
   $("btnStartDraft")?.addEventListener("click", startDraftMode);
   $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
-
-  $("btnDemoMatchup")?.addEventListener("click", () => {
-    if (state.live.active) leaveLiveRoom();
-    state.soloMode = "demo";
-    trackTelemetry("demo_started", { mode: "demo" });
-    hideBanner();
-    closeDraftMode();
-    loadScanIntoPitch(DEMO_SCAN);
-  });
-
-  $("btnBlankTeams")?.addEventListener("click", () => {
-    if (state.live.active) leaveLiveRoom();
-    state.soloMode = "manual";
-    trackTelemetry("manual_started", { mode: "manual" });
-    hideBanner();
-    closeDraftMode();
-    loadScanIntoPitch({
-      teams: [
-        {
-          name: "Blue Squad",
-          players: [
-            { rawName: "Blue Keeper", pos: "GK", x: 50, y: 10 },
-            { rawName: "Blue Defender", pos: "CB", x: 50, y: 24 },
-            { rawName: "Blue Mid", pos: "CM", x: 50, y: 34 },
-            { rawName: "Blue Striker", pos: "ST", x: 50, y: 43 },
-          ],
-        },
-        {
-          name: "Red Squad",
-          players: [
-            { rawName: "Red Keeper", pos: "GK", x: 50, y: 90 },
-            { rawName: "Red Defender", pos: "CB", x: 50, y: 76 },
-            { rawName: "Red Mid", pos: "CM", x: 50, y: 66 },
-            { rawName: "Red Striker", pos: "ST", x: 50, y: 57 },
-          ],
-        },
-      ],
-    });
-  });
 
   // Draft controls
   document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
@@ -4235,6 +4344,12 @@ function wireEvents() {
   $("btnDraftUndo")?.addEventListener("click", undoDraftPick);
   $("btnDraftAutoFill")?.addEventListener("click", autoFillRemainingDraft);
   $("btnTrayQuickFill")?.addEventListener("click", autoFillRemainingDraft);
+  $("btnChemXray")?.addEventListener("click", () => window.ElTashkeelaChem?.toggleChemXray());
+  $("soccerPitch")?.addEventListener("click", (e) => {
+    if (!e.target.closest?.(".pitch-token") && !e.target.closest?.("#pitchChemTooltip")) {
+      window.ElTashkeelaChem?.clearInspection();
+    }
+  });
   $("btnSwapMode")?.addEventListener("click", () => toggleSwapMode());
   $("btnCloseStatDrawer")?.addEventListener("click", closePlayerStatDrawer);
   $("btnDraftClose")?.addEventListener("click", closeDraftMode);
@@ -4262,7 +4377,8 @@ function wireEvents() {
     },
     customLabel: (q) => {
       const slot = getCurrentDraftSlot();
-      return `Draft "${q}" as ${slot ? slot.label : "Custom Player"}`;
+      const pos = slot ? posLabelLocalized(slot.pos, slot.label) : "Player";
+      return t("customDraftLabel", { name: q, pos });
     },
     onSelect: (player) => draftPickPlayer(player),
   });
@@ -4383,9 +4499,10 @@ function wireEvents() {
     });
   };
 
-  document.querySelectorAll(".btn-chip").forEach((btn) => {
+  document.querySelectorAll(".preset-group .btn-chip").forEach((btn) => {
+    if (!btn.dataset.n) return;
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".btn-chip").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".preset-group .btn-chip").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       $("numGamesInput").value = btn.dataset.n;
       syncConfigIfLive();
@@ -4397,7 +4514,7 @@ function wireEvents() {
 
   $("btnSimulate")?.addEventListener("click", () => runTournament());
   $("btnSkipSim")?.addEventListener("click", () => {
-    if (typeof state.simAnimFinish === "function") {
+    if (!window.ElTashkeelaTheater && typeof state.simAnimFinish === "function") {
       state.simAnimFinish();
     }
   });

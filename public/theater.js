@@ -1,0 +1,945 @@
+/* El Tashkeela (التشكيلة) — Broadcast Event Cards & Slower Simulation Theater
+ * Exports window.ElTashkeelaTheater
+ */
+(function () {
+  "use strict";
+
+  const THEATER_I18N_EN = {
+    theaterLiveBadge: "LIVE MATCHDAY",
+    theaterSlowMo: "SLOW-MO",
+    theaterTitlePlaying: "Simulating Game {cur} of {total}…",
+    theaterTitleSingle: "Live Final — Minute {min}'",
+    theaterTitlePaused: "Paused · Game {cur} of {total}",
+    theaterTitlePausedSingle: "Paused · Minute {min}'",
+    theaterSubMulti: "Real checkpoint scoreboard, momentum swings & broadcast flashpoints",
+    theaterSubSingle: "Minute-by-minute action, key incidents & late stoppage-time drama",
+    theaterPause: "Pause",
+    theaterResume: "Resume",
+    theaterSkip: "Skip to Results",
+    theaterHeatTitle: "Live Action Heat Map",
+    theaterScoreTitle: "Series Scoreboard",
+    theaterScoreTitleSingle: "Match Scoreboard",
+    theaterSparkTitle: "Live Momentum Graph",
+    theaterWins: "Wins",
+    theaterDraws: "Draws",
+    theaterGoalsLbl: "Goals",
+    theaterMatchLbl: "Score",
+    theaterGoalsCount: "{count} Goals",
+    theaterClockGame: "GAME {cur} / {total}",
+    theaterCounterMulti: "Match {cur} / {total}",
+    theaterCounterSingle: "Final · 1 / 1",
+    theaterTickerKicker: "Latest Moment",
+    theaterTickerKickoff: "Blowing the opening whistle…",
+    theaterDeckTitle: "Live Broadcast Event Feed",
+    theaterDeckCount: "{shown} / {total} Moments",
+    theaterDeckEmpty: "Watching for red cards, hat-tricks, streaks & late winners…",
+    theaterStreakRun: "🔥 {team} · {count}W Streak",
+    theaterLeadFlip: "⚡ Lead Changed — {team} Ahead!",
+    theaterAllSquare: "All Square",
+    theaterLeads: "{team} Leads Series",
+    sedTitle: "Series Event Cards",
+    sedTitleSingle: "Match Event Timeline",
+    sedSubMulti: "Key deterministic flashpoints across every stage of the series",
+    sedSubSingle: "Every key moment from kickoff to stoppage time",
+    sedFilterAll: "All",
+    sedFilterChaos: "Chaos & Cards",
+    sedFilterGoals: "Goals & Hat-Tricks",
+    sedFilterMomentum: "Momentum & Streaks",
+    sedEmptyFilter: "No event cards in this category for this series.",
+    mevPenScored: "Pen Goal",
+    mevPenSaved: "Pen Saved",
+    mevPenMissed: "Pen Missed",
+    mevPenalty: "Penalty",
+    mevLateSurge: "Late Surge",
+    mevRed: "Red Card",
+    mevInjury: "Injury",
+    mevGk: "GK Swing",
+  };
+
+  const THEATER_I18N_AR = {
+    theaterLiveBadge: "بث مباشر",
+    theaterSlowMo: "تصوير بطيء",
+    theaterTitlePlaying: "جاري محاكاة ماتش {cur} من {total}…",
+    theaterTitleSingle: "النهائي المباشر — الدقيقة {min}'",
+    theaterTitlePaused: "إيقاف مؤقت · ماتش {cur} من {total}",
+    theaterTitlePausedSingle: "إيقاف مؤقت · الدقيقة {min}'",
+    theaterSubMulti: "نتائج حقيقية لحظة بلحظة، انقلابات الزخم وأبرز أحداث السلسلة",
+    theaterSubSingle: "تغطية دقيقة بدقيقة، الكروت، ضربات الجزاء ودراما البلس ٩٠",
+    theaterPause: "إيقاف مؤقت",
+    theaterResume: "استئناف",
+    theaterSkip: "تخطّي للنتائج",
+    theaterHeatTitle: "خريطة الحركة المباشرة",
+    theaterScoreTitle: "لوحة نتائج السلسلة",
+    theaterScoreTitleSingle: "نتيجة المباراة",
+    theaterSparkTitle: "منحنى الزخم المباشر",
+    theaterWins: "فوز",
+    theaterDraws: "تعادل",
+    theaterGoalsLbl: "أهداف",
+    theaterMatchLbl: "النتيجة",
+    theaterGoalsCount: "{count} هدف",
+    theaterClockGame: "ماتش {cur} / {total}",
+    theaterCounterMulti: "مواجهة {cur} / {total}",
+    theaterCounterSingle: "النهائي · ١ / ١",
+    theaterTickerKicker: "آخر لحظة",
+    theaterTickerKickoff: "صافرة البداية تنطلق الآن…",
+    theaterDeckTitle: "شريط الأحداث المباشر",
+    theaterDeckCount: "{shown} / {total} لقطة",
+    theaterDeckEmpty: "بانتظار الطرد، الهاتريك، السلاسل وأهداف البلس ٩٠…",
+    theaterStreakRun: "🔥 {team} · {count} انتصارات متتالية",
+    theaterLeadFlip: "⚡ تغيير الصدارة — {team} في المقدمة!",
+    theaterAllSquare: "تعادل تام",
+    theaterLeads: "{team} متقدم في السلسلة",
+    sedTitle: "بطاقات أحداث السلسلة",
+    sedTitleSingle: "الخط الزمني لأحداث الماتش",
+    sedSubMulti: "أبرز اللقطات الدرامية الحاسمة عبر كل مراحل المواجهة",
+    sedSubSingle: "كل اللحظات الفارقة من صافرة البداية حتى البلس ٩٠",
+    sedFilterAll: "الكل",
+    sedFilterChaos: "فوضى وكروت",
+    sedFilterGoals: "أهداف وهاتريك",
+    sedFilterMomentum: "زخم وسلاسل",
+    sedEmptyFilter: "مفيش بطاقات أحداث في التصنيف ده للنتيجة دي.",
+    mevPenScored: "هدف جزاء",
+    mevPenSaved: "صد جزاء",
+    mevPenMissed: "ضاعت جزاء",
+    mevPenalty: "ركلة جزاء",
+    mevLateSurge: "ضغط أخير",
+    mevRed: "طرد",
+    mevInjury: "إصابة",
+    mevGk: "تألق حارس",
+  };
+
+  if (window.ElTashkeelaI18n?.registerStrings) {
+    window.ElTashkeelaI18n.registerStrings(THEATER_I18N_EN, THEATER_I18N_AR);
+  }
+
+  function getLang() {
+    if (window.ElTashkeelaI18n?.getLang) {
+      return window.ElTashkeelaI18n.getLang() === "ar" ? "ar" : "en";
+    }
+    return document.documentElement.lang === "ar" || document.documentElement.dir === "rtl" ? "ar" : "en";
+  }
+
+  function tr(key, vars, langOverride) {
+    const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
+    let str = !langOverride && window.ElTashkeelaI18n?.t ? window.ElTashkeelaI18n.t(key, vars) : key;
+    if (!str || str === key) {
+      const dict = lang === "ar" ? THEATER_I18N_AR : THEATER_I18N_EN;
+      str = dict[key] ?? THEATER_I18N_EN[key] ?? key;
+      if (vars && typeof vars === "object") {
+        for (const [k, v] of Object.entries(vars)) {
+          str = str.replaceAll(`{${k}}`, String(v));
+        }
+      }
+    }
+    return str;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  // Module state
+  const runtime = {
+    rafId: null,
+    finishTimerId: null,
+    onFinish: null,
+    activeRes: null,
+    activeOpts: null,
+    paused: false,
+    speed: 1,
+    controlsBound: false,
+    holdRemainingMs: 0,
+    lastResultForDeck: null,
+    lastDeckContainer: null,
+    activeFilter: "all",
+    liveDeckCards: [],
+    lastLeadTeam: -1,
+    leadFlipBannerUntil: 0,
+    leadFlipTeamName: "",
+  };
+
+  function clearTimers() {
+    if (runtime.rafId !== null) {
+      cancelAnimationFrame(runtime.rafId);
+      runtime.rafId = null;
+    }
+    if (runtime.finishTimerId !== null) {
+      clearTimeout(runtime.finishTimerId);
+      runtime.finishTimerId = null;
+    }
+  }
+
+  function cancelSimAnimation() {
+    clearTimers();
+    runtime.onFinish = null;
+    runtime.activeRes = null;
+    runtime.paused = false;
+    runtime.holdRemainingMs = 0;
+    const theater = $("simTheater");
+    if (theater) {
+      theater.classList.remove("is-beat-hold", "is-paused");
+    }
+    syncControlButtons();
+  }
+
+  function syncControlButtons() {
+    document.querySelectorAll("[data-theater-speed]").forEach((btn) => {
+      const spd = Number(btn.getAttribute("data-theater-speed")) || 1;
+      btn.classList.toggle("active", Math.abs(spd - runtime.speed) < 0.01);
+      btn.setAttribute("aria-pressed", String(Math.abs(spd - runtime.speed) < 0.01));
+    });
+    const pauseBtn = $("btnTheaterPause");
+    if (pauseBtn) {
+      pauseBtn.textContent = runtime.paused ? tr("theaterResume") : tr("theaterPause");
+      pauseBtn.classList.toggle("is-paused", runtime.paused);
+      pauseBtn.setAttribute("aria-pressed", String(runtime.paused));
+    }
+    const skipBtn = $("btnSkipSim");
+    if (skipBtn) {
+      skipBtn.textContent = tr("theaterSkip");
+    }
+    const theater = $("simTheater");
+    if (theater) {
+      theater.classList.toggle("is-paused", runtime.paused);
+    }
+  }
+
+  function bindControlsOnce() {
+    if (runtime.controlsBound) return;
+    runtime.controlsBound = true;
+
+    document.addEventListener("click", (e) => {
+      const speedBtn = e.target.closest?.("[data-theater-speed]");
+      if (speedBtn) {
+        const nextSpeed = Number(speedBtn.getAttribute("data-theater-speed")) || 1;
+        if (nextSpeed > 0 && nextSpeed !== runtime.speed) {
+          if (runtime.holdRemainingMs > 0) {
+            runtime.holdRemainingMs *= runtime.speed / nextSpeed;
+          }
+          runtime.speed = nextSpeed;
+          syncControlButtons();
+        }
+        return;
+      }
+
+      if (e.target.closest?.("#btnTheaterPause")) {
+        if (!runtime.activeRes) return;
+        runtime.paused = !runtime.paused;
+        syncControlButtons();
+        return;
+      }
+
+      if (e.target.closest?.("#btnSkipSim")) {
+        if (typeof runtime.onFinish === "function") {
+          const fn = runtime.onFinish;
+          cancelSimAnimation();
+          fn();
+        }
+      }
+    });
+  }
+
+  function applyStaticTheaterLabels(isSingle) {
+    const setTxt = (id, key, vars) => {
+      const el = $(id);
+      if (el) el.textContent = tr(key, vars);
+    };
+    setTxt("theaterLiveBadge", "theaterLiveBadge");
+    setTxt("theaterHoldBadge", "theaterSlowMo");
+    setTxt("theaterSub", isSingle ? "theaterSubSingle" : "theaterSubMulti");
+    setTxt("theaterHeatTitle", "theaterHeatTitle");
+    setTxt("theaterScoreTitle", isSingle ? "theaterScoreTitleSingle" : "theaterScoreTitle");
+    setTxt("theaterSparkTitle", "theaterSparkTitle");
+    setTxt("theaterLblA", isSingle ? "theaterGoalsLbl" : "theaterWins");
+    setTxt("theaterLblMid", isSingle ? "theaterMatchLbl" : "theaterDraws");
+    setTxt("theaterLblB", isSingle ? "theaterGoalsLbl" : "theaterWins");
+    setTxt("theaterTickerKicker", "theaterTickerKicker");
+    setTxt("theaterDeckTitle", "theaterDeckTitle");
+    syncControlButtons();
+  }
+
+  function buildEventCardHtml(card, lang, ageIdx = -1, isEntering = false) {
+    const title = lang === "ar" ? card.titleAr || card.titleEn : card.titleEn || card.titleAr;
+    const detail = lang === "ar" ? card.detailAr || card.detailEn : card.detailEn || card.detailAr;
+    const tag = lang === "ar" ? card.tagAr || card.tagEn : card.tagEn || card.tagAr;
+    const safeKind = String(card.kind || "event").replace(/[^a-z0-9_]/gi, "");
+    const sevCls = card.severity >= 3 ? "sev-3" : "sev-2";
+    const ageCls = ageIdx >= 1 ? `is-aged-${Math.min(3, ageIdx)}` : "";
+    const enterCls = isEntering ? "is-entering" : "";
+
+    const metaParts = [];
+    if (card.gameNumber) {
+      metaParts.push(lang === "ar" ? `م#${card.gameNumber}` : `G#${card.gameNumber}`);
+    }
+    if (card.minute && card.minute > 0) {
+      metaParts.push(`${card.minute}'`);
+    }
+    const metaLabel = metaParts.join(" · ");
+    const teamDotIdx = typeof card.teamIndex === "number" ? card.teamIndex : -1;
+
+    return `
+      <article class="ev-card kind-${safeKind} ${sevCls} ${ageCls} ${enterCls}" data-card-id="${escapeHtml(card.id)}">
+        <div class="ev-card-top">
+          <span class="ev-team-dot team-${teamDotIdx}" aria-hidden="true"></span>
+          <span class="ev-cat-pill">${escapeHtml(tag)}</span>
+          ${metaLabel ? `<span class="ev-meta-badge">${escapeHtml(metaLabel)}</span>` : ""}
+          <span class="ev-score-badge">${Number(card.scoreA || 0)}–${Number(card.scoreB || 0)}</span>
+        </div>
+        <h4 class="ev-card-title">${escapeHtml(title)}</h4>
+        <p class="ev-card-detail">${escapeHtml(detail)}</p>
+      </article>
+    `;
+  }
+
+  function renderLiveDeck(cards, totalCount, newlyAddedIds) {
+    const deckEl = $("theaterEventDeck");
+    const countEl = $("theaterDeckCount");
+    const lang = getLang();
+    if (countEl) {
+      countEl.textContent = tr("theaterDeckCount", { shown: cards.length, total: totalCount });
+    }
+    if (!deckEl) return;
+
+    if (!cards.length) {
+      deckEl.innerHTML = `<div class="theater-deck-empty">${escapeHtml(tr("theaterDeckEmpty"))}</div>`;
+      return;
+    }
+
+    // Newest card on top, max 4 stacked visible
+    const visible = cards.slice(-4).reverse();
+    deckEl.innerHTML = visible
+      .map((card, idx) => buildEventCardHtml(card, lang, idx, newlyAddedIds.has(card.id)))
+      .join("");
+  }
+
+  // Compute deterministic hold-eligible card IDs so total duration matches target pacing
+  // while still honoring exact 450ms (Sev 2) / 850ms (Sev 3) beat holds scaled by speed.
+  function pickHoldEligibleIds(cards, numGames) {
+    const eligible = new Set();
+    if (!cards.length) return eligible;
+
+    if (numGames <= 1) {
+      cards.slice(0, 4).forEach((c) => eligible.add(c.id));
+      return eligible;
+    }
+    if (numGames <= 10) {
+      const seenGames = new Set();
+      for (const c of cards) {
+        if (seenGames.has(c.gameNumber)) continue;
+        seenGames.add(c.gameNumber);
+        eligible.add(c.id);
+        if (eligible.size >= 4) break;
+      }
+      return eligible;
+    }
+
+    const maxHolds = numGames > 200 ? 11 : 10;
+    const minSpacing = Math.max(2, Math.floor(numGames / (maxHolds + 2)));
+    const takenGames = [];
+    const canTake = (game) => takenGames.every((g) => Math.abs(g - game) >= minSpacing);
+
+    // Prioritize Sev 3 cards first (up to 6–7), then Sev 2 cards
+    const sev3 = cards.filter((c) => c.severity >= 3);
+    const sev2 = cards.filter((c) => c.severity < 3);
+
+    for (const c of sev3) {
+      if (eligible.size >= Math.ceil(maxHolds * 0.65)) break;
+      if (canTake(c.gameNumber)) {
+        eligible.add(c.id);
+        takenGames.push(c.gameNumber);
+      }
+    }
+    for (const c of sev2) {
+      if (eligible.size >= maxHolds) break;
+      if (canTake(c.gameNumber)) {
+        eligible.add(c.id);
+        takenGames.push(c.gameNumber);
+      }
+    }
+    // Guarantee at least one early, mid, late hold if possible
+    if (eligible.size === 0 && cards.length > 0) {
+      eligible.add(cards[0].id);
+      if (cards.length > 1) eligible.add(cards[cards.length - 1].id);
+    }
+    return eligible;
+  }
+
+  function getBaseRunDurationMs(numGames, cardCount) {
+    if (numGames <= 1) return cardCount > 0 ? 3200 : 4000;
+    if (numGames <= 10) return cardCount > 0 ? 4200 : 5400;
+    if (numGames <= 200) return cardCount > 0 ? 5000 : 9000;
+    return cardCount > 0 ? 6400 : 11000;
+  }
+
+  function getCheckpointForGame(checkpoints, curGame, res) {
+    const [tA, tB] = res.teams;
+    if (curGame <= 0 || !checkpoints.length) {
+      return {
+        game: 0,
+        winsA: 0,
+        winsB: 0,
+        draws: 0,
+        goalsA: 0,
+        goalsB: 0,
+        eloA: tA.startElo || 1000,
+        eloB: tB.startElo || 1000,
+        staminaA: 100,
+        staminaB: 100,
+        streakTeam: -1,
+        streakCount: 0,
+        leadTeam: -1,
+      };
+    }
+    if (curGame >= res.numGames) {
+      return checkpoints[checkpoints.length - 1];
+    }
+    let best = checkpoints[0];
+    for (let i = 0; i < checkpoints.length; i++) {
+      if (checkpoints[i].game <= curGame) {
+        best = checkpoints[i];
+      } else {
+        break;
+      }
+    }
+    if (curGame < checkpoints[0].game) {
+      return {
+        game: curGame,
+        winsA: 0,
+        winsB: 0,
+        draws: 0,
+        goalsA: 0,
+        goalsB: 0,
+        eloA: tA.startElo || 1000,
+        eloB: tB.startElo || 1000,
+        staminaA: 100,
+        staminaB: 100,
+        streakTeam: -1,
+        streakCount: 0,
+        leadTeam: -1,
+      };
+    }
+    return best;
+  }
+
+  function interpolateStaminaCurve(curve, minute) {
+    if (!Array.isArray(curve) || !curve.length) return { a: 100, b: 100 };
+    if (minute <= curve[0].minute) return { a: curve[0].staminaA, b: curve[0].staminaB };
+    for (let i = 1; i < curve.length; i++) {
+      if (minute <= curve[i].minute) {
+        const prev = curve[i - 1];
+        const next = curve[i];
+        const span = Math.max(1, next.minute - prev.minute);
+        const f = (minute - prev.minute) / span;
+        return {
+          a: prev.staminaA + (next.staminaA - prev.staminaA) * f,
+          b: prev.staminaB + (next.staminaB - prev.staminaB) * f,
+        };
+      }
+    }
+    const last = curve[curve.length - 1];
+    return { a: last.staminaA, b: last.staminaB };
+  }
+
+  function updateStreakPill(cp, teamAName, teamBName, now, isSingle, singleScoreA, singleScoreB) {
+    const pill = $("theaterStreakPill");
+    if (!pill) return;
+
+    pill.className = "theater-streak-pill";
+    if (isSingle) {
+      if (singleScoreA > singleScoreB) {
+        pill.classList.add("is-streak-a");
+        pill.textContent = tr("theaterLeads", { team: teamAName });
+      } else if (singleScoreB > singleScoreA) {
+        pill.classList.add("is-streak-b");
+        pill.textContent = tr("theaterLeads", { team: teamBName });
+      } else {
+        pill.textContent = tr("theaterAllSquare");
+      }
+      return;
+    }
+
+    // Detect real lead flip between teams
+    if (
+      cp.game >= 2 &&
+      cp.leadTeam !== -1 &&
+      runtime.lastLeadTeam !== -1 &&
+      cp.leadTeam !== runtime.lastLeadTeam
+    ) {
+      runtime.leadFlipTeamName = cp.leadTeam === 0 ? teamAName : teamBName;
+      runtime.leadFlipBannerUntil = now + 2400;
+    }
+    if (cp.leadTeam !== -1) {
+      runtime.lastLeadTeam = cp.leadTeam;
+    }
+
+    if (now < runtime.leadFlipBannerUntil && runtime.leadFlipTeamName) {
+      pill.classList.add("is-lead-flip");
+      pill.textContent = tr("theaterLeadFlip", { team: runtime.leadFlipTeamName });
+      return;
+    }
+
+    if (cp.streakCount >= 2 && (cp.streakTeam === 0 || cp.streakTeam === 1)) {
+      const sTeam = cp.streakTeam === 0 ? teamAName : teamBName;
+      pill.classList.add(cp.streakTeam === 0 ? "is-streak-a" : "is-streak-b");
+      pill.textContent = tr("theaterStreakRun", { team: sTeam, count: cp.streakCount });
+      return;
+    }
+
+    if (cp.game > 0 && cp.leadTeam === -1) {
+      pill.textContent = tr("theaterAllSquare");
+      return;
+    }
+
+    if (cp.leadTeam === 0 || cp.leadTeam === 1) {
+      const lTeam = cp.leadTeam === 0 ? teamAName : teamBName;
+      pill.classList.add(cp.leadTeam === 0 ? "is-streak-a" : "is-streak-b");
+      pill.textContent = tr("theaterLeads", { team: lTeam });
+      return;
+    }
+
+    pill.textContent = tr("theaterAllSquare");
+  }
+
+  function playSimulationTheater(res, opts = {}) {
+    bindControlsOnce();
+    cancelSimAnimation();
+
+    const theater = $("simTheater");
+    const results = $("resultsSection");
+    if (!theater || !res || !res.teams || res.teams.length < 2) {
+      if (typeof opts.onFinish === "function") opts.onFinish();
+      return;
+    }
+
+    const [tA, tB] = res.teams;
+    const isSingle = res.numGames === 1;
+    const checkpoints = Array.isArray(res.checkpoints) ? res.checkpoints : [];
+    const eventCards = Array.isArray(res.eventCards) ? res.eventCards : [];
+    const singleMatch = isSingle && res.sampleMatches?.[0] ? res.sampleMatches[0] : null;
+    const singleGoals = singleMatch?.goals ? [...singleMatch.goals].sort((a, b) => a.minute - b.minute) : [];
+
+    // Build fallback ticker stream from sample matches for quiet gaps between event cards
+    const tickerMoments = [];
+    (res.sampleMatches || []).forEach((m) => {
+      (m.goals || []).forEach((g) => {
+        tickerMoments.push({
+          game: m.gameNumber,
+          minute: g.minute,
+          textEn: `Game #${m.gameNumber} · ${g.minute}' ${g.scorerName}${g.goalType ? ` (${g.goalType})` : ""}!`,
+          textAr: `ماتش #${m.gameNumber} · د${g.minute} ${g.scorerName}${g.goalType ? ` (${g.goalType})` : ""}!`,
+        });
+      });
+    });
+
+    const maxMin = isSingle
+      ? Math.max(
+          90,
+          ...singleGoals.map((g) => g.minute || 0),
+          ...eventCards.map((c) => c.minute || 0)
+        )
+      : 90;
+
+    runtime.activeRes = res;
+    runtime.activeOpts = opts;
+    runtime.paused = false;
+    runtime.holdRemainingMs = 0;
+    runtime.liveDeckCards = [];
+    runtime.lastLeadTeam = -1;
+    runtime.leadFlipBannerUntil = 0;
+    runtime.leadFlipTeamName = "";
+
+    const holdEligible = pickHoldEligibleIds(eventCards, res.numGames);
+    const revealedIds = new Set();
+    const baseRunMs = getBaseRunDurationMs(res.numGames, eventCards.length);
+
+    const finish = () => {
+      if (runtime.onFinish !== finish) return;
+      clearTimers();
+      runtime.onFinish = null;
+      runtime.activeRes = null;
+      theater.classList.remove("is-beat-hold", "is-paused");
+      if (typeof opts.onFinish === "function") {
+        opts.onFinish();
+      } else {
+        theater.classList.add("hidden");
+        results?.classList.remove("hidden");
+      }
+    };
+    runtime.onFinish = finish;
+
+    // Seed initial DOM
+    applyStaticTheaterLabels(isSingle);
+    if ($("theaterNameA")) $("theaterNameA").textContent = tA.name;
+    if ($("theaterNameB")) $("theaterNameB").textContent = tB.name;
+    if ($("theaterStamLabelA")) $("theaterStamLabelA").textContent = tA.name;
+    if ($("theaterStamLabelB")) $("theaterStamLabelB").textContent = tB.name;
+    if ($("theaterTicker")) $("theaterTicker").textContent = tr("theaterTickerKickoff");
+    renderLiveDeck([], eventCards.length, new Set());
+
+    results?.classList.add("hidden");
+    theater.classList.remove("hidden", "is-beat-hold", "is-paused");
+    theater.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.ElTashkeelaSfx?.playWhistle?.();
+
+    let lastFrameTs = performance.now();
+    let elapsedRunMs = 0;
+    let lastVisualDraw = 0;
+    let completed = false;
+
+    const step = (now) => {
+      if (runtime.activeRes !== res) return;
+      const dt = Math.min(100, Math.max(0, now - lastFrameTs));
+      lastFrameTs = now;
+
+      if (runtime.paused) {
+        runtime.rafId = requestAnimationFrame(step);
+        return;
+      }
+
+      if (runtime.holdRemainingMs > 0) {
+        runtime.holdRemainingMs = Math.max(0, runtime.holdRemainingMs - dt);
+        theater.classList.toggle("is-beat-hold", runtime.holdRemainingMs > 0);
+      } else {
+        theater.classList.remove("is-beat-hold");
+        elapsedRunMs += dt * runtime.speed;
+      }
+
+      const raw = Math.min(1, elapsedRunMs / baseRunMs);
+      // Slight gentle curve while staying faithful to game progression
+      const progress = isSingle ? raw : raw * 0.92 + (1 - Math.pow(1 - raw, 1.5)) * 0.08;
+      const pct = Math.round(progress * 100);
+      const lang = getLang();
+
+      const curMin = isSingle ? Math.min(maxMin, Math.round(progress * maxMin)) : 90;
+      const curGame = isSingle ? 1 : Math.min(res.numGames, Math.max(1, Math.round(progress * res.numGames)));
+
+      // Check newly triggered event cards
+      const newlyAdded = new Set();
+      let maxNewHoldSev = 0;
+      for (const card of eventCards) {
+        if (revealedIds.has(card.id)) continue;
+        const triggered = isSingle ? curMin >= (card.minute || 1) : curGame >= card.gameNumber;
+        if (triggered) {
+          revealedIds.add(card.id);
+          runtime.liveDeckCards.push(card);
+          newlyAdded.add(card.id);
+          if (holdEligible.has(card.id) && card.severity > maxNewHoldSev) {
+            maxNewHoldSev = card.severity;
+          }
+        }
+      }
+
+      if (newlyAdded.size > 0) {
+        renderLiveDeck(runtime.liveDeckCards, eventCards.length, newlyAdded);
+        const latestCard = runtime.liveDeckCards[runtime.liveDeckCards.length - 1];
+        if (latestCard) {
+          window.ElTashkeelaSfx?.playEvent?.(latestCard);
+        }
+        if ($("theaterTicker") && latestCard) {
+          const title = lang === "ar" ? latestCard.titleAr || latestCard.titleEn : latestCard.titleEn || latestCard.titleAr;
+          const prefix = latestCard.minute > 0 ? `${latestCard.minute}' · ` : `G#${latestCard.gameNumber} · `;
+          $("theaterTicker").textContent = `${prefix}${title}`;
+        }
+        if (maxNewHoldSev >= 2 && raw < 1) {
+          const baseHold = maxNewHoldSev >= 3 ? 850 : 450;
+          runtime.holdRemainingMs = Math.max(runtime.holdRemainingMs, baseHold / runtime.speed);
+          theater.classList.add("is-beat-hold");
+        }
+      } else if ($("theaterTicker") && runtime.liveDeckCards.length === 0 && tickerMoments.length > 0) {
+        let bestTick = null;
+        for (const tm of tickerMoments) {
+          const ok = isSingle ? tm.minute <= curMin : tm.game <= curGame;
+          if (ok) bestTick = tm;
+          else break;
+        }
+        if (bestTick) {
+          $("theaterTicker").textContent = lang === "ar" ? bestTick.textAr : bestTick.textEn;
+        }
+      }
+
+      // Header, progress & clock badge
+      if ($("theaterTitle")) {
+        if (isSingle) {
+          $("theaterTitle").textContent = tr("theaterTitleSingle", { min: curMin });
+        } else {
+          $("theaterTitle").textContent = tr("theaterTitlePlaying", {
+            cur: curGame.toLocaleString(),
+            total: res.numGames.toLocaleString(),
+          });
+        }
+      }
+      if ($("theaterProgressFill")) $("theaterProgressFill").style.width = `${pct}%`;
+      if ($("theaterProgressPct")) $("theaterProgressPct").textContent = `${pct}%`;
+
+      if ($("theaterClockBadge")) {
+        $("theaterClockBadge").textContent = isSingle
+          ? `${curMin}'`
+          : tr("theaterClockGame", {
+              cur: curGame.toLocaleString(),
+              total: res.numGames.toLocaleString(),
+            });
+      }
+      if ($("theaterMatchCounter")) {
+        $("theaterMatchCounter").textContent = isSingle
+          ? tr("theaterCounterSingle")
+          : tr("theaterCounterMulti", {
+              cur: curGame.toLocaleString(),
+              total: res.numGames.toLocaleString(),
+            });
+      }
+
+      // Scoreboard strictly driven by real checkpoints (or exact single-match goal minutes)
+      let dispA = 0;
+      let dispB = 0;
+      let dispMid = 0;
+      let dispGoals = 0;
+      let stamA = 100;
+      let stamB = 100;
+      let activeCP = null;
+
+      if (isSingle) {
+        for (const g of singleGoals) {
+          if (g.minute <= curMin) {
+            if (g.teamIndex === 0) dispA++;
+            else dispB++;
+          }
+        }
+        dispMid = `${curMin}'`;
+        dispGoals = dispA + dispB;
+        const sc = interpolateStaminaCurve(res.staminaCurve, curMin);
+        stamA = Math.round(sc.a);
+        stamB = Math.round(sc.b);
+        activeCP = getCheckpointForGame(checkpoints, progress >= 1 ? 1 : 0, res);
+      } else {
+        activeCP = getCheckpointForGame(checkpoints, curGame, res);
+        dispA = activeCP.winsA;
+        dispB = activeCP.winsB;
+        dispMid = activeCP.draws;
+        dispGoals = activeCP.goalsA + activeCP.goalsB;
+        const sc = interpolateStaminaCurve(res.staminaCurve, 90);
+        // Subtle live stamina variation anchored to real checkpoint end stamina
+        stamA = Math.round(activeCP.game > 0 ? activeCP.staminaA : sc.a);
+        stamB = Math.round(activeCP.game > 0 ? activeCP.staminaB : sc.b);
+      }
+
+      if ($("theaterWinsA")) $("theaterWinsA").textContent = String(dispA);
+      if ($("theaterWinsB")) $("theaterWinsB").textContent = String(dispB);
+      if ($("theaterDraws")) $("theaterDraws").textContent = String(dispMid);
+      if ($("theaterGoalsBadge")) {
+        $("theaterGoalsBadge").textContent = tr("theaterGoalsCount", { count: dispGoals.toLocaleString() });
+      }
+      if ($("theaterStamBarA")) $("theaterStamBarA").style.width = `${Math.max(0, Math.min(100, stamA))}%`;
+      if ($("theaterStamBarB")) $("theaterStamBarB").style.width = `${Math.max(0, Math.min(100, stamB))}%`;
+      if ($("theaterStamValA")) $("theaterStamValA").textContent = `${stamA}%`;
+      if ($("theaterStamValB")) $("theaterStamValB").textContent = `${stamB}%`;
+
+      if (activeCP) {
+        updateStreakPill(activeCP, tA.name, tB.name, now, isSingle, dispA, dispB);
+      }
+
+      // Redraw heatmap & sparkline with event marker dots
+      if (now - lastVisualDraw > 90 || newlyAdded.size > 0 || raw >= 1) {
+        lastVisualDraw = now;
+        const hmBox = $("simLiveHeatmap");
+        if (hmBox && typeof opts.renderHeatmap === "function") {
+          hmBox.innerHTML = opts.renderHeatmap(res, "both", Math.max(0.12, progress), now / 1000);
+        }
+        const spBox = $("simLiveSparkline");
+        if (spBox && typeof opts.renderSparkline === "function") {
+          const visibleMarkerCards = runtime.liveDeckCards.filter((c) => c.severity >= 2);
+          spBox.innerHTML = opts.renderSparkline(res, Math.max(0.06, progress), visibleMarkerCards);
+        }
+      }
+
+      if (raw < 1 || runtime.holdRemainingMs > 0) {
+        runtime.rafId = requestAnimationFrame(step);
+      } else if (!completed) {
+        completed = true;
+        // Reveal any final card on game n
+        const finalAdded = new Set();
+        for (const card of eventCards) {
+          if (!revealedIds.has(card.id)) {
+            revealedIds.add(card.id);
+            runtime.liveDeckCards.push(card);
+            finalAdded.add(card.id);
+          }
+        }
+        if (finalAdded.size > 0) {
+          renderLiveDeck(runtime.liveDeckCards, eventCards.length, finalAdded);
+        }
+        runtime.finishTimerId = setTimeout(finish, Math.round(520 / runtime.speed));
+      }
+    };
+
+    runtime.rafId = requestAnimationFrame(step);
+  }
+
+  // ------------------------------------------------------------------ //
+  // Post-Sim Filterable Series Event Deck                              //
+  // ------------------------------------------------------------------ //
+  function renderSeriesEventDeck(res, containerEl) {
+    if (!containerEl) return;
+    runtime.lastResultForDeck = res;
+    runtime.lastDeckContainer = containerEl;
+
+    const sectionEl = containerEl.closest?.("#seriesEventDeckSection") || $("seriesEventDeckSection");
+    const cards = Array.isArray(res?.eventCards) ? res.eventCards : [];
+
+    if (!cards.length) {
+      if (sectionEl) sectionEl.classList.add("hidden");
+      containerEl.innerHTML = "";
+      return;
+    }
+    if (sectionEl) sectionEl.classList.remove("hidden");
+
+    const lang = getLang();
+    const isSingle = res.numGames === 1;
+    const counts = { all: cards.length, chaos: 0, goals: 0, momentum: 0 };
+    cards.forEach((c) => {
+      if (c.category === "chaos") counts.chaos++;
+      else if (c.category === "goals") counts.goals++;
+      else if (c.category === "momentum") counts.momentum++;
+    });
+
+    const filters = [
+      { id: "all", label: tr("sedFilterAll"), count: counts.all },
+      { id: "chaos", label: tr("sedFilterChaos"), count: counts.chaos },
+      { id: "goals", label: tr("sedFilterGoals"), count: counts.goals },
+      { id: "momentum", label: tr("sedFilterMomentum"), count: counts.momentum },
+    ];
+
+    if (!filters.some((f) => f.id === runtime.activeFilter)) {
+      runtime.activeFilter = "all";
+    }
+
+    const filtered = runtime.activeFilter === "all"
+      ? cards
+      : cards.filter((c) => c.category === runtime.activeFilter);
+
+    containerEl.innerHTML = `
+      <div class="sed-head">
+        <div class="sed-title-wrap">
+          <h3>${escapeHtml(tr(isSingle ? "sedTitleSingle" : "sedTitle"))}</h3>
+          <p class="sed-sub">${escapeHtml(tr(isSingle ? "sedSubSingle" : "sedSubMulti"))}</p>
+        </div>
+        <div class="sed-filters" role="group" aria-label="Event category filter">
+          ${filters
+            .map(
+              (f) => `
+                <button
+                  type="button"
+                  class="sed-chip ${runtime.activeFilter === f.id ? "active" : ""}"
+                  data-sed-filter="${f.id}"
+                  aria-pressed="${runtime.activeFilter === f.id}"
+                >
+                  <span>${escapeHtml(f.label)}</span>
+                  <span class="sed-chip-count">${f.count}</span>
+                </button>
+              `
+            )
+            .join("")}
+        </div>
+      </div>
+      ${
+        filtered.length
+          ? `<div class="sed-grid">${filtered.map((c) => buildEventCardHtml(c, lang, -1, false)).join("")}</div>`
+          : `<div class="sed-empty">${escapeHtml(tr("sedEmptyFilter"))}</div>`
+      }
+    `;
+
+    containerEl.querySelectorAll("[data-sed-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        runtime.activeFilter = btn.getAttribute("data-sed-filter") || "all";
+        renderSeriesEventDeck(runtime.lastResultForDeck, runtime.lastDeckContainer);
+      });
+    });
+  }
+
+  // ------------------------------------------------------------------ //
+  // Compact Match Log Incident Badges                                  //
+  // ------------------------------------------------------------------ //
+  function renderMatchEventsBadges(events, lang) {
+    if (!Array.isArray(events) || !events.length) return "";
+    const useLang = lang === "ar" || lang === "en" ? lang : getLang();
+
+    const badges = events
+      .map((ev) => {
+        const min = ev.minute > 0 ? `${ev.minute}' ` : "";
+        const player = ev.playerName ? escapeHtml(ev.playerName) : "";
+        const tooltip = escapeHtml(useLang === "ar" ? ev.detailAr || ev.detailEn : ev.detailEn || ev.detailAr);
+        let cls = `mev-${String(ev.kind || "").replace(/[^a-z0-9_]/gi, "")}`;
+        let icon = "•";
+        let label = "";
+
+        switch (ev.kind) {
+          case "red_card":
+            icon = "🟥";
+            label = `${min}${player || tr("mevRed", null, useLang)}`;
+            break;
+          case "penalty":
+            if (ev.outcome === "scored") {
+              cls = "mev-pen-scored";
+              icon = "⚽";
+              label = `${min}${tr("mevPenScored", null, useLang)}${player ? ` · ${player}` : ""}`;
+            } else if (ev.outcome === "saved") {
+              cls = "mev-pen-saved";
+              icon = "🧤";
+              label = `${min}${tr("mevPenSaved", null, useLang)}${player ? ` · ${player}` : ""}`;
+            } else if (ev.outcome === "missed") {
+              cls = "mev-pen-missed";
+              icon = "✖";
+              label = `${min}${tr("mevPenMissed", null, useLang)}${player ? ` · ${player}` : ""}`;
+            } else {
+              cls = "mev-penalty";
+              icon = "◎";
+              label = `${min}${tr("mevPenalty", null, useLang)}${player ? ` · ${player}` : ""}`;
+            }
+            break;
+          case "injury":
+            icon = "✚";
+            label = `${min}${player || tr("mevInjury", null, useLang)}`;
+            break;
+          case "gk_swing":
+            icon = "🧤";
+            label = player || tr("mevGk", null, useLang);
+            break;
+          case "late_surge":
+            icon = "⚡";
+            label = `${min}${tr("mevLateSurge", null, useLang)}`;
+            break;
+          default:
+            return "";
+        }
+
+        return `<span class="mev-badge ${cls}" title="${tooltip}">${icon} ${label}</span>`;
+      })
+      .filter(Boolean);
+
+    if (!badges.length) return "";
+    return `<div class="match-event-badges">${badges.join("")}</div>`;
+  }
+
+  // React smoothly to live EN <-> AR toggle
+  window.addEventListener("eltashkeela:langchange", () => {
+    if (runtime.activeRes) {
+      applyStaticTheaterLabels(runtime.activeRes.numGames === 1);
+      renderLiveDeck(runtime.liveDeckCards, (runtime.activeRes.eventCards || []).length, new Set());
+    }
+    if (runtime.lastResultForDeck && runtime.lastDeckContainer) {
+      renderSeriesEventDeck(runtime.lastResultForDeck, runtime.lastDeckContainer);
+    }
+  });
+
+  window.ElTashkeelaTheater = {
+    playSimulationTheater,
+    cancelSimAnimation,
+    renderSeriesEventDeck,
+    renderMatchEventsBadges,
+  };
+})();

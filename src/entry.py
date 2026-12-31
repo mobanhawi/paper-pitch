@@ -7,7 +7,9 @@ Public, zero-AI architecture:
   the `MatchRoom` SQLite-backed Durable Object with Hibernatable WebSockets
   and Durable Object Alarms for turn timeouts and 24h TTL cleanup.
 - `/api/telemetry` accepts strict zero-PII funnel events (`room_created`,
-  `room_joined`, `draft_completed`, `sim_shared`).
+  `room_joined`, `draft_completed`, `sim_shared`, `landing_view`, `first_pick`,
+  `sim_viewed`, `daily_completed`, `daily_shared`).
+- `/api/og/squad.svg` serves a zero-external-fetch SVG OG preview card.
 - Match simulations run 100% client-side in Go-Wasm using a server-issued
   deterministic PRNG seed so both players see the exact same match results.
 """
@@ -46,6 +48,7 @@ from room_logic import (
     normalize_referrer_source,
     normalize_room_code,
     normalize_telemetry_path,
+    render_squad_og_svg,
     sanitize_telemetry_event,
 )
 
@@ -773,6 +776,20 @@ class Default(WorkerEntrypoint):
                     "domain": "eltashkeela.com",
                     "mode": "public-live-1v1-and-league",
                 }
+            )
+
+        if path == "/api/og/squad.svg" and method == "GET":
+            qs = parse_qs(parsed.query)
+            svg_params = {k: (v[0] if v else "") for k, v in qs.items()}
+            svg = render_squad_og_svg(svg_params)
+            return Response(
+                svg,
+                status=200,
+                headers={
+                    "Content-Type": "image/svg+xml; charset=utf-8",
+                    "Cache-Control": "public, max-age=86400",
+                    "X-Content-Type-Options": "nosniff",
+                },
             )
 
         if path == "/api/telemetry" and method == "POST":

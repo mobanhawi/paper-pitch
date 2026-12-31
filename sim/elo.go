@@ -200,6 +200,14 @@ func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 	rt.Ratings.GoldenGenEra = chem.GoldenGenEra
 	rt.Ratings.GoldenGenBonus = chem.GoldenGenBonus
 	rt.ChemLinks = chem.Links
+	for i := range rt.Players {
+		if i < len(chem.PlayerScores) {
+			rt.Players[i].ChemScore = chem.PlayerScores[i]
+		}
+		if i < len(chem.PlayerPips) {
+			rt.Players[i].ChemPips = chem.PlayerPips[i]
+		}
+	}
 }
 
 func normalizeNationKey(nation string) string {
@@ -249,6 +257,8 @@ type UnitChemistryBreakdown struct {
 	GoldenGenEra   string
 	GoldenGenBonus bool
 	Links          []ChemistryLink
+	PlayerScores   []int
+	PlayerPips     []int
 }
 
 func isAttackUnitPlayer(p ResolvedPlayer) bool {
@@ -272,12 +282,10 @@ func isDefenseUnitPlayer(p ResolvedPlayer) bool {
 }
 
 func areAdjacentOnPitch(a, b ResolvedPlayer) bool {
-	// If coordinates were placed on the pitch, check spatial proximity
+	// If coordinates were placed on the pitch, strictly check spatial proximity
+	// so far-flung players (e.g. GK-to-ST or LB-to-RB) do not link across the half.
 	if (a.X > 0 || a.Y > 0) && (b.X > 0 || b.Y > 0) {
-		dist := math.Hypot(a.X-b.X, a.Y-b.Y)
-		if dist <= 48.0 {
-			return true
-		}
+		return math.Hypot(a.X-b.X, a.Y-b.Y) <= 32.0
 	}
 	// Fallback / tactical adjacency: same line or adjacent tactical lines
 	lineRank := func(r Role) int {
@@ -408,6 +416,52 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		return w
 	}
 
+	// Per-player adjacent points, ChemScore (0..100), and ChemPips (0..3)
+	playerAdjPts := make([]int, n)
+	playerScores := make([]int, n)
+	playerPips := make([]int, n)
+	for i := 0; i < n; i++ {
+		pts := 0
+		for j := 0; j < n; j++ {
+			if i == j {
+				continue
+			}
+			if !areAdjacentOnPitch(players[i], players[j]) {
+				continue
+			}
+			if w := pairWeight(i, j); w > 0 {
+				pts += w
+			}
+		}
+		playerAdjPts[i] = pts
+
+		fit := players[i].PositionFit
+		if fit <= 0 {
+			fit = PositionFitMultiplier(players[i].NaturalRole, players[i].AssignedRole, players[i].NaturalPos, players[i].AssignedPos)
+		}
+		posScore := clampFloat(((fit-0.45)/0.55)*44.0, 0, 44)
+		linkScore := clampFloat(float64(pts)/16.0, 0, 1.0) * 56.0
+		playerScores[i] = int(math.Round(clampFloat(posScore+linkScore+float64(goldenBonus), 0, 100)))
+
+		switch {
+		case fit < 0.85 || pts == 0:
+			// Red: isolated (0 adjacent links) or severe OOP (<0.85 fit)
+			playerPips[i] = 0
+		case fit >= 0.96 && pts >= 8:
+			// Gold: natural position + >=8 adjacent link points
+			playerPips[i] = 3
+		case fit >= 0.96 && pts >= 4:
+			// Emerald: natural position + 4-7 adjacent link points
+			playerPips[i] = 2
+		case fit >= 0.85 && pts >= 8:
+			// Emerald: mild OOP with strong links capped below gold
+			playerPips[i] = 2
+		default:
+			// Amber: 1-3 adjacent points or mild OOP
+			playerPips[i] = 1
+		}
+	}
+
 	computeUnitScore := func(indices []int) int {
 		if len(indices) == 0 {
 			return int(clampFloat(posFloat+float64(goldenBonus), 0, 100))
@@ -422,24 +476,10 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 		unitPosBase := clampFloat(((unitFitSum/float64(len(indices))-0.50)/0.50)*44.0, 0, 44)
 
-		// Per-player adjacent link credit (saturating at ~10 pts of adjacent links per unit player -> +51 chem)
+		// Per-player adjacent link credit (saturating at 16 pts so mixed squads don't clip at 100/100)
 		linkCreditSum := 0.0
 		for _, i := range indices {
-			pts := 0
-			for j := 0; j < n; j++ {
-				if i == j {
-					continue
-				}
-				if !areAdjacentOnPitch(players[i], players[j]) {
-					continue
-				}
-				w := pairWeight(i, j)
-				if w > 0 {
-					pts += w
-				}
-			}
-			// 10 adjacent link points (e.g. 2 Club+Country links) reaches saturation
-			linkCreditSum += clampFloat(float64(pts)/10.0, 0, 1.0)
+			linkCreditSum += clampFloat(float64(playerAdjPts[i])/16.0, 0, 1.0)
 		}
 		unitLinkPts := (linkCreditSum / float64(len(indices))) * 56.0
 		score := int(math.Round(unitPosBase + unitLinkPts)) + goldenBonus
@@ -470,10 +510,31 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		total = 100
 	}
 
-	// 3. Build clean visual Chemistry Links (up to 14 closest/strongest adjacent pairs)
+	classifyLinkUnit := func(a, b ResolvedPlayer) string {
+		aAtt := isAttackUnitPlayer(a)
+		bAtt := isAttackUnitPlayer(b)
+		aDef := isDefenseUnitPlayer(a)
+		bDef := isDefenseUnitPlayer(b)
+		if aAtt && bAtt && !(aDef && bDef) {
+			return "att"
+		}
+		if aDef && bDef && !(aAtt && bAtt) {
+			return "def"
+		}
+		if a.AssignedRole == RoleFWD || b.AssignedRole == RoleFWD {
+			return "att"
+		}
+		if a.AssignedRole == RoleGK || b.AssignedRole == RoleGK {
+			return "def"
+		}
+		return "mid"
+	}
+
+	// 3. Build clean visual Chemistry Links (up to 14 closest/strongest pairs; era-only links require adjacency)
 	type candLink struct {
 		link ChemistryLink
 		prio int
+		adj  bool
 		dist float64
 	}
 	cands := make([]candLink, 0, n*2)
@@ -483,8 +544,13 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			if w == 0 {
 				continue
 			}
+			adj := areAdjacentOnPitch(players[i], players[j])
 			sameClub := clubKeys[i] != "" && clubKeys[i] == clubKeys[j]
 			sameNation := nationKeys[i] != "" && nationKeys[i] == nationKeys[j]
+			if !sameClub && !sameNation && !adj {
+				// Avoid cross-pitch era-only spaghetti beams
+				continue
+			}
 			dx := players[i].X - players[j].X
 			dy := players[i].Y - players[j].Y
 			dist := math.Hypot(dx, dy)
@@ -508,9 +574,11 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 				label = strings.ToUpper(players[i].Era)
 				prio = 1
 			}
+			unit := classifyLinkUnit(players[i], players[j])
 			cands = append(cands, candLink{
-				link: ChemistryLink{FromIndex: i, ToIndex: j, Kind: kind, Label: label, Weight: w},
+				link: ChemistryLink{FromIndex: i, ToIndex: j, Kind: kind, Label: label, Weight: w, Unit: unit},
 				prio: prio,
+				adj:  adj,
 				dist: dist,
 			})
 		}
@@ -518,6 +586,9 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 	sort.Slice(cands, func(a, b int) bool {
 		if cands[a].prio != cands[b].prio {
 			return cands[a].prio > cands[b].prio
+		}
+		if cands[a].adj != cands[b].adj {
+			return cands[a].adj
 		}
 		if cands[a].link.Weight != cands[b].link.Weight {
 			return cands[a].link.Weight > cands[b].link.Weight
@@ -555,6 +626,8 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		GoldenGenEra:   goldenEra,
 		GoldenGenBonus: goldenBonus > 0,
 		Links:          links,
+		PlayerScores:   playerScores,
+		PlayerPips:     playerPips,
 	}
 }
 
@@ -1277,7 +1350,36 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	attChemEdgeA := clampFloat(float64(profA.attChem-profB.defChem)*0.11, -5.5, 5.5)
 	attChemEdgeB := clampFloat(float64(profB.attChem-profA.defChem)*0.11, -5.5, 5.5)
 
+	// Deterministic checkpoint, streak, and broadcast event card trackers (ZERO extra RNG calls)
+	cpStep := 1
+	if n > 100 {
+		cpStep = (n + 96) / 97
+	}
+	checkpoints := make([]SeriesCheckpoint, 0, 100)
+	eventCandidates := make([]SeriesEventCard, 0, 64)
+	eloTrackA := make([]float64, n+1)
+	eloTrackA[0] = liveEloA
+	winStreakTeam, winStreakCount := -1, 0
+	csStreakA, csStreakB := 0, 0
+	seriesLeadTeam := -1
+	lastNonTiedLead := -1
+	lastEloSwingGame := -100
+	gkNameA, gkNameB := "Keeper", "Keeper"
+	if profA.gkIdx >= 0 {
+		gkNameA = teamA.Players[profA.gkIdx].Name
+	}
+	if profB.gkIdx >= 0 {
+		gkNameB = teamB.Players[profB.gkIdx].Name
+	}
+	type midDramaCand struct {
+		score int
+		tie   uint64
+		match MatchResult
+	}
+	midDrama := make([]midDramaCand, 0, 4)
+
 	for g := 1; g <= n; g++ {
+		eloABefore, eloBBefore := liveEloA, liveEloB
 		formA := clampFloat((liveEloA-teamA.Ratings.Overall)/22.0, -3.5, 3.5)
 		formB := clampFloat((liveEloB-teamB.Ratings.Overall)/22.0, -3.5, 3.5)
 
@@ -1291,11 +1393,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		hadChaosThisMatch := false
 
 		// Fixed Entropy Event 1: GK Form Swing (~8% of matches)
+		gkSwingTeam := -1
+		gkSwingHotHand := false
 		if rngEvents.Float64() < probGKSwingPerMatch {
 			totalGKSwings++
 			hadChaosThisMatch = true
 			swingTeam := rngEvents.IntN(2)
 			hotHand := rngEvents.Float64() < 0.55
+			gkSwingTeam = swingTeam
+			gkSwingHotHand = hotHand
 			swingVal := 12.5
 			if !hotHand {
 				swingVal = -11.5
@@ -1413,6 +1519,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			bigSavesA, bigSavesB int
 			lateGoalScored       bool
 			lateSurgeRecorded    bool
+			penIncidentIdx       = -1
 		)
 
 		matchGoals := make([]GoalEvent, 0, 8)
@@ -1612,6 +1719,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				shooterIdx = pickWeightedIndex(rngMatch, attProf.penaltyTakerW)
 				if shooterIdx >= 0 {
 					taker := attTeam.Players[shooterIdx]
+					penIncidentIdx = len(matchIncidents)
 					matchIncidents = append(matchIncidents, MatchIncident{
 						Minute:     minute,
 						TeamIndex:  attTeamIdx,
@@ -1802,6 +1910,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 			onTarget := rngMatch.Float64() <= onTargetProb
 			if !onTarget {
+				if isPenalty && penIncidentIdx >= 0 {
+					matchIncidents[penIncidentIdx].Outcome = "missed"
+				}
 				if collectShotsThisGame && len(shotMap) < 72 && rngMatch.Float64() < 0.45 {
 					shotMap = append(shotMap, ShotPoint{
 						X: math.Round(shotX*10) / 10, Y: math.Round(shotY*10) / 10,
@@ -1835,6 +1946,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 
 			if !scored {
+				if isPenalty && penIncidentIdx >= 0 {
+					matchIncidents[penIncidentIdx].Outcome = "saved"
+				}
 				if defProf.gkIdx >= 0 {
 					gk := defTeam.Players[defProf.gkIdx]
 					statsMap[gk.ID].stat.Saves++
@@ -1858,6 +1972,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				continue
 			}
 
+			if isPenalty && penIncidentIdx >= 0 {
+				matchIncidents[penIncidentIdx].Outcome = "scored"
+			}
 			// GOAL SCORED!
 			recordHeat(attTeamIdx, shotX, shotY, 2.2)
 			if minute >= 75 {
@@ -2014,8 +2131,6 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		applyResultAndCleanSheet(teamA.Players, profA.gkIdx, goalsA > goalsB, goalsA == goalsB, goalsB)
 		applyResultAndCleanSheet(teamB.Players, profB.gkIdx, goalsB > goalsA, goalsA == goalsB, goalsA)
 
-		_ = savesA + savesB + bigSavesA + bigSavesB
-
 		margin := goalsA - goalsB
 		if margin < 0 {
 			margin = -margin
@@ -2075,8 +2190,143 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			})
 		}
 
+		// Update streak, clean-sheet streak, lead-team & Elo swing trackers (pure deterministic inspection)
+		prevNonTiedLead := lastNonTiedLead
+		prevStreakTeam, prevStreakCount := winStreakTeam, winStreakCount
+		if goalsA > goalsB {
+			if winStreakTeam == 0 {
+				winStreakCount++
+			} else {
+				winStreakTeam = 0
+				winStreakCount = 1
+			}
+		} else if goalsB > goalsA {
+			if winStreakTeam == 1 {
+				winStreakCount++
+			} else {
+				winStreakTeam = 1
+				winStreakCount = 1
+			}
+		} else {
+			winStreakTeam = -1
+			winStreakCount = 0
+		}
+		if goalsB == 0 {
+			csStreakA++
+		} else {
+			csStreakA = 0
+		}
+		if goalsA == 0 {
+			csStreakB++
+		} else {
+			csStreakB = 0
+		}
+		if summaryA.Wins > summaryB.Wins {
+			seriesLeadTeam = 0
+		} else if summaryB.Wins > summaryA.Wins {
+			seriesLeadTeam = 1
+		} else {
+			seriesLeadTeam = -1
+		}
+		if seriesLeadTeam != -1 {
+			lastNonTiedLead = seriesLeadTeam
+		}
+		eloTrackA[g] = liveEloA
+		lookback := g - 6
+		if lookback < 0 {
+			lookback = 0
+		}
+		eloWindowDeltaA := liveEloA - eloTrackA[lookback]
+		hasEloWindow := g >= 2
+
+		drama := analyzeMatchDrama(goalsA, goalsB, matchGoals, matchIncidents)
+		matchCards := collectMatchEventCards(matchEventContext{
+			Seed:            cfg.Seed,
+			GameNumber:      g,
+			NumGames:        n,
+			DynamicElo:      cfg.DynamicElo,
+			TeamA:           teamA,
+			TeamB:           teamB,
+			ScoreA:          goalsA,
+			ScoreB:          goalsB,
+			EloABefore:      eloABefore,
+			EloBBefore:      eloBBefore,
+			EloAAfter:       liveEloA,
+			EloBAfter:       liveEloB,
+			EloWindowDeltaA: eloWindowDeltaA,
+			HasEloWindow:    hasEloWindow,
+			SavesA:          savesA,
+			SavesB:          savesB,
+			BigSavesA:       bigSavesA,
+			BigSavesB:       bigSavesB,
+			GKNameA:         gkNameA,
+			GKNameB:         gkNameB,
+			GKSwingHotHand:  gkSwingHotHand,
+			GKSwingTeam:     gkSwingTeam,
+			PrevLeadTeam:    prevNonTiedLead,
+			NewLeadTeam:     seriesLeadTeam,
+			PrevStreakTeam:  prevStreakTeam,
+			PrevStreakCount: prevStreakCount,
+			NewStreakTeam:   winStreakTeam,
+			NewStreakCount:  winStreakCount,
+			CSStreakA:       csStreakA,
+			CSStreakB:       csStreakB,
+			Goals:           matchGoals,
+			Incidents:       matchIncidents,
+		}, drama, &lastEloSwingGame)
+		eventCandidates = append(eventCandidates, matchCards...)
+
+		if g == 1 || g%cpStep == 0 || g == n {
+			checkpoints = append(checkpoints, SeriesCheckpoint{
+				Game:        g,
+				WinsA:       summaryA.Wins,
+				WinsB:       summaryB.Wins,
+				Draws:       summaryA.Draws,
+				GoalsA:      summaryA.GoalsFor,
+				GoalsB:      summaryB.GoalsFor,
+				EloA:        math.Round(liveEloA),
+				EloB:        math.Round(liveEloB),
+				StaminaA:    math.Round(staminaA*10) / 10,
+				StaminaB:    math.Round(staminaB*10) / 10,
+				StreakTeam:  winStreakTeam,
+				StreakCount: winStreakCount,
+				LeadTeam:    seriesLeadTeam,
+			})
+		}
+
 		keepSample := n <= 25 || g <= 10 || g > n-15
-		if keepSample || g == 1 {
+		inMidRange := n > 25 && g > 10 && g <= n-15
+		midScore := dramaScore + drama.MajorIncidentCnt*2
+		if drama.HasComeback {
+			midScore += 10
+		}
+		if drama.HasHatTrick {
+			midScore += 8
+		}
+		if drama.HasLateDecisive {
+			midScore += 8
+		}
+		midTie := splitMix64(uint64(cfg.Seed) ^ uint64(g))
+		qualifiesMid := false
+		if inMidRange {
+			if len(midDrama) < 4 {
+				qualifiesMid = true
+			} else {
+				worstIdx := 0
+				for i := 1; i < len(midDrama); i++ {
+					if midDrama[i].score < midDrama[worstIdx].score ||
+						(midDrama[i].score == midDrama[worstIdx].score && midDrama[i].tie < midDrama[worstIdx].tie) {
+						worstIdx = i
+					}
+				}
+				if midScore > midDrama[worstIdx].score ||
+					(midScore == midDrama[worstIdx].score && midTie > midDrama[worstIdx].tie) {
+					qualifiesMid = true
+				}
+			}
+		}
+
+		if keepSample || qualifiesMid || g == 1 {
 			sort.Slice(matchGoals, func(i, j int) bool {
 				return matchGoals[i].Minute < matchGoals[j].Minute
 			})
@@ -2110,8 +2360,43 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 			if keepSample {
 				sampleMatches = append(sampleMatches, mr)
+			} else if qualifiesMid {
+				if len(midDrama) < 4 {
+					midDrama = append(midDrama, midDramaCand{score: midScore, tie: midTie, match: mr})
+				} else {
+					worstIdx := 0
+					for i := 1; i < len(midDrama); i++ {
+						if midDrama[i].score < midDrama[worstIdx].score ||
+							(midDrama[i].score == midDrama[worstIdx].score && midDrama[i].tie < midDrama[worstIdx].tie) {
+							worstIdx = i
+						}
+					}
+					midDrama[worstIdx] = midDramaCand{score: midScore, tie: midTie, match: mr}
+				}
 			}
 		}
+	}
+
+	// Merge top 4 mid-series drama matches into SampleMatches, deduped and sorted by GameNumber.
+	if len(midDrama) > 0 {
+		seenGames := make(map[int]bool, len(sampleMatches)+len(midDrama))
+		merged := make([]MatchResult, 0, len(sampleMatches)+len(midDrama))
+		for _, mr := range sampleMatches {
+			if !seenGames[mr.GameNumber] {
+				seenGames[mr.GameNumber] = true
+				merged = append(merged, mr)
+			}
+		}
+		for _, cand := range midDrama {
+			if !seenGames[cand.match.GameNumber] {
+				seenGames[cand.match.GameNumber] = true
+				merged = append(merged, cand.match)
+			}
+		}
+		sort.Slice(merged, func(i, j int) bool {
+			return merged[i].GameNumber < merged[j].GameNumber
+		})
+		sampleMatches = merged
 	}
 
 	// Normalize pitch heatmaps to 0..1
@@ -2266,6 +2551,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		totalRedCards, totalPenalties, totalInjuries, totalGKSwings,
 	)
 
+	eventCards := selectSeriesEventCards(eventCandidates, n, cfg.Seed)
+
 	return TournamentResult{
 		NumGames:       n,
 		WinnerIndex:    winnerIdx,
@@ -2279,6 +2566,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		AllPlayerStats: allStats,
 		SampleMatches:  sampleMatches,
 		EloHistory:     eloHistory,
+		Checkpoints:    checkpoints,
+		EventCards:     eventCards,
 		BiggestWin:     biggestWinText,
 		Highlights:     highlights,
 		HeatmapCols:    hmCols,

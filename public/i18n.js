@@ -780,6 +780,150 @@
     liveCardHint: "اختار ١١ ضد ١١ ع الهوا.",
     btnCreateRoom: "اعمل غرفة ١ ضد ١ ع الهوا"
   });
+  Object.assign(TRANSLATIONS.en, {
+    dailyKicker: "DAILY",
+    dailyTriggerLabel: "Daily Tashkeela",
+    dailyTriggerSub: "Daily XI · Daily pool & cap · Streak",
+    lobbyPoolLbl: "League",
+    lobbyBudgetLbl: "Budget",
+    lobbyTimerLbl: "Pick Timer",
+    lobbyTrumpsLbl: "War of Nerves",
+    lobbyPracticeAi: "Practice vs AI",
+    ahwaModePassPlay: "Pass & Play (2P)",
+    ahwaModeAi: "vs Ahwa AI (1P)",
+    personaMo3allemSub: "Chem · High Press",
+    personaHafezSub: "Defense · Counter",
+    persona3alamySub: "Stars · All-Out",
+    htKicker: "HALFTIME · 45'",
+    htTitle: "Touchline Tactical Adjustment",
+    htResumeBtn: "Kick Off 2nd Half ▶",
+    btnCoachHints: "💡 Hints",
+    btnCopyViewerLink: "👁 Copy Viewer Link",
+    flowStepBan: "1. Ban",
+    flowStepDraft: "2. Pick XI",
+    flowStepLocker: "3. Locker Room",
+    flowStepKickoff: "4. Kick Off",
+    guidedHintsOn: "Hints: On",
+    guidedHintsOff: "Hints: Off",
+    hintsKicker: "COACH'S PLAYBOOK",
+    hintsTitle: "Quick Match Hints",
+    hintsFullGuideBtn: "📖 Full Game Guide",
+    hintsCloseBtn: "Got it",
+    ratingHelpBody: "Team Rating (1000-2200+ Elo) predicts full-match win odds. ATT & DEF (0-99) show line strength plus pitch chemistry.",
+    seriesFmt1: "1-Match Final",
+    seriesFmt3: "Best of 3",
+    seriesFmt100: "100-Match Series",
+    pitchViewMy: "My XI",
+    pitchViewOpp: "Opponent XI",
+    pitchViewBoth: "Both",
+    ahwaSetupKicker: "STEP 0 · MATCH SETUP",
+    ahwaSetupTitle: "Configure Your Ahwa Match",
+    ahwaRoad1: "1. Ban",
+    ahwaRoad2: "2. Pick 11",
+    ahwaRoad3: "3. Tactics & Card",
+    ahwaRoad4: "4. Match!",
+    ahwaSetupOppLbl: "Opponent",
+    ahwaSetupNamesLbl: "Team Names",
+    ahwaBlueNameLbl: "🔵 Blue Team",
+    ahwaRedNameLbl: "🔴 Red Team",
+    ahwaYourNameLbl: "🔴 Your Team Name",
+    ahwaBlueNamePlaceholder: "e.g. Bibo Tashkeela",
+    ahwaRedNamePlaceholder: "e.g. Yoyo Tashkeela",
+    ahwaSetupPoolLbl: "League Pool",
+    ahwaSetupSeriesLbl: "Series Format",
+    setupBudgetFree: "Free",
+    setupBudget120: "120M Cap",
+    btnAhwaStartDraft: "Start Draft →",
+    btnOpenLockerRoom: "Open Locker Room →",
+    lockerKicker: "3. LOCKER ROOM",
+    lockerStep1: "Captain (C)",
+    lockerStep2: "Formation & Tactics",
+    lockerStep3: "Coach & Stadium",
+    lockerStep4: "Secret Trump Card",
+    lockerNextStep3: "Next: Coach & Stadium →",
+    lockerNextStep4: "Next: Secret Trump Card →",
+    btnLockBlueHandToRed: "🔒 Lock Blue Setup & Hand to Red",
+    btnLockerKickoff: "Preview & Kick Off ▶",
+    lockerCapFirstToast: "Pick your Captain (C) first",
+    btnPostRematch: "🔄 Rematch (Same Squads)",
+    btnPostNewDraft: "⚡ New Draft",
+    btnPostChangeMode: "🏠 Change Mode",
+    btnPostRematchShort: "🔄 Rematch",
+    btnPostNewDraftShort: "⚡ New Draft",
+    btnPostChangeModeShort: "🏠 Modes"
+  });
+  Object.assign(TRANSLATIONS.ar, {
+    dailyKicker: "يومي",
+    dailyTriggerLabel: "تشكيلة اليوم",
+    dailyTriggerSub: "تحدي يومي · ميزانية النهارده · سلسلة",
+    lobbyPoolLbl: "الدوري",
+    lobbyBudgetLbl: "الميزانية",
+    lobbyTimerLbl: "وقت الاختيار",
+    lobbyTrumpsLbl: "كروت الضغط",
+    lobbyPracticeAi: "اتمرن ضد AI",
+    ahwaModePassPlay: "اتنين على نفس الموبايل",
+    ahwaModeAi: "ضد قهوة AI (فردي)",
+    personaMo3allemSub: "انسجام · ضغط عالي",
+    personaHafezSub: "دفاع · مرتدات",
+    persona3alamySub: "نجوم · هجوم كاسح",
+    htKicker: "استراحة الشوطين · ٤٥'",
+    htTitle: "تعديل تكتيكي من الخط",
+    htResumeBtn: "ابدأ الشوط التاني ▶",
+    btnCoachHints: "💡 نصايح",
+    btnCopyViewerLink: "👁 نسخ رابط المشاهدة",
+    flowStepBan: "١. حظر",
+    flowStepDraft: "٢. اختار ١١",
+    flowStepLocker: "٣. أوضة اللبس",
+    flowStepKickoff: "٤. ضربة البداية",
+    guidedHintsOn: "النصايح: شغالة",
+    guidedHintsOff: "النصايح: مقفولة",
+    hintsKicker: "كراسة المدرب",
+    hintsTitle: "نصايح سريعة للماتش",
+    hintsFullGuideBtn: "📖 دليل اللعب الكامل",
+    hintsCloseBtn: "فهمت",
+    ratingHelpBody: "تقييم التشكيلة (١٠٠٠-٢٢٠٠+ Elo) بيحدد فرص الفوز في الماتش. الهجوم والدفاع (٠-٩٩) بيقيسوا قوة الخطوط والانسجام.",
+    seriesFmt1: "نهائي ماتش واحد",
+    seriesFmt3: "أفضل من ٣ ماتشات",
+    seriesFmt100: "سلسلة ١٠٠ ماتش",
+    pitchViewMy: "تشكيلتي",
+    pitchViewOpp: "تشكيلة الخصم",
+    pitchViewBoth: "الاتنين",
+    ahwaSetupKicker: "خطوة ٠ · تجهيز الماتش",
+    ahwaSetupTitle: "ظبّط ماتش القهوة بتاعك",
+    ahwaRoad1: "١. حظر",
+    ahwaRoad2: "٢. اختار ١١",
+    ahwaRoad3: "٣. خطة وكارت",
+    ahwaRoad4: "٤. الماتش!",
+    ahwaSetupOppLbl: "الخصم",
+    ahwaSetupNamesLbl: "أسماء التشكيلات",
+    ahwaBlueNameLbl: "🔵 التشكيلة الزرقاء",
+    ahwaRedNameLbl: "🔴 التشكيلة الحمراء",
+    ahwaYourNameLbl: "🔴 اسم تشكيلتك",
+    ahwaBlueNamePlaceholder: "مثلاً: تشكيلة بيبو",
+    ahwaRedNamePlaceholder: "مثلاً: تشكيلة يويو",
+    ahwaSetupPoolLbl: "الدوري",
+    ahwaSetupSeriesLbl: "نظام الماتش",
+    setupBudgetFree: "حر",
+    setupBudget120: "حد ١٢٠م",
+    btnAhwaStartDraft: "ابدأ الاختيار ←",
+    btnOpenLockerRoom: "افتح أوضة اللبس ←",
+    lockerKicker: "٣. أوضة اللبس",
+    lockerStep1: "الكابتن (C)",
+    lockerStep2: "الخطة والأسلوب",
+    lockerStep3: "المدرب والملعب",
+    lockerStep4: "الكارت السري",
+    lockerNextStep3: "التالي: المدرب والملعب ←",
+    lockerNextStep4: "التالي: الكارت السري ←",
+    btnLockBlueHandToRed: "🔒 اقفل تشكيل الأزرق وسلّم للأحمر",
+    btnLockerKickoff: "معاينة وضربة البداية ▶",
+    lockerCapFirstToast: "اختار الكابتن (C) الأول",
+    btnPostRematch: "🔄 ماتش تاني (نفس التشكيلة)",
+    btnPostNewDraft: "⚡ اختيار جديد",
+    btnPostChangeMode: "🏠 غيّر المود",
+    btnPostRematchShort: "🔄 ماتش تاني",
+    btnPostNewDraftShort: "⚡ اختيار جديد",
+    btnPostChangeModeShort: "🏠 المودات"
+  });
   const POS_LABELS_AR = {
     GK: "حارس مرمى",
     LB: "ظهير أيسر",
@@ -801,6 +945,11 @@
       currentLang = saved;
     }
   } catch (e) {
+  }
+  function hasKey(key) {
+    if (!key) return false;
+    const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.en;
+    return Object.prototype.hasOwnProperty.call(dict, key) || Object.prototype.hasOwnProperty.call(TRANSLATIONS.en, key);
   }
   function t(key, vars) {
     var _a, _b;
@@ -825,11 +974,11 @@
     document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
     document.querySelectorAll("[data-i18n]").forEach((el) => {
       const key = el.getAttribute("data-i18n");
-      if (key) el.textContent = t(key);
+      if (key && hasKey(key)) el.textContent = t(key);
     });
     document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
       const key = el.getAttribute("data-i18n-placeholder");
-      if (key) el.setAttribute("placeholder", t(key));
+      if (key && hasKey(key)) el.setAttribute("placeholder", t(key));
     });
     document.querySelectorAll("[data-lang-block]").forEach((el) => {
       const blockLang = el.getAttribute("data-lang-block");

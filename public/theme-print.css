@@ -6392,3 +6392,218 @@ button.flow-step-chip:not(:disabled):hover {
   }
 }
 
+/* ========================================================================== */
+/* PR #46: Crystal-Clear Step Flow, Team Names, Locker Above Pitch & Trumps   */
+/* ========================================================================== */
+
+/* Elevate #lockerRoomCard ABOVE #soccerPitch during Phase 3 (Locker Room) */
+body.ahwa-phase-locker #pitchSection {
+  display: flex;
+  flex-direction: column;
+}
+body.ahwa-phase-locker #matchFlowStepper { order: 1; }
+body.ahwa-phase-locker #guidedHintBar { order: 2; }
+body.ahwa-phase-locker #draftBar {
+  order: 3;
+  padding: 0.45rem 0.75rem !important;
+  margin-bottom: 0.6rem !important;
+}
+body.ahwa-phase-locker #draftBar .draft-bar-top,
+body.ahwa-phase-locker #draftBar .draft-progress-track,
+body.ahwa-phase-locker #draftBar .draft-theme-row,
+body.ahwa-phase-locker #draftBar #draftAhwaTicker {
+  display: none !important;
+}
+body.ahwa-phase-locker #lockerRoomCard {
+  order: 4;
+  margin-top: 0 !important;
+  margin-bottom: 0.9rem !important;
+}
+body.ahwa-phase-locker #pitchSection > .section-bar { order: 5; }
+body.ahwa-phase-locker #pitchSection > .scoreboard-strip { order: 6; }
+body.ahwa-phase-locker #pitchSection > .board-workspace { order: 7; }
+
+/* Step 0 Roadmap Strip */
+.ahwa-roadmap-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.85rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(18, 20, 23, 0.045);
+  border: 1px dashed rgba(18, 20, 23, 0.16);
+}
+.ahwa-road-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #121417;
+  background: #ffffff;
+  border: 1px solid rgba(18, 20, 23, 0.14);
+  border-radius: 999px;
+  padding: 0.16rem 0.48rem;
+  white-space: nowrap;
+}
+.ahwa-road-sep {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #6b7280;
+}
+[dir="rtl"] .ahwa-road-sep {
+  transform: scaleX(-1);
+  display: inline-block;
+}
+
+/* Step 0 Team Names Grid */
+.ahwa-names-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.ahwa-name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+.ahwa-name-field-lbl {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #1f2937;
+}
+.ahwa-name-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  font-size: 16px !important;
+  font-weight: 700;
+  color: #121417;
+  background: #ffffff;
+  border: 2px solid rgba(18, 20, 23, 0.2);
+  border-radius: 10px;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ahwa-name-field.is-blue .ahwa-name-input:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.ahwa-name-field.is-red .ahwa-name-input:focus {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+.ahwa-ai-name-badge {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.08);
+  border: 1.5px solid rgba(37, 99, 235, 0.28);
+  color: #1e3a8a;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+@media (max-width: 520px) {
+  .ahwa-names-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Locker Room Next-Step Button */
+.locker-step-next-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed rgba(18, 20, 23, 0.14);
+}
+.locker-next-btn {
+  min-height: 42px;
+  font-weight: 800 !important;
+  font-size: 0.84rem !important;
+  padding: 0.45rem 0.9rem !important;
+}
+
+/* Trump Card Crystal-Clear READY / WHEN / HOW Badges */
+.mg-guide-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+}
+.mg-status-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 900;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+}
+.mg-status-tag.is-ready {
+  background: #dcfce7;
+  color: #14532d;
+  border: 1.5px solid #16a34a;
+}
+.mg-status-tag.is-wait {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1.5px solid #d97706;
+}
+.mg-status-tag.is-spent {
+  background: #e5e7eb;
+  color: #374151;
+  border: 1px solid #9ca3af;
+}
+.mg-when-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(18, 20, 23, 0.07);
+  color: #1f2937;
+  border: 1px solid rgba(18, 20, 23, 0.14);
+}
+.mg-unlock-hint {
+  margin-top: 0.4rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+[dir="rtl"] .mg-status-tag,
+[dir="rtl"] .mg-when-tag,
+[dir="rtl"] .ahwa-road-chip {
+  letter-spacing: 0 !important;
+}
+
+/* Compact 3-Column Victory Modal Next-Step Row */
+.result-outcome-next-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0.42rem !important;
+  margin-top: 0.4rem;
+}
+.result-outcome-next-row .btn {
+  width: 100%;
+  min-height: 40px;
+  padding: 0.42rem 0.35rem !important;
+  font-size: 0.76rem !important;
+  font-weight: 800 !important;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+

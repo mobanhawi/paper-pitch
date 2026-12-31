@@ -179,13 +179,15 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Start Ahwa Pass & Play -> Step 0 Match Setup (phase-isolated) -> Start Draft -> 2-turn Ban Round
+            # 1. Start Ahwa Pass & Play -> Step 0 Match Setup (phase-isolated + team name prompt) -> Start Draft
             page.click("#btnDraftTeams")
             page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
             self.assertEqual(page.locator("#ahwaSetupPoolGrid [data-setup-pool]").count(), 8)
             self.assertFalse(page.locator("#draftBar").is_visible())
             self.assertFalse(page.locator("#lockerRoomCard").is_visible())
             self.assertFalse(page.locator("#preKickoffSummaryBar").is_visible())
+            page.fill("#ahwaTeamAInput", "Bibo Tashkeela")
+            page.fill("#ahwaTeamBInput", "Yoyo Tashkeela")
             page.click("#btnAhwaStartDraft")
 
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
@@ -273,6 +275,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.locator('#stadiumPickerStrip [data-stadium-id="borg_el_arab"]').click()
 
             # Lock Blue Setup -> Pass Phone curtain -> Red isolated Locker Room
+            self.assertIn("Bibo Tashkeela", page.locator("#btnLockBlueHandToRed").inner_text())
+            self.assertIn("Yoyo Tashkeela", page.locator("#btnLockBlueHandToRed").inner_text())
             page.click("#btnLockBlueHandToRed")
             page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
             page.click("#btnPassHandoffReady")
@@ -308,7 +312,10 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.wait_for_selector("#resultsSection:not(.hidden)", timeout=15_000)
             page.wait_for_selector("#resultTitleStamp:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=8_000)
-            self.assertTrue(page.locator("#btnOutcomeRematch").is_visible())
+            self.assertIn("Bibo Tashkeela", page.locator("#resultOutcomeScore").inner_text())
+            self.assertIn("Yoyo Tashkeela", page.locator("#resultOutcomeScore").inner_text())
+            self.assertIn("Rematch", page.locator("#btnOutcomeRematch").inner_text())
+            self.assertNotIn("btnPost", page.locator("#btnOutcomeRematch").inner_text())
             self.assertTrue(page.locator("#btnOutcomeNewDraft").is_visible())
             self.assertTrue(page.locator("#btnOutcomeChangeMode").is_visible())
 

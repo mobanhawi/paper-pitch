@@ -246,10 +246,12 @@
       stampAr: "ممنوع!",
       effectEn: "Block #1 star",
       effectAr: "اقفل على أقوى نجم",
-      howEn: "Blocks {target} (or swap 1-for-1 when XI is full)",
-      howAr: "يقفل على {target} (أو بدّل لاعب لو التشكيلة اكتملت)",
-      unlockEn: "Open or preview a player card first",
-      unlockAr: "اختار أو افتح كارت لاعب الأول",
+      whenEn: "Play during Draft",
+      whenAr: "يتلعب وقت الاختيار",
+      howEn: "Tap Play to ban {target} from this match (or swap 1-for-1 in Locker Room).",
+      howAr: "اضغط العب عشان تمنع {target} من الماتش ده (أو بدّل لاعب في أوضة اللبس).",
+      unlockEn: "Preview any player card during Draft first",
+      unlockAr: "افتح أو اختار كارت لاعب وقت الاختيار الأول",
       action: "block"
     },
     a3sabo: {
@@ -264,10 +266,12 @@
       stampAr: "لبس المقلب!",
       effectEn: "Drop a trap player",
       effectAr: "دبّسه في لاعب ضعيف",
-      howEn: "Force a low-OVR trap onto opponent's El Tashkeela",
-      howAr: "دبّس خصمك في لاعب قليل التقييم",
-      unlockEn: "Unlocks once opponent is in play",
-      unlockAr: "يتفتح طول ما الماتش شغال",
+      whenEn: "Play during Draft",
+      whenAr: "يتلعب وقت الاختيار",
+      howEn: "Tap Play, then pick 1 of 3 weak trap players to force onto your opponent's squad.",
+      howAr: "اضغط العب، وبعدها اختار ١ من ٣ لاعيبة ضعاف عشان تدبّس خصمك فيه.",
+      unlockEn: "Unlocks while opponent has an open squad slot",
+      unlockAr: "يتفتح طول ما خصمك لسه عنده خانات فاضية",
       action: "stick"
     },
     khatf: {
@@ -282,10 +286,12 @@
       stampAr: "اتخطف!",
       effectEn: "Steal opponent star",
       effectAr: "اخطف نجم من خصمك",
-      howEn: "Hijack an opponent player into your Tashkeela",
-      howAr: "اخطف لاعب من خصمك لتشكيلتك",
-      unlockEn: "Unlocks once opponent picks 1 player",
-      unlockAr: "يتفتح لما خصمك يختار لاعب واحد على الأقل",
+      whenEn: "Play after opponent picks 1+ player",
+      whenAr: "يتلعب بعد ما خصمك يختار لاعب",
+      howEn: "Tap Play, then tap any opponent player chip below to steal them straight into your XI.",
+      howAr: "اضغط العب، وبعدها اضغط على أي لاعب عند خصمك عشان تخطفه لفريقك فوراً.",
+      unlockEn: "Wait until opponent picks at least 1 player",
+      unlockAr: "استنى لحد ما خصمك يختار لاعب واحد على الأقل",
       action: "steal"
     },
     hakam: {
@@ -300,10 +306,12 @@
       stampAr: "اتبدّل!",
       effectEn: "Swap with opponent",
       effectAr: "بدّل لاعب مع خصمك",
-      howEn: "Pick 1 player to Give and 1 opponent to Take",
-      howAr: "اختار لاعب تديه ولاعب تاخده من خصمك",
-      unlockEn: "Unlocks once both teams pick 1 player",
-      unlockAr: "يتفتح لما الفريقين يختاروا لاعب واحد على الأقل",
+      whenEn: "Play in Draft or Locker Room",
+      whenAr: "وقت الاختيار أو أوضة اللبس",
+      howEn: "Tap Play -> (1) pick your player to give, (2) tap an opponent player to take.",
+      howAr: "اضغط العب ← (١) اختار لاعب من عندك، (٢) اضغط على لاعب من خصمك للتبديل فوراً.",
+      unlockEn: "Wait until both teams pick at least 1 player",
+      unlockAr: "استنى لحد ما الفريقين يختاروا لاعب واحد على الأقل",
       action: "swap"
     },
     spy: {
@@ -318,10 +326,12 @@
       stampAr: "اتكشف!",
       effectEn: "Reveal opponent tactics",
       effectAr: "اكشف خطة ومدرب وملعب وكابتن خصمك",
-      howEn: "Secretly reveals opponent's tactics, coach, stadium & captain",
-      howAr: "يكشفلك خطة خصمك ومدربه وملعبه وكابتنه في السر",
-      unlockEn: "Playable anytime before kickoff",
-      unlockAr: "متاح في أي وقت قبل الصفارة",
+      whenEn: "Best in Locker Room before Kickoff",
+      whenAr: "أفضل وقت: أوضة اللبس قبل الصفارة",
+      howEn: "Tap Play to secretly reveal opponent's tactic, coach, stadium & captain so you can counter them.",
+      howAr: "اضغط العب عشان تشوف خطة ومدرب وملعب وكابتن خصمك في السر وترد عليهم.",
+      unlockEn: "Ready to play anytime before kickoff",
+      unlockAr: "جاهز للعب في أي وقت قبل الصفارة",
       action: "spy"
     },
     armband: {
@@ -336,10 +346,12 @@
       stampAr: "الشارة اتسحبت!",
       effectEn: "Demote opponent captain",
       effectAr: "الشارة تروح لأقل لاعب عند خصمك",
-      howEn: "Locks opponent's (C) armband onto their lowest-OVR starter",
-      howAr: "يدي شارة الكابتن لأقل لاعب تقييم في تشكيلة خصمك",
-      unlockEn: "Unlocks once opponent picks 2 players",
-      unlockAr: "يتفتح لما خصمك يختار لاعبين على الأقل",
+      whenEn: "Play after opponent picks 2+ players",
+      whenAr: "بعد ما خصمك يختار لاعبين",
+      howEn: "Tap Play to lock opponent's (C) armband onto their weakest starter before kickoff.",
+      howAr: "اضغط العب عشان تحوّل شارة الكابتن لأقل لاعب تقييم في تشكيلة خصمك.",
+      unlockEn: "Wait until opponent picks at least 2 players",
+      unlockAr: "استنى لحد ما خصمك يختار لاعبين على الأقل",
       action: "armband"
     },
     sack_coach: {
@@ -354,10 +366,12 @@
       stampAr: "اتطرد!",
       effectEn: "Disrupt opponent bench",
       effectAr: "يضرب استقرار دكة خصمك",
-      howEn: "Replaces opponent's coach with a mismatch (or Caretaker Bench)",
-      howAr: "يمشي مدرب خصمك ويجيب مدرب مش لايق عليه (أو دكة فاضية)",
-      unlockEn: "Playable anytime before kickoff",
-      unlockAr: "متاح في أي وقت قبل الصفارة",
+      whenEn: "Best in Locker Room before Kickoff",
+      whenAr: "أفضل وقت: أوضة اللبس قبل الصفارة",
+      howEn: "Tap Play to fire opponent's coach and disrupt their tactical chemistry bonus.",
+      howAr: "اضغط العب عشان تطرد مدرب خصمك وتبوظله بونص الانسجام قبل الماتش.",
+      unlockEn: "Ready to play anytime before kickoff",
+      unlockAr: "جاهز للعب في أي وقت قبل الصفارة",
       action: "sack_coach"
     },
     neutral_ground: {
@@ -372,10 +386,12 @@
       stampAr: "محايد!",
       effectEn: "Cancel home stadium",
       effectAr: "الغي ملعب خصمك والجمهور",
-      howEn: "Strips opponent's stadium bonus and moves the match to neutral turf",
-      howAr: "يلغي بونص ملعب خصمك وينقل الماتش لأرض محايدة",
-      unlockEn: "Playable anytime before kickoff",
-      unlockAr: "متاح في أي وقت قبل الصفارة",
+      whenEn: "Best in Locker Room before Kickoff",
+      whenAr: "أفضل وقت: أوضة اللبس قبل الصفارة",
+      howEn: "Tap Play to cancel opponent's home stadium boost and move the match to neutral turf.",
+      howAr: "اضغط العب عشان تلغي بونص ملعب خصمك وتنقل الماتش لأرض محايدة.",
+      unlockEn: "Ready to play anytime before kickoff",
+      unlockAr: "جاهز للعب في أي وقت قبل الصفارة",
       action: "neutral_ground"
     }
   };
@@ -771,12 +787,14 @@
         if (mgState.activeMode) mgState.drawerOpen = true;
         if (mgPillText) {
           const teamDot = activeTeamIdx === 0 ? "🔵" : "🔴";
+          const cDef = cardId ? TRUMP_CARDS[cardId] : null;
           if (isUsed) {
-            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارت الضغط اتلعب ✓` : `${teamDot} 🃏 Secret Card Played ✓`;
-          } else if (cardId) {
-            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارتك السري جاهز · اضغط للعب` : `${teamDot} 🃏 Secret Card Ready · Tap to Play`;
+            mgPillText.textContent = isAr ? `${teamDot} ✓ كارت الضغط اتلعب` : `${teamDot} ✓ Trump Card Played`;
+          } else if (cDef) {
+            const cName = isAr ? cDef.nameAr : cDef.nameEn;
+            mgPillText.textContent = isAhwaAi ? isAr ? `${teamDot} ${cDef.badge} ${cName} · اضغط للعب أو الشرح` : `${teamDot} ${cDef.badge} ${cName} · Tap to Play / View` : isAr ? `${teamDot} 🔒 كارتك السري جاهز · اضغط اكشف والعبه` : `${teamDot} 🔒 Secret Card Ready · Tap to Peek & Play`;
           } else {
-            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارت الضغط جاهز · اضغط للسحب أو اللعب` : `${teamDot} 🃏 Secret Card Ready · Tap to Draw/Play`;
+            mgPillText.textContent = isAr ? `${teamDot} 🃏 كارت مفاجأة مجاني! اضغط اسحب ١ من ٤` : `${teamDot} 🃏 Free Secret Trump Card! Tap to Draw 1 of 4`;
           }
         }
         mgWrap.classList.toggle("is-open", Boolean(mgState.drawerOpen));
@@ -794,7 +812,7 @@
     }
     const ownerPillText = isLive ? isAr ? "🃏 كارتك السري" : "🃏 Your Secret Card" : activeTeamIdx === 0 ? isAr ? "🔵 كارت التشكيلة الزرقا" : "🔵 Blue Tashkeela Card" : isAr ? "🔴 كارت التشكيلة الحمرا" : "🔴 Red Tashkeela Card";
     const oppBadge = buildOppStatusHtml(isLive, isAr, ctx.liveRoom, oppTeamIdx);
-    const kickerTitle = soloFinalCall ? isAr ? "حرب الأعصاب · آخر فرصة قبل الصفارة" : "WAR OF NERVES · FINAL PRE-KICKOFF PLAY" : isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD";
+    const kickerTitle = soloFinalCall ? isAr ? "كارتك السري · آخر فرصة قبل الصفارة" : "SECRET TRUMP CARD · PLAY BEFORE KICKOFF" : isAr ? "كارتك السري · ورقة رابحة واحدة في الماتش" : "SECRET TRUMP CARD · 1 POWER PLAY PER MATCH";
     const turnKey = `${soloFinalCall ? "final" : (_r = ctx.step) != null ? _r : 0}:${activeTeamIdx}`;
     const showNudgePill = !isUsed && (soloFinalCall || Number(ctx.step || 0) >= 5 || isLive && livePhase === "captain");
     const nudgePillHtml = showNudgePill ? `<span class="mg-nudge-pill">${esc(isAr ? "🔥 العب كارتك قبل الصفارة!" : "🔥 Play your card before kickoff!")}</span>` : "";
@@ -816,7 +834,7 @@
     if (!cardId) {
       mgState.activeMode = null;
       clearStealTargets();
-      const promptTxt = isAr ? "اختار كارت واحد من الـ 4 (مخفي عن خصمك):" : "Pick 1 of 4 face-down cards (secret from opponent):";
+      const promptTxt = isAr ? "لكل فريق كارت مفاجأة سري واحد في الماتش. اختار ١ من الـ ٤ تحت (مخفي عن خصمك) والعبه وقت الاختيار أو في أوضة اللبس!" : "Each team gets 1 secret power card per match. Tap 1 of the 4 face-down cards below to see it (hidden from your opponent), then play it during Draft or Locker Room!";
       const backsHtml = [0, 1, 2, 3].map(
         (i) => `<button type="button" class="mg-mystery-card ${teamCls}" data-mg-draw="${i}" aria-label="Pick secret card ${i + 1}"><span class="mg-card-back-brand">EL TASHKEELA</span><span class="mg-card-back-crest"><img src="/assets/logo-crest-128.webp" alt="" width="30" height="30" /></span><span class="mg-card-back-ar">التشكيلة</span><span class="mg-mystery-lbl">${isAr ? "اختار" : "PICK"}</span></button>`
       ).join("");
@@ -923,7 +941,7 @@
     const rawHow = isAr ? cardDef.howAr : cardDef.howEn;
     let howText = rawHow;
     if (lateSwapFallback) {
-      howText = isAr ? "الاختيارات خلصت. بدّل لاعب من عندك مع لاعب من خصمك قبل الصفارة!" : "Picks complete. Swap 1 player with your opponent before kickoff!";
+      howText = isAr ? "الاختيارات خلصت. اضغط الزرار تحت عشان تبدّل لاعب من عندك مع لاعب من خصمك قبل الصفارة!" : "Draft is complete. Tap Play below -> pick 1 player to give and 1 opponent player to take!";
     } else if (cardDef.action === "block") {
       const targetName = blockTarget ? getPlayerDisplay(blockTarget) : isAr ? "أقوى نجم" : "#1 star";
       howText = rawHow.replaceAll("{target}", targetName);
@@ -932,11 +950,11 @@
     const needsSwapOrSteal = (mgState.activeMode === "steal" || mgState.activeMode === "swap") && canPlay;
     if (needsSwapOrSteal) {
       const isSwap = mgState.activeMode === "swap";
-      const giveHtml = isSwap ? `<div class="mg-inline-picker-label">${esc(isAr ? "١. هتدي خصمك مين:" : "1. Give from your Tashkeela:")}</div><div class="mg-inline-chip-row">` + myPlayers.map((mp) => {
+      const giveHtml = isSwap ? `<div class="mg-inline-picker-label">${esc(isAr ? "الخطوة ١: اختار لاعب من تشكيلتك تديه لخصمك:" : "STEP 1: Choose 1 player from your XI to give:")}</div><div class="mg-inline-chip-row">` + myPlayers.map((mp) => {
         const sel = String(mp.id) === String(chosenGivePlayer == null ? void 0 : chosenGivePlayer.id);
         return `<button type="button" class="mg-inline-chip ${sel ? "is-selected" : ""}" data-mg-give-id="${esc(mp.id)}">${esc(mp.assignedPos || mp.pos)} · ${esc(getPlayerDisplay(mp))} (${mp.ovr})</button>`;
       }).join("") + `</div>` : "";
-      const takeLabel = isSwap ? isAr ? "٢. هتاخد مين من خصمك (يتم فوراً):" : "2. Take from opponent (executes instantly):" : isAr ? "اختار مين تخطفه من خصمك (يتم فوراً):" : "Pick opponent player to hijack (executes instantly):";
+      const takeLabel = isSwap ? isAr ? "الخطوة ٢: اضغط على لاعب من خصمك تاخده (يتم التبديل فوراً):" : "STEP 2: Tap an opponent player to take (swaps immediately):" : isAr ? "اضغط على لاعب من خصمك عشان تخطفه فوراً:" : "Tap any opponent player below to hijack immediately:";
       const oppChipsHtml = oppPlayers.map((op, oi) => {
         if (oppMaskedInAhwa) {
           return `<button type="button" class="mg-inline-chip is-opp is-masked" data-mg-opp-idx="${oi}">🔒 ${esc(op.assignedPos || op.pos)}?</button>`;
@@ -954,11 +972,14 @@
       modeHtml = `<div class="mg-mode-banner"><span>😵 ${esc(tr("mgStickPrompt"))} <strong>(${esc(oppNextSlot.pos)})</strong></span><button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button></div><div class="mg-stick-tray">${cardsHtml}</div>`;
     }
     const privacyToggleBtn = !isLive && !isUsed && !soloFinalCall ? `<button type="button" class="mg-privacy-btn" data-mg-hide="1">${isAr ? "👁 اخفي" : "👁 Hide"}</button>` : "";
-    const unlockHintHtml = !canPlay && !isUsed && lockReason ? `<span class="mg-unlock-hint">🔒 ${esc(lockReason)}</span>` : "";
-    const playBtnLabel = isUsed ? isAr ? "تم اللعب ✓" : "Played ✓" : lateSwapFallback ? isAr ? "تبديل الدقيقة 90" : "Late Whistle Swap" : isAr ? `العب ${cardTitle}` : `Play ${cardTitle}`;
+    const statusTagHtml = isUsed ? `<span class="mg-status-tag is-spent">${esc(isAr ? "✓ تم اللعب" : "✓ PLAYED")}</span>` : canPlay ? `<span class="mg-status-tag is-ready">${esc(isAr ? "✅ جاهز للعب دلوقتي" : "✅ READY TO PLAY NOW")}</span>` : `<span class="mg-status-tag is-wait">${esc(isAr ? "⏳ لسه مش وقته" : "⏳ WAIT TO PLAY")}</span>`;
+    const whenText = lateSwapFallback ? isAr ? "متاح دلوقتي قبل الصفارة" : "Playable now before Kickoff" : isAr ? cardDef.whenAr || "قبل الصفارة" : cardDef.whenEn || "Play before Kickoff";
+    const whenTagHtml = `<span class="mg-when-tag">⏱ ${esc(whenText)}</span>`;
+    const unlockHintHtml = !canPlay && !isUsed && lockReason ? `<div class="mg-unlock-hint">⏳ ${esc(lockReason)}</div>` : "";
+    const playBtnLabel = isUsed ? isAr ? "تم اللعب ✓" : "Played ✓" : lateSwapFallback ? isAr ? "🔥 تبديل الدقيقة 90" : "🔥 Play Late Swap Now" : isAr ? `🔥 العب ${cardTitle}` : `🔥 Play ${cardTitle}`;
     const flipCls = mgState.justFlippedKey ? "is-just-flipped" : "";
     mgState.justFlippedKey = "";
-    bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + finalTeamTabsHtml + nudgePillHtml + `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div></div><div class="mg-drawn-layout"><div class="mg-card-face ${teamCls} ${isUsed ? "is-spent" : ""} ${flipCls}"><div class="mg-card-ribbon"><span>${activeTeamIdx === 0 ? isAr ? "الأزرق" : "BLUE" : isAr ? "الأحمر" : "RED"}</span><span>${cardDef.badge}</span></div><div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(cardDef.art)}" alt="${esc(cardTitle)}" width="270" height="360" /></div><div class="mg-card-caption"><div class="mg-card-caption-title">${esc(cardTitle)}</div><div class="mg-card-caption-short">${esc(shortRule)}</div></div></div><div class="mg-drawn-controls"><div class="mindgames-meta"><span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span><span class="mg-how-text">${esc(howText)}</span></div><div class="mindgames-pills"><button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${cardDef.badge} ${esc(playBtnLabel)}</button>` + unlockHintHtml + `</div></div></div>` + modeHtml + spyDossierHtml;
+    bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + finalTeamTabsHtml + nudgePillHtml + `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div></div><div class="mg-drawn-layout"><div class="mg-card-face ${teamCls} ${isUsed ? "is-spent" : ""} ${flipCls}"><div class="mg-card-ribbon"><span>${activeTeamIdx === 0 ? isAr ? "الأزرق" : "BLUE" : isAr ? "الأحمر" : "RED"}</span><span>${cardDef.badge}</span></div><div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(cardDef.art)}" alt="${esc(cardTitle)}" width="270" height="360" /></div><div class="mg-card-caption"><div class="mg-card-caption-title">${esc(cardTitle)}</div><div class="mg-card-caption-short">${esc(shortRule)}</div></div></div><div class="mg-drawn-controls"><div class="mg-guide-badges">${statusTagHtml}${whenTagHtml}</div><div class="mindgames-meta"><span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span><span class="mg-how-text">👉 ${esc(howText)}</span></div><div class="mindgames-pills"><button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${esc(playBtnLabel)}</button></div>` + unlockHintHtml + `</div></div>` + modeHtml + spyDossierHtml;
     bindFinalTeamTabs();
     markStealTargets(activeTeamIdx);
     (_A = bar.querySelector('[data-mg-hide="1"]')) == null ? void 0 : _A.addEventListener("click", () => {

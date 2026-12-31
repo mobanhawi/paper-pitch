@@ -14,7 +14,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/", "/guide", "/about", "/faq", "/privacy", "/room/*", "/league/*"]
+    "run_worker_first": ["/api/*", "/", "/guide", "/about", "/faq", "/privacy", "/room/*", "/league/*", "/r/*"]
   },
   "durable_objects": {
     "bindings": [

@@ -36,6 +36,7 @@ from league_logic import (
     create_league_state,
 )
 from room_logic import (
+    CANONICAL_HOST,
     apply_action,
     apply_timeout,
     assign_seat,
@@ -45,24 +46,32 @@ from room_logic import (
     classify_device_bucket,
     compute_daily_visitor_id,
     create_room_state,
+    generate_report_code,
     generate_room_code,
     get_canonical_redirect_url,
+    inject_report_og_meta,
     normalize_referrer_source,
+    normalize_report_code,
     normalize_room_code,
     normalize_telemetry_path,
     render_squad_og_svg,
     sanitize_city,
     sanitize_telemetry_event,
+    validate_report_token,
 )
 
 ROOM_TTL_MS = 24 * 60 * 60 * 1000
+REPORT_TTL_MS = 90 * 24 * 60 * 60 * 1000
 MAX_WS_MESSAGE_BYTES = 16_384
 MAX_POST_BODY_BYTES = 8_192
+MAX_REPORT_BODY_BYTES = 16_384
 MAX_TELEMETRY_BODY_BYTES = 2_048
 MAX_WS_PER_ROOM = 50
 REACTION_COOLDOWN_MS = 1_500
 ROOM_PATH_RE = re.compile(r"^/api/rooms/([^/]+)(/ws)?$")
 LEAGUE_PATH_RE = re.compile(r"^/api/leagues/([^/]+)(/ws)?$")
+REPORT_API_PATH_RE = re.compile(r"^/api/reports/([^/]+)$")
+REPORT_PAGE_PATH_RE = re.compile(r"^/r/([^/]+)/?$")
 PAGE_VIEW_MODES = {
     "/": "home",
     "/about": "about",
@@ -71,6 +80,7 @@ PAGE_VIEW_MODES = {
     "/guide": "guide",
     "/room": "1v1",
     "/league": "league",
+    "/r": "report",
 }
 
 
@@ -254,11 +264,13 @@ class MatchRoom(DurableObject):
         return self._state_cache
 
     def _schedule_next_alarm(self, room: dict[str, Any], now_ms: int) -> None:
-        ttl_at = int(room.get("updatedAt") or now_ms) + ROOM_TTL_MS
+        ttl_ms = REPORT_TTL_MS if room.get("kind") == "short_report" else ROOM_TTL_MS
+        ttl_at = int(room.get("updatedAt") or now_ms) + ttl_ms
         deadline = room.get("turnDeadline")
         next_at = ttl_at
         if (
-            deadline is not None
+            room.get("kind") != "short_report"
+            and deadline is not None
             and room.get("phase") in {"banning", "drafting", "captain"}
             and int(deadline) < ttl_at
         ):
@@ -328,6 +340,59 @@ class MatchRoom(DurableObject):
         method = str(request.method).upper()
 
         # Internal HTTP endpoints invoked from the Worker entrypoint
+        if path == "/internal/report-save" and method == "POST":
+            body_text = await request.text()
+            body = json.loads(body_text) if body_text else {}
+            existing = self._load_state()
+            if existing is not None and existing.get("kind") == "short_report":
+                if existing.get("token") == body.get("token"):
+                    self._save_state(existing, touch_updated=True)
+                    return _json_response(
+                        {
+                            "code": existing.get("code"),
+                            "teamA": existing.get("teamA"),
+                            "teamB": existing.get("teamB"),
+                            "numGames": existing.get("numGames"),
+                        },
+                        status=200,
+                    )
+                return _json_response({"error": "Code collision"}, status=409)
+            record = {
+                "kind": "short_report",
+                "code": str(body.get("code") or ""),
+                "token": str(body.get("token") or ""),
+                "teamA": str(body.get("teamA") or "Blue Squad"),
+                "teamB": str(body.get("teamB") or "Red Squad"),
+                "numGames": int(body.get("numGames") or 100),
+                "createdAt": int(time.time() * 1000),
+            }
+            self._save_state(record, touch_updated=True)
+            return _json_response(
+                {
+                    "code": record["code"],
+                    "teamA": record["teamA"],
+                    "teamB": record["teamB"],
+                    "numGames": record["numGames"],
+                },
+                status=201,
+            )
+
+        if path == "/internal/report-get" and method == "GET":
+            record = self._load_state()
+            if record is None or record.get("kind") != "short_report" or not record.get("token"):
+                return _json_response({"exists": False, "error": "Report not found"}, status=404)
+            return _json_response(
+                {
+                    "exists": True,
+                    "code": record.get("code"),
+                    "token": record.get("token"),
+                    "teamA": record.get("teamA"),
+                    "teamB": record.get("teamB"),
+                    "numGames": record.get("numGames"),
+                },
+                status=200,
+            )
+
         if path == "/internal/init" and method == "POST":
             existing = self._load_state()
             if existing is not None:
@@ -544,7 +609,8 @@ class MatchRoom(DurableObject):
             return
 
         updated_at = int(room.get("updatedAt") or now_ms)
-        if now_ms >= updated_at + ROOM_TTL_MS:
+        ttl_ms = REPORT_TTL_MS if room.get("kind") == "short_report" else ROOM_TTL_MS
+        if now_ms >= updated_at + ttl_ms:
             for ws in _get_websockets(self.ctx):
                 try:
                     ws.close(1000, "Room expired")
@@ -552,6 +618,10 @@ class MatchRoom(DurableObject):
                     pass
             self._state_cache = None
             await self.ctx.storage.deleteAll()
+            return
+
+        if room.get("kind") == "short_report":
+            self._schedule_next_alarm(room, now_ms)
             return
 
         prev_phase = room.get("phase")
@@ -973,6 +1043,30 @@ class Default(WorkerEntrypoint):
         if path == "/api/leagues" and method == "POST":
             return await self._create_league(request)
 
+        if path == "/api/reports" and method == "POST":
+            return await self._create_short_report(request)
+
+        rmatch = REPORT_API_PATH_RE.match(path)
+        if rmatch:
+            if method != "GET":
+                return _json_response({"error": "Method not allowed"}, status=405)
+            code = normalize_report_code(unquote(rmatch.group(1)))
+            if not code:
+                return _json_response({"error": "Invalid report code format"}, status=400)
+            stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(f"report:{code}"))
+            do_resp = await stub.fetch("https://match-room/internal/report-get")
+            if do_resp.status != 200:
+                return _json_response({"error": "Report not found or expired"}, status=404)
+            payload_text = await do_resp.text()
+            return Response(
+                payload_text,
+                status=200,
+                headers={
+                    "Content-Type": "application/json; charset=utf-8",
+                    "Cache-Control": "public, max-age=86400",
+                },
+            )
+
         match = ROOM_PATH_RE.match(path)
         if match:
             code = normalize_room_code(unquote(match.group(1)))
@@ -1028,6 +1122,29 @@ class Default(WorkerEntrypoint):
                         detail=vmeta["referrer"],
                         **vmeta,
                     )
+
+            rpage = REPORT_PAGE_PATH_RE.match(path)
+            if rpage:
+                code = normalize_report_code(unquote(rpage.group(1)))
+                asset_resp = await self.env.ASSETS.fetch(request)
+                if code and asset_resp.status == 200:
+                    try:
+                        stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(f"report:{code}"))
+                        do_resp = await stub.fetch("https://match-room/internal/report-get")
+                        if do_resp.status == 200:
+                            meta = json.loads(await do_resp.text())
+                            html_body = inject_report_og_meta(await asset_resp.text(), meta, code)
+                            return Response(
+                                html_body,
+                                status=200,
+                                headers={
+                                    "Content-Type": "text/html; charset=utf-8",
+                                    "Cache-Control": "public, max-age=300",
+                                },
+                            )
+                    except Exception:
+                        pass
+                return asset_resp
 
         return await self.env.ASSETS.fetch(request)
 
@@ -1180,3 +1297,55 @@ class Default(WorkerEntrypoint):
         return _json_response(
             {"error": "Could not allocate league code, please retry."}, status=503
         )
+
+    async def _create_short_report(self, request: Any) -> Response:
+        try:
+            raw = await request.text()
+            if len(raw.encode("utf-8")) > MAX_REPORT_BODY_BYTES:
+                return _json_response({"error": "Report payload too large"}, status=413)
+            body = json.loads(raw) if raw else {}
+            if not isinstance(body, dict):
+                return _json_response({"error": "Invalid JSON body"}, status=400)
+        except Exception:
+            return _json_response({"error": "Invalid JSON body"}, status=400)
+
+        meta = validate_report_token(body.get("token"))
+        if meta is None:
+            return _json_response({"error": "Invalid match report token"}, status=400)
+
+        token = meta["token"]
+        for attempt in range(4):
+            seed_input = token if attempt == 0 else f"{token}:{attempt}"
+            code = generate_report_code(seed_input)
+            stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(f"report:{code}"))
+            save_resp = await stub.fetch(
+                "https://match-room/internal/report-save",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "code": code,
+                        "token": token,
+                        "teamA": meta["teamA"],
+                        "teamB": meta["teamB"],
+                        "numGames": meta["numGames"],
+                    }
+                ),
+            )
+            if save_resp.status in {200, 201}:
+                return _json_response(
+                    {
+                        "code": code,
+                        "path": f"/r/{code}",
+                        "url": f"https://{CANONICAL_HOST}/r/{code}",
+                        "teamA": meta["teamA"],
+                        "teamB": meta["teamB"],
+                        "numGames": meta["numGames"],
+                    },
+                    status=save_resp.status,
+                )
+
+        return _json_response(
+            {"error": "Could not allocate short report link, please retry."}, status=503
+        )
+

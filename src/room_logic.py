@@ -7,9 +7,11 @@ Python Durable Object.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html
+import json
 import math
 import re
 import secrets
@@ -21,6 +23,10 @@ from urllib.parse import urlsplit, urlunsplit
 
 ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ROOM_CODE_RE = re.compile(r"^[A-Z2-9]{4,10}$")
+REPORT_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+REPORT_CODE_RE = re.compile(r"^[a-z0-9]{6,12}$")
+REPORT_TOKEN_RE = re.compile(r"^[A-Za-z0-9\-_]+={0,2}$")
+MAX_REPORT_TOKEN_LEN = 16_000
 CUSTOM_PLAYER_MAX_OVR = 80
 CUSTOM_PLAYER_MAX_STAT = 80
 CUSTOM_PLAYER_OUTFIELD_STAT = 78
@@ -59,7 +65,7 @@ ALLOWED_TELEMETRY_EVENTS = frozenset({
     "rematch_clicked",
     "lang_switched",
 })
-ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual", "home", "about", "faq", "privacy", "guide"})
+ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual", "home", "about", "faq", "privacy", "guide", "report"})
 ALLOWED_TELEMETRY_FORMATS = frozenset({"5v5", "11v11"})
 ALLOWED_SHARE_CHANNELS = frozenset({"link", "whatsapp", "png"})
 ALLOWED_TELEMETRY_SOURCES = frozenset({
@@ -516,6 +522,8 @@ def normalize_telemetry_path(path: str) -> str:
         return "/room"
     if clean == "/league" or clean.startswith("/league/"):
         return "/league"
+    if clean == "/r" or clean.startswith("/r/"):
+        return "/r"
     if clean == "/api" or clean.startswith("/api/"):
         return "/api"
     return ""
@@ -2326,3 +2334,117 @@ def apply_action(
         return {"kind": "broadcast"}
 
     return {"kind": "error", "message": f"Unknown action: {action}"}
+
+
+def normalize_report_code(raw: Any) -> str:
+    """Normalize and validate a short report link code (6-12 lowercase alphanumeric chars)."""
+    code = re.sub(r"[^a-z0-9]", "", str(raw or "").strip().lower())
+    if not REPORT_CODE_RE.match(code):
+        return ""
+    return code
+
+
+def validate_report_token(raw_token: Any) -> dict[str, Any] | None:
+    """Validate an encoded match report payload token and extract safe display metadata."""
+    if not isinstance(raw_token, str):
+        return None
+    token = raw_token.strip()
+    if token.startswith("#r="):
+        token = token[3:]
+    if not token or len(token) > MAX_REPORT_TOKEN_LEN:
+        return None
+    if not REPORT_TOKEN_RE.match(token):
+        return None
+    try:
+        padded = token + "=" * ((4 - len(token) % 4) % 4)
+        decoded_bytes = base64.urlsafe_b64decode(padded.encode("ascii"))
+        if len(decoded_bytes) > MAX_REPORT_TOKEN_LEN:
+            return None
+        data = json.loads(decoded_bytes.decode("utf-8"))
+    except Exception:
+        return None
+    if not isinstance(data, dict) or data.get("v") != 1:
+        return None
+    teams = data.get("t")
+    if not isinstance(teams, list) or len(teams) != 2:
+        return None
+    seed = data.get("s")
+    if isinstance(seed, bool) or not isinstance(seed, (int, float)) or int(seed) < 1:
+        return None
+    raw_games = data.get("g", 100)
+    num_games = 100
+    if not isinstance(raw_games, bool) and isinstance(raw_games, (int, float)):
+        num_games = max(1, min(10_000, int(raw_games)))
+    team_names: list[str] = []
+    for idx, tm in enumerate(teams):
+        if not isinstance(tm, dict):
+            return None
+        players = tm.get("p")
+        if not isinstance(players, list) or len(players) == 0 or len(players) > 11:
+            return None
+        fallback = "Blue Squad" if idx == 0 else "Red Squad"
+        raw_name = _CTRL_AND_ANGLE_RE.sub("", str(tm.get("n") or "")).strip()[:28]
+        team_names.append(raw_name or fallback)
+    return {
+        "token": token,
+        "teamA": team_names[0],
+        "teamB": team_names[1],
+        "numGames": num_games,
+        "seed": int(seed),
+    }
+
+
+def generate_report_code(token: str, length: int = 8) -> str:
+    """Derive a deterministic, URL-safe, human-friendly short code from a report token."""
+    digest = hashlib.sha256(token.encode("utf-8")).digest()
+    num = int.from_bytes(digest[:10], "big")
+    base = len(REPORT_ALPHABET)
+    chars: list[str] = []
+    for _ in range(max(6, min(12, length))):
+        num, rem = divmod(num, base)
+        chars.append(REPORT_ALPHABET[rem])
+    return "".join(chars)
+
+
+def inject_report_og_meta(html_text: str, meta: dict[str, Any], code: str) -> str:
+    """Rewrite <title> and OG tags on served index.html for rich short report link previews."""
+    team_a = html.escape(str(meta.get("teamA") or "Blue Squad"), quote=True)
+    team_b = html.escape(str(meta.get("teamB") or "Red Squad"), quote=True)
+    num_games = int(meta.get("numGames") or 100)
+    match_label = "1-Match Final" if num_games == 1 else f"{num_games}-Match Series"
+    title = f"{team_a} vs {team_b} · El Tashkeela Match Report"
+    desc = f"Full tactical match report ({match_label}): heat map, shot map, chemistry, and highlights on El Tashkeela."
+    report_url = f"https://{CANONICAL_HOST}/r/{html.escape(code, quote=True)}"
+    out = re.sub(r"<title>.*?</title>", lambda _: f"<title>{title}</title>", html_text, count=1, flags=re.S)
+    out = re.sub(
+        r'(<meta\s+property="og:title"\s+content=")[^"]*(")',
+        lambda m: f"{m.group(1)}{title}{m.group(2)}",
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'(<meta\s+property="og:description"\s+content=")[^"]*(")',
+        lambda m: f"{m.group(1)}{desc}{m.group(2)}",
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'(<meta\s+property="og:url"\s+content=")[^"]*(")',
+        lambda m: f"{m.group(1)}{report_url}{m.group(2)}",
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'(<meta\s+name="twitter:title"\s+content=")[^"]*(")',
+        lambda m: f"{m.group(1)}{title}{m.group(2)}",
+        out,
+        count=1,
+    )
+    out = re.sub(
+        r'(<meta\s+name="twitter:description"\s+content=")[^"]*(")',
+        lambda m: f"{m.group(1)}{desc}{m.group(2)}",
+        out,
+        count=1,
+    )
+    return out
+

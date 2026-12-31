@@ -635,6 +635,63 @@ class ElTashkeelaE2ETests(unittest.TestCase):
         finally:
             ctx.close()
 
+    def test_khomasy_5v5_inperson_colors_highlights_and_opta_preview(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # Open Khomasy 5v5 panel via Hero tile
+            page.click("#btnModeLeagueQuick")
+            page.wait_for_selector("#paneModeLeague:not(.hidden)", timeout=5_000)
+
+            # Select Egypt pool & 70M shared budget & 5 friends Pass & Play
+            page.select_option("#khomasyPoolSelect", "egypt")
+            page.select_option("#khomasyBudgetSelect", "70")
+            page.select_option("#khomasyHumansSelect", "5")
+            page.click("#btnStartLocalKhomasy")
+            page.wait_for_selector("#leagueDraftArea:not(.hidden)", timeout=8_000)
+
+            # Verify Pick 1 starts on Seat 0 (Blue) with pool & budget badges visible
+            self.assertEqual(page.evaluate("() => document.body.dataset.khomasyTurn"), "0")
+            self.assertIn("Egypt", page.locator("#leaguePoolBadge").inner_text())
+            self.assertIn("70M", page.locator("#leagueBudgetBadge").inner_text())
+            self._assert_no_horizontal_overflow(page, "mobile-khomasy-draft-turn0-ltr")
+
+            # Make Pick 1 -> transitions to Seat 1 (Red) & locks pool badge
+            page.locator("#leagueCandidatesTray .league-card-btn").first.click()
+            page.wait_for_function("() => document.body.dataset.khomasyTurn === '1'", timeout=5_000)
+            self.assertIn("🔒", page.locator("#leaguePoolBadge").inner_text())
+
+            # Quick-fill remaining 24 picks -> opens unified Opta Expert Analysis modal for 5v5!
+            page.click("#btnLeagueQuickFill")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=10_000)
+            self.assertEqual(page.locator("#expertAnalysisModal .ea-khomasy-row").count(), 5)
+            pct_sum = page.evaluate(
+                """() => Array.from(document.querySelectorAll('#expertAnalysisModal .ea-khomasy-pct'))
+                    .reduce((acc, el) => acc + (parseInt(el.textContent, 10) || 0), 0)"""
+            )
+            self.assertEqual(pct_sum, 100, f"Expected 5v5 title odds to sum to 100, got {pct_sum}")
+            self._assert_no_horizontal_overflow(page, "mobile-khomasy-opta-ltr")
+
+            # Kick off 20-match season -> skip ticker -> verify highlights deck & 5-row standings table
+            page.click("#btnExpertKickoff")
+            page.wait_for_selector("#leagueResultsArea:not(.hidden)", timeout=8_000)
+            page.click("#btnSkipLeagueTicker")
+            page.wait_for_selector("#leagueBanterBanner:not(.hidden)", timeout=8_000)
+            self.assertEqual(page.locator("#leagueStandingsBody tr").count(), 5)
+            self.assertTrue(page.locator("#leagueHighlightsDeck .league-hl-card").count() > 0)
+            self._assert_no_horizontal_overflow(page, "mobile-khomasy-results-ltr")
+
+            # Arabic RTL sanity check
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            self._assert_no_horizontal_overflow(page, "mobile-khomasy-results-rtl")
+
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Khomasy test: {page_errors}")
+        finally:
+            ctx.close()
+
 
 if __name__ == "__main__":
     if sync_playwright is None:

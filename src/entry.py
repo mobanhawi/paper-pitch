@@ -591,7 +591,9 @@ class LeagueRoom(DurableObject):
             league = create_league_state(
                 code,
                 host_team_name=body.get("hostTeamName"),
-                draft_format=str(body.get("format") or "5v5"),
+                draft_format="5v5",
+                draft_pool=str(body.get("draftPool") or "all"),
+                budget_cap=body.get("budgetCap") or 0,
             )
             self._save_state(league)
             online, _ = self._presence()
@@ -976,7 +978,9 @@ class Default(WorkerEntrypoint):
 
         lang = str(body.get("lang") or "en").strip().lower()
         country = _extract_country(request)
-        fmt = "11v11" if str(body.get("format") or "5v5").lower() == "11v11" else "5v5"
+        fmt = "5v5"
+        draft_pool = str(body.get("draftPool") or "all").strip().lower()
+        budget_cap = body.get("budgetCap") or 0
         for _ in range(5):
             code = generate_room_code()
             stub = self.env.LEAGUE_ROOM.get(self.env.LEAGUE_ROOM.idFromName(code))
@@ -989,6 +993,8 @@ class Default(WorkerEntrypoint):
                         "code": code,
                         "hostTeamName": body.get("hostTeamName") or body.get("teamName"),
                         "format": fmt,
+                        "draftPool": draft_pool,
+                        "budgetCap": budget_cap,
                     }
                 ),
             )

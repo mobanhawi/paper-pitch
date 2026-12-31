@@ -22,11 +22,12 @@ from room_logic import (
     CATALOG_MIN_OVR,
     CUSTOM_PLAYER_MAX_OVR,
     CUSTOM_PLAYER_OUTFIELD_STAT,
-    DRAFT_ROUNDS,
+    VALID_POOL_SET,
     VALID_POSITIONS,
     clamp_int,
     normalize_key,
     normalize_room_code,
+    player_matches_pool,
     random_seed,
     role_for_pos,
     sanitize_player,
@@ -36,9 +37,81 @@ from room_logic import (
 LEAGUE_SIZE = 5
 BLITZ_TURN_DURATION_MS = 15_000
 FULL_TURN_DURATION_MS = 20_000
+VALID_BUDGET_CAPS = (0, 55, 70, 90)
 
-TEAM_COLORS = ["#d43232", "#1246a0", "#107a35", "#d97706", "#7c3aed"]
-DEFAULT_TEAM_NAMES = ["Cairo Reds", "Alex Blues", "Nile Greens", "Giza Gold", "Delta Royals"]
+# 5 distinct unmistakable choosing team colors (Blue, Red, Emerald, Amber, Purple)
+TEAM_COLORS = ["#1b499b", "#c81d25", "#0e7c44", "#d97706", "#7c3aed"]
+DEFAULT_TEAM_NAMES = ["Blue Squad", "Red Squad", "Green Squad", "Gold Squad", "Purple Squad"]
+
+
+def get_player_budget_price(ovr: Any) -> float:
+    """Shared budget price curve matching public/daily.js."""
+    try:
+        r = int(round(float(ovr)))
+    except Exception:
+        r = 75
+    if r >= 95:
+        return 26.0
+    if r == 94:
+        return 23.0
+    if r == 93:
+        return 20.0
+    if r == 92:
+        return 18.0
+    if r == 91:
+        return 16.0
+    if r == 90:
+        return 14.0
+    if r == 89:
+        return 12.5
+    if r == 88:
+        return 11.0
+    if r == 87:
+        return 10.0
+    if r == 86:
+        return 9.0
+    if r == 85:
+        return 8.0
+    if r == 84:
+        return 7.0
+    if r == 83:
+        return 6.0
+    if r == 82:
+        return 5.0
+    if r == 81:
+        return 4.5
+    if r == 80:
+        return 4.0
+    if r >= 78:
+        return 3.0
+    if r >= 75:
+        return 2.0
+    return 1.0
+
+
+def normalize_budget_cap(raw: Any) -> int:
+    try:
+        val = int(round(float(raw)))
+    except Exception:
+        return 0
+    return val if val in VALID_BUDGET_CAPS else 0
+
+
+def team_budget_spent(team: dict[str, Any]) -> float:
+    total = 0.0
+    for p in team.get("players") or []:
+        total += get_player_budget_price(p.get("ovr", 75))
+    return round(total * 2) / 2
+
+
+def team_max_spendable(league: dict[str, Any], seat_idx: int) -> float | None:
+    cap = int(league.get("budgetCap") or 0)
+    if cap <= 0:
+        return None
+    players = league["teams"][seat_idx]["players"]
+    spent = team_budget_spent(league["teams"][seat_idx])
+    open_after = max(0, len(BLITZ_ROUNDS) - len(players) - 1)
+    return round(max(0.0, cap - spent - open_after * 1.0) * 2) / 2
 
 BLITZ_ROUNDS: list[dict[str, Any]] = [
     {"pos": "GK", "role": "GK", "x": 50, "y": 10, "label": "Goalkeeper"},
@@ -53,18 +126,8 @@ def _now(now_ms: int | None = None) -> int:
     return int(now_ms if now_ms is not None else time.time() * 1000)
 
 
-def get_league_rounds(draft_format: str) -> list[dict[str, Any]]:
-    if draft_format == "11v11":
-        return [
-            {
-                "pos": r["pos"],
-                "role": r["role"],
-                "x": r["x"],
-                "y": r["yBlue"],
-                "label": r["label"],
-            }
-            for r in DRAFT_ROUNDS
-        ]
+def get_league_rounds(_draft_format: str = "5v5") -> list[dict[str, Any]]:
+    # Khomasy Mini-League is strictly locked to 5-a-Side (حجز خماسي): 25 fast picks, 20 matches.
     return BLITZ_ROUNDS
 
 
@@ -114,24 +177,31 @@ def create_league_state(
     *,
     host_team_name: str | None = None,
     draft_format: str = "5v5",
+    draft_pool: str = "all",
+    budget_cap: int = 0,
     now_ms: int | None = None,
 ) -> dict[str, Any]:
+    del draft_format  # Locked to 5v5 Khomasy (حجز خماسي)
     ts = _now(now_ms)
     clean_code = normalize_room_code(code) or str(code or "").strip().upper()[:10]
-    fmt = "11v11" if str(draft_format).lower() == "11v11" else "5v5"
-    turn_ms = FULL_TURN_DURATION_MS if fmt == "11v11" else BLITZ_TURN_DURATION_MS
+    pool_key = str(draft_pool or "all").strip().lower()
+    if pool_key not in VALID_POOL_SET:
+        pool_key = "all"
+    cap = normalize_budget_cap(budget_cap)
     teams = []
     for i in range(LEAGUE_SIZE):
         name = sanitize_team_name(host_team_name, DEFAULT_TEAM_NAMES[i]) if i == 0 else DEFAULT_TEAM_NAMES[i]
         teams.append({"name": name, "color": TEAM_COLORS[i], "players": []})
     return {
         "code": clean_code,
-        "format": fmt,
+        "format": "5v5",
+        "draftPool": pool_key,
+        "budgetCap": cap,
         "phase": "lobby",  # lobby -> drafting -> finished
         "seasonNumber": 1,
         "createdAt": ts,
         "updatedAt": ts,
-        "turnDurationMs": turn_ms,
+        "turnDurationMs": BLITZ_TURN_DURATION_MS,
         "turnDeadline": None,
         "draftOrder": [0, 1, 2, 3, 4],
         "draftStep": 0,
@@ -158,12 +228,24 @@ def _find_league_clash(league: dict[str, Any], name: str, wiki: str = "") -> str
 def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dict[str, Any]:
     """Use manager's Pre-Draft Queue first, then fall back to deterministic pool."""
     seat_idx = slot["seatIdx"]
+    active_pool = str(league.get("draftPool") or "all")
+    max_spend = team_max_spendable(league, seat_idx)
+
+    def allowed(cand: dict[str, Any]) -> bool:
+        if _find_league_clash(league, cand.get("name", ""), cand.get("wiki", "")):
+            return False
+        if active_pool != "all" and (cand.get("isCustom") or not player_matches_pool(cand, active_pool)):
+            return False
+        if max_spend is not None and get_player_budget_price(cand.get("ovr", 75)) > max_spend:
+            return False
+        return True
+
     seat = league["seats"][seat_idx]
     if seat and isinstance(seat.get("queue"), list):
         remaining_q = []
         picked = None
         for q_item in seat["queue"]:
-            if picked is None and not _find_league_clash(league, q_item.get("name", ""), q_item.get("wiki", "")):
+            if picked is None and allowed(q_item):
                 picked = sanitize_player(q_item, slot["pos"], slot["x"], slot["y"])
             else:
                 remaining_q.append(q_item)
@@ -177,12 +259,17 @@ def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dic
 
     pos = slot["pos"]
     role = slot["role"]
-    exact = [p for p in AUTO_PICK_POOL if p["pos"] == pos and not _find_league_clash(league, p["name"], p.get("wiki", ""))]
-    same_role = [
-        p for p in AUTO_PICK_POOL if role_for_pos(p["pos"]) == role and not _find_league_clash(league, p["name"], p.get("wiki", ""))
+    in_pool_and_budget = [p for p in AUTO_PICK_POOL if allowed(p)]
+    in_pool_only = [
+        p
+        for p in AUTO_PICK_POOL
+        if not _find_league_clash(league, p["name"], p.get("wiki", ""))
+        and (active_pool == "all" or player_matches_pool(p, active_pool))
     ]
-    any_avail = [p for p in AUTO_PICK_POOL if not _find_league_clash(league, p["name"], p.get("wiki", ""))]
-    pool = exact or same_role or any_avail
+    base_pool = in_pool_and_budget or in_pool_only
+    exact = [p for p in base_pool if p["pos"] == pos]
+    same_role = [p for p in base_pool if role_for_pos(p["pos"]) == role]
+    pool = exact or same_role or base_pool
     if pool:
         seed_prefix = f"{league['code']}:S{league.get('seasonNumber', 1)}:{slot['step']}"
         pool.sort(
@@ -320,7 +407,9 @@ def build_league_public_info(
     return {
         "exists": True,
         "code": league["code"],
-        "format": league["format"],
+        "format": "5v5",
+        "draftPool": str(league.get("draftPool") or "all"),
+        "budgetCap": int(league.get("budgetCap") or 0),
         "phase": league["phase"],
         "seasonNumber": int(league.get("seasonNumber", 1)),
         "joinedCount": joined,
@@ -350,6 +439,8 @@ def build_league_snapshot(
         is_bot = bool(seat and seat.get("isBot"))
         online = is_bot or (idx in online_seats)
         conn = "waiting" if not claimed else ("bot" if is_bot else ("live" if online else "reconnecting"))
+        spent = team_budget_spent(league["teams"][idx])
+        cap = int(league.get("budgetCap") or 0)
         seat_views.append({
             "seatIdx": idx,
             "claimed": claimed,
@@ -360,6 +451,8 @@ def build_league_snapshot(
             "teamName": league["teams"][idx]["name"],
             "color": league["teams"][idx]["color"],
             "playerCount": len(league["teams"][idx]["players"]),
+            "budgetSpent": spent,
+            "budgetRemaining": round(max(0.0, cap - spent) * 2) / 2 if cap > 0 else None,
         })
 
     my_queue = []
@@ -368,7 +461,10 @@ def build_league_snapshot(
 
     return {
         "code": league["code"],
-        "format": league["format"],
+        "format": "5v5",
+        "draftPool": str(league.get("draftPool") or "all"),
+        "budgetCap": int(league.get("budgetCap") or 0),
+        "poolLocked": int(league.get("draftStep", 0)) >= 1,
         "phase": league["phase"],
         "seasonNumber": int(league.get("seasonNumber", 1)),
         "serverNow": ts,
@@ -419,11 +515,21 @@ def apply_league_action(
         return {"kind": "broadcast"}
 
     if action == "set_format":
-        if seat_idx != 0 or league["phase"] != "lobby":
-            return {"kind": "error", "message": "Only the host can change league format in the lobby."}
-        fmt = "11v11" if str(payload.get("format")).lower() == "11v11" else "5v5"
-        league["format"] = fmt
-        league["turnDurationMs"] = FULL_TURN_DURATION_MS if fmt == "11v11" else BLITZ_TURN_DURATION_MS
+        # Khomasy Mini-League is locked to 5v5 (حجز خماسي)
+        league["format"] = "5v5"
+        league["turnDurationMs"] = BLITZ_TURN_DURATION_MS
+        return {"kind": "broadcast"}
+
+    if action == "set_config":
+        if seat_idx != 0 or int(league.get("draftStep", 0)) >= 1 or league["phase"] != "lobby":
+            return {"kind": "error", "message": "Draft pool and budget are locked once the draft starts."}
+        if "draftPool" in payload:
+            raw_pool = str(payload.get("draftPool") or "all").strip().lower()
+            if raw_pool not in VALID_POOL_SET:
+                return {"kind": "error", "message": f"Invalid draft pool: {raw_pool}"}
+            league["draftPool"] = raw_pool
+        if "budgetCap" in payload:
+            league["budgetCap"] = normalize_budget_cap(payload.get("budgetCap"))
         return {"kind": "broadcast"}
 
     if action == "start_draft":
@@ -505,6 +611,14 @@ def apply_league_action(
         clean = sanitize_player(payload.get("player"), slot["pos"], slot["x"], slot["y"])
         if not clean:
             return {"kind": "error", "message": "Invalid player pick."}
+        active_pool = str(league.get("draftPool") or "all")
+        if active_pool != "all":
+            if clean.get("isCustom") or not player_matches_pool(clean, active_pool):
+                return {"kind": "error", "message": f"{clean['name']} is outside the locked {active_pool} pool!"}
+        max_spend = team_max_spendable(league, seat_idx)
+        price = get_player_budget_price(clean.get("ovr", 75))
+        if max_spend is not None and price > max_spend:
+            return {"kind": "error", "message": f"{clean['name']} ({price:g}M) exceeds remaining budget ({max_spend:g}M max now)!"}
         clash = _find_league_clash(league, clean["name"], clean["wiki"])
         if clash:
             return {"kind": "error", "message": f"{clean['name']} was already drafted by {clash}!"}

@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="/theme-print.css" />
   <link rel="stylesheet" href="/chemistry.css" />
   <link rel="stylesheet" href="/theater.css" />
+  <link rel="stylesheet" href="/daily.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -56,6 +57,16 @@
   </header>
 
   <main class="container no-print">
+    <!-- DAILY TASHKEELA TRIGGER & CLUB ALLEGIANCE BAR -->
+    <div class="daily-growth-strip" aria-label="Daily challenge and club badge">
+      <button id="btnOpenDaily" class="daily-trigger-btn" type="button">
+        <span class="daily-trigger-kicker">DAILY</span>
+        <span>Daily Tashkeela</span>
+      </button>
+      <div id="clubBadgeBar" class="club-badge-bar" role="group" aria-label="Club allegiance badge"></div>
+    </div>
+    <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
+
     <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
       <div class="masthead-strip">
@@ -484,6 +495,7 @@
               <option value="30">30s Clock</option>
               <option value="60">60s Clock</option>
             </select>
+            <button id="btnTogglePassAndPlay" class="pass-play-toggle" type="button" aria-pressed="false">Pass &amp; Play</button>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
             <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
             <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
@@ -1164,6 +1176,7 @@
   <script src="/chemistry.js"></script>
   <script src="/theater.js"></script>
   <script src="/receipt.js"></script>
+  <script src="/daily.js"></script>
   <script src="/app.js"></script>
   <script src="/league.js"></script>
 </body>

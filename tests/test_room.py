@@ -26,6 +26,7 @@ from room_logic import (  # noqa: E402
     get_draft_slot,
     get_series_label,
     normalize_room_code,
+    render_squad_og_svg,
     sanitize_telemetry_event,
 )
 
@@ -80,8 +81,83 @@ class RoomLogicTests(unittest.TestCase):
         self.assertNotIn("teamName", ev)
 
         self.assertIsNone(sanitize_telemetry_event({"event": "unknown_event"}))
-        for allowed in ("room_created", "room_joined", "draft_completed", "sim_shared"):
+        for allowed in (
+            "room_created",
+            "room_joined",
+            "draft_completed",
+            "sim_shared",
+            "landing_view",
+            "first_pick",
+            "sim_viewed",
+            "daily_completed",
+            "daily_shared",
+        ):
             self.assertIsNotNone(sanitize_telemetry_event({"event": allowed}))
+
+        daily_ev = sanitize_telemetry_event({
+            "event": "daily_completed",
+            "mode": "daily",
+            "lang": "ar",
+            "date": "2026-12-31",
+            "streak": 7,
+            "email": "secret@example.com",
+            "name": "Raw User",
+        })
+        assert daily_ev is not None
+        self.assertEqual(daily_ev["mode"], "daily")
+        self.assertEqual(daily_ev["date"], "2026-12-31")
+        self.assertEqual(daily_ev["streak"], 7)
+        self.assertNotIn("email", daily_ev)
+        self.assertNotIn("name", daily_ev)
+
+        bad_date_ev = sanitize_telemetry_event({
+            "event": "daily_shared",
+            "mode": "daily",
+            "date": "not-a-date-or-pii",
+        })
+        assert bad_date_ev is not None
+        self.assertNotIn("date", bad_date_ev)
+
+    def test_render_squad_og_svg_and_xss_escaping(self) -> None:
+        svg = render_squad_og_svg({
+            "title": "Cairo Derby XI",
+            "att": "92",
+            "def": "88",
+            "formation": "4-3-3",
+            "lang": "ar",
+            "club": "ahly",
+            "date": "2026-12-31",
+        })
+        self.assertTrue(svg.startswith('<svg xmlns="http://www.w3.org/2000/svg"'))
+        self.assertIn('width="1200" height="630"', svg)
+        self.assertIn("EL TASHKEELA", svg)
+        self.assertIn("Cairo Derby XI", svg)
+        self.assertIn("أهلاوي", svg)
+        self.assertIn("92", svg)
+        self.assertIn("88", svg)
+        self.assertIn("4-3-3", svg)
+        self.assertIn("2026-12-31", svg)
+        self.assertIn("Beat This XI", svg)
+        self.assertNotIn("http://", svg.replace("http://www.w3.org/2000/svg", ""))
+        self.assertNotIn("https://", svg)
+        self.assertEqual(svg.count("http://"), 1)  # xmlns only
+
+        # XSS payload must be strictly escaped across every dynamic parameter
+        xss_svg = render_squad_og_svg({
+            "title": '<script>alert("xss")</script>',
+            "formation": '4-3-3"><script>',
+            "club": "<img src=x onerror=alert(1)>",
+            "att": "999",
+            "def": "-5",
+            "date": "<script>",
+        })
+        self.assertNotIn("<script>", xss_svg)
+        self.assertNotIn("<img ", xss_svg)
+        self.assertIn("&lt;script&gt;", xss_svg)
+        self.assertIn("&lt;img", xss_svg)
+        self.assertIn(">99<", xss_svg)  # att clamped
+        self.assertIn(">0<", xss_svg)   # def clamped
+        self.assertIn("MATCHDAY EDITION", xss_svg)  # bad date rejected
 
     def test_room_code_generation_and_validation(self) -> None:
         code = generate_room_code()

@@ -8,6 +8,7 @@ Python Durable Object.
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import secrets
 import time
@@ -29,7 +30,14 @@ ALLOWED_TELEMETRY_EVENTS = frozenset({
     "room_joined",
     "draft_completed",
     "sim_shared",
+    "landing_view",
+    "first_pick",
+    "sim_viewed",
+    "daily_completed",
+    "daily_shared",
 })
+
+DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 ALLOWED_EMOJIS = frozenset({"⚽", "🔥", "🏆", "😱", "👏", "😂", "🇪🇬", "💪"})
 VALID_POSITIONS = frozenset({
@@ -123,7 +131,7 @@ def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
     if event not in ALLOWED_TELEMETRY_EVENTS:
         return None
     mode = str(payload.get("mode") or "1v1").strip().lower()
-    if mode not in {"1v1", "solo", "league", "ghost"}:
+    if mode not in {"1v1", "solo", "league", "ghost", "daily"}:
         mode = "1v1"
     lang = str(payload.get("lang") or "en").strip().lower()
     if lang not in {"en", "ar"}:
@@ -139,7 +147,158 @@ def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
         out["numGames"] = clamp_int(payload.get("numGames"), 1, 10000, 100)
     if "matchNumber" in payload:
         out["matchNumber"] = clamp_int(payload.get("matchNumber"), 1, 999, 1)
+    if "streak" in payload:
+        out["streak"] = clamp_int(payload.get("streak"), 0, 9999, 0)
+    if "date" in payload:
+        raw_date = str(payload.get("date") or "").strip()
+        if DATE_KEY_RE.match(raw_date):
+            out["date"] = raw_date
     return out
+
+
+_CLUB_OG_META: dict[str, tuple[str, str, str]] = {
+    "ahly": ("Al Ahly", "أهلاوي", "#c81d25"),
+    "zamalek": ("Zamalek", "زملكاوي", "#121417"),
+    "egypt": ("Egypt NT", "منتخب مصر", "#0e6334"),
+    "neutral": ("Neutral", "محايد", "#1b499b"),
+}
+
+
+def _clean_svg_text(value: Any, max_len: int, fallback: str = "") -> str:
+    raw = re.sub(r"[\x00-\x1f\x7f]+", " ", str(value if value is not None else ""))
+    compact = re.sub(r"\s+", " ", raw).strip()[:max_len]
+    return html.escape(compact or fallback, quote=True)
+
+
+def render_squad_og_svg(params: dict[str, Any]) -> str:
+    """Render a pure-SVG 1200x630 Cairo Matchday Print OG preview card.
+
+    All dynamic parameters are strictly sanitized and XML/HTML-escaped with
+    zero external font or image requests.
+    """
+    p = params if isinstance(params, dict) else {}
+    lang = "ar" if str(p.get("lang") or "en").strip().lower() == "ar" else "en"
+    is_ar = lang == "ar"
+
+    default_title = "تشكيلة الأحلام" if is_ar else "Dream Matchday XI"
+    title = _clean_svg_text(p.get("title"), 38, default_title)
+    formation = _clean_svg_text(p.get("formation"), 12, "4-3-3")
+    att_val = clamp_int(p.get("att"), 0, 99, 85)
+    def_val = clamp_int(p.get("def"), 0, 99, 84)
+
+    raw_club = str(p.get("club") or "").strip()
+    club_key = raw_club.lower()
+    club_badge_svg = ""
+    if club_key in _CLUB_OG_META:
+        label_en, label_ar, club_color = _CLUB_OG_META[club_key]
+        club_text = html.escape(label_ar if is_ar else label_en, quote=True)
+        club_badge_svg = (
+            f'<g transform="translate(88, 224)">'
+            f'<rect x="0" y="0" width="210" height="36" rx="6" fill="{club_color}" stroke="#121417" stroke-width="2.5"/>'
+            f'<text x="105" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" font-weight="800" fill="#fcf9f2">{club_text}</text>'
+            f'</g>'
+        )
+    elif raw_club:
+        club_text = _clean_svg_text(raw_club, 22, "")
+        if club_text:
+            club_badge_svg = (
+                f'<g transform="translate(88, 224)">'
+                f'<rect x="0" y="0" width="260" height="36" rx="6" fill="#e8e0ce" stroke="#121417" stroke-width="2.5"/>'
+                f'<text x="130" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="800" fill="#121417">{club_text}</text>'
+                f'</g>'
+            )
+
+    raw_date = str(p.get("date") or "").strip()
+    date_label = html.escape(raw_date, quote=True) if DATE_KEY_RE.match(raw_date) else "MATCHDAY EDITION"
+    title_dir = 'direction="rtl" unicode-bidi="plaintext"' if is_ar else ""
+    att_label = "هجوم" if is_ar else "ATT CHEM"
+    def_label = "دفاع" if is_ar else "DEF CHEM"
+    form_label = "الخطة" if is_ar else "FORMATION"
+    kicker = "ورقة ماتش القاهرة · التشكيلة" if is_ar else "CAIRO MATCHDAY PRINT"
+
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="El Tashkeela Squad Preview">'
+        '<rect x="0" y="0" width="1200" height="630" fill="#f3ede0"/>'
+        # Outer newsprint card with crisp ink drop shadow
+        '<rect x="40" y="38" width="1128" height="560" rx="10" fill="#121417"/>'
+        '<rect x="32" y="30" width="1128" height="560" rx="10" fill="#fcf9f2" stroke="#121417" stroke-width="4"/>'
+        # Subtle editorial rules
+        '<line x1="64" y1="126" x2="1128" y2="126" stroke="#121417" stroke-width="3"/>'
+        '<line x1="64" y1="134" x2="1128" y2="134" stroke="#cfc5b0" stroke-width="2"/>'
+        # Masthead
+        '<rect x="64" y="54" width="52" height="52" rx="8" fill="#0e6334" stroke="#121417" stroke-width="3"/>'
+        '<circle cx="90" cy="80" r="16" fill="none" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="90" cy="80" r="4" fill="#eab308"/>'
+        '<text x="132" y="84" font-family="Georgia, system-ui, sans-serif" font-size="30" font-weight="900" letter-spacing="1" fill="#121417">EL TASHKEELA · التشكيلة</text>'
+        f'<text x="132" y="108" font-family="system-ui, sans-serif" font-size="14" font-weight="700" letter-spacing="1.6" fill="#666c75">{kicker}</text>'
+        '<rect x="920" y="58" width="208" height="44" rx="6" fill="#fef3c7" stroke="#121417" stroke-width="2.5"/>'
+        f'<text x="1024" y="86" text-anchor="middle" font-family="monospace, system-ui, sans-serif" font-size="15" font-weight="800" fill="#121417">{date_label}</text>'
+        # Left column: Squad Title, Club Badge, Chem Boxes
+        '<rect x="64" y="160" width="676" height="394" rx="10" fill="#f3ede0" stroke="#cfc5b0" stroke-width="2"/>'
+        f'<text x="88" y="202" font-family="system-ui, sans-serif" font-size="15" font-weight="800" letter-spacing="1.5" fill="#0e6334">{form_label}: {formation}</text>'
+        f'{club_badge_svg}'
+        f'<text x="88" y="318" font-family="Georgia, system-ui, sans-serif" font-size="44" font-weight="900" fill="#121417" {title_dir}>{title}</text>'
+        # ATT Chem box
+        '<g transform="translate(88, 354)">'
+        '<rect x="4" y="4" width="194" height="98" rx="8" fill="#121417"/>'
+        '<rect x="0" y="0" width="194" height="98" rx="8" fill="#e6eefc" stroke="#121417" stroke-width="3"/>'
+        f'<text x="97" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2" fill="#1b499b">{att_label}</text>'
+        f'<text x="97" y="78" text-anchor="middle" font-family="monospace, system-ui, sans-serif" font-size="44" font-weight="900" fill="#121417">{att_val}</text>'
+        '</g>'
+        # DEF Chem box
+        '<g transform="translate(304, 354)">'
+        '<rect x="4" y="4" width="194" height="98" rx="8" fill="#121417"/>'
+        '<rect x="0" y="0" width="194" height="98" rx="8" fill="#fce8e9" stroke="#121417" stroke-width="3"/>'
+        f'<text x="97" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2" fill="#c81d25">{def_label}</text>'
+        f'<text x="97" y="78" text-anchor="middle" font-family="monospace, system-ui, sans-serif" font-size="44" font-weight="900" fill="#121417">{def_val}</text>'
+        '</g>'
+        # Formation pill box
+        '<g transform="translate(520, 354)">'
+        '<rect x="4" y="4" width="194" height="98" rx="8" fill="#121417"/>'
+        '<rect x="0" y="0" width="194" height="98" rx="8" fill="#fef3c7" stroke="#121417" stroke-width="3"/>'
+        f'<text x="97" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2" fill="#3b4048">{form_label}</text>'
+        f'<text x="97" y="75" text-anchor="middle" font-family="monospace, system-ui, sans-serif" font-size="34" font-weight="900" fill="#121417">{formation}</text>'
+        '</g>'
+        # Bottom CTA bar inside left column
+        '<rect x="88" y="480" width="626" height="52" rx="8" fill="#121417"/>'
+        '<text x="401" y="514" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#eab308">Beat This XI · تقدر تكسب التشكيلة دي؟</text>'
+        # Right column: Pure SVG Cairo Turf Mini-Pitch
+        '<g transform="translate(768, 160)">'
+        '<rect x="5" y="5" width="360" height="394" rx="10" fill="#121417"/>'
+        '<rect x="0" y="0" width="360" height="394" rx="10" fill="#0e6334" stroke="#121417" stroke-width="3.5"/>'
+        '<rect x="0" y="44" width="360" height="44" fill="#13743e"/>'
+        '<rect x="0" y="132" width="360" height="44" fill="#13743e"/>'
+        '<rect x="0" y="220" width="360" height="44" fill="#13743e"/>'
+        '<rect x="0" y="308" width="360" height="44" fill="#13743e"/>'
+        '<rect x="18" y="18" width="324" height="358" fill="none" stroke="#fcf9f2" stroke-opacity="0.82" stroke-width="2.5"/>'
+        '<line x1="18" y1="197" x2="342" y2="197" stroke="#fcf9f2" stroke-opacity="0.82" stroke-width="2.5"/>'
+        '<circle cx="180" cy="197" r="40" fill="none" stroke="#fcf9f2" stroke-opacity="0.82" stroke-width="2.5"/>'
+        '<rect x="96" y="18" width="168" height="58" fill="none" stroke="#fcf9f2" stroke-opacity="0.82" stroke-width="2.5"/>'
+        '<rect x="96" y="318" width="168" height="58" fill="none" stroke="#fcf9f2" stroke-opacity="0.82" stroke-width="2.5"/>'
+        # Tactical chemistry link lines
+        '<line x1="180" y1="342" x2="122" y2="274" stroke="#eab308" stroke-width="3" opacity="0.85"/>'
+        '<line x1="180" y1="342" x2="238" y2="274" stroke="#eab308" stroke-width="3" opacity="0.85"/>'
+        '<line x1="122" y1="274" x2="180" y2="197" stroke="#fcf9f2" stroke-width="2.5" stroke-dasharray="6 5" opacity="0.85"/>'
+        '<line x1="238" y1="274" x2="180" y2="197" stroke="#fcf9f2" stroke-width="2.5" stroke-dasharray="6 5" opacity="0.85"/>'
+        '<line x1="180" y1="197" x2="92" y2="112" stroke="#eab308" stroke-width="3" opacity="0.9"/>'
+        '<line x1="180" y1="197" x2="268" y2="112" stroke="#eab308" stroke-width="3" opacity="0.9"/>'
+        '<line x1="92" y1="112" x2="180" y2="76" stroke="#eab308" stroke-width="3" opacity="0.9"/>'
+        '<line x1="268" y1="112" x2="180" y2="76" stroke="#eab308" stroke-width="3" opacity="0.9"/>'
+        # 11 schematic player tokens (4-3-3)
+        '<circle cx="180" cy="342" r="14" fill="#eab308" stroke="#121417" stroke-width="2.5"/>'
+        '<circle cx="64" cy="274" r="13" fill="#c81d25" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="132" cy="284" r="13" fill="#c81d25" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="228" cy="284" r="13" fill="#c81d25" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="296" cy="274" r="13" fill="#c81d25" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="104" cy="197" r="13" fill="#1b499b" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="180" cy="212" r="13" fill="#1b499b" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="256" cy="197" r="13" fill="#1b499b" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="84" cy="112" r="13" fill="#c81d25" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '<circle cx="180" cy="76" r="14" fill="#c81d25" stroke="#eab308" stroke-width="3"/>'
+        '<circle cx="276" cy="112" r="13" fill="#c81d25" stroke="#fcf9f2" stroke-width="2.5"/>'
+        '</g>'
+        '</svg>'
+    )
 
 
 def generate_room_code(length: int = 6) -> str:

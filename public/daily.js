@@ -735,7 +735,10 @@
     return "MID";
   }
   function uniqueHumanKey(p) {
-    return String((p == null ? void 0 : p.wiki) || (p == null ? void 0 : p.id) || (p == null ? void 0 : p.name) || "").trim().toLowerCase();
+    const wiki = String((p == null ? void 0 : p.wiki) || "").trim().toLowerCase();
+    if (wiki) return wiki;
+    const rawName = String((p == null ? void 0 : p.name) || (p == null ? void 0 : p.id) || "").replace(/\s*\([^)]*\)\s*$/, "");
+    return rawName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim();
   }
   function computeCheapestXI(poolPlayers, slots) {
     const byRole = { GK: [], DEF: [], MID: [], FWD: [] };

@@ -1317,8 +1317,91 @@ class RoomLogicTests(unittest.TestCase):
         self.assertNotIn("<XI>", out_html)
         self.assertEqual(normalize_telemetry_path(f"/r/{c1}"), "/r")
 
+    def test_unique_players_coaches_and_stadiums_enforced(self) -> None:
+        from league_logic import create_league_state, assign_league_seat, apply_league_action
+
+        # 1. Online 1v1: unique coaches, unique stadiums, and era-variant player clash (even without wiki)
+        room = create_room_state("UNIQ01", now_ms=50_000)
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 0}
+        assign_seat(room, "r_tok", "Red FC", preferred_seat="red", now_ms=50_100)
+        assign_seat(room, "b_tok", "Blue FC", preferred_seat="blue", now_ms=50_200)
+        _complete_ban_round(room, now_ms=50_300)
+
+        # Red picks Pep Guardiola + Wembley
+        self.assertEqual(
+            apply_action(room, "red", {"type": "set_tactic", "manager": "pep_guardiola", "stadium": "wembley"})["kind"],
+            "broadcast",
+        )
+        # Blue snapshot exposes takenManagers/takenStadiums while keeping Red's team fields masked as "secret"
+        blue_snap = build_snapshot(room, "blue", pres)
+        self.assertEqual(blue_snap["teams"][1]["manager"], "secret")
+        self.assertEqual(blue_snap["teams"][1]["stadium"], "secret")
+        self.assertEqual(blue_snap["takenManagers"], ["pep_guardiola"])
+        self.assertEqual(blue_snap["takenStadiums"], ["wembley"])
+
+        # Blue CANNOT pick Pep Guardiola or Wembley
+        dup_mgr = apply_action(room, "blue", {"type": "set_tactic", "manager": "pep_guardiola"})
+        self.assertEqual(dup_mgr["kind"], "error")
+        self.assertIn("already taken", dup_mgr["message"].lower())
+
+        dup_std = apply_action(room, "blue", {"type": "set_tactic", "stadium": "wembley"})
+        self.assertEqual(dup_std["kind"], "error")
+        self.assertIn("already taken", dup_std["message"].lower())
+
+        # Blue CAN pick a different coach & stadium
+        self.assertEqual(
+            apply_action(room, "blue", {"type": "set_tactic", "manager": "jose_mourinho", "stadium": "anfield"})["kind"],
+            "broadcast",
+        )
+        # Once Red switches coach to Carlo Ancelotti, Pep becomes available again
+        self.assertEqual(
+            apply_action(room, "red", {"type": "set_tactic", "manager": "carlo_ancelotti"})["kind"],
+            "broadcast",
+        )
+        self.assertEqual(
+            apply_action(room, "blue", {"type": "set_tactic", "manager": "pep_guardiola"})["kind"],
+            "broadcast",
+        )
+
+        # Era-variant player duplicate check (even if wiki omitted)
+        pick1 = apply_action(
+            room,
+            "red",
+            {"type": "draft_pick", "player": {"name": "Cristiano Ronaldo (Real Madrid '14)", "club": "Real Madrid Legends", "nation": "Portugal", "pos": "GK", "ovr": 94}},
+        )
+        self.assertEqual(pick1["kind"], "broadcast")
+        pick2_dup = apply_action(
+            room,
+            "blue",
+            {"type": "draft_pick", "player": {"name": "Cristiano Ronaldo (Man Utd '08)", "club": "Manchester United Legends", "nation": "Portugal", "pos": "GK", "ovr": 92}},
+        )
+        self.assertEqual(pick2_dup["kind"], "error")
+        self.assertIn("already on", pick2_dup["message"].lower())
+
+        # 2. Khomasy 5v5: era-variant player duplicate check (even if wiki omitted)
+        lg = create_league_state("UNIQ55", host_team_name="Host FC", now_ms=60_000)
+        for i in range(5):
+            assign_league_seat(lg, f"tok_{i}", f"Team {i}", now_ms=60_100 + i)
+        self.assertEqual(
+            apply_league_action(
+                lg,
+                0,
+                {"type": "draft_pick", "player": {"name": "Luka Modrić (Real Madrid '18)", "club": "Real Madrid", "nation": "Croatia", "pos": "GK", "ovr": 93}},
+                now_ms=60_200,
+            )["kind"],
+            "broadcast",
+        )
+        dup_5v5 = apply_league_action(
+            lg,
+            1,
+            {"type": "draft_pick", "player": {"name": "Luka Modrić", "club": "Real Madrid", "nation": "Croatia", "pos": "GK", "ovr": 90}},
+            now_ms=60_300,
+        )
+        self.assertEqual(dup_5v5["kind"], "error")
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 

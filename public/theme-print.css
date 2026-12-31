@@ -6797,6 +6797,29 @@ body.live-phase-ban #pitchSection > .sim-controls {
   background: linear-gradient(90deg, rgba(52, 211, 102, 0.55) 0%, #a3e635 28%, #fde047 54%, #f97316 78%, #dc2626 100%);
 }
 
+/* Disabled state when a coach or stadium is already taken by the other team */
+.mgr-card.is-taken,
+.std-card.is-taken {
+  opacity: 0.52;
+  border-style: dashed !important;
+  cursor: not-allowed !important;
+  filter: grayscale(0.35);
+}
+
+.picker-taken-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(18, 20, 23, 0.12);
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+
 
 
 

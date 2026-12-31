@@ -7185,14 +7185,20 @@ html[dir="rtl"] .draft-pos-label {
     min-width: 0;
     max-width: 100%;
   }
-  /* Cleaner mobile landing: keep 4 Game Mode cards cleanly above the fold */
+  /* Cleaner mobile landing: keep 4 Game Mode cards cleanly above the fold without a black letterbox gap */
   .hero-poster-frame {
-    max-height: 118px;
+    height: 124px;
+    max-height: 124px;
+    padding-bottom: 0;
+    aspect-ratio: auto;
     margin-bottom: 0.45rem;
   }
+  .hero-poster-pic,
   .hero-poster-img {
-    height: 118px;
+    height: 100%;
+    width: 100%;
     object-fit: cover;
+    object-position: center;
   }
   .hero-hub-heading {
     font-size: 1.12rem;

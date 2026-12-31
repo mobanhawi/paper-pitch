@@ -236,6 +236,18 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             self.assertGreaterEqual(metrics["tabLeagueH"], 40)
             self.assertGreaterEqual(metrics["hostInputFs"], 16.0, "Inputs must be >=16px to prevent iOS Safari zoom")
             self.assertLessEqual(metrics["overflow"], 2, f"iPhone horizontal overflow: {metrics}")
+            banner_fit = page.evaluate(
+                """() => {
+                    const f = document.querySelector('.hero-poster-frame');
+                    const img = document.querySelector('.hero-poster-img');
+                    if (!f || !img) return null;
+                    const fr = f.getBoundingClientRect();
+                    const ir = img.getBoundingClientRect();
+                    return { frameH: Math.round(fr.height), imgH: Math.round(ir.height), gap: Math.round(Math.abs(fr.height - ir.height)) };
+                }"""
+            )
+            self.assertIsNotNone(banner_fit)
+            self.assertLessEqual(banner_fit["gap"], 4, f"Hero poster image must fill its frame with no black gap: {banner_fit}")
 
             # 2. Ahwa Mode Step 0 Setup & Phase Isolation on iPhone
             page.click("#btnDraftTeams")

@@ -587,3 +587,95 @@
     align-items: stretch;
   }
 }
+
+/* War of Nerves (حرب الأعصاب) — Shuffled Face-Down Card Draw */
+.mindgames-draw-hint {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-secondary, #3b4048);
+}
+
+.mg-opp-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.42rem;
+  border-radius: 4px;
+  background: #e8e0ce;
+  border: 1px solid #121417;
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #121417;
+}
+
+.mg-mystery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.42rem;
+}
+
+.mg-mystery-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.46rem 0.3rem;
+  border-radius: 8px;
+  border: 2px solid #121417;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      #121417 0 6px,
+      #1e2329 6px 12px
+    );
+  color: #eab308;
+  box-shadow: 2px 2px 0 #121417;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  font-family: inherit;
+}
+
+.mg-mystery-card:hover {
+  transform: translateY(-2px) rotate(-1deg);
+  box-shadow: 3px 4px 0 #eab308;
+}
+
+.mg-mystery-q {
+  font-size: 1.12rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.mg-mystery-lbl {
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #fcf9f2;
+  text-transform: uppercase;
+}
+
+html[dir="rtl"] .mg-mystery-lbl {
+  letter-spacing: 0;
+}
+
+.mg-pill-trump {
+  background: linear-gradient(135deg, #fef3c7 0%, #facc15 100%);
+  color: #121417;
+  border: 2px solid #121417;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 #121417;
+}
+
+.mg-pill-trump.is-armed {
+  background: #c81d25;
+  color: #fcf9f2;
+}
+
+.mg-pill-trump.is-spent {
+  background: #e8e0ce;
+  color: #666c75;
+  box-shadow: none;
+}
+

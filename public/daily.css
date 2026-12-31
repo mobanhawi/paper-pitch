@@ -224,7 +224,7 @@
 
 .daily-title {
   margin: 2px 0 0;
-  font-family: serif;
+  font-family: var(--font-display, "Alexandria", "IBM Plex Sans Arabic", sans-serif);
   font-size: 1.45rem;
   font-weight: 800;
   line-height: 1.2;
@@ -632,6 +632,7 @@
   background: var(--bg-inset, #e8e0ce);
   border: 1.5px solid var(--border-ink, #121417);
   border-radius: var(--radius-xs, 3px);
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -647,16 +648,20 @@
 
 .pass-handoff-title {
   margin: 0;
-  font-family: serif;
+  font-family: var(--font-display, "Alexandria", "IBM Plex Sans Arabic", sans-serif);
   font-size: 1.55rem;
-  font-weight: 900;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   color: var(--ink-primary, #121417);
   line-height: 1.25;
 }
 
 .pass-handoff-sub {
   margin: 10px 0 22px;
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif);
   font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.45;
   color: var(--ink-secondary, #3b4048);
 }
 
@@ -669,8 +674,8 @@
   border: 2.5px solid var(--border-ink, #121417);
   border-radius: var(--radius-sm, 6px);
   box-shadow: var(--shadow-ink, 3px 3px 0 #121417);
-  font-family: var(--font-sans), sans-serif;
-  font-size: 1.08rem;
+  font-family: var(--font-display, "Alexandria", "IBM Plex Sans Arabic", sans-serif);
+  font-size: 1.05rem;
   font-weight: 800;
   cursor: pointer;
 }
@@ -698,7 +703,12 @@
 [dir="rtl"] .club-pill,
 [dir="rtl"] .daily-title,
 [dir="rtl"] .pass-handoff-title {
-  font-family: var(--font-sans), sans-serif;
+  font-family: var(--font-display, "Alexandria", "IBM Plex Sans Arabic", sans-serif);
+  letter-spacing: 0;
+}
+[dir="rtl"] .pass-handoff-kicker {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 [dir="rtl"] .daily-trigger-btn:hover,

@@ -6,6 +6,25 @@ on:
     branches: [main]
 
 jobs:
+  frontend-quality-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run frontend quality gates (i18n parity, ES2018 lowering, copy hygiene, assets & cache-busting)
+        run: python3 scripts/check_frontend.py --check-esbuild
+
   test-and-validate:
     runs-on: ubuntu-latest
     steps:
@@ -38,22 +57,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run Python Worker unit tests & syntax checks
-        run: |
-          make test-py
-          python3 -m py_compile src/entry.py src/room_logic.py src/league_logic.py
-          python3 -c "import json, re; txt = re.sub(r'^\s*//.*$', '', open('wrangler.jsonc').read(), flags=re.M); json.loads(txt); players = json.load(open('public/players.min.json')); assert len(players) > 0"
-
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Validate JS syntax (node --check)
+      - name: Run Python Worker unit tests, frontend checks & syntax checks
         run: |
-          for f in public/*.js; do
-            node --check "$f"
-          done
+          make test-py
+          python3 -m py_compile src/entry.py src/room_logic.py src/league_logic.py
 
       - name: Run Go-Wasm smoke test
         run: |

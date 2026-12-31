@@ -8,7 +8,7 @@
   --bg-inset: #e8e0ce;
   --ink-primary: #121417;
   --ink-secondary: #3b4048;
-  --ink-muted: #666c75;
+  --ink-muted: #525861;
   --border-ink: #121417;
   --border-rule: #cfc5b0;
   --turf-primary: #0e6334;
@@ -1192,7 +1192,7 @@ html[dir="rtl"] .drama-popup-meta {
   justify-content: center;
   padding: 1rem;
   background: rgba(18, 20, 23, 0.72);
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
   overflow-y: auto;
 }
 

@@ -219,8 +219,8 @@
     const ctx = canvas.getContext("2d");
 
     const [trophyImg, logoImg] = await Promise.all([
-      loadImage("/assets/badge-champion.png"),
-      loadImage("/assets/logo.png"),
+      loadImage("/assets/badge-champion.webp"),
+      loadImage("/assets/logo.webp"),
     ]);
 
     // Outer dark ink press mat framing the serrated newsprint ticket

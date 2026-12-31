@@ -14,6 +14,7 @@ from room_logic import (  # noqa: E402
     BAN_DURATION_MS,
     CAPTAIN_DURATION_MS,
     TOTAL_DRAFT_PICKS,
+    TRUMP_CARD_IDS,
     TURN_DURATION_MS,
     apply_action,
     apply_timeout,
@@ -441,13 +442,20 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(room["phase"], "captain")
         self.assertTrue(room["teams"][1]["players"][10]["isCaptain"])
 
-        # Second captain selection automatically triggers deterministic kickoff
+        # Second captain selection keeps room in captain/Locker Room phase until both seats lock ready
         res_c2 = apply_action(room, "blue", {"type": "set_captain", "playerId": blue_cap_id})
         self.assertEqual(res_c2["kind"], "broadcast")
+        self.assertEqual(room["phase"], "captain")
+        self.assertTrue(room["teams"][0]["players"][10]["isCaptain"])
+
+        r_red = apply_action(room, "red", {"type": "set_ready", "ready": True})
+        self.assertEqual(r_red["kind"], "broadcast")
+        self.assertEqual(room["phase"], "captain")
+        r_blue = apply_action(room, "blue", {"type": "set_ready", "ready": True})
+        self.assertEqual(r_blue["kind"], "broadcast")
         self.assertEqual(room["phase"], "finished")
         self.assertIsInstance(room["seed"], int)
         self.assertGreater(room["seed"], 0)
-        self.assertTrue(room["teams"][0]["players"][10]["isCaptain"])
 
         # Report deterministic result -> requires 2-seat consensus, then updates W-D-L and Crown (idempotent)
         rep1 = apply_action(
@@ -555,7 +563,7 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(res["kind"], "broadcast")
         red_snap = build_snapshot(room, "red", {"redOnline": True, "blueOnline": True})
         blue_snap = build_snapshot(room, "blue", {"redOnline": True, "blueOnline": True})
-        self.assertIn(red_snap["trumpState"]["yourCardId"], ("daght", "a3sabo", "khatf", "hakam"))
+        self.assertIn(red_snap["trumpState"]["yourCardId"], TRUMP_CARD_IDS)
         self.assertFalse(red_snap["trumpState"]["yourUsed"])
         self.assertTrue(blue_snap["trumpState"]["oppDrawn"])
         self.assertIsNone(blue_snap["trumpState"]["oppCardId"])
@@ -1019,6 +1027,116 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(room["teams"][1]["manager"], "")
         self.assertEqual(room["teams"][1]["stadium"], "")
 
+    def test_8_card_war_of_nerves_zero_backfire_and_hakam_pos_swap(self) -> None:
+        from room_logic import TRUMP_CARD_IDS, COACH_META
+
+        self.assertEqual(len(TRUMP_CARD_IDS), 8)
+        self.assertEqual(len(COACH_META), 38)
+
+        room = create_room_state("WOV008", now_ms=20_000)
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 1}
+        assign_seat(room, "r_tok", "Red FC", preferred_seat="red", now_ms=20_100)
+        assign_seat(room, "b_tok", "Blue FC", preferred_seat="blue", now_ms=20_200)
+        _complete_ban_round(room, now_ms=20_300)
+
+        # Red picks GK, Blue picks GK
+        apply_action(room, "red", {"type": "draft_pick", "player": {"name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "pos": "GK", "ovr": 89}})
+        apply_action(room, "blue", {"type": "draft_pick", "player": {"name": "Mohamed El-Shenawy", "club": "Al Ahly", "nation": "Egypt", "pos": "GK", "ovr": 82}})
+        # Red picks LB
+        apply_action(room, "red", {"type": "draft_pick", "player": {"name": "Andrew Robertson", "club": "Liverpool", "nation": "Scotland", "pos": "LB", "ovr": 85}})
+
+        # Test zero-backfire sack_coach when opponent has NO coach selected
+        room["trumpCards"]["red"]["cardId"] = "sack_coach"
+        room["trumpCards"]["red"]["used"] = False
+        res = apply_action(room, "red", {"type": "play_trump_card"})
+        self.assertEqual(res["kind"], "broadcast")
+        self.assertEqual(room["teams"][0]["manager"], "")
+        self.assertTrue(room["teams"][0]["managerLocked"])
+        self.assertIn("Caretaker", room["trumpCards"]["lastEvent"]["detail"])
+
+        # Test zero-backfire neutral_ground clears stadium & sets forceNeutralVenue
+        apply_action(room, "blue", {"type": "set_tactic", "stadium": "wembley"})
+        room["trumpCards"]["red"]["cardId"] = "neutral_ground"
+        room["trumpCards"]["red"]["used"] = False
+        res2 = apply_action(room, "red", {"type": "play_trump_card"})
+        self.assertEqual(res2["kind"], "broadcast")
+        self.assertEqual(room["teams"][0]["stadium"], "")
+        self.assertTrue(room["forceNeutralVenue"])
+
+        # Test hakam swaps players AND preserves assignedPos/role slots
+        room["trumpCards"]["blue"]["cardId"] = "hakam"
+        room["trumpCards"]["blue"]["used"] = False
+        b_gk_id = room["teams"][0]["players"][0]["id"]
+        r_lb_id = room["teams"][1]["players"][1]["id"]
+        res3 = apply_action(room, "blue", {"type": "play_trump_card", "myPlayerId": b_gk_id, "targetPlayerId": r_lb_id})
+        self.assertEqual(res3["kind"], "broadcast")
+        self.assertEqual(room["teams"][0]["players"][0]["assignedPos"], "GK")
+        self.assertEqual(room["teams"][1]["players"][1]["assignedPos"], "LB")
+
+        # Verify rematch resets forceNeutralVenue
+        room["phase"] = "finished"
+        apply_action(room, "red", {"type": "rematch"}, now_ms=25_000)
+        self.assertFalse(room["forceNeutralVenue"])
+
+    def test_team_picker_join_as_viewer_and_anti_peek_redaction(self) -> None:
+        room = create_room_state("VIEW01", now_ms=30_000)
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 1}
+
+        # First player chooses Blue explicitly
+        r1 = assign_seat(room, "blue_tok", "Blue Eagles", preferred_seat="blue", now_ms=30_100)
+        self.assertEqual(r1, "blue")
+        info = build_public_info(room, pres, viewer_token="blue_tok")
+        self.assertEqual(info["yourRole"], "blue")
+        self.assertTrue(info["canPickTeam"])
+        self.assertTrue(info["blueTaken"])
+        self.assertFalse(info["redTaken"])
+
+        # Explicit viewer never steals the open Red seat!
+        spec_role = assign_seat(room, "spec_tok", "Hacker", as_spectator=True, now_ms=30_150)
+        self.assertEqual(spec_role, "spectator")
+        self.assertIsNone(room["seats"]["red"])
+
+        # Second player takes Red -> starts banning phase
+        r2 = assign_seat(room, "red_tok", "Red Lions", preferred_seat="red", now_ms=30_200)
+        self.assertEqual(r2, "red")
+        self.assertEqual(room["phase"], "banning")
+
+        # Newcomer once play started becomes spectator even if seat slot cleared manually
+        late_tok = assign_seat(room, "late_tok", "Late FC", preferred_seat="red", now_ms=30_250)
+        self.assertEqual(late_tok, "spectator")
+        # Returning seated owner reconnects safely even after play started!
+        reconn = assign_seat(room, "blue_tok", now_ms=30_300)
+        self.assertEqual(reconn, "blue")
+
+        # Anti-peek: captainId/isCaptain & spy lastEvent redacted for spectators before finished
+        _complete_ban_round(room, now_ms=30_400)
+        apply_action(room, "red", {"type": "draft_pick", "player": {"name": "Alisson Becker", "club": "Liverpool", "nation": "Brazil", "pos": "GK", "ovr": 89}})
+        apply_action(room, "blue", {"type": "draft_pick", "player": {"name": "Ederson", "club": "Manchester City", "nation": "Brazil", "pos": "GK", "ovr": 88}})
+        r_pid = room["teams"][1]["players"][0]["id"]
+        apply_action(room, "red", {"type": "set_captain", "playerId": r_pid})
+        room["trumpCards"]["red"]["cardId"] = "spy"
+        room["trumpCards"]["red"]["used"] = False
+        apply_action(room, "red", {"type": "play_trump_card"})
+
+        spec_snap = build_snapshot(room, "spectator", pres)
+        self.assertIsNone(spec_snap["teams"][1]["captainId"])
+        self.assertFalse(spec_snap["teams"][1]["players"][0]["isCaptain"])
+        self.assertEqual(spec_snap["trumpState"]["lastEvent"]["detail"], "Confidential intel used")
+
+        # Set captain during captain phase does NOT auto-kickoff before set_ready!
+        room["phase"] = "captain"
+        room["teams"][0]["captainId"] = None
+        room["seats"]["red"]["ready"] = False
+        room["seats"]["blue"]["ready"] = False
+        b_pid = room["teams"][0]["players"][0]["id"]
+        apply_action(room, "blue", {"type": "set_captain", "playerId": b_pid})
+        self.assertEqual(room["phase"], "captain")
+        apply_action(room, "red", {"type": "set_ready", "ready": True})
+        self.assertEqual(room["phase"], "captain")
+        apply_action(room, "blue", {"type": "set_ready", "ready": True})
+        self.assertEqual(room["phase"], "finished")
+
 
 if __name__ == "__main__":
     unittest.main()
+

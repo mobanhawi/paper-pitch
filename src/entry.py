@@ -283,7 +283,9 @@ class MatchRoom(DurableObject):
             room = self._load_state()
             if room is not None and apply_timeout(room):
                 self._save_state(room, touch_updated=False)
-            info = build_public_info(room, self._presence())
+            qs_info = parse_qs(parsed.query)
+            viewer_tok = (qs_info.get("token", [""])[0] or "").strip()
+            info = build_public_info(room, self._presence(), viewer_token=viewer_tok)
             return _json_response(info, status=200 if info["exists"] else 404)
 
         # WebSocket upgrade
@@ -302,12 +304,22 @@ class MatchRoom(DurableObject):
         raw_token = (qs.get("token", [""])[0] or "").strip()
         token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
         team_name = (qs.get("team", [""])[0] or "").strip() or None
+        raw_seat = (qs.get("seat", [""])[0] or "").strip().lower()
+        raw_role = (qs.get("role", [""])[0] or "").strip().lower()
+        as_spectator = raw_role == "spectator" or raw_seat == "spectator"
+        preferred_seat = raw_seat if raw_seat in {"red", "blue"} else None
         lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
         country = _extract_country(request)
 
         had_blue = room["seats"]["blue"] is not None
         had_red = room["seats"]["red"] is not None
-        role = assign_seat(room, token, requested_team_name=team_name)
+        role = assign_seat(
+            room,
+            token,
+            requested_team_name=team_name,
+            preferred_seat=preferred_seat,
+            as_spectator=as_spectator,
+        )
         apply_timeout(room)
 
         if (role == "red" and not had_red) or (role == "blue" and not had_blue):
@@ -603,8 +615,10 @@ class LeagueRoom(DurableObject):
             league = self._load_state()
             if league is not None and apply_league_timeout(league):
                 self._save_state(league, touch_updated=False)
-            online, _ = self._presence()
-            info = build_league_public_info(league, online)
+            online, spectators = self._presence()
+            qs_info = parse_qs(parsed.query)
+            viewer_tok = (qs_info.get("token", [""])[0] or "").strip()
+            info = build_league_public_info(league, online, spectators, viewer_token=viewer_tok)
             return _json_response(info, status=200 if info["exists"] else 404)
 
         upgrade = str(request.headers.get("Upgrade") or "").lower()
@@ -622,11 +636,25 @@ class LeagueRoom(DurableObject):
         raw_token = (qs.get("token", [""])[0] or "").strip()
         token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
         team_name = (qs.get("team", [""])[0] or qs.get("teamName", [""])[0] or "").strip() or None
+        raw_seat = (qs.get("seat", [""])[0] or "").strip().lower()
+        raw_role = (qs.get("role", [""])[0] or "").strip().lower()
+        as_spectator = raw_role == "spectator" or raw_seat == "spectator"
+        preferred_seat: int | None = None
+        if raw_seat.isdigit():
+            cand = int(raw_seat)
+            if 0 <= cand < 5:
+                preferred_seat = cand
         lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
         country = _extract_country(request)
 
         before_claimed = sum(1 for s in league["seats"] if s is not None)
-        seat_idx = assign_league_seat(league, token, requested_team_name=team_name)
+        seat_idx = assign_league_seat(
+            league,
+            token,
+            requested_team_name=team_name,
+            preferred_seat=preferred_seat,
+            as_spectator=as_spectator,
+        )
         apply_league_timeout(league)
         after_claimed = sum(1 for s in league["seats"] if s is not None)
         if after_claimed > before_claimed:
@@ -843,7 +871,8 @@ class Default(WorkerEntrypoint):
                 return await stub.fetch(request)
 
             if method == "GET":
-                return await stub.fetch("https://match-room/internal/info")
+                info_url = f"https://match-room/internal/info?{parsed.query}" if parsed.query else "https://match-room/internal/info"
+                return await stub.fetch(info_url)
 
             return _json_response({"error": "Method not allowed"}, status=405)
 
@@ -859,7 +888,8 @@ class Default(WorkerEntrypoint):
                 return await stub.fetch(request)
 
             if method == "GET":
-                return await stub.fetch("https://league-room/internal/info")
+                info_url = f"https://league-room/internal/info?{parsed.query}" if parsed.query else "https://league-room/internal/info"
+                return await stub.fetch(info_url)
 
             return _json_response({"error": "Method not allowed"}, status=405)
 

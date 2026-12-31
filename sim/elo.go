@@ -392,9 +392,9 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 	}
 
-	// 1. Overall Position / Country / Club breakdown (0..100)
+	// 1. Overall Position / Country / Club breakdown (0..100) — Club and Nationality strictly symmetric
 	avgFit := fitSum / float64(n)
-	posFloat := clampFloat(((avgFit-0.50)/0.50)*45.0, 0, 45)
+	posFloat := clampFloat(((avgFit-0.50)/0.50)*44.0, 0, 44)
 
 	countryCreditSum := 0.0
 	clubCreditSum := 0.0
@@ -405,9 +405,9 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			case mates >= 3:
 				countryCreditSum += 1.0
 			case mates == 2:
-				countryCreditSum += 0.88
+				countryCreditSum += 0.90
 			case mates == 1:
-				countryCreditSum += 0.65
+				countryCreditSum += 0.70
 			}
 		}
 		if ck := clubKeys[i]; ck != "" {
@@ -423,24 +423,26 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 	}
 	countryFloat := clampFloat((countryCreditSum/float64(n))*28.0, 0, 28)
-	clubFloat := clampFloat((clubCreditSum/float64(n))*27.0, 0, 27)
+	clubFloat := clampFloat((clubCreditSum/float64(n))*28.0, 0, 28)
 
 	posPts := int(math.Round(posFloat))
 	countryPts := int(math.Round(countryFloat))
 	clubPts := int(math.Round(clubFloat))
 
 	// 2. Unit-level adjacent link scoring for ATT_CHEM and DEF_CHEM
-	// Pair weight: Club/NT +3, Country +2, Era +1
+	// Equal single match: Club +3 OR Nation +3; stronger when BOTH match: +7 (+1 Era = +8)
 	pairWeight := func(i, j int) int {
 		w := 0
 		sameClub := clubKeys[i] != "" && clubKeys[i] == clubKeys[j]
 		sameNation := nationKeys[i] != "" && nationKeys[i] == nationKeys[j]
 		sameEra := eraKeys[i] != "" && eraKeys[i] == eraKeys[j]
-		if sameClub {
+		switch {
+		case sameClub && sameNation:
+			w += 7
+		case sameClub:
 			w += 3
-		}
-		if sameNation {
-			w += 2
+		case sameNation:
+			w += 3
 		}
 		if sameEra {
 			w += 1
@@ -472,20 +474,20 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			fit = PositionFitMultiplier(players[i].NaturalRole, players[i].AssignedRole, players[i].NaturalPos, players[i].AssignedPos)
 		}
 		posScore := clampFloat(((fit-0.45)/0.55)*44.0, 0, 44)
-		linkScore := clampFloat(float64(pts)/16.0, 0, 1.0) * 56.0
+		linkScore := clampFloat(float64(pts)/20.0, 0, 1.0) * 56.0
 		playerScores[i] = int(math.Round(clampFloat(posScore+linkScore+float64(goldenBonus), 0, 100)))
 
 		switch {
 		case fit < 0.85 || pts == 0:
 			// Red: isolated (0 adjacent links) or severe OOP (<0.85 fit)
 			playerPips[i] = 0
-		case fit >= 0.96 && pts >= 8:
-			// Gold: natural position + >=8 adjacent link points
+		case fit >= 0.96 && pts >= 10:
+			// Gold: natural position + >=10 adjacent link points (rewards triangles or club+nation+era pairs)
 			playerPips[i] = 3
 		case fit >= 0.96 && pts >= 4:
-			// Emerald: natural position + 4-7 adjacent link points
+			// Emerald: natural position + 4-9 adjacent link points
 			playerPips[i] = 2
-		case fit >= 0.85 && pts >= 8:
+		case fit >= 0.85 && pts >= 10:
 			// Emerald: mild OOP with strong links capped below gold
 			playerPips[i] = 2
 		default:
@@ -508,10 +510,10 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 		unitPosBase := clampFloat(((unitFitSum/float64(len(indices))-0.50)/0.50)*44.0, 0, 44)
 
-		// Per-player adjacent link credit (saturating at 16 pts so mixed squads don't clip at 100/100)
+		// Per-player adjacent link credit (saturating at 20 pts for balanced +3/+3/+7 chemistry)
 		linkCreditSum := 0.0
 		for _, i := range indices {
-			linkCreditSum += clampFloat(float64(playerAdjPts[i])/16.0, 0, 1.0)
+			linkCreditSum += clampFloat(float64(playerAdjPts[i])/20.0, 0, 1.0)
 		}
 		unitLinkPts := (linkCreditSum / float64(len(indices))) * 56.0
 		score := int(math.Round(unitPosBase+unitLinkPts)) + goldenBonus
@@ -600,7 +602,7 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			case sameNation:
 				kind = "country"
 				label = players[i].Nation
-				prio = 2
+				prio = 3
 			default:
 				kind = "era"
 				label = strings.ToUpper(players[i].Era)
@@ -1012,6 +1014,23 @@ func computeTeamStyleFit(team ResolvedTeam, activeTactic string) (fitPct int, ex
 	return fitPct, exactMatches, playerEdge
 }
 
+func computeTeamStyleDrainMult(team ResolvedTeam, activeTactic string) float64 {
+	n := len(team.Players)
+	if n == 0 {
+		return 1.0
+	}
+	drainSum := 0.0
+	for _, p := range team.Players {
+		ps := p.PreferredStyle
+		if ps == "" {
+			ps = inferPreferredStyleFromStats(p)
+		}
+		_, _, dm := styleCompatScore(ps, activeTactic)
+		drainSum += dm
+	}
+	return clampFloat(drainSum/float64(n), 0.92, 1.08)
+}
+
 // inferTeamTactic infers a squad's natural playstyle directly from weighted player preferredStyle
 // votes combined with squad attributes and formation shape.
 func inferTeamTactic(team ResolvedTeam) string {
@@ -1180,30 +1199,30 @@ type tacticMatchupEntry struct {
 //   - Balanced carries a passive ceiling disadvantage (-0.5..-0.8) vs committed press/attack, even vs mirror Balanced
 var tacticMatchupTable = map[string]map[string]tacticMatchupEntry{
 	TacticParkTheBus: {
-		TacticCounter:      {edge: 5.2, paceDefDelta: 3.0, xgMult: 1.03},
-		TacticAllOutAttack: {edge: -1.2, boxDefDelta: -0.8, xgMult: 1.0},
-		TacticHighPress:    {edge: -1.4, boxDefDelta: -0.8, xgMult: 1.0},
+		TacticCounter:      {edge: 4.0, paceDefDelta: 2.5, xgMult: 1.02},
+		TacticAllOutAttack: {edge: -1.1, boxDefDelta: -0.7, xgMult: 1.0},
+		TacticHighPress:    {edge: -1.5, boxDefDelta: -0.8, xgMult: 1.0},
 	},
 	TacticCounter: {
-		TacticParkTheBus:   {edge: -4.2, counterWeight: -0.12, shotCreateDelta: -0.030, xgMult: 0.94},
-		TacticHighPress:    {edge: 3.8, paceThreatDelta: 3.0, counterWeight: 0.12, xgMult: 1.03},
-		TacticAllOutAttack: {edge: 3.2, paceThreatDelta: 2.4, counterWeight: 0.10, xgMult: 1.03},
+		TacticParkTheBus:   {edge: -3.2, counterWeight: -0.10, shotCreateDelta: -0.025, xgMult: 0.95},
+		TacticHighPress:    {edge: 3.6, paceThreatDelta: 2.8, counterWeight: 0.11, xgMult: 1.03},
+		TacticAllOutAttack: {edge: 3.0, paceThreatDelta: 2.2, counterWeight: 0.10, xgMult: 1.03},
 	},
 	TacticAllOutAttack: {
-		TacticParkTheBus: {edge: 1.4, setPieceDelta: 1.2, setPieceWeight: 0.04, xgMult: 1.0},
-		TacticCounter:    {edge: -2.6, paceDefDelta: -2.0, xgMult: 1.0},
-		TacticHighPress:  {edge: -1.4, paceDefDelta: -1.0, xgMult: 1.0},
+		TacticParkTheBus: {edge: 1.0, setPieceDelta: 1.0, setPieceWeight: 0.03, xgMult: 1.0},
+		TacticCounter:    {edge: -2.4, paceDefDelta: -1.8, xgMult: 1.0},
+		TacticHighPress:  {edge: -1.3, paceDefDelta: -0.9, xgMult: 1.0},
 		TacticBalanced:   {edge: 1.0, xgMult: 1.01},
 	},
 	TacticHighPress: {
 		TacticParkTheBus:   {edge: 1.8, xgMult: 1.01},
-		TacticCounter:      {edge: -3.0, paceDefDelta: -2.2, xgMult: 1.0},
+		TacticCounter:      {edge: -2.9, paceDefDelta: -2.1, xgMult: 1.0},
 		TacticAllOutAttack: {edge: 1.4, paceDefDelta: 0.8, xgMult: 1.01},
-		TacticBalanced:     {edge: 0.6, xgMult: 1.0},
+		TacticBalanced:     {edge: 1.1, xgMult: 1.01},
 	},
 	TacticBalanced: {
 		TacticAllOutAttack: {edge: -0.8, xgMult: 0.99},
-		TacticHighPress:    {edge: -0.5, xgMult: 1.0},
+		TacticHighPress:    {edge: -0.7, xgMult: 1.0},
 	},
 }
 
@@ -1256,15 +1275,15 @@ func computeTacticalModifiers(myTactic, oppTactic string) tacticalModifiers {
 		m.buildUpDelta = 2.8
 		m.aerialDelta = 2.2
 		m.setPieceDelta = 2.6
-		m.boxDefDelta = -3.6
-		m.paceDefDelta = -4.2
-		m.shotCreateDelta = 0.034
-		m.xgMult = 1.05
+		m.boxDefDelta = -3.4
+		m.paceDefDelta = -4.0
+		m.shotCreateDelta = 0.032
+		m.xgMult = 1.04
 		m.setPieceWeightAdd = 0.06
-		m.staminaDrainMult = 1.18
-		m.lateDrainMult = 1.30
-		m.redCardWeight = 1.40
-		m.redCardProbAdd = 0.020
+		m.staminaDrainMult = 1.16
+		m.lateDrainMult = 1.28
+		m.redCardWeight = 1.35
+		m.redCardProbAdd = 0.016
 	default: // Balanced: safe against hard counters, but pays a low-intensity ceiling penalty
 		m.shotCreateDelta = -0.012
 		m.xgMult = 0.97
@@ -1628,6 +1647,9 @@ func sigmoid(x float64) float64 {
 }
 
 func resolveVenueForConfig(cfg SimConfig) string {
+	if cfg.ForceNeutralVenue {
+		return "neutral"
+	}
 	v := strings.ToLower(strings.TrimSpace(cfg.Venue))
 	if v == "neutral" || v == "homea" || v == "homeb" || v == "derby" {
 		if v == "homea" {
@@ -1714,6 +1736,12 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	_, mgrEdgeB, mgrDrainB, balOffsetB := computeManagerBonus(teamB, tacticB)
 	_, crowdEdgeA := computeStadiumBonus(teamA)
 	_, crowdEdgeB := computeStadiumBonus(teamB)
+	if cfg.ForceNeutralVenue {
+		crowdEdgeA = 0
+		crowdEdgeB = 0
+	}
+	styleDrainA := computeTeamStyleDrainMult(teamA, tacticA)
+	styleDrainB := computeTeamStyleDrainMult(teamB, tacticB)
 
 	tacModA.matchupEdge += clampFloat((float64(styleFitA)-52.0)*0.055, -2.0, 2.6) + mgrEdgeA + crowdEdgeA
 	tacModB.matchupEdge += clampFloat((float64(styleFitB)-52.0)*0.055, -2.0, 2.6) + mgrEdgeB + crowdEdgeB
@@ -1725,10 +1753,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		tacModB.shotCreateDelta += 0.014 * balOffsetB
 		tacModB.xgMult *= 1.0 + 0.04*balOffsetB
 	}
-	styleA.baseMult *= mgrDrainA
-	styleA.lateMult *= mgrDrainA
-	styleB.baseMult *= mgrDrainB
-	styleB.lateMult *= mgrDrainB
+	styleA.baseMult *= mgrDrainA * styleDrainA
+	styleA.lateMult *= mgrDrainA * styleDrainA
+	styleB.baseMult *= mgrDrainB * styleDrainB
+	styleB.lateMult *= mgrDrainB * styleDrainB
 
 	profA := buildTeamProfile(teamA)
 	profB := buildTeamProfile(teamB)

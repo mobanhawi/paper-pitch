@@ -197,3 +197,35 @@ func TestPerPlayerChemPipsAndStrongVsWeakUnit(t *testing.T) {
 			fr.Ratings.Chemistry, fr.Ratings.AttChem, fr.Ratings.DefChem)
 	}
 }
+
+func TestEqualClubOrNationAndStrongerWhenBothMatch(t *testing.T) {
+	makePair := func(clubA, natA, clubB, natB string) ResolvedTeam {
+		return ResolvedTeam{
+			Name: "PairTest",
+			Players: []ResolvedPlayer{
+				{ID: "p1", Name: "Player One", AssignedPos: "CB", AssignedRole: RoleDEF, NaturalPos: "CB", NaturalRole: RoleDEF, Club: clubA, Nation: natA, Era: "modern", X: 38, Y: 18, OVR: 84, PositionFit: 1.0},
+				{ID: "p2", Name: "Player Two", AssignedPos: "CB", AssignedRole: RoleDEF, NaturalPos: "CB", NaturalRole: RoleDEF, Club: clubB, Nation: natB, Era: "modern", X: 62, Y: 18, OVR: 84, PositionFit: 1.0},
+			},
+		}
+	}
+
+	clubOnly := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{makePair("Arsenal", "France", "Arsenal", "Brazil")}}).Teams[0]
+	nationOnly := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{makePair("Arsenal", "France", "Liverpool", "France")}}).Teams[0]
+	both := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{makePair("Arsenal", "France", "Arsenal", "France")}}).Teams[0]
+
+	if clubOnly.Ratings.Chemistry != nationOnly.Ratings.Chemistry {
+		t.Errorf("expected Club-only chem (%d) == Nation-only chem (%d)", clubOnly.Ratings.Chemistry, nationOnly.Ratings.Chemistry)
+	}
+	if clubOnly.ChemLinks[0].Weight != nationOnly.ChemLinks[0].Weight || clubOnly.ChemLinks[0].Weight != 4 {
+		t.Errorf("expected Club-only and Nation-only (+era) link weights both == 4, got club=%d nation=%d",
+			clubOnly.ChemLinks[0].Weight, nationOnly.ChemLinks[0].Weight)
+	}
+	if both.Ratings.Chemistry <= clubOnly.Ratings.Chemistry || both.ChemLinks[0].Weight != 8 {
+		t.Errorf("expected Club+Nation (+era) chem (%d, w=%d) > Club-only (%d, w=%d)",
+			both.Ratings.Chemistry, both.ChemLinks[0].Weight, clubOnly.Ratings.Chemistry, clubOnly.ChemLinks[0].Weight)
+	}
+	if both.ChemLinks[0].Kind != "perfect" {
+		t.Errorf("expected perfect kind for same Club+Nation, got %q", both.ChemLinks[0].Kind)
+	}
+}
+

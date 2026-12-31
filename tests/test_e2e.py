@@ -173,9 +173,19 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Start Ahwa Pass & Play draft
+            # 1. Start Ahwa Pass & Play draft -> opens 2-turn 1-Star Ban Round
             page.click("#btnDraftTeams")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
+            first_ban_chip = page.locator("#draftBanPanel .ban-pick-chip").first
+            banned_label = first_ban_chip.inner_text().replace("🚫", "").strip()
+            banned_name = banned_label.split("\n")[0].strip()
+            first_ban_chip.click()
+            # Turn 2 (Red): Skip ban to reveal simultaneously and open Pick #1
+            page.wait_for_selector('#draftBanQuickPicks button.btn-outline', timeout=5_000)
+            page.locator('#draftBanQuickPicks button.btn-outline').first.click()
+            page.wait_for_selector("#draftBannedStrip:not(.hidden)", timeout=5_000)
+            self.assertIn(banned_name, page.locator("#draftBannedStrip").inner_text())
 
             # 2. War of Nerves (حرب الأعصاب) shuffled 4-card draw + ownership/opp status/privacy toggle
             page.wait_for_selector("#draftMindGamesBar:not(.hidden) [data-mg-draw]", timeout=8_000)
@@ -198,9 +208,11 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 page.click("#draftMindGamesBar [data-mg-peek]")
                 page.wait_for_selector("#draftMindGamesBar .mindgames-pills", timeout=5_000)
 
-            # 3. Quick Fill rest of the 22 picks
+            # 3. Quick Fill rest of the 22 picks (and verify banned star was NEVER drafted!)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            roster_text = page.locator("#rosterListA").inner_text() + " " + page.locator("#rosterListB").inner_text()
+            self.assertNotIn(banned_name, roster_text, f"Banned player {banned_name!r} must be excluded from Quick Fill")
 
             # 3b. Coaching Tactics, 38-Coach & 21-Stadium pickers (identical filters) + zero Custom buttons
             self.assertEqual(page.locator("#btnAddTeamA, #btnAddTeamB").count(), 0, "Custom player buttons must be removed")
@@ -387,6 +399,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self._assert_no_horizontal_overflow(page, "mobile-daily-draft")
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#captainChoicePrompt:not(.hidden)", timeout=10_000)
+            prog_w = page.evaluate("() => document.getElementById('draftProgressFill')?.style.width || ''")
+            self.assertEqual(prog_w, "100%", f"Expected Daily progress bar to reach 100% after 11 picks, got {prog_w!r}")
             self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').count(), 0)
             self.assertGreater(page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').count(), 0)
             page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
@@ -724,6 +738,51 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self._assert_no_horizontal_overflow(page, "mobile-khomasy-results-rtl")
 
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Khomasy test: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_phase1_rps_budget_gem_and_mode_switch_reset(self) -> None:
+        ctx, page, page_errors = self._new_page(1280, 800)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. Start Ahwa draft -> Ban 1 star -> verify banned strip visible
+            page.click("#btnDraftTeams")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
+            page.locator("#draftBanPanel .ban-pick-chip").first.click()
+            page.wait_for_selector("#draftBanQuickPicks button.btn-outline", timeout=5_000)
+            page.locator("#draftBanQuickPicks button.btn-outline").first.click()
+            page.wait_for_selector("#draftBannedStrip:not(.hidden)", timeout=5_000)
+
+            # 2. Enable budget cap on GK Pick #1 -> every quick pick card must still be a GK
+            page.click("#btnToggleDraftBudget")
+            page.wait_for_selector("#draftBudgetBadge:not(.hidden)", timeout=5_000)
+            gk_positions = page.evaluate(
+                """() => Array.from(document.querySelectorAll('#draftQuickPicks .cand-pos')).map(el => el.textContent.trim())"""
+            )
+            self.assertTrue(len(gk_positions) > 0, "Expected GK quick picks under budget cap")
+            for pos in gk_positions:
+                self.assertEqual(pos, "GK", f"Budget Gem / GK slot must only suggest GK players, got {gk_positions!r}")
+
+            # 3. Quick fill -> verify High Press vs Park the Bus shows tactical edge (not Even)
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            page.locator('#tacticCardGrid [data-tactic-value="high_press"]').click()
+            page.click("#teamBTacticBtn")
+            page.locator('#tacticCardGrid [data-tactic-value="park_the_bus"]').click()
+            edge_text = page.locator("#tacticMatchupBadge").inner_text()
+            self.assertNotIn("Even", edge_text, f"High Press vs Park the Bus must show directional edge, got {edge_text!r}")
+
+            # 4. Switch to Daily Tashkeela -> stale Ahwa ban strip must be cleared cleanly
+            page.click("#btnOpenDaily")
+            page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            ban_hidden = page.evaluate("() => document.getElementById('draftBannedStrip')?.classList.contains('hidden') && !(document.getElementById('draftBannedStrip')?.innerHTML || '').trim()")
+            self.assertTrue(ban_hidden, "Expected #draftBannedStrip cleared when switching from Ahwa to Daily Tashkeela")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Phase 1 test: {page_errors}")
         finally:
             ctx.close()
 

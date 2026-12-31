@@ -174,7 +174,8 @@ type SimConfig struct {
 	Seed        int64          `json:"seed,omitempty"`
 	Mode        string         `json:"mode,omitempty"`        // "solo", "1v1", "league"
 	MatchNumber int            `json:"matchNumber,omitempty"` // Used for auto-alternating Home/Away/Derby in 1v1
-	Venue       string         `json:"venue,omitempty"`       // Optional explicit override: "neutral", "homeA", "homeB", "derby"
+	Venue             string `json:"venue,omitempty"`             // Optional explicit override: "neutral", "homeA", "homeB", "derby"
+	ForceNeutralVenue bool   `json:"forceNeutralVenue,omitempty"` // Neutral Ground trump card wipes home venue & crowd edge
 }
 
 // GoalEvent records an individual goal inside a simulated match.

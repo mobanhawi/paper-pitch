@@ -244,8 +244,30 @@ def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dic
     if seat and isinstance(seat.get("queue"), list):
         remaining_q = []
         picked = None
-        for q_item in seat["queue"]:
-            if picked is None and allowed(q_item):
+        # First pass: exact pos match; second pass: matching role; fallback: only if slot is non-GK or queue item is GK
+        chosen_idx = -1
+        for qi, q_item in enumerate(seat["queue"]):
+            if not allowed(q_item):
+                continue
+            qp = str(q_item.get("pos") or q_item.get("assignedPos") or "").upper()
+            if qp == slot["pos"]:
+                chosen_idx = qi
+                break
+        if chosen_idx == -1:
+            for qi, q_item in enumerate(seat["queue"]):
+                if not allowed(q_item):
+                    continue
+                qp = str(q_item.get("pos") or q_item.get("assignedPos") or "").upper()
+                if role_for_pos(qp) == slot["role"]:
+                    chosen_idx = qi
+                    break
+        if chosen_idx == -1:
+            for qi, q_item in enumerate(seat["queue"]):
+                if allowed(q_item):
+                    chosen_idx = qi
+                    break
+        for qi, q_item in enumerate(seat["queue"]):
+            if qi == chosen_idx:
                 picked = sanitize_player(q_item, slot["pos"], slot["x"], slot["y"])
             else:
                 remaining_q.append(q_item)
@@ -351,27 +373,47 @@ def assign_league_seat(
     token: str,
     requested_team_name: str | None = None,
     *,
+    preferred_seat: int | None = None,
+    as_spectator: bool = False,
     now_ms: int | None = None,
 ) -> int | None:
-    """Assign or reconnect a token to seat index 0..4, or None for spectator."""
+    """Assign or reconnect a token to seat index 0..4, or None for live spectator."""
     ts = _now(now_ms)
     seats = league["seats"]
+    # Explicit viewer join never claims or alters a seat.
+    if as_spectator:
+        return None
+    # Reconnect check always runs FIRST so dropped managers never get demoted to spectator!
     for idx, seat in enumerate(seats):
         if seat and not seat.get("isBot") and seat.get("token") == token:
             return idx
+    # Once play has started, all newcomers automatically watch as live viewers.
+    if league.get("phase") != "lobby":
+        return None
+
+    def _claim(idx: int) -> int:
+        seats[idx] = {"token": token, "isBot": False, "queue": []}
+        if requested_team_name:
+            league["teams"][idx]["name"] = sanitize_team_name(
+                requested_team_name, league["teams"][idx]["name"]
+            )
+        # Auto-start drafting once all 5 managers are seated!
+        if league["phase"] == "lobby" and all(s is not None for s in seats):
+            league["phase"] = "drafting"
+            league["turnDeadline"] = ts + int(league.get("turnDurationMs") or BLITZ_TURN_DURATION_MS)
+        return idx
+
+    if (
+        preferred_seat is not None
+        and not isinstance(preferred_seat, bool)
+        and 0 <= preferred_seat < LEAGUE_SIZE
+        and seats[preferred_seat] is None
+    ):
+        return _claim(preferred_seat)
 
     for idx, seat in enumerate(seats):
         if seat is None:
-            seats[idx] = {"token": token, "isBot": False, "queue": []}
-            if requested_team_name:
-                league["teams"][idx]["name"] = sanitize_team_name(
-                    requested_team_name, league["teams"][idx]["name"]
-                )
-            # Auto-start drafting once all 5 managers are seated!
-            if league["phase"] == "lobby" and all(s is not None for s in seats):
-                league["phase"] = "drafting"
-                league["turnDeadline"] = ts + int(league.get("turnDurationMs") or BLITZ_TURN_DURATION_MS)
-            return idx
+            return _claim(idx)
 
     return None
 
@@ -398,12 +440,40 @@ def apply_league_timeout(league: dict[str, Any], now_ms: int | None = None) -> b
 
 
 def build_league_public_info(
-    league: dict[str, Any] | None, online_seats: set[int] | None = None
+    league: dict[str, Any] | None,
+    online_seats: set[int] | None = None,
+    spectator_count: int = 0,
+    viewer_token: str = "",
 ) -> dict[str, Any]:
     if not league:
-        return {"exists": False, "code": "", "phase": "lobby", "joinedCount": 0, "maxPlayers": LEAGUE_SIZE}
+        return {
+            "exists": False,
+            "code": "",
+            "phase": "lobby",
+            "joinedCount": 0,
+            "maxPlayers": LEAGUE_SIZE,
+            "spectatorCount": 0,
+            "yourSeatIdx": None,
+            "canPickTeam": False,
+            "seats": [],
+        }
+    online = online_seats or set()
     joined = sum(1 for s in league["seats"] if s is not None)
     rounds = get_league_rounds(league.get("format", "5v5"))
+    your_seat: int | None = None
+    seat_summaries: list[dict[str, Any]] = []
+    for idx, seat in enumerate(league["seats"]):
+        if viewer_token and seat and not seat.get("isBot") and seat.get("token") == viewer_token:
+            your_seat = idx
+        seat_summaries.append({
+            "seatIdx": idx,
+            "teamName": league["teams"][idx]["name"],
+            "color": league["teams"][idx]["color"],
+            "claimed": seat is not None,
+            "isBot": bool(seat and seat.get("isBot")),
+            "online": (idx in online) or bool(seat and seat.get("isBot")),
+        })
+    has_open = any(s is None for s in league["seats"])
     return {
         "exists": True,
         "code": league["code"],
@@ -414,7 +484,11 @@ def build_league_public_info(
         "seasonNumber": int(league.get("seasonNumber", 1)),
         "joinedCount": joined,
         "maxPlayers": LEAGUE_SIZE,
-        "onlineCount": len(online_seats or set()),
+        "onlineCount": len(online),
+        "spectatorCount": int(spectator_count or 0),
+        "yourSeatIdx": your_seat,
+        "canPickTeam": bool(league.get("phase") == "lobby" and has_open),
+        "seats": seat_summaries,
         "draftStep": int(league.get("draftStep", 0)),
         "totalPicks": len(rounds) * LEAGUE_SIZE,
     }
@@ -512,6 +586,20 @@ def apply_league_action(
         league["teams"][seat_idx]["name"] = sanitize_team_name(
             payload.get("name"), DEFAULT_TEAM_NAMES[seat_idx]
         )
+        return {"kind": "broadcast"}
+
+    if action == "set_team_setup":
+        team = league["teams"][seat_idx]
+        if "tactic" in payload:
+            tac = str(payload.get("tactic") or "").strip().lower()
+            if tac in {"auto", "balanced", "park_the_bus", "counter_attack", "high_press", "all_out_attack"}:
+                team["tactic"] = tac
+        if "captainId" in payload:
+            cid = str(payload.get("captainId") or "").strip()
+            if any(p.get("id") == cid for p in team.get("players") or []):
+                team["captainId"] = cid
+                for p in team["players"]:
+                    p["isCaptain"] = p.get("id") == cid
         return {"kind": "broadcast"}
 
     if action == "set_format":

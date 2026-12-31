@@ -142,8 +142,9 @@
     const sameEra = Boolean(eA && eA === eB);
 
     let weight = 0;
-    if (sameClub) weight += 3;
-    if (sameNation) weight += 2;
+    if (sameClub && sameNation) weight += 7;
+    else if (sameClub) weight += 3;
+    else if (sameNation) weight += 3;
     if (sameEra) weight += 1;
     if (weight === 0) return null;
 
@@ -152,7 +153,7 @@
     let label = formatEraLabel(a.era);
     if (sameClub && sameNation) {
       kind = "perfect";
-      label = cleanClub || a.nation || "";
+      label = cleanClub && a.nation ? `${cleanClub} + ${a.nation}` : cleanClub || a.nation || "";
     } else if (sameClub) {
       kind = "club";
       label = cleanClub;
@@ -237,15 +238,15 @@
       }
       const fit = typeof p.positionFit === "number" && p.positionFit > 0 ? p.positionFit : 1.0;
       const posScore = clamp(((fit - 0.45) / 0.55) * 44.0, 0, 44);
-      const linkScore = clamp(pts / 16.0, 0, 1.0) * 56.0;
+      const linkScore = clamp(pts / 20.0, 0, 1.0) * 56.0;
       p._clientChemScore = Math.round(clamp(posScore + linkScore + goldenBonus, 0, 100));
       if (fit < 0.85 || pts === 0) {
         p._clientChemPips = 0;
-      } else if (fit >= 0.96 && pts >= 8) {
+      } else if (fit >= 0.96 && pts >= 10) {
         p._clientChemPips = 3;
       } else if (fit >= 0.96 && pts >= 4) {
         p._clientChemPips = 2;
-      } else if (fit >= 0.85 && pts >= 8) {
+      } else if (fit >= 0.85 && pts >= 10) {
         p._clientChemPips = 2;
       } else {
         p._clientChemPips = 1;
@@ -293,6 +294,7 @@
     inspectedLink: null, // { teamIdx, fromIdx, toIdx, pinned }
     lastMatchup: null,
     lastPreviewLinks: [],
+    lastMaskedTeams: [false, false],
     delegationBound: false,
   };
 
@@ -353,19 +355,20 @@
     return `<div class="token-chem-pips pips-${pips}" data-pips="${pips}" aria-label="${esc(aria)}" title="${esc(aria)}">${dots}</div>`;
   }
 
-  function renderPitchZoneChemBadges(matchup) {
+  function renderPitchZoneChemBadges(matchup, maskedTeams) {
     const pitch = document.getElementById("soccerPitch");
     if (!matchup?.teams) return;
     const teams = matchup.teams;
+    const masks = Array.isArray(maskedTeams) ? maskedTeams : chemState.lastMaskedTeams || [false, false];
 
     const specs = [
-      { id: "pitchZoneChemA", team: teams[0], cls: "has-golden-gen-a" },
-      { id: "pitchZoneChemB", team: teams[1], cls: "has-golden-gen-b" },
+      { id: "pitchZoneChemA", team: teams[0], cls: "has-golden-gen-a", masked: Boolean(masks[0]) },
+      { id: "pitchZoneChemB", team: teams[1], cls: "has-golden-gen-b", masked: Boolean(masks[1]) },
     ];
 
-    specs.forEach(({ id, team, cls }) => {
+    specs.forEach(({ id, team, cls, masked }) => {
       const el = document.getElementById(id);
-      if (!team) {
+      if (!team || masked) {
         if (el) el.innerHTML = "";
         pitch?.classList.remove(cls);
         return;
@@ -410,9 +413,13 @@
     });
   }
 
-  function renderPitchChemLinks(matchup, previewLinks) {
+  function renderPitchChemLinks(matchup, previewLinks, maskedTeams) {
     chemState.lastMatchup = matchup || null;
     chemState.lastPreviewLinks = Array.isArray(previewLinks) ? previewLinks : [];
+    const masks = Array.isArray(maskedTeams)
+      ? [Boolean(maskedTeams[0]), Boolean(maskedTeams[1])]
+      : chemState.lastMaskedTeams || [false, false];
+    chemState.lastMaskedTeams = masks;
 
     const svg = document.getElementById("pitchChemLayer");
     const legend = document.getElementById("pitchChemLegend");
@@ -432,6 +439,7 @@
     const inspLink = chemState.inspectedLink;
 
     matchup.teams.forEach((team, tIdx) => {
+      if (masks[tIdx]) return;
       const players = team.players || [];
       const links = team.chemLinks || [];
       links.forEach((lk) => {
@@ -475,6 +483,7 @@
     // Draft candidate preview beams (Gabriel-filtered; at most top 3 subtle offset preview pills)
     const filteredPreviews = [];
     chemState.lastPreviewLinks.forEach((pl) => {
+      if (masks[pl.teamIdx]) return;
       const team = matchup.teams[pl.teamIdx];
       const candPos = { x: Number(pl.fromX) || 0, y: Number(pl.fromY) || 0 };
       const matePos = { x: Number(pl.toX) || 0, y: Number(pl.toY) || 0 };
@@ -630,9 +639,14 @@
       const info = pairInfo(p, mate);
       if (!info) return;
       const parts = [];
-      if (info.sameNation && p.nation) parts.push(`${p.nation} (+2)`);
-      if (info.sameClub && p.club) {
-        parts.push(`${String(p.club).replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim()} (+3)`);
+      if (info.sameClub && info.sameNation) {
+        const cleanClubName = String(p.club || "").replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim();
+        parts.push(`${cleanClubName} + ${p.nation} (+7)`);
+      } else {
+        if (info.sameNation && p.nation) parts.push(`${p.nation} (+3)`);
+        if (info.sameClub && p.club) {
+          parts.push(`${String(p.club).replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim()} (+3)`);
+        }
       }
       if (info.sameEra && p.era) parts.push(`${formatEraLabel(p.era)} (+1)`);
       bonds.push({
@@ -682,11 +696,15 @@
     const cleanClub = String(p1.club || "").replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim();
 
     const rows = [];
-    if (info?.sameClub && cleanClub) {
-      rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-club"></i><span><strong>${esc(tr("chemAttrClub"))}:</strong> ${esc(cleanClub)}</span></span><span class="chem-tt-pts">+3</span></li>`);
-    }
-    if (info?.sameNation && p1.nation) {
-      rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-country"></i><span><strong>${esc(tr("chemAttrCountry"))}:</strong> ${esc(p1.nation)}</span></span><span class="chem-tt-pts">+2</span></li>`);
+    if (info?.sameClub && info?.sameNation) {
+      rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-perfect"></i><span><strong>${esc(tr("chemAttrClub"))} + ${esc(tr("chemAttrCountry"))}:</strong> ${esc(cleanClub)} · ${esc(p1.nation)}</span></span><span class="chem-tt-pts">+7</span></li>`);
+    } else {
+      if (info?.sameClub && cleanClub) {
+        rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-club"></i><span><strong>${esc(tr("chemAttrClub"))}:</strong> ${esc(cleanClub)}</span></span><span class="chem-tt-pts">+3</span></li>`);
+      }
+      if (info?.sameNation && p1.nation) {
+        rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-country"></i><span><strong>${esc(tr("chemAttrCountry"))}:</strong> ${esc(p1.nation)}</span></span><span class="chem-tt-pts">+3</span></li>`);
+      }
     }
     if (info?.sameEra && p1.era) {
       rows.push(`<li class="chem-tt-item"><span class="chem-tt-bond"><i class="chem-tt-dot tier-era"></i><span><strong>${esc(tr("chemAttrEra"))}:</strong> ${esc(formatEraLabel(p1.era))}</span></span><span class="chem-tt-pts">+1</span></li>`);
@@ -898,7 +916,7 @@
     });
     document.getElementById("pitchChemTooltip")?.classList.add("hidden");
     if (hadAny && chemState.lastMatchup) {
-      renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks);
+      renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks, chemState.lastMaskedTeams);
     }
   }
 
@@ -908,7 +926,7 @@
     if (!chemState.xray) {
       clearInspection();
     } else if (chemState.lastMatchup) {
-      renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks);
+      renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks, chemState.lastMaskedTeams);
     }
     return chemState.xray;
   }
@@ -922,8 +940,8 @@
     updateXrayButtonDom();
     syncLegendLabels();
     if (chemState.lastMatchup) {
-      renderPitchZoneChemBadges(chemState.lastMatchup);
-      renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks);
+      renderPitchZoneChemBadges(chemState.lastMatchup, chemState.lastMaskedTeams);
+      renderPitchChemLinks(chemState.lastMatchup, chemState.lastPreviewLinks, chemState.lastMaskedTeams);
       if (chemState.inspected) {
         inspectPlayerLinks(chemState.inspected.teamIdx, chemState.inspected.playerIdx, chemState.lastMatchup);
       } else if (chemState.inspectedLink) {

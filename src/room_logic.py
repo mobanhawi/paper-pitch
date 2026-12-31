@@ -141,7 +141,7 @@ def player_matches_pool(player: dict[str, Any] | None, pool: str) -> bool:
 
 BAN_DURATION_MS = 20_000
 TURN_DURATION_MS = 25_000
-CAPTAIN_DURATION_MS = 20_000
+CAPTAIN_DURATION_MS = 35_000
 
 DRAFT_ROUNDS: list[dict[str, Any]] = [
     {"pos": "GK",  "role": "GK",  "x": 50, "yBlue": 8,  "yRed": 92, "label": "Goalkeeper"},
@@ -544,6 +544,56 @@ def get_draft_slot(step: int, first_pick_role: str) -> dict[str, Any] | None:
     }
 
 
+def _get_next_open_draft_slot(room: dict[str, Any]) -> dict[str, Any] | None:
+    """Slot-aware draft turn picker so mid-draft Steal/Trap cards never create 12-player or 10-player XIs."""
+    teams = room.get("teams") or []
+    if len(teams) < 2:
+        return None
+    blue_cnt = len(teams[0].get("players") or [])
+    red_cnt = len(teams[1].get("players") or [])
+    if blue_cnt >= len(DRAFT_ROUNDS) and red_cnt >= len(DRAFT_ROUNDS):
+        return None
+    # Start with standard schedule seat, then enforce team needing a player if either hit 11
+    sched = get_draft_slot(room.get("draftStep", 0), room.get("firstPickRole", "red"))
+    if sched and len(teams[sched["teamIdx"]].get("players") or []) < len(DRAFT_ROUNDS):
+        seat = sched["seat"]
+        team_idx = sched["teamIdx"]
+    else:
+        # Whichever team has fewer players gets the next turn
+        if red_cnt <= blue_cnt and red_cnt < len(DRAFT_ROUNDS):
+            seat, team_idx = "red", 1
+        elif blue_cnt < len(DRAFT_ROUNDS):
+            seat, team_idx = "blue", 0
+        else:
+            seat, team_idx = "red", 1
+    existing_pos = [
+        str(p.get("assignedPos") or p.get("pos") or "").upper()
+        for p in teams[team_idx].get("players") or []
+    ]
+    # Find the first DRAFT_ROUNDS slot not yet covered by remaining count of assigned positions
+    remaining = list(existing_pos)
+    chosen_rnd = None
+    for rnd in DRAFT_ROUNDS:
+        rp = rnd["pos"].upper()
+        if rp in remaining:
+            remaining.remove(rp)
+        else:
+            chosen_rnd = rnd
+            break
+    if chosen_rnd is None:
+        chosen_rnd = DRAFT_ROUNDS[min(len(DRAFT_ROUNDS) - 1, len(teams[team_idx].get("players") or []))]
+    return {
+        "step": int(room.get("draftStep", 0)),
+        "seat": seat,
+        "teamIdx": team_idx,
+        "pos": chosen_rnd["pos"],
+        "role": chosen_rnd["role"],
+        "x": chosen_rnd["x"],
+        "y": chosen_rnd["yBlue"] if team_idx == 0 else chosen_rnd["yRed"],
+        "label": chosen_rnd["label"],
+    }
+
+
 def get_series_label(match_number: int, series: dict[str, Any] | None = None) -> dict[str, str]:
     """Return automatic bilingual series escalation label for Match 1, 2, and 3+."""
     n = max(1, int(match_number or 1))
@@ -641,16 +691,76 @@ def _sanitize_ban_entry(raw: Any, by_role: str) -> dict[str, Any] | None:
     }
 
 
-TRUMP_CARD_IDS = ("daght", "a3sabo", "khatf", "hakam")
+TRUMP_CARD_IDS = (
+    "daght",
+    "a3sabo",
+    "khatf",
+    "hakam",
+    "spy",
+    "armband",
+    "sack_coach",
+    "neutral_ground",
+)
+
+COACH_META: dict[str, tuple[str, str]] = {
+    "hassan_shehata": ("Hassan Shehata", "counter_attack"),
+    "mahmoud_el_gohary": ("Mahmoud El-Gohary", "park_the_bus"),
+    "manuel_jose": ("Manuel José", "all_out_attack"),
+    "hossam_hassan": ("Hossam Hassan", "high_press"),
+    "marcel_koller": ("Marcel Koller", "high_press"),
+    "pitso_mosimane": ("Pitso Mosimane", "counter_attack"),
+    "jesualdo_ferreira": ("Jesualdo Ferreira", "balanced"),
+    "jose_gomes": ("José Gomes", "high_press"),
+    "christian_gross": ("Christian Gross", "balanced"),
+    "krunoslav_jurcic": ("Krunoslav Jurčić", "high_press"),
+    "ehab_galal": ("Ehab Galal", "high_press"),
+    "hector_cuper": ("Héctor Cúper", "park_the_bus"),
+    "pep_guardiola": ("Pep Guardiola", "high_press"),
+    "alex_ferguson": ("Sir Alex Ferguson", "all_out_attack"),
+    "arsene_wenger": ("Arsène Wenger", "all_out_attack"),
+    "jurgen_klopp": ("Jürgen Klopp", "high_press"),
+    "arne_slot": ("Arne Slot", "high_press"),
+    "mikel_arteta": ("Mikel Arteta", "high_press"),
+    "unai_emery": ("Unai Emery", "counter_attack"),
+    "claudio_ranieri": ("Claudio Ranieri", "counter_attack"),
+    "carlo_ancelotti": ("Carlo Ancelotti", "balanced"),
+    "zinedine_zidane": ("Zinedine Zidane", "all_out_attack"),
+    "diego_simeone": ("Diego Simeone", "park_the_bus"),
+    "johan_cruyff": ("Johan Cruyff", "all_out_attack"),
+    "hansi_flick": ("Hansi Flick", "high_press"),
+    "xabi_alonso": ("Xabi Alonso", "high_press"),
+    "jose_mourinho": ("José Mourinho", "park_the_bus"),
+    "arrigo_sacchi": ("Arrigo Sacchi", "high_press"),
+    "fabio_capello": ("Fabio Capello", "park_the_bus"),
+    "antonio_conte": ("Antonio Conte", "counter_attack"),
+    "simone_inzaghi": ("Simone Inzaghi", "balanced"),
+    "massimiliano_allegri": ("Massimiliano Allegri", "park_the_bus"),
+    "lionel_scaloni": ("Lionel Scaloni", "balanced"),
+    "didier_deschamps": ("Didier Deschamps", "counter_attack"),
+    "vicente_del_bosque": ("Vicente del Bosque", "balanced"),
+    "luis_enrique": ("Luis Enrique", "high_press"),
+    "jupp_heynckes": ("Jupp Heynckes", "all_out_attack"),
+    "mario_zagallo": ("Mário Zagallo", "all_out_attack"),
+}
+
+SACK_COACH_POOL = tuple(COACH_META.keys())
+
+NEUTRAL_STADIUM_POOL = (
+    "borg_el_arab", "al_salam", "air_defense", "ismailia_stadium",
+    "wembley", "anfield", "old_trafford", "etihad", "emirates",
+    "stamford_bridge", "bernabeu", "camp_nou", "metropolitano",
+    "san_siro", "allianz_turin", "stadio_maradona", "allianz_arena",
+    "signal_iduna", "parc_des_princes", "maracana", "monumental",
+)
 
 
 def _shuffled_trump_deck() -> list[str]:
     deck = list(TRUMP_CARD_IDS)
-    # Fisher-Yates using cryptographic secrets.randbelow
+    # Fisher-Yates using cryptographic secrets.randbelow; deal 4 face-down cards from the 8-card deck
     for i in range(len(deck) - 1, 0, -1):
         j = secrets.randbelow(i + 1)
         deck[i], deck[j] = deck[j], deck[i]
-    return deck
+    return deck[:4]
 
 
 def _make_trump_state() -> dict[str, Any]:
@@ -659,8 +769,8 @@ def _make_trump_state() -> dict[str, Any]:
             "red": _shuffled_trump_deck(),
             "blue": _shuffled_trump_deck(),
         },
-        "red": {"cardId": None, "used": False},
-        "blue": {"cardId": None, "used": False},
+        "red": {"cardId": None, "used": False, "spyIntel": False},
+        "blue": {"cardId": None, "used": False, "spyIntel": False},
         "lastEvent": None,
     }
 
@@ -677,6 +787,8 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
         room["bans"] = []
     if "trumpCards" not in room:
         room["trumpCards"] = _make_trump_state()
+    if "forceNeutralVenue" not in room:
+        room["forceNeutralVenue"] = False
     if "series" not in room:
         room["series"] = {
             "redWins": 0,
@@ -809,29 +921,40 @@ def assign_seat(
     token: str,
     requested_team_name: str | None = None,
     *,
+    preferred_seat: str | None = None,
+    as_spectator: bool = False,
     now_ms: int | None = None,
 ) -> str:
     """Assign or reconnect a player token to 'red', 'blue', or 'spectator'."""
     _ensure_room_defaults(room)
     seats = room["seats"]
+    # Explicit viewer join never claims or mutates seats.
+    if as_spectator:
+        return "spectator"
+    # Reconnect check always runs FIRST so dropped managers never get demoted to viewer!
     if seats["red"] and seats["red"]["token"] == token:
-        role = "red"
-    elif seats["blue"] and seats["blue"]["token"] == token:
-        role = "blue"
+        return "red"
+    if seats["blue"] and seats["blue"]["token"] == token:
+        return "blue"
+    # Once play has started, newcomers automatically join as live read-only viewers.
+    if room.get("phase") != "lobby":
+        return "spectator"
+
+    def _claim(seat_key: str) -> str:
+        seats[seat_key] = {"token": token, "ready": False}
+        if requested_team_name:
+            t_idx = 1 if seat_key == "red" else 0
+            room["teams"][t_idx]["name"] = sanitize_team_name(
+                requested_team_name, room["teams"][t_idx]["name"]
+            )
+        return seat_key
+
+    if preferred_seat in {"red", "blue"} and seats[preferred_seat] is None:
+        role = _claim(preferred_seat)
     elif seats["red"] is None:
-        seats["red"] = {"token": token, "ready": False}
-        if requested_team_name:
-            room["teams"][1]["name"] = sanitize_team_name(
-                requested_team_name, room["teams"][1]["name"]
-            )
-        role = "red"
+        role = _claim("red")
     elif seats["blue"] is None:
-        seats["blue"] = {"token": token, "ready": False}
-        if requested_team_name:
-            room["teams"][0]["name"] = sanitize_team_name(
-                requested_team_name, room["teams"][0]["name"]
-            )
-        role = "blue"
+        role = _claim("blue")
     else:
         role = "spectator"
 
@@ -940,8 +1063,8 @@ def apply_timeout(room: dict[str, Any], now_ms: int | None = None) -> bool:
         return True
 
     if phase == "drafting":
-        slot = get_draft_slot(room["draftStep"], room["firstPickRole"])
-        if not slot:
+        slot = _get_next_open_draft_slot(room)
+        if not slot or len(room["teams"][slot["teamIdx"]]["players"]) >= len(DRAFT_ROUNDS):
             _enter_captain_phase(room, now_ms=ts)
             return True
         auto_player = choose_deterministic_autopick(room, slot)
@@ -958,13 +1081,13 @@ def apply_timeout(room: dict[str, Any], now_ms: int | None = None) -> bool:
             "seat": slot["seat"],
             "autoPicked": True,
         })
-        room["draftStep"] += 1
+        room["draftStep"] = len(room["teams"][0]["players"]) + len(room["teams"][1]["players"])
         if room["seats"]["red"]:
             room["seats"]["red"]["ready"] = False
         if room["seats"]["blue"]:
             room["seats"]["blue"]["ready"] = False
 
-        if room["draftStep"] >= TOTAL_DRAFT_PICKS:
+        if len(room["teams"][0]["players"]) >= len(DRAFT_ROUNDS) and len(room["teams"][1]["players"]) >= len(DRAFT_ROUNDS):
             _enter_captain_phase(room, now_ms=ts)
         else:
             room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
@@ -984,7 +1107,9 @@ def _seat_connection_status(claimed: bool, online: bool) -> str:
 
 
 def build_public_info(
-    room: dict[str, Any] | None, presence: dict[str, Any] | None = None
+    room: dict[str, Any] | None,
+    presence: dict[str, Any] | None = None,
+    viewer_token: str = "",
 ) -> dict[str, Any]:
     pres = presence or {"redOnline": False, "blueOnline": False, "spectatorCount": 0}
     if not room:
@@ -999,23 +1124,35 @@ def build_public_info(
             "redOnline": False,
             "blueOnline": False,
             "spectatorCount": 0,
+            "yourRole": None,
+            "canPickTeam": False,
             "draftStep": 0,
             "totalPicks": TOTAL_DRAFT_PICKS,
         }
     _ensure_room_defaults(room)
+    your_role: str | None = None
+    if viewer_token:
+        if room["seats"]["red"] and room["seats"]["red"].get("token") == viewer_token:
+            your_role = "red"
+        elif room["seats"]["blue"] and room["seats"]["blue"].get("token") == viewer_token:
+            your_role = "blue"
+    red_taken = room["seats"]["red"] is not None
+    blue_taken = room["seats"]["blue"] is not None
     return {
         "exists": True,
         "code": room["code"],
         "phase": room["phase"],
         "redName": room["teams"][1]["name"],
         "blueName": room["teams"][0]["name"],
-        "redTaken": room["seats"]["red"] is not None,
-        "blueTaken": room["seats"]["blue"] is not None,
+        "redTaken": red_taken,
+        "blueTaken": blue_taken,
         "redOnline": bool(pres.get("redOnline", False)),
         "blueOnline": bool(pres.get("blueOnline", False)),
-        "redStatus": _seat_connection_status(room["seats"]["red"] is not None, bool(pres.get("redOnline", False))),
-        "blueStatus": _seat_connection_status(room["seats"]["blue"] is not None, bool(pres.get("blueOnline", False))),
+        "redStatus": _seat_connection_status(red_taken, bool(pres.get("redOnline", False))),
+        "blueStatus": _seat_connection_status(blue_taken, bool(pres.get("blueOnline", False))),
         "spectatorCount": int(pres.get("spectatorCount", 0)),
+        "yourRole": your_role,
+        "canPickTeam": bool(room["phase"] == "lobby" and (not red_taken or not blue_taken)),
         "draftStep": int(room["draftStep"]),
         "draftPool": room.get("draftPool", "all"),
         "poolLocked": bool(int(room.get("draftStep", 0)) > 0),
@@ -1042,7 +1179,7 @@ def build_snapshot(
     _ensure_room_defaults(room)
     ts = _now(now_ms)
     current_slot = (
-        get_draft_slot(room["draftStep"], room["firstPickRole"])
+        _get_next_open_draft_slot(room)
         if room["phase"] == "drafting"
         else None
     )
@@ -1069,8 +1206,10 @@ def build_snapshot(
     tc = room.get("trumpCards") or _make_trump_state()
     your_tc = tc.get(viewer_role) if viewer_role in {"red", "blue"} else None
     opp_tc = tc.get(opp_role) if opp_role in {"red", "blue"} else None
+    viewer_spied = bool(your_tc and your_tc.get("spyIntel"))
 
     serialized_teams: list[dict[str, Any]] = []
+    spy_intel_payload: dict[str, Any] | None = None
     for t_idx, team in enumerate(room["teams"]):
         raw_tactic = team.get("tactic")
         real_tactic = raw_tactic if raw_tactic in VALID_TACTICS else "auto"
@@ -1080,20 +1219,57 @@ def build_snapshot(
             vis_tactic = real_tactic
             vis_mgr = real_mgr
             vis_std = real_std
+            vis_cap = team.get("captainId")
+            vis_players = team.get("players") or []
+            spy_revealed = False
         elif viewer_role in {"red", "blue"} and t_idx == team_idx:
             vis_tactic = real_tactic
             vis_mgr = real_mgr
             vis_std = real_std
+            vis_cap = team.get("captainId")
+            vis_players = team.get("players") or []
+            spy_revealed = False
+        elif viewer_spied and viewer_role in {"red", "blue"} and t_idx != team_idx:
+            vis_tactic = real_tactic
+            vis_mgr = real_mgr
+            vis_std = real_std
+            vis_cap = team.get("captainId")
+            vis_players = team.get("players") or []
+            spy_revealed = True
+            cap_player = next((p for p in vis_players if p.get("id") == vis_cap), None)
+            spy_intel_payload = {
+                "tactic": real_tactic,
+                "manager": real_mgr,
+                "stadium": real_std,
+                "captainName": str(cap_player.get("name") or "") if cap_player else "",
+            }
         else:
+            # Anti-screen-peeking: hide tactic, coach, stadium AND captain from opponent/spectators until finished
             vis_tactic = "secret" if real_tactic != "auto" else "auto"
             vis_mgr = "secret" if real_mgr else ""
             vis_std = "secret" if real_std else ""
+            vis_cap = None
+            vis_players = [{**p, "isCaptain": False} for p in (team.get("players") or [])]
+            spy_revealed = False
         serialized_teams.append({
             **team,
             "tactic": vis_tactic,
             "manager": vis_mgr,
             "stadium": vis_std,
+            "captainId": vis_cap,
+            "players": vis_players,
+            "spyRevealed": spy_revealed,
         })
+
+    raw_last_event = tc.get("lastEvent")
+    vis_last_event = raw_last_event
+    if (
+        isinstance(raw_last_event, dict)
+        and raw_last_event.get("cardId") == "spy"
+        and viewer_role == "spectator"
+        and room["phase"] != "finished"
+    ):
+        vis_last_event = {**raw_last_event, "detail": "Confidential intel used"}
 
     series = room["series"]
     return {
@@ -1105,6 +1281,7 @@ def build_snapshot(
         "firstPickRole": room["firstPickRole"],
         "draftStep": room["draftStep"],
         "draftPool": room.get("draftPool", "all"),
+        "forceNeutralVenue": bool(room.get("forceNeutralVenue", False)),
         "poolLocked": bool(room["draftStep"] > 0),
         "totalPicks": TOTAL_DRAFT_PICKS,
         "numGames": room["numGames"],
@@ -1131,7 +1308,8 @@ def build_snapshot(
             "oppDrawn": bool(opp_tc and opp_tc.get("cardId") is not None),
             "oppUsed": bool(opp_tc and opp_tc.get("used")),
             "oppCardId": (opp_tc.get("cardId") if (opp_tc and opp_tc.get("used")) else None),
-            "lastEvent": tc.get("lastEvent"),
+            "spyIntel": spy_intel_payload,
+            "lastEvent": vis_last_event,
         },
         "teams": serialized_teams,
         "currentSlot": current_slot,
@@ -1257,11 +1435,15 @@ def apply_action(
                 return {"kind": "error", "message": "Invalid tactic choice."}
             room["teams"][my_team_idx]["tactic"] = tactic
         if "manager" in payload:
+            if room["teams"][my_team_idx].get("managerLocked"):
+                return {"kind": "error", "message": "Your coach was sacked by a Trump Card this match!"}
             mgr = str(payload.get("manager") or "").strip().lower()
             if not _SLUG_RE.match(mgr):
                 return {"kind": "error", "message": "Invalid manager choice."}
             room["teams"][my_team_idx]["manager"] = mgr
         if "stadium" in payload:
+            if room["teams"][my_team_idx].get("stadiumLocked"):
+                return {"kind": "error", "message": "Your home stadium was moved to neutral ground this match!"}
             std = str(payload.get("stadium") or "").strip().lower()
             if not _SLUG_RE.match(std):
                 return {"kind": "error", "message": "Invalid stadium choice."}
@@ -1304,11 +1486,11 @@ def apply_action(
     if action == "draft_pick":
         if room["phase"] != "drafting":
             return {"kind": "error", "message": "Draft is not active right now."}
-        slot = get_draft_slot(room["draftStep"], room["firstPickRole"])
+        slot = _get_next_open_draft_slot(room)
         if not slot or slot["seat"] != role:
-            return {"kind": "error", "message": "Hold on — it is your opponent's turn to pick!"}
-        if len(room["teams"][slot["teamIdx"]]["players"]) >= 11:
-            return {"kind": "error", "message": "Your XI is already full!"}
+            return {"kind": "error", "message": "Hold on, it is your opponent's turn to pick!"}
+        if len(room["teams"][slot["teamIdx"]]["players"]) >= len(DRAFT_ROUNDS):
+            return {"kind": "error", "message": "Your El Tashkeela XI is already full!"}
 
         clean = sanitize_player(payload.get("player"), slot["pos"], slot["x"], slot["y"])
         if not clean:
@@ -1337,14 +1519,14 @@ def apply_action(
         if banned:
             return {
                 "kind": "error",
-                "message": f"{clean['name']} was banned in the Ban Round — pick someone else!",
+                "message": f"{clean['name']} was banned in the Ban Round. Pick someone else!",
             }
 
         clash_team = find_clash_team(room, clean["name"], clean["wiki"])
         if clash_team:
             return {
                 "kind": "error",
-                "message": f"{clean['name']} is already on {clash_team} — pick someone else!",
+                "message": f"{clean['name']} is already on {clash_team}. Pick someone else!",
             }
 
         room["teams"][slot["teamIdx"]]["players"].append(clean)
@@ -1353,14 +1535,14 @@ def apply_action(
             "playerId": clean["id"],
             "seat": role,
         })
-        room["draftStep"] += 1
+        room["draftStep"] = len(room["teams"][0]["players"]) + len(room["teams"][1]["players"])
 
         if room["seats"]["red"]:
             room["seats"]["red"]["ready"] = False
         if room["seats"]["blue"]:
             room["seats"]["blue"]["ready"] = False
 
-        if room["draftStep"] >= TOTAL_DRAFT_PICKS:
+        if len(room["teams"][0]["players"]) >= len(DRAFT_ROUNDS) and len(room["teams"][1]["players"]) >= len(DRAFT_ROUNDS):
             _enter_captain_phase(room, now_ms=ts)
         else:
             room["turnDeadline"] = ts + int(room.get("turnDurationMs") or TURN_DURATION_MS)
@@ -1377,7 +1559,7 @@ def apply_action(
         team["players"] = [p for p in team["players"] if p.get("id") != last["playerId"]]
         if team.get("captainId") == last["playerId"]:
             team["captainId"] = None
-        room["draftStep"] = max(0, room["draftStep"] - 1)
+        room["draftStep"] = len(room["teams"][0]["players"]) + len(room["teams"][1]["players"])
         _enter_drafting_phase(room, now_ms=ts)
         if room["seats"]["red"]:
             room["seats"]["red"]["ready"] = False
@@ -1389,17 +1571,24 @@ def apply_action(
         if room["phase"] not in {"captain", "ready", "drafting"}:
             return {"kind": "noop"}
         team = room["teams"][my_team_idx]
+        if team.get("captainLocked"):
+            return {"kind": "error", "message": "Your captain armband was stripped by a Trump Card this match!"}
         if not team["players"]:
-            return {"kind": "error", "message": "Draft at least one player before picking a captain."}
+            return {"kind": "error", "message": "Pick at least one player before choosing a captain."}
         player_id = str(payload.get("playerId") or "").strip()
         matched = next((p for p in team["players"] if p.get("id") == player_id), None)
         if matched is None:
-            return {"kind": "error", "message": "Selected captain is not on your squad."}
+            return {"kind": "error", "message": "Selected captain is not on your Tashkeela."}
         team["captainId"] = matched["id"]
         for p in team["players"]:
             p["isCaptain"] = p["id"] == matched["id"]
+        # Wait for BOTH players to lock their full Locker Room Setup (Strategy, Coach, Stadium, Captain) via set_ready!
         if (
             room["phase"] == "captain"
+            and room["seats"]["red"]
+            and room["seats"]["blue"]
+            and room["seats"]["red"].get("ready")
+            and room["seats"]["blue"].get("ready")
             and room["teams"][0].get("captainId")
             and room["teams"][1].get("captainId")
         ):
@@ -1566,31 +1755,75 @@ def apply_action(
         opp_team = room["teams"][opp_idx]
         event_detail = ""
 
+        def _swap_players(mi: int, oi: int) -> str:
+            mp = my_team["players"][mi]
+            op = opp_team["players"][oi]
+            my_was_cap = my_team.get("captainId") == mp.get("id")
+            opp_was_cap = opp_team.get("captainId") == op.get("id")
+            mx, my_y = mp.get("x", 50), mp.get("y", 28 if my_idx == 0 else 72)
+            ox, oy = op.get("x", 50), op.get("y", 28 if opp_idx == 0 else 72)
+            m_pos = mp.get("assignedPos") or mp.get("pos") or "CM"
+            o_pos = op.get("assignedPos") or op.get("pos") or "CM"
+            m_role = mp.get("role") or role_for_pos(m_pos)
+            o_role = op.get("role") or role_for_pos(o_pos)
+            mp["x"], mp["y"], mp["assignedPos"], mp["role"], mp["isCaptain"] = ox, oy, o_pos, o_role, False
+            op["x"], op["y"], op["assignedPos"], op["role"], op["isCaptain"] = mx, my_y, m_pos, m_role, False
+            my_team["players"][mi] = op
+            opp_team["players"][oi] = mp
+            if my_was_cap:
+                if my_team.get("captainLocked") and my_team["players"]:
+                    low = min(my_team["players"], key=lambda p: (int(p.get("ovr") or 80), str(p.get("id") or "")))
+                    for p in my_team["players"]:
+                        p["isCaptain"] = p.get("id") == low.get("id")
+                    my_team["captainId"] = low.get("id")
+                else:
+                    my_team["captainId"] = None
+            if opp_was_cap:
+                if opp_team.get("captainLocked") and opp_team["players"]:
+                    low = min(opp_team["players"], key=lambda p: (int(p.get("ovr") or 80), str(p.get("id") or "")))
+                    for p in opp_team["players"]:
+                        p["isCaptain"] = p.get("id") == low.get("id")
+                    opp_team["captainId"] = low.get("id")
+                else:
+                    opp_team["captainId"] = None
+            return f"{op.get('name', '')} ↔ {mp.get('name', '')}"
+
         if card_id == "daght":
-            # Block / Crowd Pressure: ban a star from the match
-            raw_p = payload.get("player")
-            if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
-                return {"kind": "error", "message": "Select a player to block!"}
-            ban_name = _CTRL_AND_ANGLE_RE.sub("", str(raw_p.get("name"))).strip()[:48]
-            ban_wiki = str(raw_p.get("wiki") or "").strip()[:120]
-            if not ban_name:
-                return {"kind": "error", "message": "Select a player to block!"}
-            if is_player_banned(room, ban_name, ban_wiki):
-                return {"kind": "error", "message": f"{ban_name} is already banned!"}
-            clash = find_clash_team(room, ban_name, ban_wiki)
-            if clash:
-                return {"kind": "error", "message": f"{ban_name} is already drafted on {clash}!"}
-            room["bans"].append({
-                "name": ban_name,
-                "wiki": ban_wiki,
-                "pos": str(raw_p.get("pos") or "CM").upper()[:4],
-                "ovr": clamp_int(raw_p.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 85),
-                "by": role,
-            })
-            event_detail = ban_name
+            # Full-XI fallback: 1-for-1 Late Whistle Swap when both teams have 11 players
+            my_pid = str(payload.get("myPlayerId") or "").strip()
+            opp_pid = str(payload.get("targetPlayerId") or "").strip()
+            if len(my_team["players"]) >= 11 and len(opp_team["players"]) >= 11 and my_pid and opp_pid:
+                mi = next((i for i, p in enumerate(my_team["players"]) if p.get("id") == my_pid), -1)
+                oi = next((i for i, p in enumerate(opp_team["players"]) if p.get("id") == opp_pid), -1)
+                if mi == -1 or oi == -1:
+                    return {"kind": "error", "message": "Select one player from each team to swap!"}
+                room["history"] = []
+                event_detail = _swap_players(mi, oi)
+            else:
+                # Block / Crowd Pressure: ban a star from the match
+                raw_p = payload.get("player")
+                if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
+                    return {"kind": "error", "message": "Select a player to block!"}
+                ban_name = _CTRL_AND_ANGLE_RE.sub("", str(raw_p.get("name"))).strip()[:48]
+                ban_wiki = str(raw_p.get("wiki") or "").strip()[:120]
+                if not ban_name:
+                    return {"kind": "error", "message": "Select a player to block!"}
+                if is_player_banned(room, ban_name, ban_wiki):
+                    return {"kind": "error", "message": f"{ban_name} is already banned!"}
+                clash = find_clash_team(room, ban_name, ban_wiki)
+                if clash:
+                    return {"kind": "error", "message": f"{ban_name} is already picked on {clash}!"}
+                room["bans"].append({
+                    "name": ban_name,
+                    "wiki": ban_wiki,
+                    "pos": str(raw_p.get("pos") or "CM").upper()[:4],
+                    "ovr": clamp_int(raw_p.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 85),
+                    "by": role,
+                })
+                event_detail = ban_name
 
         elif card_id == "khatf":
-            # Steal (Khatf fel 90): hijack an opponent's drafted player into your squad
+            # Steal (Khatf fel 90): hijack an opponent's player (or 90th-minute swap if full 11/11)
             target_id = str(payload.get("targetPlayerId") or "").strip()
             target_pos_idx = next(
                 (i for i, p in enumerate(opp_team["players"]) if p.get("id") == target_id),
@@ -1599,27 +1832,48 @@ def apply_action(
             if target_pos_idx == -1:
                 return {"kind": "error", "message": "Tap an opponent player to steal!"}
             if len(my_team["players"]) >= 11:
-                return {"kind": "error", "message": "Your XI is already full!"}
-            stolen = opp_team["players"].pop(target_pos_idx)
-            if opp_team.get("captainId") == stolen.get("id"):
-                opp_team["captainId"] = None
-            # Mirror y coordinate onto your own half (blue top y<=46, red bottom y>=54)
-            sy = clamp_float(stolen.get("y"), 6.0, 94.0, 50.0)
-            stolen["y"] = round(max(6.0, min(94.0, 100.0 - sy)), 1)
-            stolen["isCaptain"] = False
-            my_team["players"].append(stolen)
-            room["history"] = []
-            event_detail = str(stolen.get("name") or "")
+                my_pid = str(payload.get("myPlayerId") or "").strip()
+                my_swap_idx = next(
+                    (i for i, p in enumerate(my_team["players"]) if my_pid and p.get("id") == my_pid),
+                    -1,
+                )
+                if my_swap_idx == -1:
+                    non_gk_indices = [
+                        i for i, p in enumerate(my_team["players"])
+                        if str(p.get("assignedPos") or p.get("pos") or "").upper() != "GK"
+                    ]
+                    cand_indices = non_gk_indices if non_gk_indices else list(range(len(my_team["players"])))
+                    my_swap_idx = min(
+                        cand_indices,
+                        key=lambda i: (int(my_team["players"][i].get("ovr") or 80), str(my_team["players"][i].get("id") or "")),
+                    )
+                room["history"] = []
+                event_detail = _swap_players(my_swap_idx, target_pos_idx)
+            else:
+                stolen = opp_team["players"].pop(target_pos_idx)
+                if opp_team.get("captainId") == stolen.get("id"):
+                    if opp_team.get("captainLocked") and opp_team["players"]:
+                        low = min(opp_team["players"], key=lambda p: (int(p.get("ovr") or 80), str(p.get("id") or "")))
+                        for p in opp_team["players"]:
+                            p["isCaptain"] = p.get("id") == low.get("id")
+                        opp_team["captainId"] = low.get("id")
+                    else:
+                        opp_team["captainId"] = None
+                sy = clamp_float(stolen.get("y"), 6.0, 94.0, 50.0)
+                stolen["y"] = round(max(6.0, min(94.0, 100.0 - sy)), 1)
+                stolen["isCaptain"] = False
+                my_team["players"].append(stolen)
+                room["draftStep"] = len(room["teams"][0]["players"]) + len(room["teams"][1]["players"])
+                room["history"] = []
+                event_detail = str(stolen.get("name") or "")
 
         elif card_id == "a3sabo":
-            # Stick 'Em (A3sabo Bayza): force-drop a trap player into opponent's squad
+            # Stick 'Em (A3sabo Bayza): force-drop a trap player (or replace last non-GK at 11/11)
             raw_p = payload.get("player")
             if not isinstance(raw_p, dict) or not str(raw_p.get("name") or "").strip():
                 return {"kind": "error", "message": "Pick a trap player to drop on your opponent!"}
             if bool(raw_p.get("isCustom", False)):
                 return {"kind": "error", "message": "Trap player must be a real catalog player!"}
-            if len(opp_team["players"]) >= 11:
-                return {"kind": "error", "message": "Opponent's XI is already full!"}
             trap_name = _CTRL_AND_ANGLE_RE.sub("", str(raw_p.get("name"))).strip()[:48]
             trap_wiki = str(raw_p.get("wiki") or "").strip()[:120]
             if not trap_name:
@@ -1633,6 +1887,7 @@ def apply_action(
             if trap_pos not in VALID_POSITIONS:
                 trap_pos = "CM"
             trap_ovr = clamp_int(raw_p.get("ovr"), 65, 84, 72)
+            fallback_y = 28 if opp_idx == 0 else 72
             trap_player = sanitize_player(
                 {
                     **raw_p,
@@ -1641,11 +1896,11 @@ def apply_action(
                     "ovr": trap_ovr,
                     "isCustom": False,
                     "x": 50,
-                    "y": 28 if opp_idx == 0 else 72,
+                    "y": fallback_y,
                 },
                 fallback_pos=trap_pos,
                 fallback_x=50,
-                fallback_y=28 if opp_idx == 0 else 72,
+                fallback_y=fallback_y,
             )
             if not trap_player:
                 return {"kind": "error", "message": "Pick a valid trap player to drop on your opponent!"}
@@ -1656,33 +1911,91 @@ def apply_action(
                     "message": f"{trap_player['name']} is not in the {draft_pool} draft pool!",
                 }
             trap_player["ovr"] = trap_ovr
-            opp_team["players"].append(trap_player)
+            if len(opp_team["players"]) >= 11:
+                non_gk_indices = [
+                    i for i, p in enumerate(opp_team["players"])
+                    if str(p.get("assignedPos") or p.get("pos") or "").upper() != "GK"
+                ]
+                rep_idx = non_gk_indices[-1] if non_gk_indices else len(opp_team["players"]) - 1
+                old_p = opp_team["players"][rep_idx]
+                trap_player["x"] = old_p.get("x", 50)
+                trap_player["y"] = old_p.get("y", fallback_y)
+                trap_player["assignedPos"] = old_p.get("assignedPos") or trap_pos
+                trap_player["role"] = old_p.get("role") or role_for_pos(trap_player["assignedPos"])
+                trap_player["isCaptain"] = False
+                was_cap = opp_team.get("captainId") == old_p.get("id")
+                opp_team["players"][rep_idx] = trap_player
+                if was_cap:
+                    if opp_team.get("captainLocked"):
+                        low = min(opp_team["players"], key=lambda p: (int(p.get("ovr") or 80), str(p.get("id") or "")))
+                        for p in opp_team["players"]:
+                            p["isCaptain"] = p.get("id") == low.get("id")
+                        opp_team["captainId"] = low.get("id")
+                    else:
+                        opp_team["captainId"] = None
+                event_detail = f"{trap_name} → {old_p.get('name', '')}"
+            else:
+                opp_team["players"].append(trap_player)
+                room["draftStep"] = len(room["teams"][0]["players"]) + len(room["teams"][1]["players"])
+                event_detail = trap_name
             room["history"] = []
-            event_detail = trap_name
 
         elif card_id == "hakam":
-            # El Hakam Ma3ana: swap 1 of your drafted players with 1 of opponent's players
+            # El Hakam Ma3ana: swap 1 of your players with 1 of opponent's players (unified _swap_players!)
             my_pid = str(payload.get("myPlayerId") or "").strip()
             opp_pid = str(payload.get("targetPlayerId") or "").strip()
             mi = next((i for i, p in enumerate(my_team["players"]) if p.get("id") == my_pid), -1)
             oi = next((i for i, p in enumerate(opp_team["players"]) if p.get("id") == opp_pid), -1)
             if mi == -1 or oi == -1:
                 return {"kind": "error", "message": "Select one player from each team to swap!"}
-            mp = my_team["players"][mi]
-            op = opp_team["players"][oi]
-            if my_team.get("captainId") == mp.get("id"):
-                my_team["captainId"] = None
-            if opp_team.get("captainId") == op.get("id"):
-                opp_team["captainId"] = None
-            # Preserve each team's pitch coordinates
-            mx, my_y = mp.get("x", 50), mp.get("y", 28 if my_idx == 0 else 72)
-            ox, oy = op.get("x", 50), op.get("y", 28 if opp_idx == 0 else 72)
-            mp["x"], mp["y"], mp["isCaptain"] = ox, oy, False
-            op["x"], op["y"], op["isCaptain"] = mx, my_y, False
-            my_team["players"][mi] = op
-            opp_team["players"][oi] = mp
             room["history"] = []
-            event_detail = f"{op.get('name', '')} ↔ {mp.get('name', '')}"
+            event_detail = _swap_players(mi, oi)
+
+        elif card_id == "spy":
+            # Locker Room Spy: secretly reveals opponent's tactic, coach, stadium & captain to caster only
+            seat_tc["spyIntel"] = True
+            event_detail = "Locker room notes leaked!"
+
+        elif card_id == "armband":
+            # Stripped Armband: strips opponent's captain and assigns (C) to their lowest-OVR starter
+            if len(opp_team["players"]) < 2:
+                return {"kind": "error", "message": "Opponent needs at least 2 players before stripping the armband!"}
+            lowest = min(
+                opp_team["players"],
+                key=lambda p: (int(p.get("ovr") or 80), str(p.get("id") or "")),
+            )
+            for p in opp_team["players"]:
+                p["isCaptain"] = p.get("id") == lowest.get("id")
+            opp_team["captainId"] = lowest.get("id")
+            opp_team["captainLocked"] = True
+            event_detail = f"{lowest.get('name', '')} ({int(lowest.get('ovr') or 75)})"
+
+        elif card_id == "sack_coach":
+            # Coach Sacked!: zero-backfire — if empty, lock Caretaker Bench; else swap to a clashing coach
+            cur_opp_mgr = str(opp_team.get("manager") or "").strip().lower()
+            cur_my_mgr = str(my_team.get("manager") or "").strip().lower()
+            opp_tac = str(opp_team.get("tactic") or "auto").strip().lower()
+            if not cur_opp_mgr:
+                opp_team["manager"] = ""
+                opp_team["managerLocked"] = True
+                event_detail = "Caretaker Bench (No Coach)"
+            else:
+                clashing = [
+                    m for m in SACK_COACH_POOL
+                    if m not in {cur_opp_mgr, cur_my_mgr} and COACH_META[m][1] != opp_tac
+                ]
+                pool = clashing or [m for m in SACK_COACH_POOL if m not in {cur_opp_mgr, cur_my_mgr}] or list(SACK_COACH_POOL)
+                new_mgr = pool[secrets.randbelow(len(pool))]
+                opp_team["manager"] = new_mgr
+                opp_team["managerLocked"] = True
+                event_detail = COACH_META[new_mgr][0]
+
+        elif card_id == "neutral_ground":
+            # Neutral Ground: zero-backfire — strips opponent home stadium & locks neutral venue for the match
+            opp_team["stadium"] = ""
+            opp_team["stadiumLocked"] = True
+            room["forceNeutralVenue"] = True
+            event_detail = "Neutral Ground"
 
         else:
             return {"kind": "error", "message": "Unknown trump card."}
@@ -1704,17 +2017,24 @@ def apply_action(
         room["firstPickRole"] = "blue" if room["firstPickRole"] == "red" else "red"
         room["draftStep"] = 0
         room["seed"] = None
+        room["forceNeutralVenue"] = False
         room["matchNumber"] = int(room.get("matchNumber", 1)) + 1
         room["teams"][0]["players"] = []
         room["teams"][1]["players"] = []
         room["teams"][0]["captainId"] = None
         room["teams"][1]["captainId"] = None
+        room["teams"][0]["captainLocked"] = False
+        room["teams"][1]["captainLocked"] = False
         room["teams"][0]["tactic"] = "auto"
         room["teams"][1]["tactic"] = "auto"
         room["teams"][0]["manager"] = ""
         room["teams"][1]["manager"] = ""
+        room["teams"][0]["managerLocked"] = False
+        room["teams"][1]["managerLocked"] = False
         room["teams"][0]["stadium"] = ""
         room["teams"][1]["stadium"] = ""
+        room["teams"][0]["stadiumLocked"] = False
+        room["teams"][1]["stadiumLocked"] = False
         room["history"] = []
         room["trumpCards"] = _make_trump_state()
         if room["seats"]["red"]:

@@ -155,6 +155,10 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 	mgrChemB, mgrEdgeB, _, balOffsetB := computeManagerBonus(teamB, tacticB)
 	stChemA, crowdEdgeA := computeStadiumBonus(teamA)
 	stChemB, crowdEdgeB := computeStadiumBonus(teamB)
+	if cfg.ForceNeutralVenue {
+		crowdEdgeA = 0
+		crowdEdgeB = 0
+	}
 
 	tacModA.matchupEdge += clampFloat((float64(styleFitA)-52.0)*0.055, -2.0, 2.6) + mgrEdgeA + crowdEdgeA
 	tacModB.matchupEdge += clampFloat((float64(styleFitB)-52.0)*0.055, -2.0, 2.6) + mgrEdgeB + crowdEdgeB

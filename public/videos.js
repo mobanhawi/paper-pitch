@@ -5,12 +5,12 @@
       src: "/assets/videos/demo-ahwa.mp4",
       poster: "/assets/videos/demo-ahwa.webp",
       duration: "0:15",
-      badgeEn: "DEFAULT SOLO",
-      badgeAr: "الأشهر في القعدة",
+      badgeEn: "1P AI · 2P AHWA",
+      badgeAr: "ضد الذكاء أو صاحبك",
       titleEn: "Ahwa Mode (11v11)",
       titleAr: "قعدة القهوة (١١ ضد ١١)",
-      descEn: "Pass one phone, draft 11v11, watch drama popups & crown your champ.",
-      descAr: "مرر الموبايل في القعدة، اختار الـ ١١ نجم، وعيش دراما الماتش."
+      descEn: "Ban 1 star, draft 11v11 with Secret Cards, switch tactics at 45' & inspect the heat map.",
+      descAr: "احظر نجم، اختار تشكيلتك بكروت حرب الأعصاب، غيّر خطتك بين الشوطين وشوف الخريطة الحرارية."
     },
     {
       id: "daily",
@@ -21,32 +21,32 @@
       badgeAr: "تحدي يومي",
       titleEn: "Daily Tashkeela",
       titleAr: "تشكيلة اليوم",
-      descEn: "Beat today's worldwide XI to build your streak & climb to El3alamy.",
-      descAr: "اكسب تشكيلة النهارده عشان تحافظ على سلسلتك وتوصل للقب العالمي."
+      descEn: "Beat today's themed XI in 3 quick steps with a 45' halftime tactical switch.",
+      descAr: "اكسب تشكيلة اليوم في ٣ خطوات سريعة مع تعديل تكتيكي بين الشوطين."
     },
     {
       id: "1v1",
       src: "/assets/videos/demo-1v1.mp4",
       poster: "/assets/videos/demo-1v1.webp",
-      duration: "0:15",
+      duration: "0:11",
       badgeEn: "ONLINE 1v1",
       badgeAr: "١ ضد ١ ع الهوا",
       titleEn: "Online 1v1 Challenge",
       titleAr: "تحدي ١ ضد ١ ع الهوا",
-      descEn: "Send a WhatsApp room link, ban 1 star, pick your Captain & play.",
-      descAr: "ابعت رابط الغرفة على واتساب، احظر نجم، اختار الكابتن والعبوا سوا."
+      descEn: "Set budget & timer, send a WhatsApp link, ban 1 star & draft live against your rival.",
+      descAr: "ظبط الميزانية والتايمر، ابعت رابط واتساب، احظر نجم واختاروا لايف سوا."
     },
     {
       id: "league",
       src: "/assets/videos/demo-league.mp4",
       poster: "/assets/videos/demo-league.webp",
-      duration: "0:14",
+      duration: "0:15",
       badgeEn: "KHOMASY 5v5",
       badgeAr: "حجز خماسي",
       titleEn: "Khomasy 5v5 League",
       titleAr: "دوري حجز خماسي",
-      descEn: "25 fast picks, 20 Home & Away matches, Champion & Relegation card.",
-      descAr: "٢٥ اختيار سريع، ٢٠ ماتش ذهاب وعودة، وبطل الدوري وكارت الهبوط."
+      descEn: "Block stars, draw Secret Wild Cards, survive 20 drama-packed matches & dodge relegation.",
+      descAr: "احظر نجوم، اسحب كارت سري، عيش دراما ٢٠ ماتش واهرب من الهبوط."
     }
   ];
   function getLang() {

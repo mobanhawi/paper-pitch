@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — Interactive Football Draft, Live 1v1 Rooms & Tournament Simulator */
+/* El Tashkeela (التشكيلة) · Interactive Football Draft, Live 1v1 Rooms & Tournament Simulator */
 
 const i18n = () => window.ElTashkeelaI18n;
 const t = (key, vars) => (i18n() ? i18n().t(key, vars) : key);
@@ -579,7 +579,7 @@ function renderCaptainChoicePrompt() {
         .join("");
       return (
         `<div class="cap-prompt-team ${cls}">` +
-        `<div class="cap-prompt-team-lbl"><span class="pk-dot ${cls}"></span>${escapeHtml(lbl)} — ${escapeHtml(team.name || lbl)}</div>` +
+        `<div class="cap-prompt-team-lbl"><span class="pk-dot ${cls}"></span>${escapeHtml(lbl)} · ${escapeHtml(team.name || lbl)}</div>` +
         `<div class="cap-chip-strip">${chips}</div>` +
         `</div>`
       );
@@ -695,7 +695,7 @@ function renderPreKickoffSummaryBar() {
       !team.players?.length;
     if (locked) {
       const displayCap = getActiveCaptainForTeam(team);
-      return `<div class="pk-line"><span class="pk-dot ${cls}"></span><b>${escapeHtml(label)}:</b> 👑 ${escapeHtml(displayCap ? `${getPlayerDisplayName(displayCap)} (${displayCap.ovr})` : "—")}</div>`;
+      return `<div class="pk-line"><span class="pk-dot ${cls}"></span><b>${escapeHtml(label)}:</b> 👑 ${escapeHtml(displayCap ? `${getPlayerDisplayName(displayCap)} (${displayCap.ovr})` : "-")}</div>`;
     }
     const placeholderOpt = !confirmed
       ? `<option value="" selected disabled>${escapeHtml(t("capSelectRequired"))}</option>`
@@ -2256,7 +2256,7 @@ function attachPlayerAutocomplete({
     const entry = currentEntries[idx];
     if (!entry) return;
     if (entry.isTaken) {
-      showBanner(`${entry.player.name} is already on ${entry.clash.teamName} — pick another player!`, "error");
+      showBanner(`${entry.player.name} is already on ${entry.clash.teamName} · pick another player!`, "error");
       return;
     }
     closeMenu();
@@ -4466,7 +4466,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
 function sendLiveAction(msg) {
   const ws = state.live.ws;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    showBanner("Reconnecting to live room — please wait a second…", "info");
+    showBanner("Reconnecting to live room · please wait a second…", "info");
     return false;
   }
   ws.send(JSON.stringify(msg));
@@ -5026,7 +5026,7 @@ async function shareSoloMatchupLink() {
       showBanner("Squad link copied! Send it to a friend on WhatsApp or X.", "success");
     } else {
       window.location.hash = `m=${encoded}`;
-      showBanner("Squad link updated in your address bar — copy and share it!", "success");
+      showBanner("Squad link updated in your address bar · copy and share it!", "success");
     }
     trackTelemetry("sim_shared", {
       mode: state.soloMode || "solo",
@@ -5720,7 +5720,7 @@ async function boot() {
   } catch (err) {
     console.error("Failed to initialize game:", err);
     setStatusBadge(t("statusError"), "is-error");
-    showBanner("The pitch is still waking up — try refreshing the page.", "error");
+    showBanner("The pitch is still waking up · try refreshing the page.", "error");
   }
 }
 
@@ -6197,7 +6197,7 @@ function saveModalEdit(e) {
   if (clash) {
     const hint = $("editMatchHint");
     hint.className = "modal-hint is-error";
-    hint.textContent = `${newName} is already on ${clash.teamName} — choose a different player so there are no clashes!`;
+    hint.textContent = `${newName} is already on ${clash.teamName} · choose a different player so there are no clashes!`;
     return;
   }
 
@@ -6253,7 +6253,7 @@ function quickAddPlayerToTeam(teamIdx, pick) {
   }
   const clash = findPlayerClash(pick.name, pick.wiki);
   if (clash) {
-    showBanner(`${pick.name} is already on ${clash.teamName} — pick someone else!`, "error");
+    showBanner(`${pick.name} is already on ${clash.teamName} · pick someone else!`, "error");
     return;
   }
   hideBanner();
@@ -6921,8 +6921,8 @@ function renderExpertAnalysisModal() {
 
   const tacEdgeTxt = isAr ? ea.tacticEdgeAr : ea.tacticEdgeEn;
   const tacEdgeCls = ea.tacticEdgeTeam === 0 ? "is-blue" : ea.tacticEdgeTeam === 1 ? "is-red" : "";
-  const capATxt = ea.captainA?.name ? `${ea.captainA.name} (${ea.captainA.ovr})` : "—";
-  const capBTxt = ea.captainB?.name ? `${ea.captainB.name} (${ea.captainB.ovr})` : "—";
+  const capATxt = ea.captainA?.name ? `${ea.captainA.name} (${ea.captainA.ovr})` : "-";
+  const capBTxt = ea.captainB?.name ? `${ea.captainB.name} (${ea.captainB.ovr})` : "-";
 
   const duelsHtml = (ea.keyDuels || [])
     .map((d) => {
@@ -7061,7 +7061,7 @@ function triggerMatchKickoffFlow({ skipTrumpNudge = false } = {}) {
     return;
   }
 
-  // 2. Pre-Kickoff War of Nerves Nudge (Ahwa/Solo & Live 1v1 only — never Daily/Ghost)
+  // 2. Pre-Kickoff War of Nerves Nudge (Ahwa/Solo & Live 1v1 only · never Daily/Ghost)
   if (!skipTrumpNudge && !state.draft.trumpNudgeDismissed) {
     const unused = window.ElTashkeelaMindGames?.getUnusedHumanTeams?.(
       state.live.active ? state.live.room : null,
@@ -7442,7 +7442,7 @@ function generateVerdictRoast(res) {
     return { en: "All Gas, No Brakes", ar: "هجوم نار ودفاع شوارع!" };
   }
   if (loser && (loser.attChem || 0) - (loser.defChem || 0) >= 18) {
-    return { en: "All Gas, No Brakes — Defense Left the Chat", ar: "هجوم نار ودفاع شوارع!" };
+    return { en: "All Gas, No Brakes · Defense Left the Chat", ar: "هجوم نار ودفاع شوارع!" };
   }
   if (avgGoals <= 1.75) {
     const winTactic = winner ? (winner.tactic || winner.inferredTactic || "") : "";
@@ -7452,10 +7452,10 @@ function generateVerdictRoast(res) {
     return { en: "Cagey Tactical Grind", ar: "ماتش تكتيكي مقفول لآخر دقيقة!" };
   }
   if (winner && winner.winRate >= 72) {
-    return { en: "Total Demolition — Call the Ref!", ar: "سيطرة كاملة — مفيش منافسة!" };
+    return { en: "Total Demolition · Call the Ref!", ar: "سيطرة كاملة · مفيش منافسة!" };
   }
   if (Math.abs((tA.winRate || 0) - (tB.winRate || 0)) <= 6) {
-    return { en: "Razor-Close Classic — Run It Back!", ar: "ماتش أعصاب — لازم ماتش تاني!" };
+    return { en: "Razor-Close Classic · Run It Back!", ar: "ماتش أعصاب · لازم ماتش تاني!" };
   }
   if (chaosRate >= 62) {
     return { en: "Pure Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
@@ -7598,7 +7598,7 @@ function renderResults(res) {
         (it) => `
           <div class="sim-hl-chip">
             <span class="sim-hl-lbl">${escapeHtml(it.label)}</span>
-            <strong class="sim-hl-val">${escapeHtml(it.val || "—")}</strong>
+            <strong class="sim-hl-val">${escapeHtml(it.val || "-")}</strong>
           </div>
         `
       )

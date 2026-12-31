@@ -1,4 +1,4 @@
-/* El Tashkeela — Daily Tashkeela, Club Allegiance Badge, Ahwa Pass-and-Play & AR Name Helper */
+/* El Tashkeela · Daily Tashkeela, Club Allegiance Badge, Ahwa Pass-and-Play & AR Name Helper */
 
 (function () {
   const DAILY_STORAGE_KEY = "eltashkeela_daily_v1";
@@ -19,12 +19,12 @@
     dailyBtnCopyWa: "Copy for WhatsApp",
     dailyBtnOpenWa: "WhatsApp",
     dailyBtnShareStreak: "Share Streak",
-    dailyStreakCopied: "Streak copied — share it with your crew!",
-    dailyCopiedToast: "Daily grid copied — paste it in your WhatsApp group!",
+    dailyStreakCopied: "Streak copied · share it with your crew!",
+    dailyCopiedToast: "Daily grid copied · paste it in your WhatsApp group!",
     dailyWinStamp: "VICTORY",
     dailyDrawStamp: "DRAW",
     dailyLossStamp: "DEFEAT",
-    dailyCompletedNote: "Today's official challenge is locked — share your result or replay for fun!",
+    dailyCompletedNote: "Today's official challenge is locked · share your result or replay for fun!",
     dailyCloseWait: "Still loading players…",
     clubBadgeLabel: "Club:",
     clubAhly: "Al Ahly",
@@ -59,12 +59,12 @@
     dailyBtnCopyWa: "نسخ لواتساب",
     dailyBtnOpenWa: "واتساب",
     dailyBtnShareStreak: "شارك سلسلتك",
-    dailyStreakCopied: "سلسلتك اتنسخت — ابعتها للشلة!",
-    dailyCopiedToast: "نتيجة تشكيلة اليوم اتنسخت — ابعتها في جروب الواتساب!",
+    dailyStreakCopied: "سلسلتك اتنسخت · ابعتها للشلة!",
+    dailyCopiedToast: "نتيجة تشكيلة اليوم اتنسخت · ابعتها في جروب الواتساب!",
     dailyWinStamp: "فوز",
     dailyDrawStamp: "تعادل",
     dailyLossStamp: "خسارة",
-    dailyCompletedNote: "نتيجة تحدي النهارده اتسجلت رسمي — شارك الكارت أو جرب تاني للمتعة!",
+    dailyCompletedNote: "نتيجة تحدي النهارده اتسجلت رسمي · شارك الكارت أو جرب تاني للمتعة!",
     dailyCloseWait: "لسه بنجهز اللعيبة…",
     clubBadgeLabel: "فريقك:",
     clubAhly: "أهلاوي",
@@ -1310,7 +1310,7 @@
       `<div>` +
       `<div class="daily-kicker" style="background:var(--team-a,#1b499b);margin-bottom:6px;">${esc(tr("dailyOppBadge"))}</div>` +
       `<h4 class="daily-opp-name">${esc(oppTitle)}</h4>` +
-      `<p class="daily-opp-meta">${esc(oppFormation)} · ${esc(oppTacticLabel)} · ${opp ? esc(tr("dailyAttDef", { att: opp.att, def: opp.def })) : "—"}</p>` +
+      `<p class="daily-opp-meta">${esc(oppFormation)} · ${esc(oppTacticLabel)} · ${opp ? esc(tr("dailyAttDef", { att: opp.att, def: opp.def })) : "-"}</p>` +
       `<div class="daily-opp-stars">${starsHtml}</div>` +
       `</div>` +
       `<button type="button" id="btnDailyStartDraft" class="daily-cta-btn">${esc(receipt ? tr("dailyBtnReplay") : tr("dailyBtnStart"))}</button>` +

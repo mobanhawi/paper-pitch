@@ -1,4 +1,4 @@
-/* El Tashkeela — Cairo Matchday Print 9:16 Front-Page Share Receipt (1080×1920) */
+/* El Tashkeela · Cairo Matchday Print 9:16 Front-Page Share Receipt (1080×1920) */
 
 (function () {
   const INK = "#121417";
@@ -152,7 +152,7 @@
     ctx.textAlign = "center";
     ctx.direction = isAr ? "rtl" : "ltr";
     ctx.fillStyle = badge.color || TEAM_B;
-    ctx.font = `800 14px ${FONT_MONO}`;
+    ctx.font = `800 14px ${isAr ? FONT_SANS : FONT_MONO}`;
     ctx.fillText(isAr ? "انتماء المشجع" : "CLUB ALLEGIANCE", 0, -9);
     ctx.font = `900 20px ${FONT_DISPLAY}`;
     ctx.fillText(text.toUpperCase(), 0, 17);
@@ -265,10 +265,10 @@
       ctx.restore();
     }
 
-    ctx.direction = "ltr";
+    ctx.direction = isAr ? "rtl" : "ltr";
     ctx.textAlign = "left";
     ctx.fillStyle = GOLD;
-    ctx.font = `800 22px ${FONT_MONO}`;
+    ctx.font = `800 22px ${isAr ? FONT_SANS : FONT_MONO}`;
     const mastKicker = isAr ? "ملحق خاص · التشكيلة" : "MATCHDAY EXTRA · EL TASHKEELA";
     ctx.fillText(mastKicker, mhX + 138, mhY + 56);
 
@@ -283,7 +283,7 @@
     ctx.fillRect(mhX + mhW - 184, mhY + 24, 158, 88);
     ctx.textAlign = "center";
     ctx.fillStyle = INK;
-    ctx.font = `800 18px ${FONT_MONO}`;
+    ctx.font = `800 18px ${isAr ? FONT_SANS : FONT_MONO}`;
     ctx.fillText(issueTop, mhX + mhW - 105, mhY + 54);
     ctx.font = `900 32px ${FONT_MONO}`;
     ctx.fillText(String(issueNum).slice(0, 7), mhX + mhW - 105, mhY + 94);
@@ -298,7 +298,8 @@
 
     ctx.textAlign = "left";
     ctx.fillStyle = INK;
-    ctx.font = `800 20px ${FONT_MONO}`;
+    ctx.direction = isAr ? "rtl" : "ltr";
+    ctx.font = `800 20px ${isAr ? FONT_SANS : FONT_MONO}`;
     const editionLabel =
       res.numGames === 1
         ? isAr ? "تقرير النهائي" : "FINAL MATCH EDITION"
@@ -307,8 +308,9 @@
 
     ctx.textAlign = "right";
     ctx.fillStyle = MUTED;
-    ctx.font = `700 19px ${FONT_MONO}`;
+    ctx.font = `700 19px ${isAr ? FONT_SANS : FONT_MONO}`;
     ctx.fillText(isAr ? "طبعة التشكيلة" : "MATCHDAY EDITION", mhX + mhW - 20, mhY + mhH + 31);
+    ctx.direction = "ltr";
 
     // --- VERDICT FRONT-PAGE HEADLINE ---
     const heroY = 278;
@@ -324,8 +326,10 @@
     ctx.strokeRect(224, heroY + 6, 226, 36);
     ctx.textAlign = "left";
     ctx.fillStyle = INK;
-    ctx.font = `800 19px ${FONT_MONO}`;
+    ctx.direction = isAr ? "rtl" : "ltr";
+    ctx.font = `800 19px ${isAr ? FONT_SANS : FONT_MONO}`;
     ctx.fillText(isAr ? "بطل المواجهة" : "CHAMPION", 242, heroY + 31);
+    ctx.direction = "ltr";
 
     // Winner Name (auto-fit so it never collides with club stamp)
     const winnerText = String(res.winnerName || "");
@@ -481,9 +485,11 @@
 
       ctx.textAlign = "center";
       ctx.fillStyle = INK;
-      ctx.font = `800 16px ${FONT_MONO}`;
-      ctx.fillText("ATT CHEM", x + 117, chemY + 21);
-      ctx.fillText("DEF CHEM", x + 321, chemY + 21);
+      ctx.direction = isAr ? "rtl" : "ltr";
+      ctx.font = `800 16px ${isAr ? FONT_SANS : FONT_MONO}`;
+      ctx.fillText(isAr ? "كيمستري هجوم" : "ATT CHEM", x + 117, chemY + 21);
+      ctx.fillText(isAr ? "كيمستري دفاع" : "DEF CHEM", x + 321, chemY + 21);
+      ctx.direction = "ltr";
       ctx.font = `900 26px ${FONT_MONO}`;
       ctx.fillStyle = TURF;
       ctx.fillText(String(team.attChem ?? team.chemistry ?? 0), x + 117, chemY + 49);
@@ -509,8 +515,10 @@
     ctx.fillRect(84, 1142, 912, 46);
     ctx.textAlign = "left";
     ctx.fillStyle = GOLD;
-    ctx.font = `800 20px ${FONT_MONO}`;
+    ctx.direction = isAr ? "rtl" : "ltr";
+    ctx.font = `800 20px ${isAr ? FONT_SANS : FONT_MONO}`;
     ctx.fillText(isAr ? "أبرز لقطة في المواجهة" : "TOP MATCH DISPATCH", 110, 1172);
+    ctx.direction = "ltr";
 
     const topBeat = (hl.singleMatchBeats && hl.singleMatchBeats[1]) || (hl.singleMatchBeats && hl.singleMatchBeats[0]);
     const highlightText = topBeat
@@ -532,12 +540,17 @@
     }
     ctx.restore();
 
-    const metaLine = `WILDEST: ${hl.wildest_match || "—"}  ·  DRAMA ${Math.round(hl.late_or_chaos_rate || 0)}%`;
-    const metaPx = fitTextFont(ctx, metaLine, 856, FONT_MONO, 19, 14, 700);
-    ctx.textAlign = "left";
+    const metaLine = isAr
+      ? `الأقوى: ${hl.wildest_match || "-"}  ·  إثارة ${Math.round(hl.late_or_chaos_rate || 0)}%`
+      : `WILDEST: ${hl.wildest_match || "-"}  ·  DRAMA ${Math.round(hl.late_or_chaos_rate || 0)}%`;
+    const metaFont = isAr ? FONT_SANS : FONT_MONO;
+    const metaPx = fitTextFont(ctx, metaLine, 856, metaFont, 19, 14, 700);
+    ctx.direction = isAr ? "rtl" : "ltr";
+    ctx.textAlign = isAr ? "right" : "left";
     ctx.fillStyle = MUTED;
-    ctx.font = `700 ${metaPx}px ${FONT_MONO}`;
-    ctx.fillText(metaLine, 110, 1300);
+    ctx.font = `700 ${metaPx}px ${metaFont}`;
+    ctx.fillText(metaLine, isAr ? 970 : 110, 1300);
+    ctx.direction = "ltr";
 
     // --- 2x2 AWARDS GRID ---
     const awards = [
@@ -556,13 +569,18 @@
       ctx.fillStyle = idx === 0 ? GOLD : TURF;
       ctx.fillRect(ax, ay, 14, 102);
 
-      ctx.textAlign = "left";
+      ctx.direction = isAr ? "rtl" : "ltr";
+      ctx.textAlign = isAr ? "right" : "left";
+      const textX = isAr ? ax + 418 : ax + 28;
       ctx.fillStyle = MUTED;
-      ctx.font = `800 18px ${FONT_MONO}`;
-      ctx.fillText(label, ax + 28, ay + 36);
+      ctx.font = `800 18px ${isAr ? FONT_SANS : FONT_MONO}`;
+      ctx.fillText(label, textX, ay + 36);
+      const valStr = String(val || "").trim();
+      const valPx = fitTextFont(ctx, valStr, 390, FONT_DISPLAY, 25, 17, 800);
       ctx.fillStyle = INK;
-      ctx.font = `800 25px ${FONT_DISPLAY}`;
-      ctx.fillText(String(val || "").slice(0, 26), ax + 28, ay + 78);
+      ctx.font = `800 ${valPx}px ${FONT_DISPLAY}`;
+      ctx.fillText(valStr, textX, ay + 78);
+      ctx.direction = "ltr";
     });
 
     // Ticket stub serrated perforation #2 (footer tear-off)
@@ -571,10 +589,12 @@
     // --- FOOTER STUB & CTA ---
     ctx.fillStyle = INK;
     ctx.fillRect(84, 1684, 912, 92);
+    ctx.direction = isAr ? "rtl" : "ltr";
     ctx.textAlign = "center";
     ctx.fillStyle = GOLD;
     ctx.font = `900 32px ${FONT_DISPLAY}`;
-    ctx.fillText("BEAT THIS XI  ·  تقدر تكسب التشكيلة دي؟", 540, 1742);
+    ctx.fillText(isAr ? "تقدر تكسب التشكيلة دي؟ · BEAT THIS XI" : "BEAT THIS XI · تقدر تكسب التشكيلة دي؟", 540, 1742);
+    ctx.direction = "ltr";
 
     // Decorative editorial barcode + domain
     drawBarcode(ctx, 84, 1796, 260, 44);
@@ -616,8 +636,8 @@
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
             files: [file],
-            title: "El Tashkeela (التشكيلة) — Beat This XI!",
-            text: `${res.winnerName} — ${roast.en} | ${roast.ar}\n${shareUrl}`,
+            title: "El Tashkeela (التشكيلة) · Beat This XI!",
+            text: `${res.winnerName} · ${roast.en} | ${roast.ar}\n${shareUrl}`,
           });
           sharedNatively = true;
         }

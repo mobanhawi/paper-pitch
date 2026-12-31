@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — Tip Jar ("Buy me coffee") */
+/* El Tashkeela (التشكيلة) · Tip Jar ("Buy me coffee") */
 (function () {
   const MODAL_ID = "tipJarModal";
   const TRIGGER_SELECTOR = "[data-tip-trigger]";

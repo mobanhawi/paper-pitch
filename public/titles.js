@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — El3alamy Egyptian Ranking & Match Titles */
+/* El Tashkeela (التشكيلة) · El3alamy Egyptian Ranking & Match Titles */
 (function () {
   const CAREER_KEY = "eltashkeela_career_v1";
 
@@ -353,7 +353,7 @@
       <span class="rts-badge" aria-hidden="true">${escapeHtml(title.badge)}</span>
       <span class="rts-main">${escapeHtml(label)}</span>
       <span class="rts-sep" aria-hidden="true">·</span>
-      <span class="rts-sub">${winnerName ? `${escapeHtml(winnerName)} — ` : ""}${escapeHtml(sub)}</span>
+      <span class="rts-sub">${winnerName ? `${escapeHtml(winnerName)} · ` : ""}${escapeHtml(sub)}</span>
     `;
     container.classList.remove("hidden");
   }

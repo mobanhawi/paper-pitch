@@ -183,8 +183,8 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 
 	capIdxA := findCaptainIndex(teamA)
 	capIdxB := findCaptainIndex(teamB)
-	capA := ExpertCaptain{Name: "—", OVR: 0}
-	capB := ExpertCaptain{Name: "—", OVR: 0}
+	capA := ExpertCaptain{Name: "-", OVR: 0}
+	capB := ExpertCaptain{Name: "-", OVR: 0}
 	if capIdxA >= 0 {
 		capA = ExpertCaptain{Name: teamA.Players[capIdxA].Name, OVR: teamA.Players[capIdxA].OVR}
 	}
@@ -280,8 +280,8 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 	duels := make([]ExpertDuel, 0, 3)
 	for _, dd := range duelDefs {
 		lEn, lAr := laneNames(dd.lane)
-		pAName, pAPos := "—", "—"
-		pBName, pBPos := "—", "—"
+		pAName, pAPos := "-", "-"
+		pBName, pBPos := "-", "-"
 		idxA := dd.pairA.KeyAttIdx
 		idxB := dd.pairA.KeyDefIdx
 		if idxA >= 0 && idxA < len(teamA.Players) {
@@ -304,7 +304,7 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 		}
 		score := int(math.Round(clampFloat(netEdge, -20, 20)))
 		edgeTeam := -1
-		noteEn := "Dead even — tight battle all 90'"
+		noteEn := "Dead even · tight battle all 90'"
 		noteAr := "مواجهة متكافئة جداً على مدار الـ ٩٠ دقيقة"
 		if score >= 3 {
 			edgeTeam = 0
@@ -333,11 +333,11 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 	var verdictEn, verdictAr string
 	switch {
 	case winA-winB >= 14:
-		verdictEn = fmt.Sprintf("%s are clear favorites (%d%%) — watch %s's legs late if the tempo stays high.", teamA.Name, winA, teamB.Name)
-		verdictAr = fmt.Sprintf("%s كفته أتقل (%d%%) — لو الماتش سخن %s ممكن نَفَسهم يتقطع في الآخر.", teamA.Name, winA, teamB.Name)
+		verdictEn = fmt.Sprintf("%s are clear favorites (%d%%) · watch %s's legs late if the tempo stays high.", teamA.Name, winA, teamB.Name)
+		verdictAr = fmt.Sprintf("%s كفته أتقل (%d%%) · لو الماتش سخن %s ممكن نَفَسهم يتقطع في الآخر.", teamA.Name, winA, teamB.Name)
 	case winB-winA >= 14:
-		verdictEn = fmt.Sprintf("%s are clear favorites (%d%%) — watch %s's legs late if the tempo stays high.", teamB.Name, winB, teamA.Name)
-		verdictAr = fmt.Sprintf("%s كفته أتقل (%d%%) — لو الماتش سخن %s ممكن نَفَسهم يتقطع في الآخر.", teamB.Name, winB, teamA.Name)
+		verdictEn = fmt.Sprintf("%s are clear favorites (%d%%) · watch %s's legs late if the tempo stays high.", teamB.Name, winB, teamA.Name)
+		verdictAr = fmt.Sprintf("%s كفته أتقل (%d%%) · لو الماتش سخن %s ممكن نَفَسهم يتقطع في الآخر.", teamB.Name, winB, teamA.Name)
 	case fitA-fitB >= 10:
 		verdictEn = fmt.Sprintf("Coin flip early, but %s (FIT %d vs %d) have the legs to steal it after 65'.", teamA.Name, fitA, fitB)
 		verdictAr = fmt.Sprintf("الماتش مقفول في الأول، بس %s (لياقة %d ضد %d) يقدر يخطفه بعد الدقيقة ٦٥.", teamA.Name, fitA, fitB)
@@ -345,8 +345,8 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 		verdictEn = fmt.Sprintf("Coin flip early, but %s (FIT %d vs %d) have the legs to steal it after 65'.", teamB.Name, fitB, fitA)
 		verdictAr = fmt.Sprintf("الماتش مقفول في الأول، بس %s (لياقة %d ضد %d) يقدر يخطفه بعد الدقيقة ٦٥.", teamB.Name, fitB, fitA)
 	default:
-		verdictEn = fmt.Sprintf("Razor-close clash — %d–%d projected, could flip on one 1v1 duel or late spark.", bestI, bestJ)
-		verdictAr = fmt.Sprintf("قمة نار على صفيح ساخن — التوقع %d–%d، وحسمها في لقطة فردية أو آخر ١٠ دقايق.", bestI, bestJ)
+		verdictEn = fmt.Sprintf("Razor-close clash · %d–%d projected, could flip on one 1v1 duel or late spark.", bestI, bestJ)
+		verdictAr = fmt.Sprintf("قمة نار على صفيح ساخن · التوقع %d–%d، وحسمها في لقطة فردية أو آخر ١٠ دقايق.", bestI, bestJ)
 	}
 
 	var mgrNameEnA, mgrNameArA, mgrNameEnB, mgrNameArB string

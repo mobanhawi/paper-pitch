@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — Lazy-Loaded 15s Mode Explainer Videos Modal */
+/* El Tashkeela (التشكيلة) · Lazy-Loaded 15s Mode Explainer Videos Modal */
 (function () {
   const VIDEO_CLIPS = [
     {
@@ -31,11 +31,11 @@
       poster: "/assets/videos/demo-1v1.webp",
       duration: "0:15",
       badgeEn: "ONLINE 1v1",
-      badgeAr: "١ ضد ١ أونلاين",
+      badgeAr: "١ ضد ١ ع الهوا",
       titleEn: "Online 1v1 Challenge",
-      titleAr: "تحدي ١ ضد ١ أونلاين",
+      titleAr: "تحدي ١ ضد ١ ع الهوا",
       descEn: "Send a WhatsApp room link, ban 1 star, pick your Captain & play.",
-      descAr: "ابعت لينك الغرفة على واتساب، احظر نجم، واختار الكابتن والعبوا سوا.",
+      descAr: "ابعت رابط الغرفة على واتساب، احظر نجم، اختار الكابتن والعبوا سوا.",
     },
     {
       id: "league",

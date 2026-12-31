@@ -1,4 +1,4 @@
-/* El Tashkeela — Pure Web Audio API Matchday Stadium Sound Effects (zero external audio files) */
+/* El Tashkeela · Pure Web Audio API Matchday Stadium Sound Effects (zero external audio files) */
 (function () {
   const MUTE_KEY = "eltashkeela_sfx_muted";
   let ctx = null;

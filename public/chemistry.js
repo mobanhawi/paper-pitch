@@ -1,4 +1,4 @@
-/* El Tashkeela — Interactive Pitch Chemistry Spotlight (window.ElTashkeelaChem) */
+/* El Tashkeela · Interactive Pitch Chemistry Spotlight (window.ElTashkeelaChem) */
 (function () {
   "use strict";
 

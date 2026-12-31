@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — Broadcast Event Cards & Slower Simulation Theater
+/* El Tashkeela (التشكيلة) · Broadcast Event Cards & Slower Simulation Theater
  * Exports window.ElTashkeelaTheater
  */
 (function () {
@@ -8,7 +8,7 @@
     theaterLiveBadge: "LIVE MATCHDAY",
     theaterSlowMo: "SLOW-MO",
     theaterTitlePlaying: "Simulating Game {cur} of {total}…",
-    theaterTitleSingle: "Live Final — Minute {min}'",
+    theaterTitleSingle: "Live Final · Minute {min}'",
     theaterTitlePaused: "Paused · Game {cur} of {total}",
     theaterTitlePausedSingle: "Paused · Minute {min}'",
     theaterSubMulti: "Real checkpoint scoreboard, momentum swings & broadcast flashpoints",
@@ -34,7 +34,7 @@
     theaterDeckCount: "{shown} / {total} Moments",
     theaterDeckEmpty: "Watching for red cards, hat-tricks, streaks & late winners…",
     theaterStreakRun: "🔥 {team} · {count}W Streak",
-    theaterLeadFlip: "⚡ Lead Changed — {team} Ahead!",
+    theaterLeadFlip: "⚡ Lead Changed · {team} Ahead!",
     theaterAllSquare: "All Square",
     theaterLeads: "{team} Leads Series",
     sedTitle: "Series Event Cards",
@@ -61,7 +61,7 @@
     theaterLiveBadge: "بث مباشر",
     theaterSlowMo: "تصوير بطيء",
     theaterTitlePlaying: "جاري محاكاة ماتش {cur} من {total}…",
-    theaterTitleSingle: "النهائي المباشر — الدقيقة {min}'",
+    theaterTitleSingle: "النهائي المباشر · الدقيقة {min}'",
     theaterTitlePaused: "إيقاف مؤقت · ماتش {cur} من {total}",
     theaterTitlePausedSingle: "إيقاف مؤقت · الدقيقة {min}'",
     theaterSubMulti: "نتائج حقيقية لحظة بلحظة، انقلابات الزخم وأبرز أحداث السلسلة",
@@ -87,7 +87,7 @@
     theaterDeckCount: "{shown} / {total} لقطة",
     theaterDeckEmpty: "بانتظار الطرد، الهاتريك، السلاسل وأهداف البلس ٩٠…",
     theaterStreakRun: "🔥 {team} · {count} انتصارات متتالية",
-    theaterLeadFlip: "⚡ تغيير الصدارة — {team} في المقدمة!",
+    theaterLeadFlip: "⚡ تغيير الصدارة · {team} في المقدمة!",
     theaterAllSquare: "تعادل تام",
     theaterLeads: "{team} متقدم في السلسلة",
     sedTitle: "بطاقات أحداث السلسلة",
@@ -286,14 +286,14 @@
         src: "/assets/cards/card-red-card-3.webp",
         stampEn: "VAR RED CARD!",
         stampAr: "الفار طرده!",
-        memeEn: "The ref checked the screen — pack your bags!",
+        memeEn: "The ref checked the screen · pack your bags!",
         memeAr: "الحكم رجع للفار وقاله اتفضل برا!",
       },
       {
         src: "/assets/cards/card-red-card-4.webp",
         stampEn: "EARLY SHOWER!",
         stampAr: "روح خدلك دش!",
-        memeEn: "Long walk down the tunnel — the ahwa is roaring!",
+        memeEn: "Long walk down the tunnel · the ahwa is roaring!",
         memeAr: "مشوار طويل لغرفة اللبس والمدرج مولع!",
       },
     ],
@@ -309,7 +309,7 @@
         src: "/assets/cards/card-ahwa-upset.webp",
         stampEn: "AHWA EXPLOSION!",
         stampAr: "القهوة اتقلبت!",
-        memeEn: "Tea glasses wobbling — total takeover!",
+        memeEn: "Tea glasses wobbling · total takeover!",
         memeAr: "كوبايات الشاي طارت في القهوة!",
       },
     ],
@@ -359,7 +359,7 @@
         src: "/assets/cards/card-penalty.webp",
         stampEn: "PENALTY GOAL!",
         stampAr: "هدف جزاء!",
-        memeEn: "Ice cold from the spot — 3alamy!",
+        memeEn: "Ice cold from the spot · 3alamy!",
         memeAr: "أعصاب من حديد! عالمي يا ابني والله!",
       },
       {
@@ -398,7 +398,7 @@
         src: "/assets/cards/card-penalty-saved.webp",
         stampEn: "OFF THE BAR!",
         stampAr: "في العارضة!",
-        memeEn: "Ya Nahar Abyad — rattled the woodwork!",
+        memeEn: "Ya Nahar Abyad · rattled the woodwork!",
         memeAr: "يا نهار أبيض! العارضة لسه بتتهز!",
       },
     ],
@@ -407,7 +407,7 @@
         src: "/assets/cards/card-hattrick.webp",
         stampEn: "HAT-TRICK!",
         stampAr: "هاتريك عالمي!",
-        memeEn: "Take the match ball home — PlayStation mode!",
+        memeEn: "Take the match ball home · PlayStation mode!",
         memeAr: "يا عم انت بتلعب بلايستيشن؟ خد الكورة معاك!",
       },
       {
@@ -449,13 +449,13 @@
         stampEn: "BRICK WALL!",
         stampAr: "السد العالي!",
         memeEn: "Nothing gets past this keeper tonight!",
-        memeAr: "حارس من حديد — قفل الجون بالضبة والمفتاح!",
+        memeAr: "حارس من حديد · قفل الجون بالضبة والمفتاح!",
       },
       {
         src: "/assets/cards/card-penalty-saved.webp",
         stampEn: "SPIDER HANDS!",
         stampAr: "تألق خيالي!",
-        memeEn: "Fingertip magic — give him the Golden Glove!",
+        memeEn: "Fingertip magic · give him the Golden Glove!",
         memeAr: "بيطير في الهوا! اديله القفاز الذهبي دلوقتي!",
       },
     ],
@@ -464,8 +464,8 @@
         src: "/assets/cards/card-gk-wall.webp",
         stampEn: "CLEAN SHEET!",
         stampAr: "شباك نظيفة!",
-        memeEn: "Zero goals conceded — total lockdown!",
-        memeAr: "الدفاع مقفلها خالص — مفيش كورة بتعدي!",
+        memeEn: "Zero goals conceded · total lockdown!",
+        memeAr: "الدفاع مقفلها خالص · مفيش كورة بتعدي!",
       },
     ],
     injury: [
@@ -474,7 +474,7 @@
         stampEn: "FORCED SUB!",
         stampAr: "إصابة وتبديل!",
         memeEn: "Enzel ya ebny sakhan! Bench called up!",
-        memeAr: "انزل يا ابني سخّن بسرعة — تبديل اضطراري!",
+        memeAr: "انزل يا ابني سخّن بسرعة · تبديل اضطراري!",
       },
     ],
     late_winner: [
@@ -505,7 +505,7 @@
         src: "/assets/cards/card-drama.webp",
         stampEn: "CHAOS THRILLER!",
         stampAr: "ماتش مجنون!",
-        memeEn: "El Defa3 Shaware3 — pure derby chaos!",
+        memeEn: "El Defa3 Shaware3 · pure derby chaos!",
         memeAr: "الدفاع شوارع! ماتش مجنون من الآخر!",
       },
       {
@@ -513,7 +513,7 @@
         stampEn: "DERBY MADNESS!",
         stampAr: "مهرجان أهداف!",
         memeEn: "No defense, just pure vibes!",
-        memeAr: "مفيش دفاع خالص — كورة مفتوحة على البحري!",
+        memeAr: "مفيش دفاع خالص · كورة مفتوحة على البحري!",
       },
     ],
     captain_inspires: [
@@ -521,8 +521,8 @@
         src: "/assets/cards/card-streak.webp",
         stampEn: "👑 CAPTAIN (C)!",
         stampAr: "👑 القائد (C)!",
-        memeEn: "True armband energy — led from the front!",
-        memeAr: "دي روح شارة القيادة — شال الفرقة على كتافه!",
+        memeEn: "True armband energy · led from the front!",
+        memeAr: "دي روح شارة القيادة · شال الفرقة على كتافه!",
       },
     ],
     captain_buried: [
@@ -539,8 +539,8 @@
         src: "/assets/cards/card-injury.webp",
         stampEn: "🥵 GASSED OUT!",
         stampAr: "🥵 نَفَسهم اتقطع!",
-        memeEn: "Legs went missing after 65' — bring the oxygen tank!",
-        memeAr: "الفرقة فطست بعد الدقيقة ٦٥ — هاتولهم أوكسجين!",
+        memeEn: "Legs went missing after 65' · bring the oxygen tank!",
+        memeAr: "الفرقة فطست بعد الدقيقة ٦٥ · هاتولهم أوكسجين!",
       },
       {
         src: "/assets/cards/card-drama.webp",
@@ -578,7 +578,7 @@
         src: "/assets/cards/card-momentum.webp",
         stampEn: "🔥 OWNED THE LANE!",
         stampAr: "🔥 كسر الجبهة!",
-        memeEn: "Pure 1v1 dominance — no answer all 90'!",
+        memeEn: "Pure 1v1 dominance · no answer all 90'!",
         memeAr: "مفيش حل ليه طول الـ ٩٠ دقيقة!",
       },
     ],
@@ -649,7 +649,7 @@
     `;
     const ticker = document.querySelector(".ahwa-ticker-text, #theaterAhwaTicker");
     if (ticker && title) {
-      ticker.textContent = `${stamp} — ${title}`;
+      ticker.textContent = `${stamp} · ${title}`;
     }
     el.classList.remove("hidden");
     // Restart slam animation cleanly

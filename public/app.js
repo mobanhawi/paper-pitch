@@ -706,6 +706,8 @@ function renderLockerRoomCard() {
   const showStep4 = hasUnusedTrump || hasSpyIntel;
   const step4El = $("lockerSubstepTrump");
   if (step4El) step4El.classList.toggle("hidden", !showStep4);
+  const nextToTrumpRow = $("lockerNextToTrumpRow");
+  if (nextToTrumpRow) nextToTrumpRow.classList.toggle("hidden", !showStep4);
   const sum1 = $("lockerSummary1");
   const sum2 = $("lockerSummary2");
   const sum3 = $("lockerSummary3");
@@ -731,10 +733,11 @@ function renderLockerRoomCard() {
     3: Boolean(mgrObj || stdObj),
     4: !hasUnusedTrump
   };
-  let readyCount = (doneMap[1] ? 1 : 0) + (doneMap[2] ? 1 : 0) + (doneMap[3] ? 1 : 0);
+  const totalSteps = showStep4 ? 4 : 3;
+  const readyCount = (doneMap[1] ? 1 : 0) + (doneMap[2] ? 1 : 0) + (doneMap[3] ? 1 : 0) + (showStep4 && doneMap[4] ? 1 : 0);
   const progressPill = $("lockerProgressPill");
   if (progressPill) {
-    progressPill.textContent = isAr ? `${readyCount}/3 جاهز` : `${readyCount}/3 Ready`;
+    progressPill.textContent = isAr ? `${readyCount}/${totalSteps} جاهز` : `${readyCount}/${totalSteps} Ready`;
     progressPill.classList.toggle("is-complete", capConfirmed);
   }
   [1, 2, 3, 4].forEach((n) => {
@@ -748,7 +751,14 @@ function renderLockerRoomCard() {
   const lockBlueBtn = $("btnLockBlueHandToRed");
   const kickoffBtn = $("btnLockerKickoff");
   const showLockBlue = is2P && teamIdx === 0 && !state.passSecretLocked;
-  if (lockBlueBtn) lockBlueBtn.classList.toggle("hidden", !showLockBlue);
+  if (lockBlueBtn) {
+    lockBlueBtn.classList.toggle("hidden", !showLockBlue);
+    if (showLockBlue) {
+      const bName = state.matchup.teams[0] && state.matchup.teams[0].name || (isAr ? "الأزرق" : "Blue");
+      const rName = state.matchup.teams[1] && state.matchup.teams[1].name || (isAr ? "الأحمر" : "Red");
+      lockBlueBtn.textContent = isAr ? `🔒 اقفل ${bName} وسلّم لـ ${rName}` : `🔒 Lock ${bName} & Hand to ${rName}`;
+    }
+  }
   if (kickoffBtn) kickoffBtn.classList.toggle("hidden", showLockBlue);
   if (showStep4) {
     (_k = (_j = window.ElTashkeelaMindGames) == null ? void 0 : _j.renderMindGamesBar) == null ? void 0 : _k.call(_j, {
@@ -2582,6 +2592,29 @@ function showAhwaAiPickToast(stepNum, pickedPlayer) {
     toast.classList.add("hidden");
   }, 2400);
 }
+const AHWA_NAMES_STORAGE_KEY = "eltashkeela_ahwa_names_v1";
+function loadSavedAhwaNames() {
+  try {
+    const raw = localStorage.getItem(AHWA_NAMES_STORAGE_KEY);
+    if (!raw) return { blue: "", red: "" };
+    const parsed = JSON.parse(raw);
+    return {
+      blue: String(parsed && parsed.blue || "").trim().slice(0, 24),
+      red: String(parsed && parsed.red || "").trim().slice(0, 24)
+    };
+  } catch (e) {
+    return { blue: "", red: "" };
+  }
+}
+function saveAhwaNames(blue, red) {
+  try {
+    localStorage.setItem(AHWA_NAMES_STORAGE_KEY, JSON.stringify({
+      blue: String(blue || "").trim().slice(0, 24),
+      red: String(red || "").trim().slice(0, 24)
+    }));
+  } catch (e) {
+  }
+}
 function renderAhwaSetupCard() {
   var _a, _b, _c, _d;
   const card = $("ahwaSetupCard");
@@ -2593,11 +2626,13 @@ function renderAhwaSetupCard() {
   if (!isLocalSetup) return;
   const oppMode = state.draft.ahwaOpponentMode || "pass_play";
   const persona = state.draft.ahwaPersona || "el_mo3allem";
+  const personaDef = getAhwaPersonaDef(persona);
   const activePool = state.draft.theme || "all";
   const budgetCap = state.draft.budgetEnabled ? Number(state.draft.budgetCap) || DRAFT_BUDGET_CAP : 0;
   const timerSec = Number(state.draft.timerSeconds) || 0;
   const numGames = Number((_c = $("numGamesInput")) == null ? void 0 : _c.value) || 100;
   const curForm = state.draft.initialFormation || "4-3-3";
+  const isAr = (((_d = i18n()) == null ? void 0 : _d.getLang()) || "en") === "ar";
   card.querySelectorAll("[data-ahwa-mode]").forEach((b) => {
     const act = b.dataset.ahwaMode === oppMode;
     b.classList.toggle("active", act);
@@ -2610,6 +2645,28 @@ function renderAhwaSetupCard() {
     b.classList.toggle("active", act);
     b.setAttribute("aria-pressed", act ? "true" : "false");
   });
+  const blueField = $("ahwaTeamAField");
+  const aiField = $("ahwaAiOppNameField");
+  const aiText = $("ahwaAiOppNameText");
+  const redLabel = $("ahwaTeamBLabel");
+  const blueInput = $("ahwaTeamAInput");
+  const redInput = $("ahwaTeamBInput");
+  if (blueField) blueField.classList.toggle("hidden", oppMode === "ai");
+  if (aiField) aiField.classList.toggle("hidden", oppMode !== "ai");
+  if (aiText) {
+    const pName = isAr ? personaDef.nameAr || personaDef.name : personaDef.name;
+    aiText.textContent = `🤖 ${pName} (AI)`;
+  }
+  if (redLabel) {
+    redLabel.textContent = oppMode === "ai" ? t("ahwaYourNameLbl") : t("ahwaRedNameLbl");
+  }
+  const savedNames = loadSavedAhwaNames();
+  if (blueInput && !blueInput.dataset.userEdited && !blueInput.value) {
+    blueInput.value = savedNames.blue || "";
+  }
+  if (redInput && !redInput.dataset.userEdited && !redInput.value) {
+    redInput.value = savedNames.red || "";
+  }
   card.querySelectorAll("[data-setup-pool]").forEach((b) => {
     const act = b.dataset.setupPool === activePool;
     b.classList.toggle("active", act);
@@ -2636,17 +2693,25 @@ function renderAhwaSetupCard() {
   const countEl = $("ahwaSetupPoolCount");
   if (countEl) {
     const pool = getDraftThemePool(activePool);
-    const isAr = (((_d = i18n()) == null ? void 0 : _d.getLang()) || "en") === "ar";
     countEl.textContent = isAr ? `${pool.length} لاعب` : `${pool.length} players`;
   }
 }
 function launchAhwaDraftFromSetup() {
-  var _a, _b, _c, _d;
+  var _a, _b, _c, _d, _e, _f;
   if (!state.draft.active || state.live.active) return;
   const oppMode = state.draft.ahwaOpponentMode || "pass_play";
   const personaDef = getAhwaPersonaDef(state.draft.ahwaPersona);
+  const isAr = (((_e = i18n()) == null ? void 0 : _e.getLang()) || "en") === "ar";
+  const rawBlue = String(((_f = $("ahwaTeamAInput")) == null ? void 0 : _f.value) || "").trim().slice(0, 24);
+  const rawRed = String($("ahwaTeamBInput") && $("ahwaTeamBInput").value || "").trim().slice(0, 24);
+  saveAhwaNames(rawBlue, rawRed);
+  const defaultBlue = isAr ? "التشكيلة الزرقاء" : "Blue Tashkeela";
+  const defaultRed = isAr ? "التشكيلة الحمراء" : "Red Tashkeela";
   if ((_b = (_a = state.matchup) == null ? void 0 : _a.teams) == null ? void 0 : _b[0]) {
-    state.matchup.teams[0].name = oppMode === "ai" ? `${personaDef.name} (AI)` : "Blue Tashkeela";
+    state.matchup.teams[0].name = oppMode === "ai" ? `${personaDef.name} (AI)` : rawBlue || defaultBlue;
+  }
+  if (state.matchup && state.matchup.teams && state.matchup.teams[1]) {
+    state.matchup.teams[1].name = rawRed || defaultRed;
   }
   state.draft.ahwaPhase = "ban";
   state.draft.localBanTurn = 0;
@@ -2661,8 +2726,8 @@ function launchAhwaDraftFromSetup() {
   if (oppMode === "ai") {
     scheduleAhwaAiStep();
   }
-  const bar = $("draftBar");
-  if (bar) bar.scrollIntoView({ behavior: "smooth", block: "start" });
+  const stepper = $("matchFlowStepper") || $("draftBar");
+  if (stepper) stepper.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 const AHWA_AI_PERSONAS = {
   el_mo3allem: {
@@ -4211,6 +4276,7 @@ function renderDraftBarInner() {
     stopDraftPickTimer();
     document.body.classList.remove("mobile-drafting");
     updateMobileStickyTurnBar(null, total, total);
+    const enteredLockerNow = state.draft.ahwaPhase !== "locker" && state.draft.ahwaPhase !== "kickoff";
     if (state.draft.ahwaPhase !== "kickoff") {
       state.draft.ahwaPhase = "locker";
     }
@@ -4228,6 +4294,11 @@ function renderDraftBarInner() {
     }
     renderLockerRoomCard();
     renderPitchGhostSlot();
+    if (enteredLockerNow) {
+      syncAhwaPhaseClasses();
+      const topTarget = $("matchFlowStepper") || $("lockerRoomCard");
+      if (topTarget) topTarget.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     return;
   }
   state.draft.ahwaPhase = "draft";
@@ -8432,6 +8503,13 @@ function wireEvents() {
       renderAhwaSetupCard();
     });
   });
+  ["ahwaTeamAInput", "ahwaTeamBInput"].forEach((id) => {
+    const inp = $(id);
+    if (!inp) return;
+    inp.addEventListener("input", () => {
+      inp.dataset.userEdited = "1";
+    });
+  });
   const btnStartSetup = $("btnAhwaStartDraft");
   if (btnStartSetup) {
     btnStartSetup.addEventListener("click", launchAhwaDraftFromSetup);
@@ -8442,6 +8520,16 @@ function wireEvents() {
       const stepNum = Number(btn.dataset.lockerToggle) || 1;
       setLockerOpenStep(stepNum);
       (_b2 = (_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playClick) == null ? void 0 : _b2.call(_a2);
+    });
+  });
+  document.querySelectorAll("#lockerRoomCard [data-locker-next]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      var _a2, _b2;
+      const nextStep = Number(btn.dataset.lockerNext) || 3;
+      setLockerOpenStep(nextStep);
+      (_b2 = (_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playClick) == null ? void 0 : _b2.call(_a2);
+      const stepEl = document.querySelector(`#lockerRoomCard [data-locker-step="${nextStep}"]`);
+      if (stepEl) stepEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   });
   const btnLockBlue = $("btnLockBlueHandToRed");

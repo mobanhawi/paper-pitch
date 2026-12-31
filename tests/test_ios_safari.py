@@ -81,7 +81,10 @@ class SafariCompatStaticTests(unittest.TestCase):
     def test_all_html_pages_load_compat_js_first_and_have_no_es2020_inline_scripts(self) -> None:
         for html_path in sorted(PUBLIC_DIR.glob("*.html")):
             html = html_path.read_text(encoding="utf-8")
-            self.assertIn('<script src="/compat.js"></script>', html, f"Missing compat.js in {html_path.name}")
+            self.assertIsNotNone(
+                re.search(r'<script src="/compat\.js(?:\?[^"]*)?"></script>', html),
+                f"Missing compat.js in {html_path.name}",
+            )
             self.assertLess(
                 html.index('/compat.js'),
                 html.index('/i18n.js'),
@@ -92,6 +95,13 @@ class SafariCompatStaticTests(unittest.TestCase):
                     continue
                 self.assertNotIn("?.", script_body, f"Inline script in {html_path.name} uses `?.`")
                 self.assertNotIn("??", script_body, f"Inline script in {html_path.name} uses `??`")
+
+    def test_all_html_data_i18n_keys_exist_in_i18n_js(self) -> None:
+        html = (PUBLIC_DIR / "index.html").read_text(encoding="utf-8")
+        i18n_js = (PUBLIC_DIR / "i18n.js").read_text(encoding="utf-8")
+        keys = sorted(set(re.findall(r'data-i18n(?:-[a-z]+)?="([^"]+)"', html)))
+        missing = [k for k in keys if f"{k}:" not in i18n_js and f'"{k}":' not in i18n_js]
+        self.assertEqual(missing, [], f"Missing data-i18n keys in public/i18n.js: {missing}")
 
 
 @unittest.skipIf(sync_playwright is None, "Playwright not installed")
@@ -239,8 +249,13 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
                 page.locator("#setupTimerSelect").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
                 16.0,
             )
-            # Pick vs Ahwa AI (1P) + 1-Match Final right in Step 0, then Start Draft
+            # Pick vs Ahwa AI (1P) + Custom Team Name + 1-Match Final right in Step 0, then Start Draft
+            self.assertGreaterEqual(
+                page.locator("#ahwaTeamBInput").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
+                16.0,
+            )
             page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            page.fill("#ahwaTeamBInput", "Yoyo Tashkeela")
             page.click('#ahwaSetupCard [data-setup-series="1"]')
             page.click("#btnAhwaStartDraft")
 
@@ -263,6 +278,12 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             # War of Nerves starts collapsed behind compact drawer pill during drafting
             page.wait_for_selector("#btnToggleMindGamesDrawer", state="visible", timeout=5_000)
             self.assertFalse(page.locator("#draftMindGamesBar").is_visible())
+            # Open War of Nerves drawer, draw 1 of 4, verify crystal-clear status + WHEN timing tag
+            page.click("#btnToggleMindGamesDrawer")
+            page.wait_for_selector("#draftMindGamesBar [data-mg-draw]", timeout=5_000)
+            page.locator("#draftMindGamesBar [data-mg-draw]").first.click()
+            page.wait_for_selector("#draftMindGamesBar .mg-status-tag", timeout=5_000)
+            self.assertTrue(page.locator("#draftMindGamesBar .mg-when-tag").is_visible())
             # Chem View button stays visible on mobile pitch toolbar
             self.assertTrue(page.locator("#btnChemXray").is_visible())
             order_check = page.evaluate(
@@ -278,11 +299,22 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             self.assertGreaterEqual(order_check["searchFs"], 16.0)
             self.assertGreaterEqual(order_check["timerFs"], 16.0)
 
-            # 3. Quick Fill -> Guided Locker Room -> 1-Match Final runs 1 game + 45' Halftime!
+            # 3. Quick Fill -> Guided Locker Room sits ABOVE #soccerPitch -> 1-Match Final runs 1 game + 45' Halftime!
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=12_000)
             self.assertIn("Open Locker Room", page.locator("#btnDraftKickoff").inner_text())
             page.wait_for_selector("#lockerRoomCard:not(.hidden)", timeout=8_000)
+            locker_vs_pitch = page.evaluate(
+                """() => ({
+                    lockerTop: document.getElementById('lockerRoomCard').getBoundingClientRect().top,
+                    pitchTop: document.getElementById('soccerPitch').getBoundingClientRect().top,
+                })"""
+            )
+            self.assertLess(
+                locker_vs_pitch["lockerTop"],
+                locker_vs_pitch["pitchTop"],
+                "In Phase 3, #lockerRoomCard must sit ABOVE #soccerPitch",
+            )
 
             chem_legend = page.locator("#pitchChemLegend").inner_text()
             self.assertIn("+7", chem_legend, f"Expected +7 in chemistry legend, got: {chem_legend!r}")
@@ -292,9 +324,12 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             page.wait_for_selector("#lockerInlineToast:not(.hidden)", timeout=5_000)
             self.assertIn("Captain", page.locator("#lockerInlineToast").inner_text())
 
-            # Pick Red Captain -> opens Sub-step 2 automatically -> Kick Off straight to Pre-Match Studio
+            # Pick Red Captain -> opens Sub-step 2 automatically -> Next button opens Sub-step 3 -> Kick Off
             page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=8_000)
             page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
+            page.click('#lockerRoomCard [data-locker-next="3"]')
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="3"].is-open', timeout=5_000)
             page.click("#btnLockerKickoff")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             # Unused War of Nerves card appears as inline banner inside Pre-Match Studio (no extra modal)
@@ -307,11 +342,15 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             page.wait_for_selector("#resultsSection:not(.hidden)", timeout=10_000)
             # Stepper remains visible and highlights Step 4 (Kick Off)
             self.assertTrue(page.locator('#matchFlowStepper [data-flow-step="kickoff"]').evaluate("el => el.classList.contains('is-active')"))
-            # Close outcome modal if shown and verify post-match next-step CTAs
+            # Verify custom team name persisted and Victory Modal buttons NEVER show raw i18n keys
             if page.locator("#btnCloseOutcomeModal").is_visible():
-                self.assertTrue(page.locator("#btnOutcomeRematch").is_visible())
+                self.assertIn("Yoyo Tashkeela", page.locator("#resultOutcomeScore").inner_text())
+                rematch_txt = page.locator("#btnOutcomeRematch").inner_text()
+                self.assertIn("Rematch", rematch_txt)
+                self.assertNotIn("btnPost", rematch_txt)
                 page.click("#btnCloseOutcomeModal")
-            self.assertTrue(page.locator("#btnResultsRematch").is_visible())
+            self.assertIn("Rematch", page.locator("#btnResultsRematch").inner_text())
+            self.assertNotIn("btnPost", page.locator("#btnResultsRematch").inner_text())
             self.assertTrue(page.locator("#btnResultsNewDraft").is_visible())
             self.assertTrue(page.locator("#btnResultsChangeMode").is_visible())
             total_played = page.evaluate("() => window.ElTashkeelaApp ? document.querySelector('#numGamesInput')?.value : ''")

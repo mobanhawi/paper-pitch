@@ -850,7 +850,14 @@
     btnPostChangeMode: "🏠 Change Mode",
     btnPostRematchShort: "🔄 Rematch",
     btnPostNewDraftShort: "⚡ New Draft",
-    btnPostChangeModeShort: "🏠 Modes"
+    btnPostChangeModeShort: "🏠 Modes",
+    leagueStepLobby: "1. Lobby",
+    leagueStepDraft: "2. 5v5 Draft",
+    leagueStepSeason: "3. Season",
+    btnLeagueChangeMode: "🏠 Change Mode",
+    dailyRoad1: "1. Today's XI",
+    dailyRoad2: "2. Draft 11",
+    dailyRoad3: "3. Tactics & Final"
   });
   Object.assign(TRANSLATIONS.ar, {
     dailyKicker: "يومي",
@@ -922,7 +929,14 @@
     btnPostChangeMode: "🏠 غيّر المود",
     btnPostRematchShort: "🔄 ماتش تاني",
     btnPostNewDraftShort: "⚡ اختيار جديد",
-    btnPostChangeModeShort: "🏠 المودات"
+    btnPostChangeModeShort: "🏠 المودات",
+    leagueStepLobby: "١. التجهيز",
+    leagueStepDraft: "٢. اختار الخماسي",
+    leagueStepSeason: "٣. الدوري",
+    btnLeagueChangeMode: "🏠 غيّر المود",
+    dailyRoad1: "١. تحدي النهارده",
+    dailyRoad2: "٢. اختار ١١",
+    dailyRoad3: "٣. خطة ونهائي"
   });
   const POS_LABELS_AR = {
     GK: "حارس مرمى",

@@ -892,6 +892,9 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.select_option("#khomasyHumansSelect", "1")
             page.click("#btnStartLocalKhomasy")
             page.wait_for_selector("#leagueDraftArea:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator("#leagueFlowStepper").is_visible(), "Khomasy 3-step stepper should be visible")
+            self.assertTrue(page.locator("#leagueStageGuide").is_visible(), "Khomasy Stage Guide Card should be visible")
+            self.assertIn("STEP 2 OF 3", page.locator("#leagueStageBadge").inner_text())
 
             # Human Seat 0 picks first -> title must say Your Pick (not Pass phone), Queue & Force-Pick hidden
             title_txt = page.locator("#leagueTurnTitle").inner_text()
@@ -1050,9 +1053,11 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 "#btnSkipReveal must be hidden after closing result outcome modal",
             )
 
-            # Closing draft bar hides match flow stepper
-            if page.locator("#btnDraftClose").is_visible():
-                page.click("#btnDraftClose")
+            # Stage 4 isolation: stale Draft & Locker cards stay hidden during Results; Change Mode hides stepper
+            self.assertFalse(page.locator("#draftBar").is_visible(), "#draftBar should be hidden during Stage 4 Results")
+            self.assertFalse(page.locator("#lockerRoomCard").is_visible(), "#lockerRoomCard should be hidden during Stage 4 Results")
+            self.assertTrue(page.locator("#stageGuideBanner").is_visible(), "Stage Guide Banner should stay visible")
+            page.click("#btnResultsChangeMode")
             page.wait_for_selector("#matchFlowStepper", state="hidden", timeout=5_000)
 
             # Arabic RTL check for no horizontal overflow

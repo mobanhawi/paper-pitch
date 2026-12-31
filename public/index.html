@@ -19,15 +19,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=46" />
-  <link rel="stylesheet" href="/theme-print.css?v=46" />
-  <link rel="stylesheet" href="/chemistry.css?v=46" />
-  <link rel="stylesheet" href="/theater.css?v=46" />
-  <link rel="stylesheet" href="/daily.css?v=46" />
-  <link rel="stylesheet" href="/titles.css?v=46" />
-  <link rel="stylesheet" href="/videos.css?v=46" />
-  <link rel="stylesheet" href="/mindgames.css?v=46" />
-  <link rel="stylesheet" href="/guide.css?v=46" />
+  <link rel="stylesheet" href="/styles.css?v=47" />
+  <link rel="stylesheet" href="/theme-print.css?v=47" />
+  <link rel="stylesheet" href="/chemistry.css?v=47" />
+  <link rel="stylesheet" href="/theater.css?v=47" />
+  <link rel="stylesheet" href="/daily.css?v=47" />
+  <link rel="stylesheet" href="/titles.css?v=47" />
+  <link rel="stylesheet" href="/videos.css?v=47" />
+  <link rel="stylesheet" href="/mindgames.css?v=47" />
+  <link rel="stylesheet" href="/guide.css?v=47" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body data-tip-url="https://ko-fi.com/n8bibo" data-tip-every="3">
@@ -274,6 +274,18 @@
 
     <!-- 5-PLAYER MINI-LEAGUE ROOM SECTION -->
     <section id="leagueSection" class="league-section hidden" aria-live="polite">
+      <nav id="leagueFlowStepper" class="match-flow-stepper league-flow-stepper" aria-label="Khomasy 5v5 progress">
+        <span class="flow-step-chip is-active" data-league-step="lobby" data-i18n="leagueStepLobby">1. Lobby</span>
+        <span class="flow-step-chip" data-league-step="draft" data-i18n="leagueStepDraft">2. 5v5 Draft</span>
+        <span class="flow-step-chip" data-league-step="season" data-i18n="leagueStepSeason">3. Season</span>
+      </nav>
+      <div id="leagueStageGuide" class="stage-guide-card hidden" role="status" aria-live="polite">
+        <div class="stage-guide-top">
+          <span id="leagueStageBadge" class="stage-guide-badge">KHOMASY 5v5 · STEP 1 OF 3</span>
+          <strong id="leagueStageTitle" class="stage-guide-title">5-Player League Setup</strong>
+        </div>
+        <p id="leagueStageDesc" class="stage-guide-desc"></p>
+      </div>
       <div class="live-room-bar league-bar">
         <div class="live-bar-top">
           <div class="live-bar-id">
@@ -402,6 +414,7 @@
             <div class="league-result-actions">
               <button id="btnShareLeagueReceipt" class="btn btn-kickoff btn-xs" type="button" data-i18n="btnLeagueReceipt">Share League Card</button>
               <button id="btnLeagueRunItBack" class="btn btn-sun btn-xs hidden" type="button">Run It Back · Season 2 (5th Picks 1st)</button>
+              <button id="btnLeagueChangeMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnLeagueChangeMode">🏠 Change Mode</button>
             </div>
           </div>
           <div class="table-scroll">
@@ -571,13 +584,20 @@
         </div>
       </div>
 
-      <!-- 4-Step Guided Match Flow Stepper & Optional Hint Bar -->
+      <!-- 4-Step Guided Match Flow Stepper & Stage Guide Card -->
       <nav id="matchFlowStepper" class="match-flow-stepper hidden" aria-label="Match progress">
         <button type="button" class="flow-step-chip" data-flow-step="ban" data-i18n="flowStepBan">1. Ban</button>
         <button type="button" class="flow-step-chip" data-flow-step="draft" data-i18n="flowStepDraft">2. Pick XI</button>
         <button type="button" class="flow-step-chip" data-flow-step="locker" data-i18n="flowStepLocker">3. Locker Room</button>
         <button type="button" class="flow-step-chip" data-flow-step="kickoff" data-i18n="flowStepKickoff">4. Kick Off</button>
       </nav>
+      <div id="stageGuideBanner" class="stage-guide-card hidden" role="status" aria-live="polite">
+        <div class="stage-guide-top">
+          <span id="stageGuideBadge" class="stage-guide-badge">STEP 1 OF 4</span>
+          <strong id="stageGuideTitle" class="stage-guide-title">Ban 1 Star</strong>
+        </div>
+        <p id="stageGuideDesc" class="stage-guide-desc"></p>
+      </div>
       <div id="guidedHintBar" class="guided-hint-bar hidden" role="status" aria-live="polite">
         <span id="guidedHintText" class="guided-hint-text"></span>
         <button id="btnGuidedHintsToggle" class="guided-hint-toggle is-on" type="button" aria-pressed="true" data-i18n="guidedHintsOn">Hints: On</button>
@@ -1835,20 +1855,20 @@
     </div>
   </div>
 
-  <script src="/compat.js?v=46"></script>
-  <script src="/i18n.js?v=46"></script>
-  <script src="/wasm_exec.js?v=46"></script>
-  <script src="/kit-avatars.js?v=46"></script>
-  <script src="/chemistry.js?v=46"></script>
-  <script src="/sfx.js?v=46"></script>
-  <script src="/theater.js?v=46"></script>
-  <script src="/titles.js?v=46"></script>
-  <script src="/videos.js?v=46"></script>
-  <script src="/receipt.js?v=46"></script>
-  <script src="/mindgames.js?v=46"></script>
-  <script src="/daily.js?v=46"></script>
-  <script src="/tipjar.js?v=46"></script>
-  <script src="/app.js?v=46"></script>
-  <script src="/league.js?v=46"></script>
+  <script src="/compat.js?v=47"></script>
+  <script src="/i18n.js?v=47"></script>
+  <script src="/wasm_exec.js?v=47"></script>
+  <script src="/kit-avatars.js?v=47"></script>
+  <script src="/chemistry.js?v=47"></script>
+  <script src="/sfx.js?v=47"></script>
+  <script src="/theater.js?v=47"></script>
+  <script src="/titles.js?v=47"></script>
+  <script src="/videos.js?v=47"></script>
+  <script src="/receipt.js?v=47"></script>
+  <script src="/mindgames.js?v=47"></script>
+  <script src="/daily.js?v=47"></script>
+  <script src="/tipjar.js?v=47"></script>
+  <script src="/app.js?v=47"></script>
+  <script src="/league.js?v=47"></script>
 </body>
 </html>

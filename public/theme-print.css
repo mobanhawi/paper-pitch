@@ -6606,4 +6606,140 @@ body.ahwa-phase-locker #pitchSection > .board-workspace { order: 7; }
   text-overflow: ellipsis;
 }
 
+/* ========================================================================== */
+/* PR #47: Unified Stage-Card Flow Across All 4 Game Modes                    */
+/* ========================================================================== */
+
+@keyframes stageCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stage-guide-card {
+  margin: 0.45rem 0 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 2px solid #121417;
+  box-shadow: 0 3px 0 #121417;
+  animation: stageCardIn 0.2s ease-out;
+}
+.stage-guide-card.stage-setup {
+  background: linear-gradient(135deg, #fffdf5 0%, #fef9e7 100%);
+  border-color: #b45309;
+  box-shadow: 0 3px 0 #b45309;
+}
+.stage-guide-card.stage-ban {
+  background: linear-gradient(135deg, #fff5f5 0%, #fee2e2 100%);
+  border-color: #b91c1c;
+  box-shadow: 0 3px 0 #b91c1c;
+}
+.stage-guide-card.stage-draft {
+  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  border-color: #15803d;
+  box-shadow: 0 3px 0 #15803d;
+}
+.stage-guide-card.stage-locker {
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  border-color: #1d4ed8;
+  box-shadow: 0 3px 0 #1d4ed8;
+}
+.stage-guide-card.stage-kickoff {
+  background: linear-gradient(135deg, #fefce8 0%, #fef08a 100%);
+  border-color: #121417;
+  box-shadow: 0 3px 0 #121417;
+}
+.stage-guide-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.28rem;
+}
+.stage-guide-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background: #121417;
+  color: #fcf9f2;
+}
+.stage-guide-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #121417;
+}
+.stage-guide-desc {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.42;
+  color: #1f2937;
+}
+[dir="rtl"] .stage-guide-badge {
+  letter-spacing: 0 !important;
+  text-transform: none;
+}
+
+/* Keep #stageGuideBanner pinned right below #matchFlowStepper during Locker Room */
+body.ahwa-phase-locker #stageGuideBanner {
+  order: 2;
+}
+body.ahwa-phase-locker #guidedHintBar {
+  order: 2;
+}
+
+/* Clean Stage 4 Isolation: hide old Draft/Locker cards while Match Theater or Results are active */
+body.ahwa-phase-kickoff #draftBar,
+body.ahwa-phase-kickoff #lockerRoomCard,
+body.ahwa-phase-kickoff #preKickoffSummaryBar,
+body.ahwa-phase-kickoff #pitchSection > .sim-controls {
+  display: none !important;
+}
+
+/* Clean Online 1v1 Stage Isolation: Lobby & Ban show only the active Stage Card */
+body.live-phase-lobby #pitchSection > .section-bar,
+body.live-phase-lobby #pitchSection > .scoreboard-strip,
+body.live-phase-lobby #pitchSection > .board-workspace,
+body.live-phase-lobby #lockerRoomCard,
+body.live-phase-lobby #preKickoffSummaryBar,
+body.live-phase-lobby #pitchSection > .sim-controls,
+body.live-phase-ban #pitchSection > .section-bar,
+body.live-phase-ban #pitchSection > .scoreboard-strip,
+body.live-phase-ban #pitchSection > .board-workspace,
+body.live-phase-ban #lockerRoomCard,
+body.live-phase-ban #preKickoffSummaryBar,
+body.live-phase-ban #pitchSection > .sim-controls {
+  display: none !important;
+}
+
+/* Daily Stage Card Polish */
+.daily-roadmap-strip {
+  margin-top: 0.4rem;
+}
+.daily-roadmap-strip .ahwa-road-chip.is-active {
+  background: #121417;
+  color: #fcf9f2;
+  border-color: #121417;
+}
+.daily-stage-guide {
+  margin-bottom: 0.7rem;
+}
+
+/* Khomasy 3-Step Stepper */
+.league-flow-stepper {
+  margin-bottom: 0.45rem;
+}
+
+
 

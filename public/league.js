@@ -642,6 +642,64 @@
       }
     }
   }
+  function renderLeagueStageGuide(league) {
+    var _a2, _b2;
+    const stepper = $("leagueFlowStepper");
+    const card = $("leagueStageGuide");
+    const badgeEl = $("leagueStageBadge");
+    const titleEl = $("leagueStageTitle");
+    const descEl = $("leagueStageDesc");
+    if (!league || !card || !badgeEl || !titleEl || !descEl) return;
+    const isAr = (((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) || "en") === "ar";
+    const phase = league.phase || "lobby";
+    const stepIdx = phase === "lobby" ? 0 : phase === "drafting" ? 1 : 2;
+    if (stepper) {
+      const order = ["lobby", "draft", "season"];
+      order.forEach((key, idx) => {
+        const chip = stepper.querySelector(`[data-league-step="${key}"]`);
+        if (!chip) return;
+        chip.classList.toggle("is-active", idx === stepIdx);
+        chip.classList.toggle("is-done", idx < stepIdx);
+      });
+    }
+    const modeTag = isAr ? "حجز خماسي ٥ ضد ٥" : "KHOMASY 5v5";
+    let badge = "";
+    let title = "";
+    let desc = "";
+    let tone = "stage-setup";
+    if (phase === "lobby") {
+      badge = `${modeTag} · ${isAr ? "خطوة ١ من ٣" : "STEP 1 OF 3"}`;
+      title = isAr ? "اعزم صحابك وابدأ الخماسي" : "Invite Friends & Start Draft";
+      desc = isAr ? "انسخ رابط الحجز لحد ٤ صحاب، أو اضغط ابدأ الاختيار دلوقتي والـ AI هيكمّل باقي المقاعد." : "Share the invite link with up to 4 friends, or tap Start Draft Now to fill any open seats with AI.";
+      tone = "stage-setup";
+    } else if (phase === "drafting") {
+      const slot = league.currentSlot;
+      const seat = slot && league.seats ? league.seats[slot.seatIdx] : null;
+      const seatName = seat && seat.name || (isAr ? "لاعب" : "Manager");
+      const humanSeats = (league.seats || []).filter((s) => s && !s.isAi).length;
+      badge = `${modeTag} · ${isAr ? "خطوة ٢ من ٣" : "STEP 2 OF 3"}`;
+      if (league.localMode && humanSeats <= 1) {
+        title = isAr ? "دورك تختار لاعبك الجاي!" : "Your Pick! Draft Your Next 5v5 Star";
+        desc = isAr ? "اضغط على أي لاعب تحت عشان تضمه لتشكيلتك الخماسية في حدود الميزانية. الـ ٤ فرق الـ AI هيختاروا بعدك على طول!" : "Tap any player below to draft into your 5v5 squad within budget. The 4 AI teams pick automatically right after you!";
+      } else if (league.localMode) {
+        title = isAr ? `دور ${seatName} في الاختيار` : `${seatName}'s Turn to Pick`;
+        desc = isAr ? `باصي الموبايل لـ ${seatName} عشان يختار لاعبه الجاي، وبعدها باصي للمدرب اللي بعده!` : `Pass the phone to ${seatName} to tap their next 5v5 star, then hand off to the next manager!`;
+      } else {
+        title = isAr ? "اختيار الخماسي ع الهوا" : "Live 5v5 Snake Draft";
+        desc = isAr ? "اختار لاعبك في دورك قبل ما الـ ١٥ ثانية يخلصوا، أو اضغط +قائمة عشان يختارلك أوتوماتيك!" : "Pick 1 star on your turn before the 15s clock expires, or tap +Queue while waiting for auto-pick!";
+      }
+      tone = "stage-draft";
+    } else {
+      badge = `${modeTag} · ${isAr ? "خطوة ٣ من ٣" : "STEP 3 OF 3"}`;
+      title = isAr ? "موسم الـ ٢٠ ماتش والجدول النهائي" : "20-Match Season & Final Table";
+      desc = isAr ? "اتفرج على الـ ١٠ جولات، شوف مين البطل ومين هبط، واضغط العب الموسم التاني أو غيّر المود!" : "Watch all 10 matchdays play out, check the Champion & Wooden Spoon, then tap Run It Back or Change Mode!";
+      tone = "stage-kickoff";
+    }
+    badgeEl.textContent = badge;
+    titleEl.textContent = title;
+    descEl.textContent = desc;
+    card.className = `stage-guide-card ${tone}`;
+  }
   function handleLeagueSnapshot(league) {
     var _a2, _b2, _c, _d, _e;
     leagueState.snapshot = league;
@@ -650,6 +708,7 @@
     }
     renderLeagueBar(league);
     renderLeagueSeats(league);
+    renderLeagueStageGuide(league);
     const isLobby = league.phase === "lobby";
     const isDrafting = league.phase === "drafting";
     const isFinished = league.phase === "finished";
@@ -1678,6 +1737,13 @@ ${shareUrl}`
       }
     });
     (_k = $("btnLeaveLeague")) == null ? void 0 : _k.addEventListener("click", () => leaveLeague());
+    const btnLeagueChange = $("btnLeagueChangeMode");
+    if (btnLeagueChange) {
+      btnLeagueChange.addEventListener("click", () => {
+        leaveLeague();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
     (_l = $("btnLeagueStartNow")) == null ? void 0 : _l.addEventListener("click", () => sendAction({ type: "start_draft" }));
     (_m = $("btnLeagueForcePick")) == null ? void 0 : _m.addEventListener("click", () => sendAction({ type: "force_pick" }));
     (_n = $("leagueSearchInput")) == null ? void 0 : _n.addEventListener("input", (e) => {

@@ -510,8 +510,15 @@
       (liveRole === "red" || liveRole === "blue") &&
       (livePhase === "drafting" || livePhase === "ready" || livePhase === "captain")
     );
+    const hasUnusedSoloCard = (mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0;
+    const soloFinalCall = Boolean(
+      ctx && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && !ctx.slot &&
+      (ctx.matchup?.teams?.[0]?.players?.length || 0) > 0 &&
+      (ctx.matchup?.teams?.[1]?.players?.length || 0) > 0 &&
+      hasUnusedSoloCard
+    );
     const soloEligible = Boolean(
-      ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot
+      (ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot) || soloFinalCall
     );
 
     if (!bar) return;
@@ -531,9 +538,19 @@
     }
     bar.classList.remove("hidden");
 
+    if (soloFinalCall) {
+      if (mgState.finalCallTeamIdx !== 0 && mgState.finalCallTeamIdx !== 1) {
+        mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
+      } else if ((mgState.tokens[mgState.finalCallTeamIdx] || 0) <= 0) {
+        mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
+      }
+    }
+
     const activeTeamIdx = isLive
       ? (liveRole === "blue" ? 0 : 1)
-      : ctx.slot.teamIdx;
+      : soloFinalCall
+        ? mgState.finalCallTeamIdx
+        : ctx.slot.teamIdx;
     const oppTeamIdx = activeTeamIdx === 1 ? 0 : 1;
 
     bar.classList.toggle("is-team-blue", activeTeamIdx === 0);
@@ -553,8 +570,32 @@
         : (isAr ? "🔴 كارت الفريق الأحمر" : "🔴 Red Squad's Card");
 
     const oppBadge = buildOppStatusHtml(isLive, isAr, ctx.liveRoom, oppTeamIdx);
-    const kickerTitle = isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD";
-    const turnKey = `${ctx.step ?? 0}:${activeTeamIdx}`;
+    const kickerTitle = soloFinalCall
+      ? (isAr ? "حرب الأعصاب · آخر فرصة قبل الصفارة" : "WAR OF NERVES · FINAL PRE-KICKOFF PLAY")
+      : (isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD");
+    const turnKey = `${soloFinalCall ? "final" : (ctx.step ?? 0)}:${activeTeamIdx}`;
+    const showNudgePill = !isUsed && (soloFinalCall || Number(ctx.step || 0) >= 5 || (isLive && livePhase === "captain"));
+    const nudgePillHtml = showNudgePill
+      ? `<span class="mg-nudge-pill">${esc(isAr ? "🔥 العب كارتك قبل الصفارة!" : "🔥 Play your card before kickoff!")}</span>`
+      : "";
+    const finalTeamTabsHtml = soloFinalCall
+      ? `<div class="mg-final-tabs">` +
+        `<button type="button" class="mg-final-tab ${activeTeamIdx === 0 ? "is-active is-blue" : ""}" data-mg-final-team="0">🔵 ${esc(isAr ? "الأزرق" : "Blue")}${(mgState.tokens[0] || 0) <= 0 ? " ✓" : ""}</button>` +
+        `<button type="button" class="mg-final-tab ${activeTeamIdx === 1 ? "is-active is-red" : ""}" data-mg-final-team="1">🔴 ${esc(isAr ? "الأحمر" : "Red")}${(mgState.tokens[1] || 0) <= 0 ? " ✓" : ""}</button>` +
+        `</div>`
+      : "";
+
+    const bindFinalTeamTabs = () => {
+      if (!soloFinalCall) return;
+      bar.querySelectorAll("[data-mg-final-team]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mgState.finalCallTeamIdx = Number(btn.getAttribute("data-mg-final-team")) === 0 ? 0 : 1;
+          mgState.activeMode = null;
+          clearStealTargets();
+          renderMindGamesBar(ctx);
+        });
+      });
+    };
 
     // Phase 1: Shuffled 4 face-down cards — pick 1!
     if (!cardId) {
@@ -576,6 +617,8 @@
       bar.innerHTML =
         `<div class="mg-owner-row">` +
         `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
+        finalTeamTabsHtml +
+        nudgePillHtml +
         oppBadge +
         `</div>` +
         `<div class="mindgames-row">` +
@@ -586,6 +629,7 @@
         `</div>` +
         `<div class="mg-mystery-grid">${backsHtml}</div>`;
 
+      bindFinalTeamTabs();
       bar.querySelectorAll("[data-mg-draw]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const slotIdx = Number(btn.getAttribute("data-mg-draw")) || 0;
@@ -593,9 +637,9 @@
           if (isLive) {
             ctx.sendLiveAction?.({ type: "draw_trump_card", slot: slotIdx });
           } else {
-            const deck = mgState.decks[activeTeamIdx] || TRUMP_IDS;
-            mgState.drawnCard[activeTeamIdx] = deck[slotIdx % deck.length];
-            // Reveal immediately after drawing on this turn; auto-masks when turn cycles back
+            // At 22/22 final call, deal a card playable with full squads (El Hakam Ma3ana swap)
+            const lateDeck = soloFinalCall ? ["hakam", "hakam", "hakam", "hakam"] : (mgState.decks[activeTeamIdx] || TRUMP_IDS);
+            mgState.drawnCard[activeTeamIdx] = lateDeck[slotIdx % lateDeck.length];
             mgState.revealedForTurnKey = turnKey;
             mgState.hiddenForTurnKey = "";
             renderMindGamesBar(ctx);
@@ -609,6 +653,7 @@
     const isMasked =
       !isLive &&
       !isUsed &&
+      !soloFinalCall &&
       (mgState.hiddenForTurnKey === turnKey || mgState.revealedForTurnKey !== turnKey);
 
     if (isMasked) {
@@ -621,6 +666,7 @@
       bar.innerHTML =
         `<div class="mg-owner-row">` +
         `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
+        nudgePillHtml +
         oppBadge +
         `</div>` +
         `<div class="mg-privacy-mask">` +
@@ -652,23 +698,36 @@
 
     let canPlay = !isUsed;
     let lockReason = "";
+    let lateSwapFallback = false;
     if (cardDef.action === "block") {
       if (!blockTarget) {
-        canPlay = false;
-        lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+        if (soloFinalCall && oppPlayers.length > 0 && myPlayers.length > 0) {
+          lateSwapFallback = true;
+        } else {
+          canPlay = false;
+          lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+        }
       }
     } else if (cardDef.action === "steal") {
       if (myPlayers.length >= 11) {
-        canPlay = false;
-        lockReason = isAr ? "تشكيلتك اكتملت خلاص" : "Your XI is already full";
+        if (soloFinalCall && oppPlayers.length > 0 && myPlayers.length > 0) {
+          lateSwapFallback = true;
+        } else {
+          canPlay = false;
+          lockReason = isAr ? "تشكيلتك اكتملت خلاص" : "Your XI is already full";
+        }
       } else if (oppPlayers.length === 0) {
         canPlay = false;
         lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
       }
     } else if (cardDef.action === "stick") {
       if (oppOpenSlots.length === 0) {
-        canPlay = false;
-        lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+        if (soloFinalCall && oppPlayers.length > 0 && myPlayers.length > 0) {
+          lateSwapFallback = true;
+        } else {
+          canPlay = false;
+          lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+        }
       }
     } else if (cardDef.action === "swap") {
       if (oppPlayers.length === 0 || myPlayers.length === 0) {
@@ -682,7 +741,11 @@
     // Explicit how-to-use copy naming exact target / swapped player
     const rawHow = isAr ? cardDef.howAr : cardDef.howEn;
     let howText = rawHow;
-    if (cardDef.action === "block") {
+    if (lateSwapFallback) {
+      howText = isAr
+        ? "الدرافت خلص — اضغط لتبديل آخر لاعب عندك مع أي نجم عند خصمك قبل الصفارة!"
+        : "Draft finished — tap to trigger a Late Whistle Swap with any opponent star before kickoff!";
+    } else if (cardDef.action === "block") {
       const targetName = blockTarget ? getPlayerDisplay(blockTarget) : (isAr ? "أقوى نجم" : "#1 star");
       howText = rawHow.replaceAll("{target}", targetName);
     } else if (cardDef.action === "swap") {
@@ -723,7 +786,7 @@
         `<div class="mg-stick-tray">${cardsHtml}</div>`;
     }
 
-    const privacyToggleBtn = !isLive && !isUsed
+    const privacyToggleBtn = !isLive && !isUsed && !soloFinalCall
       ? `<button type="button" class="mg-privacy-btn" data-mg-hide="1">${isAr ? "👁 اخفي" : "👁 Hide"}</button>`
       : "";
     const unlockHintHtml = !canPlay && !isUsed && lockReason
@@ -731,11 +794,15 @@
       : "";
     const playBtnLabel = isUsed
       ? (isAr ? "تم اللعب ✓" : "Played ✓")
-      : (isAr ? `العب ${cardTitle}` : `Play ${cardTitle}`);
+      : lateSwapFallback
+        ? (isAr ? "تبديل الدقيقة 90" : "Late Whistle Swap")
+        : (isAr ? `العب ${cardTitle}` : `Play ${cardTitle}`);
 
     bar.innerHTML =
       `<div class="mg-owner-row">` +
       `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
+      finalTeamTabsHtml +
+      nudgePillHtml +
       `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div>` +
       `</div>` +
       `<div class="mindgames-row">` +
@@ -750,6 +817,7 @@
       `</div>` +
       modeHtml;
 
+    bindFinalTeamTabs();
     markStealTargets(activeTeamIdx);
 
     bar.querySelector('[data-mg-hide="1"]')?.addEventListener("click", () => {
@@ -762,6 +830,12 @@
 
     bar.querySelector('[data-mg-play="1"]')?.addEventListener("click", () => {
       if (!canPlay) return;
+      if (lateSwapFallback) {
+        mgState.activeMode = mgState.activeMode === "swap" ? null : "swap";
+        renderMindGamesBar(ctx);
+        if (mgState.activeMode) window.ElTashkeelaSfx?.playPop?.();
+        return;
+      }
       if (cardDef.action === "block" && blockTarget) {
         if (isLive) {
           ctx.sendLiveAction?.({
@@ -1664,6 +1738,40 @@
     return { offInDaily: false, trumps, bans };
   }
 
+  function getUnusedHumanTeams(liveRoom = null, isDaily = false, isGhost = false) {
+    if (isDaily || isGhost) return [];
+    if (liveRoom) {
+      const role = liveRoom.you?.role;
+      if (role !== "red" && role !== "blue") return [];
+      const ts = liveRoom.trumpState || {};
+      if (!ts.yourUsed) {
+        return [role === "blue" ? 0 : 1];
+      }
+      return [];
+    }
+    const unused = [];
+    if ((mgState.tokens[0] || 0) > 0) unused.push(0);
+    if ((mgState.tokens[1] || 0) > 0) unused.push(1);
+    return unused;
+  }
+
+  function focusPreKickoffTrumpBar(teamIdx = null) {
+    if (teamIdx === 0 || teamIdx === 1) {
+      mgState.finalCallTeamIdx = teamIdx;
+    }
+    if (mgState.lastCtx) {
+      renderMindGamesBar(mgState.lastCtx);
+    }
+    const bar = document.getElementById("draftMindGamesBar");
+    if (bar) {
+      bar.classList.remove("hidden");
+      bar.scrollIntoView({ behavior: "smooth", block: "center" });
+      bar.classList.remove("is-nudge-pulse");
+      void bar.offsetWidth;
+      bar.classList.add("is-nudge-pulse");
+    }
+  }
+
   window.ElTashkeelaMindGames = {
     resetForNewDraft,
     isLocallyBanned,
@@ -1673,6 +1781,8 @@
     handlePitchTokenTap,
     onDraftPickComplete,
     getPreKickoffStatus,
+    getUnusedHumanTeams,
+    focusPreKickoffTrumpBar,
     sayDraft,
     sayTheater,
     clearHesitationNudge,

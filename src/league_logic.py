@@ -563,25 +563,20 @@ def apply_league_action(
                 continue
             seen.add(nk)
             is_custom = bool(item.get("isCustom", False))
+            if is_custom:
+                continue
             raw_pos = str(item.get("pos") or "CM").upper()[:6]
             pos = raw_pos if raw_pos in VALID_POSITIONS else "CM"
-            if is_custom:
-                ovr = CUSTOM_PLAYER_MAX_OVR
-                pac = sho = pas = dri = dfn = phy = CUSTOM_PLAYER_OUTFIELD_STAT
-                gk = CUSTOM_PLAYER_MAX_OVR if pos == "GK" else 30
-                club = "Custom"
-                nation = ""
-            else:
-                ovr = clamp_int(item.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 80)
-                pac = clamp_int(item.get("pac"), 25, 99, ovr)
-                sho = clamp_int(item.get("sho"), 25, 99, ovr)
-                pas = clamp_int(item.get("pas"), 25, 99, ovr)
-                dri = clamp_int(item.get("dri"), 25, 99, ovr)
-                dfn = clamp_int(item.get("def"), 25, 99, ovr)
-                phy = clamp_int(item.get("phy"), 25, 99, ovr)
-                gk = clamp_int(item.get("gk"), 25, 99, 40)
-                club = str(item.get("club") or "")[:48]
-                nation = str(item.get("nation") or "")[:32]
+            ovr = clamp_int(item.get("ovr"), CATALOG_MIN_OVR, CATALOG_MAX_OVR, 80)
+            pac = clamp_int(item.get("pac"), 25, 99, ovr)
+            sho = clamp_int(item.get("sho"), 25, 99, ovr)
+            pas = clamp_int(item.get("pas"), 25, 99, ovr)
+            dri = clamp_int(item.get("dri"), 25, 99, ovr)
+            dfn = clamp_int(item.get("def"), 25, 99, ovr)
+            phy = clamp_int(item.get("phy"), 25, 99, ovr)
+            gk = clamp_int(item.get("gk"), 25, 99, 40)
+            club = str(item.get("club") or "")[:48]
+            nation = str(item.get("nation") or "")[:32]
             cleaned.append({
                 "id": str(item.get("id") or nk)[:64],
                 "name": name,
@@ -596,8 +591,8 @@ def apply_league_action(
                 "def": dfn,
                 "phy": phy,
                 "gk": gk,
-                "wiki": "" if is_custom else str(item.get("wiki") or "")[:120],
-                "isCustom": is_custom,
+                "wiki": str(item.get("wiki") or "")[:120],
+                "isCustom": False,
             })
         league["seats"][seat_idx]["queue"] = cleaned
         return {"kind": "broadcast"}
@@ -611,9 +606,11 @@ def apply_league_action(
         clean = sanitize_player(payload.get("player"), slot["pos"], slot["x"], slot["y"])
         if not clean:
             return {"kind": "error", "message": "Invalid player pick."}
+        if clean.get("isCustom"):
+            return {"kind": "error", "message": "Only official catalog players can be drafted."}
         active_pool = str(league.get("draftPool") or "all")
         if active_pool != "all":
-            if clean.get("isCustom") or not player_matches_pool(clean, active_pool):
+            if not player_matches_pool(clean, active_pool):
                 return {"kind": "error", "message": f"{clean['name']} is outside the locked {active_pool} pool!"}
         max_spend = team_max_spendable(league, seat_idx)
         price = get_player_budget_price(clean.get("ovr", 75))

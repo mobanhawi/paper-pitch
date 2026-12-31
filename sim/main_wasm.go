@@ -124,6 +124,22 @@ func jsExpertAnalysis(_ js.Value, args []js.Value) any {
 	return string(out)
 }
 
+func jsGetManagers(_ js.Value, _ []js.Value) any {
+	out, err := json.Marshal(GetAllManagers())
+	if err != nil {
+		return jsonError(fmt.Sprintf("marshal error: %v", err))
+	}
+	return string(out)
+}
+
+func jsGetStadiums(_ js.Value, _ []js.Value) any {
+	out, err := json.Marshal(GetAllStadiums())
+	if err != nil {
+		return jsonError(fmt.Sprintf("marshal error: %v", err))
+	}
+	return string(out)
+}
+
 func main() {
 	api := js.Global().Get("Object").New()
 	api.Set("initPlayerDB", js.FuncOf(jsInitPlayerDB))
@@ -133,6 +149,8 @@ func main() {
 	api.Set("simulateLeague", js.FuncOf(jsSimulateLeague))
 	api.Set("searchPlayers", js.FuncOf(jsSearchPlayers))
 	api.Set("expertAnalysis", js.FuncOf(jsExpertAnalysis))
+	api.Set("getManagers", js.FuncOf(jsGetManagers))
+	api.Set("getStadiums", js.FuncOf(jsGetStadiums))
 	js.Global().Set("PaperSoccerSim", api)
 
 	// Keep the Go runtime alive to handle calls from JS.

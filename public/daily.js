@@ -6,10 +6,10 @@
 
   const DAILY_EN = {
     dailyTriggerLabel: "Daily Tashkeela",
-    dailyTriggerSub: "Daily XI · UTC pool & cap · Streak",
+    dailyTriggerSub: "Daily XI · Daily pool & cap · Streak",
     dailyKicker: "DAILY",
     dailyTitle: "Daily Tashkeela",
-    dailySubtitle: "Same UTC pool, budget cap & opponent XI worldwide today. Beat it to build your streak!",
+    dailySubtitle: "Same Daily pool, budget cap & opponent XI worldwide today. Beat it to build your streak!",
     dailyStreakLabel: "Streak",
     dailyBestLabel: "Best",
     dailyPlayedLabel: "Played",
@@ -654,12 +654,66 @@
     }
 
     // Award captain armband (C) to highest-OVR starter
+    let captainId = "";
     if (players.length) {
       let capIdx = 0;
       for (let i = 1; i < players.length; i++) {
         if ((players[i].ovr || 0) > (players[capIdx].ovr || 0)) capIdx = i;
       }
       players[capIdx].isCaptain = true;
+      captainId = players[capIdx].id;
+    }
+
+    // Deterministically pick an authentic Coach & Home Stadium matching today's pool/tactic
+    let oppManager = "";
+    let oppStadium = "";
+    try {
+      const managersRaw = window.PaperSoccerSim?.getManagers?.();
+      const managers = Array.isArray(managersRaw)
+        ? managersRaw
+        : typeof managersRaw === "string"
+        ? JSON.parse(managersRaw)
+        : [];
+      if (managers.length) {
+        const styleMatched = managers.filter((m) => m.signatureStyle === oppTactic);
+        const poolMatched =
+          poolKey === "egypt_legends"
+            ? managers.filter((m) => m.category === "egypt")
+            : poolKey === "premier_league"
+            ? managers.filter((m) => m.category === "premier_league")
+            : poolKey === "la_liga"
+            ? managers.filter((m) => m.category === "la_liga")
+            : [];
+        const bothMatched = poolMatched.filter((m) => m.signatureStyle === oppTactic);
+        const mgrCandidates = bothMatched.length
+          ? bothMatched
+          : styleMatched.length
+          ? styleMatched
+          : poolMatched.length
+          ? poolMatched
+          : managers;
+        oppManager = mgrCandidates[Math.floor(rng() * mgrCandidates.length)]?.id || "";
+      }
+      const stadiumsRaw = window.PaperSoccerSim?.getStadiums?.();
+      const stadiums = Array.isArray(stadiumsRaw)
+        ? stadiumsRaw
+        : typeof stadiumsRaw === "string"
+        ? JSON.parse(stadiumsRaw)
+        : [];
+      if (stadiums.length) {
+        const stdMatched =
+          poolKey === "egypt_legends"
+            ? stadiums.filter((s) => s.category === "egypt")
+            : poolKey === "premier_league"
+            ? stadiums.filter((s) => s.category === "premier_league")
+            : poolKey === "la_liga"
+            ? stadiums.filter((s) => s.category === "la_liga")
+            : stadiums;
+        const stdCandidates = stdMatched.length ? stdMatched : stadiums;
+        oppStadium = stdCandidates[Math.floor(rng() * stdCandidates.length)]?.id || "";
+      }
+    } catch {
+      // Fallback cleanly if WASM not initialized yet
     }
 
     const avgOvr = players.length
@@ -693,6 +747,9 @@
       color: "#1b499b",
       formation: oppFormation,
       tactic: oppTactic,
+      manager: oppManager,
+      stadium: oppStadium,
+      captainId,
       avgOvr,
       att: avgAtt,
       def: avgDef,
@@ -955,6 +1012,9 @@
         color: spec.opponent.color,
         tactic: spec.oppTactic,
         formation: spec.oppFormation,
+        manager: spec.opponent.manager || "",
+        stadium: spec.opponent.stadium || "",
+        captainId: spec.opponent.captainId || "",
         players: spec.opponent.players,
       },
       onComplete: handleDailyMatchComplete,
@@ -1078,7 +1138,7 @@
 
     const specsHtml =
       `<div class="daily-specs-strip" role="list" aria-label="Daily challenge specs">` +
-      `<span class="daily-spec-pill" role="listitem">📅 ${esc(dateKey)} UTC</span>` +
+      `<span class="daily-spec-pill" role="listitem">📅 ${esc(dateKey)}</span>` +
       `<span class="daily-spec-pill" role="listitem">🏆 ${esc(poolLabel)}</span>` +
       `<span class="daily-spec-pill is-budget" role="listitem">💰 ${esc(tr("dailyBudgetChip", { cap: budgetCap }))}</span>` +
       `<span class="daily-spec-pill is-tactic" role="listitem">🧠 ${esc(oppTacticLabel)} (${esc(oppFormation)})</span>` +
@@ -1101,7 +1161,7 @@
       `<div class="daily-masthead">` +
       `<div class="daily-stamp-row">` +
       `<span class="daily-kicker">${esc(tr("dailyKicker"))}</span>` +
-      `<span class="daily-date-chip">📅 ${esc(dateKey)} UTC</span>` +
+      `<span class="daily-date-chip">📅 ${esc(dateKey)}</span>` +
       `</div>` +
       `<h3 class="daily-title">${esc(tr("dailyTitle"))}</h3>` +
       `<p class="daily-sub">${esc(tr("dailySubtitle"))}</p>` +
@@ -1139,8 +1199,8 @@
       const best = store.bestStreak || 0;
       const shareText =
         lang === "ar"
-          ? `🔥 سلسلتي في تشكيلة اليوم: ${curStreak} (أفضل سلسلة: ${best}) · ${rankBadge} ${rankName} · تقدر تكسب تشكيلة ${dateKey} UTC؟ https://eltashkeela.com/`
-          : `🔥 El Tashkeela Daily Streak: ${curStreak} (Best: ${best}) · ${rankBadge} ${rankName} · Beat ${dateKey} UTC: https://eltashkeela.com/`;
+          ? `🔥 سلسلتي في تشكيلة اليوم: ${curStreak} (أفضل سلسلة: ${best}) · ${rankBadge} ${rankName} · تقدر تكسب تشكيلة النهارده (${dateKey})؟ https://eltashkeela.com/`
+          : `🔥 El Tashkeela Daily Streak: ${curStreak} (Best: ${best}) · ${rankBadge} ${rankName} · Beat today's Daily XI (${dateKey}): https://eltashkeela.com/`;
       let shared = false;
       if (navigator.share) {
         try {

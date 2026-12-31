@@ -33,8 +33,8 @@ func styleStaminaProfileFor(tactic string) styleStaminaProfile {
 	switch normalizeTactic(tactic) {
 	case TacticHighPress:
 		return styleStaminaProfile{
-			baseMult:  1.30,
-			lateMult:  1.55,
+			baseMult:  1.32,
+			lateMult:  1.58,
 			fitOffset: -14,
 			labelEn:   "Extreme Drain",
 			labelAr:   "استهلاك عالي جداً",
@@ -63,8 +63,8 @@ func styleStaminaProfileFor(tactic string) styleStaminaProfile {
 		}
 	case TacticParkTheBus:
 		return styleStaminaProfile{
-			baseMult:  0.84,
-			lateMult:  0.86,
+			baseMult:  0.82,
+			lateMult:  0.84,
 			fitOffset: 10,
 			labelEn:   "Ultra-Low Drain",
 			labelAr:   "استهلاك خفيف جداً",

@@ -47,10 +47,11 @@ type CatalogPlayer struct {
 	DRI        int                  `json:"dri"`             // Dribbling
 	DEF        int                  `json:"def"`             // Defending
 	PHY        int                  `json:"phy"`             // Physical
-	GK         int                  `json:"gk"`              // Goalkeeping
-	Stats      *PlayerHeadlineStats `json:"stats,omitempty"`
-	WikiTitle  string               `json:"wiki,omitempty"`
-	ImageURL   string               `json:"img,omitempty"`
+	GK             int                  `json:"gk"`                       // Goalkeeping
+	PreferredStyle string               `json:"preferredStyle,omitempty"` // "high_press", "counter_attack", "all_out_attack", "park_the_bus", "balanced"
+	Stats          *PlayerHeadlineStats `json:"stats,omitempty"`
+	WikiTitle      string               `json:"wiki,omitempty"`
+	ImageURL       string               `json:"img,omitempty"`
 }
 
 // ScannedPlayer is a lightweight player entry resolved against the catalog.
@@ -68,6 +69,8 @@ type ScannedTeam struct {
 	Name    string          `json:"name"`
 	Color   string          `json:"color,omitempty"`
 	Tactic  string          `json:"tactic,omitempty"`
+	Manager string          `json:"manager,omitempty"`
+	Stadium string          `json:"stadium,omitempty"`
 	Players []ScannedPlayer `json:"players"`
 }
 
@@ -78,36 +81,37 @@ type ScanPayload struct {
 
 // ResolvedPlayer is a matched (or custom) player placed on the pitch with computed Elo.
 type ResolvedPlayer struct {
-	ID           string  `json:"id"`
-	RawName      string  `json:"rawName"`
-	Name         string  `json:"name"`
-	Club         string  `json:"club"`
-	Nation       string  `json:"nation"`
-	Era          string  `json:"era,omitempty"`
-	AssignedPos  string  `json:"assignedPos"`  // Assigned slot on pitch (e.g. "ST", "GK")
-	AssignedRole Role    `json:"assignedRole"` // Broad line ("GK", "DEF", "MID", "FWD")
-	NaturalPos   string  `json:"naturalPos"`
-	NaturalRole  Role    `json:"naturalRole"`
-	X            float64 `json:"x"`
-	Y            float64 `json:"y"`
-	OVR          int     `json:"ovr"`
-	PAC          int     `json:"pac"`
-	SHO          int     `json:"sho"`
-	PAS          int     `json:"pas"`
-	DRI          int     `json:"dri"`
-	DEF          int     `json:"def"`
-	PHY          int     `json:"phy"`
-	GK           int     `json:"gk"`
-	BaseElo      float64 `json:"baseElo"`
-	PositionFit  float64 `json:"positionFit"`  // 0.45..1.00
-	EffectiveElo float64 `json:"effectiveElo"` // BaseElo adjusted by position fit
-	IsCustom     bool    `json:"isCustom"`
-	IsCaptain    bool    `json:"isCaptain,omitempty"`
-	MatchScore   float64 `json:"matchScore"`          // 0..1 confidence from fuzzy matcher
-	ChemPips     int     `json:"chemPips,omitempty"`  // 0..3 per-player chemistry meter
-	ChemScore    int     `json:"chemScore,omitempty"` // 0..100 per-player chemistry score
-	WikiTitle    string  `json:"wiki,omitempty"`
-	ImageURL     string  `json:"img,omitempty"`
+	ID             string  `json:"id"`
+	RawName        string  `json:"rawName"`
+	Name           string  `json:"name"`
+	Club           string  `json:"club"`
+	Nation         string  `json:"nation"`
+	Era            string  `json:"era,omitempty"`
+	AssignedPos    string  `json:"assignedPos"`  // Assigned slot on pitch (e.g. "ST", "GK")
+	AssignedRole   Role    `json:"assignedRole"` // Broad line ("GK", "DEF", "MID", "FWD")
+	NaturalPos     string  `json:"naturalPos"`
+	NaturalRole    Role    `json:"naturalRole"`
+	X              float64 `json:"x"`
+	Y              float64 `json:"y"`
+	OVR            int     `json:"ovr"`
+	PAC            int     `json:"pac"`
+	SHO            int     `json:"sho"`
+	PAS            int     `json:"pas"`
+	DRI            int     `json:"dri"`
+	DEF            int     `json:"def"`
+	PHY            int     `json:"phy"`
+	GK             int     `json:"gk"`
+	PreferredStyle string  `json:"preferredStyle,omitempty"`
+	BaseElo        float64 `json:"baseElo"`
+	PositionFit    float64 `json:"positionFit"`  // 0.45..1.00
+	EffectiveElo   float64 `json:"effectiveElo"` // BaseElo adjusted by position fit
+	IsCustom       bool    `json:"isCustom"`
+	IsCaptain      bool    `json:"isCaptain,omitempty"`
+	MatchScore     float64 `json:"matchScore"`          // 0..1 confidence from fuzzy matcher
+	ChemPips       int     `json:"chemPips,omitempty"`  // 0..3 per-player chemistry meter
+	ChemScore      int     `json:"chemScore,omitempty"` // 0..100 per-player chemistry score
+	WikiTitle      string  `json:"wiki,omitempty"`
+	ImageURL       string  `json:"img,omitempty"`
 }
 
 // ChemistryLink represents a club, country, and/or era synergy bond between two teammates on the pitch.
@@ -122,20 +126,23 @@ type ChemistryLink struct {
 
 // LineElos breaks a team's Elo strength down by tactical line and Attack/Defense chemistry.
 type LineElos struct {
-	Overall        float64 `json:"overall"`
-	Attack         float64 `json:"attack"`
-	Midfield       float64 `json:"midfield"`
-	Defense        float64 `json:"defense"`
-	Keeper         float64 `json:"keeper"`
-	WinProb        float64 `json:"winProb"`      // Pre-match Elo win expectancy (0..1)
-	Chemistry      int     `json:"chemistry"`    // 0..100 overall team chemistry
-	AttChem        int     `json:"attChem"`      // 0..100 attacking unit chemistry (FWD + creative MID)
-	DefChem        int     `json:"defChem"`      // 0..100 defensive unit chemistry (DEF + pivots + GK)
-	ChemPosition   int     `json:"chemPosition"` // 0..45 from playing in natural positions
-	ChemCountry    int     `json:"chemCountry"`  // 0..28 from shared country links
-	ChemClub       int     `json:"chemClub"`     // 0..27 from shared club links
-	GoldenGenEra   string  `json:"goldenGenEra,omitempty"`
-	GoldenGenBonus bool    `json:"goldenGenBonus,omitempty"`
+	Overall          float64 `json:"overall"`
+	Attack           float64 `json:"attack"`
+	Midfield         float64 `json:"midfield"`
+	Defense          float64 `json:"defense"`
+	Keeper           float64 `json:"keeper"`
+	WinProb          float64 `json:"winProb"`      // Pre-match Elo win expectancy (0..1)
+	Chemistry        int     `json:"chemistry"`    // 0..100 overall team chemistry
+	AttChem          int     `json:"attChem"`      // 0..100 attacking unit chemistry (FWD + creative MID)
+	DefChem          int     `json:"defChem"`      // 0..100 defensive unit chemistry (DEF + pivots + GK)
+	ChemPosition     int     `json:"chemPosition"` // 0..45 from playing in natural positions
+	ChemCountry      int     `json:"chemCountry"`  // 0..28 from shared country links
+	ChemClub         int     `json:"chemClub"`     // 0..27 from shared club links
+	ManagerChemBonus int     `json:"managerChemBonus,omitempty"`
+	StadiumChemBonus int     `json:"stadiumChemBonus,omitempty"`
+	StyleFit         int     `json:"styleFit,omitempty"`
+	GoldenGenEra     string  `json:"goldenGenEra,omitempty"`
+	GoldenGenBonus   bool    `json:"goldenGenBonus,omitempty"`
 }
 
 // ResolvedTeam holds resolved players and team Elo summary.
@@ -145,6 +152,8 @@ type ResolvedTeam struct {
 	Formation      string           `json:"formation"`
 	Tactic         string           `json:"tactic,omitempty"`
 	InferredTactic string           `json:"inferredTactic,omitempty"`
+	Manager        string           `json:"manager,omitempty"`
+	Stadium        string           `json:"stadium,omitempty"`
 	CaptainID      string           `json:"captainId,omitempty"`
 	Players        []ResolvedPlayer `json:"players"`
 	Ratings        LineElos         `json:"ratings"`

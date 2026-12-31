@@ -380,4 +380,3 @@ func TestChemistryLinkGoalCommentary(t *testing.T) {
 		t.Errorf("expected both perfect (+7) and club (+3) chemistry commentary cards, foundPerfect=%v foundClub=%v cards=%+v", foundPerfect, foundClub, cards)
 	}
 }
-

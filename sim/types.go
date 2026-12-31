@@ -182,13 +182,13 @@ type SimConfig struct {
 
 // GoalEvent records an individual goal inside a simulated match.
 type GoalEvent struct {
-	Minute     int    `json:"minute"`
-	TeamIndex  int    `json:"teamIndex"`
-	ScorerID   string `json:"scorerId"`
-	ScorerName string `json:"scorerName"`
+	Minute        int    `json:"minute"`
+	TeamIndex     int    `json:"teamIndex"`
+	ScorerID      string `json:"scorerId"`
+	ScorerName    string `json:"scorerName"`
 	AssistID      string `json:"assistId,omitempty"`
 	AssistName    string `json:"assistName,omitempty"`
-	GoalType      string `json:"goalType,omitempty"` // "", "Counter", "Header", "Free Kick", "Pen"
+	GoalType      string `json:"goalType,omitempty"`      // "", "Counter", "Header", "Free Kick", "Pen"
 	ChemLinkKind  string `json:"chemLinkKind,omitempty"`  // "perfect" (+7), "club" (+3), "country" (+3)
 	ChemLinkBonus int    `json:"chemLinkBonus,omitempty"` // 7 or 3
 	ChemLinkLabel string `json:"chemLinkLabel,omitempty"` // e.g. "Liverpool + Egypt", "Real Madrid", "Egypt"
@@ -369,17 +369,17 @@ type SeriesCheckpoint struct {
 
 // SeriesEventCard represents a deterministic bilingual broadcast highlight card.
 type SeriesEventCard struct {
-	ID         string `json:"id"`
-	GameNumber int    `json:"gameNumber"`
-	Minute     int    `json:"minute,omitempty"` // 0 when series-wide
-	Kind       string `json:"kind"`             // e.g. "momentum_switch", "hat_trick", "red_card", ...
-	Category   string `json:"category"`         // "chaos" | "goals" | "momentum"
-	Severity   int    `json:"severity"`         // 2 = notable, 3 = blockbuster
-	TeamIndex  int    `json:"teamIndex"`        // 0 = Team A, 1 = Team B, -1 = neutral/both
-	ScoreA     int    `json:"scoreA"`
-	ScoreB     int    `json:"scoreB"`
-	TitleEn    string `json:"titleEn"`
-	TitleAr    string `json:"titleAr"`
+	ID          string `json:"id"`
+	GameNumber  int    `json:"gameNumber"`
+	Minute      int    `json:"minute,omitempty"` // 0 when series-wide
+	Kind        string `json:"kind"`             // e.g. "momentum_switch", "hat_trick", "red_card", ...
+	Category    string `json:"category"`         // "chaos" | "goals" | "momentum"
+	Severity    int    `json:"severity"`         // 2 = notable, 3 = blockbuster
+	TeamIndex   int    `json:"teamIndex"`        // 0 = Team A, 1 = Team B, -1 = neutral/both
+	ScoreA      int    `json:"scoreA"`
+	ScoreB      int    `json:"scoreB"`
+	TitleEn     string `json:"titleEn"`
+	TitleAr     string `json:"titleAr"`
 	DetailEn    string `json:"detailEn"`
 	DetailAr    string `json:"detailAr"`
 	TagEn       string `json:"tagEn"`

@@ -339,6 +339,10 @@ class MatchRoom(DurableObject):
                 code,
                 host_team_name=body.get("hostTeamName"),
                 num_games=body.get("numGames", 100),
+                draft_pool=body.get("draftPool", "all"),
+                budget_cap=body.get("budgetCap", 0),
+                turn_duration_ms=body.get("turnDurationMs", 25000),
+                war_of_nerves=body.get("warOfNerves", True),
             )
             self._save_state(room)
             return _json_response(build_public_info(room, self._presence()), status=201)
@@ -1078,6 +1082,10 @@ class Default(WorkerEntrypoint):
                         "code": code,
                         "hostTeamName": body.get("hostTeamName"),
                         "numGames": body.get("numGames", 100),
+                        "draftPool": body.get("draftPool", "all"),
+                        "budgetCap": body.get("budgetCap", 0),
+                        "turnDurationMs": body.get("turnDurationMs", 25000),
+                        "warOfNerves": body.get("warOfNerves", True),
                     }
                 ),
             )

@@ -324,6 +324,8 @@
             </div>
           </div>
 
+          <div id="leagueBotFeed" class="league-bot-feed hidden" aria-live="polite"></div>
+
           <!-- Search + 5-Card Candidate Tray -->
           <div class="draft-search-row">
             <div class="ac-wrap">
@@ -469,6 +471,50 @@
           </div>
         </div>
 
+        <div id="liveLobbySettings" class="live-lobby-settings hidden" aria-label="Online 1v1 room settings">
+          <div class="lobby-settings-grid">
+            <label class="lobby-setting-field">
+              <span data-i18n="lobbyPoolLbl">League</span>
+              <select id="lobbyPoolSelect" class="live-input live-input-sm">
+                <option value="all">All Stars</option>
+                <option value="egypt">Egypt &amp; Ahly/Zamalek</option>
+                <option value="egypt_legends">Egyptian Legends</option>
+                <option value="premier_league">Premier League</option>
+                <option value="la_liga">La Liga</option>
+                <option value="champions_league">Champions League</option>
+                <option value="legends">Legends</option>
+                <option value="modern">Current Stars</option>
+              </select>
+            </label>
+            <label class="lobby-setting-field">
+              <span data-i18n="lobbyBudgetLbl">Budget</span>
+              <select id="lobbyBudgetSelect" class="live-input live-input-sm">
+                <option value="0">Free</option>
+                <option value="100">100M</option>
+                <option value="120">120M</option>
+                <option value="150">150M</option>
+              </select>
+            </label>
+            <label class="lobby-setting-field">
+              <span data-i18n="lobbyTimerLbl">Pick Timer</span>
+              <select id="lobbyTimerSelect" class="live-input live-input-sm">
+                <option value="0">No Timer</option>
+                <option value="15000">15s</option>
+                <option value="25000" selected>25s</option>
+                <option value="30000">30s</option>
+                <option value="60000">60s</option>
+              </select>
+            </label>
+            <label class="lobby-setting-field lobby-setting-toggle">
+              <span data-i18n="lobbyTrumpsLbl">War of Nerves</span>
+              <button id="btnLobbyToggleTrumps" class="btn btn-outline btn-xs lobby-trump-pill is-on" type="button" aria-pressed="true">ON</button>
+            </label>
+          </div>
+          <div class="lobby-settings-foot">
+            <span id="lobbySettingsNote" class="lobby-settings-note"></span>
+            <button id="btnLobbyPracticeAi" class="btn btn-sun btn-xs" type="button">🤖 <span data-i18n="lobbyPracticeAi">Practice vs AI</span></button>
+          </div>
+        </div>
         <div id="liveLobbyNotice" class="live-lobby-notice hidden" data-i18n="lobbyHint">
           Share the invite link or room code with your friend. The live 11v11 draft starts automatically as soon as they join!
         </div>
@@ -547,6 +593,26 @@
         </div>
 
         <div id="draftBannedStrip" class="draft-banned-strip hidden"></div>
+        <div id="ahwaOpponentBar" class="ahwa-opponent-bar hidden" aria-label="Ahwa 11v11 opponent mode">
+          <div class="ahwa-opp-mode-group" role="group" aria-label="Opponent mode">
+            <button type="button" class="ahwa-opp-pill active" data-ahwa-mode="pass_play" data-i18n="ahwaModePassPlay">Pass &amp; Play (2P)</button>
+            <button type="button" class="ahwa-opp-pill" data-ahwa-mode="ai" data-i18n="ahwaModeAi">vs Ahwa AI (1P)</button>
+          </div>
+          <div id="ahwaPersonaGroup" class="ahwa-persona-group hidden" role="group" aria-label="AI persona">
+            <button type="button" class="ahwa-persona-pill active" data-ahwa-persona="el_mo3allem">
+              <span>☕ El Mo3allem</span>
+              <span class="ahwa-persona-sub" data-i18n="personaMo3allemSub">Chem &amp; Press</span>
+            </button>
+            <button type="button" class="ahwa-persona-pill" data-ahwa-persona="el_hafez">
+              <span>🚌 El Hafez</span>
+              <span class="ahwa-persona-sub" data-i18n="personaHafezSub">Def &amp; Counter</span>
+            </button>
+            <button type="button" class="ahwa-persona-pill" data-ahwa-persona="el3alamy">
+              <span>⚡ El3alamy</span>
+              <span class="ahwa-persona-sub" data-i18n="persona3alamySub">Stars &amp; Attack</span>
+            </button>
+          </div>
+        </div>
         <div id="draftAhwaTicker" class="ahwa-ticker hidden" aria-live="polite">
           <span class="ahwa-ticker-badge">☕ AHWA MIC</span>
           <span class="ahwa-ticker-text"></span>
@@ -1363,6 +1429,22 @@
       <div class="expert-modal-foot trump-nudge-foot">
         <button id="btnTrumpNudgePlay" class="btn btn-sun" type="button" data-i18n="trumpNudgeBtnPlay">🃏 Play Card First</button>
         <button id="btnTrumpNudgeSkip" class="btn btn-outline" type="button" data-i18n="trumpNudgeBtnSkip">Skip &amp; Kick Off ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Halftime 45' Touchline Tactical Adjustment Modal (Single-Match Finals) -->
+  <div id="halftimeAdjustModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="halftimeModalTitle">
+    <div class="expert-modal-card halftime-modal-card">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="htKicker">HALF-TIME · 45'</span>
+          <h3 id="halftimeModalTitle" class="expert-title">⏱ <span data-i18n="htTitle">Touchline Adjustment</span></h3>
+        </div>
+      </div>
+      <div id="halftimeAdjustBody" class="expert-modal-body"></div>
+      <div class="expert-modal-foot">
+        <button id="btnHalftimeResume" class="btn btn-kickoff expert-kickoff-btn" type="button" data-i18n="htResumeBtn">Resume 2nd Half ▶</button>
       </div>
     </div>
   </div>

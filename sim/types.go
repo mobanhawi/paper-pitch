@@ -176,6 +176,8 @@ type SimConfig struct {
 	MatchNumber       int            `json:"matchNumber,omitempty"`       // Used for auto-alternating Home/Away/Derby in 1v1
 	Venue             string         `json:"venue,omitempty"`             // Optional explicit override: "neutral", "homeA", "homeB", "derby"
 	ForceNeutralVenue bool           `json:"forceNeutralVenue,omitempty"` // Neutral Ground trump card wipes home venue & crowd edge
+	SecondHalfTacticA string         `json:"secondHalfTacticA,omitempty"` // Optional halftime 45' stance switch for Team A (single-match final)
+	SecondHalfTacticB string         `json:"secondHalfTacticB,omitempty"` // Optional halftime 45' stance switch for Team B (single-match final)
 }
 
 // GoalEvent records an individual goal inside a simulated match.
@@ -202,26 +204,34 @@ type MatchIncident struct {
 
 // MatchResult summarizes a single simulated game.
 type MatchResult struct {
-	GameNumber     int             `json:"gameNumber"`
-	ScoreA         int             `json:"scoreA"`
-	ScoreB         int             `json:"scoreB"`
-	EloAAfter      float64         `json:"eloAAfter"`
-	EloBAfter      float64         `json:"eloBAfter"`
-	PossessionA    int             `json:"possessionA"`
-	PossessionB    int             `json:"possessionB"`
-	ShotsA         int             `json:"shotsA"`
-	ShotsB         int             `json:"shotsB"`
-	ShotsOnTargetA int             `json:"shotsOnTargetA"`
-	ShotsOnTargetB int             `json:"shotsOnTargetB"`
-	XGA            float64         `json:"xgA"`
-	XGB            float64         `json:"xgB"`
-	EndStaminaA    int             `json:"endStaminaA"`
-	EndStaminaB    int             `json:"endStaminaB"`
-	Venue          string          `json:"venue,omitempty"`
-	Goals          []GoalEvent     `json:"goals"`
-	Events         []MatchIncident `json:"events,omitempty"`
-	MVPName        string          `json:"mvpName"`
-	MVPRating      float64         `json:"mvpRating"`
+	GameNumber       int             `json:"gameNumber"`
+	ScoreA           int             `json:"scoreA"`
+	ScoreB           int             `json:"scoreB"`
+	EloAAfter        float64         `json:"eloAAfter"`
+	EloBAfter        float64         `json:"eloBAfter"`
+	PossessionA      int             `json:"possessionA"`
+	PossessionB      int             `json:"possessionB"`
+	ShotsA           int             `json:"shotsA"`
+	ShotsB           int             `json:"shotsB"`
+	ShotsOnTargetA   int             `json:"shotsOnTargetA"`
+	ShotsOnTargetB   int             `json:"shotsOnTargetB"`
+	XGA              float64         `json:"xgA"`
+	XGB              float64         `json:"xgB"`
+	EndStaminaA      int             `json:"endStaminaA"`
+	EndStaminaB      int             `json:"endStaminaB"`
+	HalftimeScoreA   int             `json:"halftimeScoreA,omitempty"`
+	HalftimeScoreB   int             `json:"halftimeScoreB,omitempty"`
+	HalftimeShotsA   int             `json:"halftimeShotsA,omitempty"`
+	HalftimeShotsB   int             `json:"halftimeShotsB,omitempty"`
+	HalftimeXGA      float64         `json:"halftimeXgA,omitempty"`
+	HalftimeXGB      float64         `json:"halftimeXgB,omitempty"`
+	HalftimeStaminaA int             `json:"halftimeStaminaA,omitempty"`
+	HalftimeStaminaB int             `json:"halftimeStaminaB,omitempty"`
+	Venue            string          `json:"venue,omitempty"`
+	Goals            []GoalEvent     `json:"goals"`
+	Events           []MatchIncident `json:"events,omitempty"`
+	MVPName          string          `json:"mvpName"`
+	MVPRating        float64         `json:"mvpRating"`
 }
 
 // PlayerTournamentStats tracks cumulative performance across all N games.

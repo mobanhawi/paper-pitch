@@ -1304,3 +1304,75 @@ func TestParsePlayerCatalogV2AndV1(t *testing.T) {
 		t.Fatalf("expected MatchPlayer(Lamine Yamal) hit in expanded v2 catalog, got %+v (score=%.2f)", gotYamal, yScore)
 	}
 }
+
+func TestHalftimeSnapshotAndDeterministicSecondHalfSwitch(t *testing.T) {
+	teamA := makeBalancedXI("Blue HT", "Liverpool", "England", "modern", TacticBalanced, 86)
+	teamB := makeBalancedXI("Red HT", "Real Madrid", "Spain", "modern", TacticBalanced, 86)
+
+	base := SimulateTournament(SimConfig{
+		Teams: []ResolvedTeam{teamA, teamB}, NumGames: 1, Seed: 777123,
+	})
+	switched := SimulateTournament(SimConfig{
+		Teams: []ResolvedTeam{teamA, teamB}, NumGames: 1, Seed: 777123,
+		SecondHalfTacticA: TacticHighPress,
+		SecondHalfTacticB: TacticParkTheBus,
+	})
+	m0 := base.SampleMatches[0]
+	m1 := switched.SampleMatches[0]
+	if m0.HalftimeScoreA != m1.HalftimeScoreA || m0.HalftimeScoreB != m1.HalftimeScoreB ||
+		m0.HalftimeShotsA != m1.HalftimeShotsA || m0.HalftimeShotsB != m1.HalftimeShotsB ||
+		m0.HalftimeXGA != m1.HalftimeXGA || m0.HalftimeXGB != m1.HalftimeXGB ||
+		m0.HalftimeStaminaA != m1.HalftimeStaminaA || m0.HalftimeStaminaB != m1.HalftimeStaminaB {
+		t.Fatalf("1st half MUST be bit-identical before HT switch: base=%+v switched=%+v", m0, m1)
+	}
+	if m1.EndStaminaA >= m0.EndStaminaA {
+		t.Fatalf("expected High Press 2nd half to drain stamina faster: baseEnd=%d switchedEnd=%d", m0.EndStaminaA, m1.EndStaminaA)
+	}
+	t.Logf("Halftime 45' check OK: HT=%d-%d (xG %.2f-%.2f) | EndStamA %d -> %d | EndStamB %d -> %d",
+		m0.HalftimeScoreA, m0.HalftimeScoreB, m0.HalftimeXGA, m0.HalftimeXGB, m0.EndStaminaA, m1.EndStaminaA, m0.EndStaminaB, m1.EndStaminaB)
+}
+
+func TestBudgetPaced11v11CalibrationGoalsAndDrawRate(t *testing.T) {
+	// Representative balanced 100M (avg 86 FWD/MID, 83 DEF, 87 GK) & 120M (avg 89 FWD/MID, 85 DEF, 89 GK)
+	for _, tc := range []struct {
+		name string
+		fwd  int
+		mid  int
+		def  int
+		gk   int
+	}{
+		{"100M-role-paced", 88, 86, 83, 87},
+		{"120M-role-paced", 90, 88, 84, 89},
+	} {
+		tA := makeBalancedXI(tc.name+"-A", "Barcelona", "Spain", "modern", TacticHighPress, tc.mid)
+		tB := makeBalancedXI(tc.name+"-B", "Real Madrid", "Spain", "modern", TacticAllOutAttack, tc.mid)
+		for i := range tA.Players {
+			ovr := tc.mid
+			switch tA.Players[i].AssignedRole {
+			case RoleFWD:
+				ovr = tc.fwd
+			case RoleDEF:
+				ovr = tc.def
+			case RoleGK:
+				ovr = tc.gk
+			}
+			tA.Players[i].OVR = ovr
+			tB.Players[i].OVR = ovr
+			tA.Players[i].SHO = ovr
+			tB.Players[i].SHO = ovr
+			tA.Players[i].GK = ovr
+			tB.Players[i].GK = ovr
+		}
+		res := SimulateTournament(SimConfig{Teams: []ResolvedTeam{tA, tB}, NumGames: 400, Seed: 20261231, DynamicElo: true})
+		draws := res.Teams[0].Draws
+		drawPct := float64(draws) / float64(res.NumGames) * 100.0
+		goalsPerGame := float64(res.Teams[0].GoalsFor+res.Teams[1].GoalsFor) / float64(res.NumGames)
+		t.Logf("%s (400g): %.2f goals/g | %.1f%% draws", tc.name, goalsPerGame, drawPct)
+		if drawPct >= 32.0 {
+			t.Fatalf("%s draw rate %.1f%% >= 32%%", tc.name, drawPct)
+		}
+		if goalsPerGame < 2.1 {
+			t.Fatalf("%s goals/g %.2f < 2.1", tc.name, goalsPerGame)
+		}
+	}
+}

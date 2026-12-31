@@ -293,13 +293,54 @@ def _choose_league_autopick(league: dict[str, Any], slot: dict[str, Any]) -> dic
     same_role = [p for p in base_pool if role_for_pos(p["pos"]) == role]
     pool = exact or same_role or base_pool
     if pool:
-        seed_prefix = f"{league['code']}:S{league.get('seasonNumber', 1)}:{slot['step']}"
-        pool.sort(
-            key=lambda p: (
-                -int(p["ovr"]),
-                hashlib.sha256(f"{seed_prefix}:{p['id']}".encode()).hexdigest(),
-            )
+        cap = int(league.get("budgetCap") or 0)
+        spent = team_budget_spent(league["teams"][seat_idx])
+        filled_count = len(league["teams"][seat_idx]["players"])
+        rem_slots = BLITZ_ROUNDS[filled_count:]
+        role_shares = {"FWD": 0.44, "MID": 0.22, "DEF": 0.20, "GK": 0.14}
+        role_counts: dict[str, int] = {}
+        for rs in rem_slots:
+            role_counts[rs["role"]] = role_counts.get(rs["role"], 0) + 1
+        w_sum = sum(role_shares.get(rs["role"], 0.25) / max(1, role_counts[rs["role"]]) for rs in rem_slots) or 1.0
+        target_price = (
+            max(1.0, max(0.0, cap - spent) * ((role_shares.get(role, 0.25) / max(1, role_counts.get(role, 1))) / w_sum))
+            if cap > 0
+            else 99.0
         )
+        mates = league["teams"][seat_idx]["players"]
+
+        def chem_bonus(cand: dict[str, Any]) -> float:
+            b = 0.0
+            c_club = str(cand.get("club") or "").lower()
+            c_nat = str(cand.get("nation") or "").lower()
+            for m in mates:
+                same_c = bool(c_club and c_club == str(m.get("club") or "").lower())
+                same_n = bool(c_nat and c_nat == str(m.get("nation") or "").lower())
+                if same_c and same_n:
+                    b += 7.0
+                elif same_c or same_n:
+                    b += 3.0
+            return b
+
+        seed_prefix = f"{league['code']}:S{league.get('seasonNumber', 1)}:{slot['step']}"
+        if cap > 0:
+            pool.sort(
+                key=lambda p: (
+                    -(
+                        float(p["ovr"]) * 0.85
+                        + chem_bonus(p) * 0.45
+                        - abs(get_player_budget_price(p["ovr"]) - target_price) * 1.4
+                    ),
+                    hashlib.sha256(f"{seed_prefix}:{p['id']}".encode()).hexdigest(),
+                )
+            )
+        else:
+            pool.sort(
+                key=lambda p: (
+                    -(float(p["ovr"]) + chem_bonus(p) * 0.25),
+                    hashlib.sha256(f"{seed_prefix}:{p['id']}".encode()).hexdigest(),
+                )
+            )
         chosen = dict(pool[0])
         chosen["id"] = f"{chosen['id']}_lg_{slot['step']}"
         chosen["assignedPos"] = pos

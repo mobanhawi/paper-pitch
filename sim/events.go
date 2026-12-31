@@ -537,12 +537,20 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 				if inc.TeamIndex == 1 {
 					gkSaves = ctx.SavesB
 				}
+				saveWord := "saves"
+				if gkSaves == 1 {
+					saveWord = "save"
+				}
+				saveWordAr := "تصديات"
+				if gkSaves == 1 {
+					saveWordAr = "تصدي"
+				}
 				add(
 					"gk_masterclass", "chaos", 2, inc.TeamIndex, inc.Minute,
 					fmt.Sprintf("Brick Wall! %s", inc.PlayerName),
 					fmt.Sprintf("حيطة سد! %s", inc.PlayerName),
-					fmt.Sprintf("%s caught fire in goal for %s (%d saves, %s)", inc.PlayerName, tName, gkSaves, scoreStr),
-					fmt.Sprintf("%s قدّم ماتش أسطوري في حراسة مرمى %s (%d تصديات، %s)", inc.PlayerName, tName, gkSaves, scoreStr),
+					fmt.Sprintf("%s caught fire in goal for %s (%d %s, %s)", inc.PlayerName, tName, gkSaves, saveWord, scoreStr),
+					fmt.Sprintf("%s قدّم ماتش أسطوري في حراسة مرمى %s (%d %s، %s)", inc.PlayerName, tName, gkSaves, saveWordAr, scoreStr),
 					"GK WALL", "تألق حارس",
 				)
 			}
@@ -600,11 +608,15 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			if gkName == "" {
 				gkName = tA.Name + " GK"
 			}
+			saveWord := "saves"
+			if ctx.SavesA == 1 {
+				saveWord = "save"
+			}
 			add(
 				"gk_masterclass", "chaos", 2, 0, 0,
 				fmt.Sprintf("GK Masterclass! %s", gkName),
 				fmt.Sprintf("حيطة سد! %s", gkName),
-				fmt.Sprintf("%s made %d saves (%d big) for %s (%s)", gkName, ctx.SavesA, ctx.BigSavesA, tA.Name, scoreStr),
+				fmt.Sprintf("%s made %d %s (%d big) for %s (%s)", gkName, ctx.SavesA, saveWord, ctx.BigSavesA, tA.Name, scoreStr),
 				fmt.Sprintf("%s تألق بـ %d تصديات (%d خطيرة) مع %s (%s)", gkName, ctx.SavesA, ctx.BigSavesA, tA.Name, scoreStr),
 				"GK WALL", "تألق حارس",
 			)
@@ -613,11 +625,15 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			if gkName == "" {
 				gkName = tB.Name + " GK"
 			}
+			saveWord := "saves"
+			if ctx.SavesB == 1 {
+				saveWord = "save"
+			}
 			add(
 				"gk_masterclass", "chaos", 2, 1, 0,
 				fmt.Sprintf("GK Masterclass! %s", gkName),
 				fmt.Sprintf("حيطة سد! %s", gkName),
-				fmt.Sprintf("%s made %d saves (%d big) for %s (%s)", gkName, ctx.SavesB, ctx.BigSavesB, tB.Name, scoreStr),
+				fmt.Sprintf("%s made %d %s (%d big) for %s (%s)", gkName, ctx.SavesB, saveWord, ctx.BigSavesB, tB.Name, scoreStr),
 				fmt.Sprintf("%s تألق بـ %d تصديات (%d خطيرة) مع %s (%s)", gkName, ctx.SavesB, ctx.BigSavesB, tB.Name, scoreStr),
 				"GK WALL", "تألق حارس",
 			)
@@ -627,12 +643,22 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 	// 9. chaos_thriller: ≥6 total goals OR ≥2 major incidents in one match.
 	totalGoals := ctx.ScoreA + ctx.ScoreB
 	if totalGoals >= 6 || drama.MajorIncidentCnt >= 2 {
+		chaosEn := fmt.Sprintf("%d-goal thriller between %s and %s!", totalGoals, tA.Name, tB.Name)
+		chaosAr := fmt.Sprintf("مهرجان أهداف (%d أهداف) بين %s و%s!", totalGoals, tA.Name, tB.Name)
+		if drama.MajorIncidentCnt > 0 {
+			fpWord := "flashpoints"
+			if drama.MajorIncidentCnt == 1 {
+				fpWord = "flashpoint"
+			}
+			chaosEn = fmt.Sprintf("%d goals and %d %s between %s and %s!", totalGoals, drama.MajorIncidentCnt, fpWord, tA.Name, tB.Name)
+			chaosAr = fmt.Sprintf("%d أهداف و%d أحداث مشتعلة بين %s و%s!", totalGoals, drama.MajorIncidentCnt, tA.Name, tB.Name)
+		}
 		add(
 			"chaos_thriller", "chaos", 3, -1, 0,
 			fmt.Sprintf("Chaos Thriller! %s", scoreStr),
 			fmt.Sprintf("ماتش مجنون! %s", scoreStr),
-			fmt.Sprintf("%d goals and %d flashpoints between %s and %s!", totalGoals, drama.MajorIncidentCnt, tA.Name, tB.Name),
-			fmt.Sprintf("%d أهداف و%d أحداث مشتعلة بين %s و%s!", totalGoals, drama.MajorIncidentCnt, tA.Name, tB.Name),
+			chaosEn,
+			chaosAr,
 			"CHAOS", "فوضى",
 		)
 	}

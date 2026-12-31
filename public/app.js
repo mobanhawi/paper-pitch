@@ -588,14 +588,40 @@ function skeletonClose(a, b) {
   if (b.startsWith(a)) return true;
   return a.length >= 4 && levenshtein(a, b.slice(0, a.length + 1)) <= 1;
 }
-// 0 = no match, 2 = exact skeleton match, 1 = close match.
-function arabicMatch(qTokens, player) {
+function normalizeArabicDirect(str) {
+  return String(str || "")
+    .replace(/[\u064B-\u065F\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .trim();
+}
+function stripArabicAl(tok) {
+  return tok.length > 3 && tok.startsWith("ال") ? tok.slice(2) : tok;
+}
+// 0 = no match, 4 = exact Arabic name/alias match, 3 = prefix/word Arabic match, 2 = exact skeleton, 1 = close skeleton.
+function arabicMatch(qTokens, player, rawQuery = "") {
+  const normQ = normalizeArabicDirect(rawQuery);
+  if (normQ) {
+    const qWords = normQ.split(/\s+/).filter(Boolean).map(stripArabicAl);
+    const arFields = [player.nameAr || "", ...(player.aliases || [])]
+      .filter((s) => ARABIC_RE.test(s))
+      .map(normalizeArabicDirect);
+    for (const f of arFields) {
+      if (!f) continue;
+      if (f === normQ) return 4;
+      const fWords = f.split(/\s+/).filter(Boolean).map(stripArabicAl);
+      if (fWords.some((fw) => fw === stripArabicAl(normQ))) return 4;
+      if (qWords.length && qWords.every((qw) => fWords.some((fw) => fw.startsWith(qw)))) return 3;
+      if (f.includes(normQ)) return 3;
+    }
+  }
   const joinedQ = qTokens.join("");
   let best = 0;
   for (const c of [player.name, ...(player.aliases || [])]) {
     const ct = latinSkeletonTokens(c);
-    if (ct.join("") === joinedQ || (ct.length === qTokens.length && qTokens.every((qt, i) => qt === ct[i]))) return 2;
-    if (qTokens.every((qt) => ct.some((w) => skeletonClose(qt, w))) || (joinedQ.length >= 4 && ct.join("").startsWith(joinedQ))) best = 1;
+    if (ct.join("") === joinedQ || (ct.length === qTokens.length && qTokens.every((qt, i) => qt === ct[i]))) return Math.max(best, 2);
+    if (qTokens.every((qt) => ct.some((w) => skeletonClose(qt, w))) || (joinedQ.length >= 4 && ct.join("").startsWith(joinedQ))) best = Math.max(best, 1);
   }
   return best;
 }
@@ -611,7 +637,7 @@ function searchLocalCatalog(query, opts = {}) {
     const qTokens = arabicSkeletonTokens(query);
     if (!qTokens.length) return [];
     return pool
-      .map((p) => ({ p, m: arabicMatch(qTokens, p) }))
+      .map((p) => ({ p, m: arabicMatch(qTokens, p, query) }))
       .filter((x) => x.m)
       .sort((a, b) => b.m - a.m || b.p.ovr - a.p.ovr)
       .slice(0, limit)
@@ -1828,7 +1854,13 @@ function renderDraftBar() {
     return;
   }
 
-  const teamName = state.matchup?.teams[slot.teamIdx]?.name || (slot.teamIdx === 1 ? "Red Squad" : "Blue Squad");
+  const rawTeamName = state.matchup?.teams[slot.teamIdx]?.name;
+  const teamName =
+    rawTeamName && rawTeamName !== "Red Squad" && rawTeamName !== "Blue Squad"
+      ? rawTeamName
+      : slot.teamIdx === 1
+        ? t("teamRed")
+        : t("teamBlue");
   const locPosLabel = posLabelLocalized(slot.pos, slot.label);
   bar.className = `draft-bar ${slot.teamIdx === 1 ? "turn-red" : "turn-blue"}`;
   $("draftStepBadge").textContent = t("draftPickCount", { current: done + 1, total });
@@ -3496,6 +3528,25 @@ function playSimulationTheater(res) {
     renderResults(res);
     results?.classList.remove("hidden");
     results?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const sfx = window.ElTashkeelaSfx;
+    if (sfx) {
+      const role = state.live.active ? state.live.room?.you?.role : null;
+      if (role === "blue" || role === "red") {
+        const myWins = role === "red" ? res.winsB : res.winsA;
+        const oppWins = role === "red" ? res.winsA : res.winsB;
+        if (myWins > oppWins) sfx.playWinnerFanfare();
+        else if (oppWins > myWins) sfx.playLoserTrombone();
+        else sfx.playWhistle();
+      } else if (state.daily?.active || state.ghost?.active) {
+        if (res.winsA > res.winsB) sfx.playWinnerFanfare();
+        else if (res.winsB > res.winsA) sfx.playLoserTrombone();
+        else sfx.playWhistle();
+      } else if (res.winsA === res.winsB) {
+        sfx.playWhistle();
+      } else {
+        sfx.playWinnerFanfare();
+      }
+    }
     trackTelemetry("sim_viewed", {
       mode: res._mode || (state.daily?.active ? "daily" : state.ghost.active ? "ghost" : state.live.active ? "1v1" : "solo"),
       numGames: res.numGames,
@@ -4239,51 +4290,16 @@ function wireEvents() {
     });
   });
 
-  // Solo Start Modes: Draft 11v11 | Play Demo Match | Build Manually
+  // Sound effects mute toggle
+  window.ElTashkeelaSfx?.syncButton?.();
+  $("btnSfxToggle")?.addEventListener("click", () => {
+    window.ElTashkeelaSfx?.toggleMute?.();
+  });
+
+  // Solo Start Mode: Ahwa Pass-and-Play Draft (11v11)
   $("btnDraftTeams")?.addEventListener("click", startDraftMode);
   $("btnStartDraft")?.addEventListener("click", startDraftMode);
   $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
-
-  $("btnDemoMatchup")?.addEventListener("click", () => {
-    if (state.live.active) leaveLiveRoom();
-    state.ghost.active = false;
-    state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
-    window.ElTashkeelaDaily?.setDailyActive?.(false);
-    hideBanner();
-    closeDraftMode();
-    loadScanIntoPitch(DEMO_SCAN);
-  });
-
-  $("btnBlankTeams")?.addEventListener("click", () => {
-    if (state.live.active) leaveLiveRoom();
-    state.ghost.active = false;
-    state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
-    window.ElTashkeelaDaily?.setDailyActive?.(false);
-    hideBanner();
-    closeDraftMode();
-    loadScanIntoPitch({
-      teams: [
-        {
-          name: "Blue Squad",
-          players: [
-            { rawName: "Blue Keeper", pos: "GK", x: 50, y: 10 },
-            { rawName: "Blue Defender", pos: "CB", x: 50, y: 24 },
-            { rawName: "Blue Mid", pos: "CM", x: 50, y: 34 },
-            { rawName: "Blue Striker", pos: "ST", x: 50, y: 43 },
-          ],
-        },
-        {
-          name: "Red Squad",
-          players: [
-            { rawName: "Red Keeper", pos: "GK", x: 50, y: 90 },
-            { rawName: "Red Defender", pos: "CB", x: 50, y: 76 },
-            { rawName: "Red Mid", pos: "CM", x: 50, y: 66 },
-            { rawName: "Red Striker", pos: "ST", x: 50, y: 57 },
-          ],
-        },
-      ],
-    });
-  });
 
   // Draft controls
   document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
@@ -4343,7 +4359,8 @@ function wireEvents() {
     },
     customLabel: (q) => {
       const slot = getCurrentDraftSlot();
-      return `Draft "${q}" as ${slot ? slot.label : "Custom Player"}`;
+      const pos = slot ? posLabelLocalized(slot.pos, slot.label) : "Player";
+      return t("customDraftLabel", { name: q, pos });
     },
     onSelect: (player) => draftPickPlayer(player),
   });

@@ -49,6 +49,9 @@
           <a href="/about" class="top-nav-link" data-i18n="navAbout">About</a>
           <a href="/faq" class="top-nav-link" data-i18n="navFaq">FAQ</a>
         </nav>
+        <button id="btnSfxToggle" class="btn btn-outline btn-sm sfx-toggle" type="button" aria-pressed="true" aria-label="Sound effects on" title="Sound effects">
+          <span class="sfx-icon" aria-hidden="true">&#128266;</span>
+        </button>
         <button id="btnLangToggle" class="btn btn-outline btn-sm lang-toggle" type="button" aria-label="Switch language">
           <span data-i18n="langToggle">عربي</span>
         </button>
@@ -99,10 +102,6 @@
                 <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
             </button>
-            <div class="entry-actions-secondary">
-              <button id="btnDemoMatchup" class="btn btn-outline btn-sm" type="button" data-i18n="btnDemoMatch">Demo Match</button>
-              <button id="btnBlankTeams" class="btn btn-outline btn-sm" type="button" data-i18n="btnBuildManual">Build Manually</button>
-            </div>
           </div>
 
           <dl class="process-strip">
@@ -186,13 +185,8 @@
               </div>
               <h3 class="live-card-title" data-i18n="leagueCardTitle">5-Player Blitz Mini-League</h3>
               <p class="live-card-hint" data-i18n="leagueCardHint">
-                5-a-Side snake draft (25 picks &middot; 15s clock), 20 Home &amp; Away matches, Champion &amp; Relegation receipt!
+                5-a-Side snake draft (25 picks &middot; 15s clock), 20 Home &amp; Away matches, Champion &amp; Relegation card!
               </p>
-
-              <div class="league-format-toggle" role="group" aria-label="League draft format">
-                <button id="btnLeagueFmt5v5" class="btn-chip active" data-fmt="5v5" type="button" data-i18n="leagueFormat5v5">5v5 Blitz (15s)</button>
-                <button id="btnLeagueFmt11v11" class="btn-chip" data-fmt="11v11" type="button" data-i18n="leagueFormat11v11">11v11 Snake</button>
-              </div>
 
               <div class="live-create-group">
                 <input
@@ -490,12 +484,12 @@
           </div>
           <div class="draft-controls">
             <select id="draftTimerSelect" class="draft-timer-select" aria-label="Draft pick timer">
-              <option value="0" selected>No Timer</option>
-              <option value="15">15s Clock</option>
-              <option value="30">30s Clock</option>
-              <option value="60">60s Clock</option>
+              <option value="0" selected data-i18n="timerNone">No Timer</option>
+              <option value="15" data-i18n="timer15">15s Clock</option>
+              <option value="30" data-i18n="timer30">30s Clock</option>
+              <option value="60" data-i18n="timer60">60s Clock</option>
             </select>
-            <button id="btnTogglePassAndPlay" class="pass-play-toggle" type="button" aria-pressed="false">Pass &amp; Play</button>
+            <button id="btnTogglePassAndPlay" class="pass-play-toggle" type="button" aria-pressed="true">Pass &amp; Play</button>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
             <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
             <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
@@ -545,15 +539,15 @@
         </div>
 
         <div id="draftThemeRow" class="draft-theme-row">
-          <span class="draft-theme-label">Draft Pool:</span>
+          <span class="draft-theme-label" data-i18n="poolLabel">Draft Pool:</span>
           <div id="draftThemePills" class="draft-theme-pills" role="group" aria-label="Draft theme pool">
-            <button class="theme-pill active" data-theme="all" type="button">All Stars</button>
-            <button class="theme-pill" data-theme="egypt" type="button">Egyptian Players</button>
-            <button class="theme-pill" data-theme="legends" type="button">Legends</button>
-            <button class="theme-pill" data-theme="premier_league" type="button">Premier League</button>
-            <button class="theme-pill" data-theme="champions_league" type="button">Champions League</button>
-            <button class="theme-pill" data-theme="la_liga" type="button">La Liga</button>
-            <button class="theme-pill" data-theme="modern" type="button">Current Stars</button>
+            <button class="theme-pill active" data-theme="all" type="button" data-i18n="themeAll">All Stars</button>
+            <button class="theme-pill" data-theme="egypt" type="button" data-i18n="themeEgypt">Egyptian Players</button>
+            <button class="theme-pill" data-theme="legends" type="button" data-i18n="themeLegends">Legends</button>
+            <button class="theme-pill" data-theme="premier_league" type="button" data-i18n="themePL">Premier League</button>
+            <button class="theme-pill" data-theme="champions_league" type="button" data-i18n="themeCL">Champions League</button>
+            <button class="theme-pill" data-theme="la_liga" type="button" data-i18n="themeLaLiga">La Liga</button>
+            <button class="theme-pill" data-theme="modern" type="button" data-i18n="themeModern">Current Stars</button>
           </div>
           <span id="draftPoolCount" class="draft-pool-count">542 players</span>
         </div>
@@ -1045,21 +1039,21 @@
       </div>
       <div class="info-cards-grid">
         <article class="info-card">
-          <h3 data-i18n="infoCard1Title">Live 1v1 Draft</h3>
+          <h3 data-i18n="infoCard1Title">Ahwa &amp; Live Drafts</h3>
           <p data-i18n="infoCard1Body">
-            Open a private 6-character room and send the link on WhatsApp. Both managers alternate picks across all 11 positions with real-time pitch sync.
+            Pass one phone on the ahwa, open a 1v1 room with a friend, or launch a 5-player league &mdash; every pick locks onto the pitch in seconds.
           </p>
         </article>
         <article class="info-card">
-          <h3 data-i18n="infoCard2Title">Tactics &amp; Chemistry</h3>
+          <h3 data-i18n="infoCard2Title">Chemistry &amp; Heart</h3>
           <p data-i18n="infoCard2Body">
-            Attack, Midfield, Defense, Goalkeeping, out-of-position fits, and club or country links decide every match &mdash; from a single final to a 10,000-game series.
+            Club links, national team bonds, classic eras, and the captain's armband light up the pitch before a single ball is kicked.
           </p>
         </article>
         <article class="info-card">
-          <h3 data-i18n="infoCard3Title">Fair Shared Finals</h3>
+          <h3 data-i18n="infoCard3Title">Same Drama, Every Screen</h3>
           <p data-i18n="infoCard3Body">
-            In Live Rooms, kickoff locks one shared match seed so both screens see the exact same scores, goalscorers, momentum, and trophy winners.
+            Every goal, hat-trick, red card, and last-minute winner plays out identically for you and your friends &mdash; ready to brag about on WhatsApp.
           </p>
         </article>
       </div>
@@ -1069,9 +1063,9 @@
   <footer class="site-footer no-print">
     <div class="footer-inner">
       <div class="footer-brand">
-        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Free Football Draft</strong>
+        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Cairo Matchday Draft</strong>
         <p class="footer-credit" data-i18n="footerCredit">
-          Built for Cairo matchdays &mdash; offline-first squad builder, no account needed.
+          Made for Cairo matchdays, ahwa debates, and lifelong football nostalgia &mdash; free forever, no login.
         </p>
       </div>
       <nav class="footer-links" aria-label="Footer navigation">
@@ -1174,6 +1168,7 @@
   <script src="/wasm_exec.js"></script>
   <script src="/kit-avatars.js"></script>
   <script src="/chemistry.js"></script>
+  <script src="/sfx.js"></script>
   <script src="/theater.js"></script>
   <script src="/receipt.js"></script>
   <script src="/daily.js"></script>

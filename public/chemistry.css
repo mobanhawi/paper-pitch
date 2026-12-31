@@ -839,6 +839,17 @@ html[dir="rtl"] .zone-chem-row {
     max-width: 82px;
   }
 
+  .soccer-pitch.is-chem-xray:not(.is-inspecting) .chem-mid-pill {
+    display: none;
+  }
+
+  .ghost-first-hint {
+    bottom: calc(100% + 4px);
+    top: auto;
+    font-size: 0.62rem;
+    padding: 0.14rem 0.42rem;
+  }
+
   .pitch-chem-legend {
     font-size: 0.64rem;
     padding: 0.28rem 0.45rem;

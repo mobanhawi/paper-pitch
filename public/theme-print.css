@@ -1670,8 +1670,8 @@ html[dir="rtl"] .live-code-input {
 
   body.mobile-drafting .draft-controls {
     width: 100%;
-    flex-wrap: nowrap;
-    gap: 0.3rem;
+    flex-wrap: wrap;
+    gap: 0.35rem;
   }
 
   body.mobile-drafting .draft-controls .btn-xs,
@@ -1683,6 +1683,11 @@ html[dir="rtl"] .live-code-input {
 
   body.mobile-drafting .draft-controls .btn-text {
     padding: 0.26rem 0.38rem;
+  }
+
+  html[dir="rtl"] .masthead-kicker,
+  html[dir="rtl"] .masthead-edition {
+    letter-spacing: 0 !important;
   }
 
   body.mobile-drafting .token-avatar {

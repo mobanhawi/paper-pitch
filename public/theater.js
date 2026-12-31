@@ -585,6 +585,7 @@
     results?.classList.add("hidden");
     theater.classList.remove("hidden", "is-beat-hold", "is-paused");
     theater.scrollIntoView({ behavior: "smooth", block: "start" });
+    window.ElTashkeelaSfx?.playWhistle?.();
 
     let lastFrameTs = performance.now();
     let elapsedRunMs = 0;
@@ -637,6 +638,9 @@
       if (newlyAdded.size > 0) {
         renderLiveDeck(runtime.liveDeckCards, eventCards.length, newlyAdded);
         const latestCard = runtime.liveDeckCards[runtime.liveDeckCards.length - 1];
+        if (latestCard) {
+          window.ElTashkeelaSfx?.playEvent?.(latestCard);
+        }
         if ($("theaterTicker") && latestCard) {
           const title = lang === "ar" ? latestCard.titleAr || latestCard.titleEn : latestCard.titleEn || latestCard.titleAr;
           const prefix = latestCard.minute > 0 ? `${latestCard.minute}' · ` : `G#${latestCard.gameNumber} · `;

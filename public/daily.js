@@ -139,7 +139,7 @@
   ];
 
   let dailyActive = false;
-  let passAndPlayEnabled = false;
+  let passAndPlayEnabled = true;
   let activeDailyDateKey = "";
   let currentDailyOpponent = null;
   let dailyPanelOpen = false;

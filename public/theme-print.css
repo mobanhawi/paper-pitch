@@ -6741,5 +6741,30 @@ body.live-phase-ban #pitchSection > .sim-controls {
   margin-bottom: 0.45rem;
 }
 
+/* ========================================================================== */
+/* Round 5 iOS QA Polish: RTL Draft Pills, Mobile Search Focus & Ticker 100%  */
+/* ========================================================================== */
+
+/* Keep Arabic cursive ligatures connected on main-app draft pills */
+[dir="rtl"] .draft-step-pill,
+[dir="rtl"] .budget-toggle-pill,
+[dir="rtl"] .draft-pos-label {
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif) !important;
+  letter-spacing: 0 !important;
+}
+
+/* Mobile Ban -> Pick 1 scroll target leaves room for sticky turn bar */
+#draftSearchInput {
+  scroll-margin-top: 56px;
+}
+
+/* High-contrast progress percentage label on dark Khomasy 5v5 ticker card */
+.league-ticker-card .theater-progress-pct,
+#leagueTickerPct {
+  color: #fcf9f2 !important;
+  font-weight: 800;
+}
+
+
 
 

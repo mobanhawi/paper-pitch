@@ -1,0 +1,241 @@
+/* El Tashkeela (التشكيلة) — How to Play 15s Mode Clips (Cairo Matchday Print) */
+
+.htp-section {
+  margin: 1.5rem 0 1.25rem;
+}
+
+.htp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  margin-bottom: 0.75rem;
+}
+
+.htp-head h2 {
+  margin: 0;
+  font-size: 1.32rem;
+  font-weight: 900;
+  color: var(--ink-primary, #121417);
+}
+
+.htp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 920px) {
+  .htp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .htp-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+}
+
+.htp-card {
+  appearance: none;
+  text-align: start;
+  padding: 0;
+  background: var(--bg-card, #fcf9f2);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 var(--border-ink, #121417);
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  font-family: inherit;
+  color: inherit;
+}
+
+.htp-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--gold-trophy, #eab308);
+}
+
+.htp-poster-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #121417;
+  border-bottom: 2px solid var(--border-ink, #121417);
+  overflow: hidden;
+}
+
+.htp-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+
+.htp-play-pill {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(18, 20, 23, 0.86);
+  color: #eab308;
+  border: 2px solid #fcf9f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.htp-dur {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  padding: 0.1rem 0.38rem;
+  border-radius: 4px;
+  background: rgba(18, 20, 23, 0.88);
+  color: #fcf9f2;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+html[dir="rtl"] .htp-dur {
+  right: auto;
+  left: 6px;
+}
+
+.htp-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: #eab308;
+  color: #121417;
+  border: 1.5px solid #121417;
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+html[dir="rtl"] .htp-badge {
+  left: auto;
+  right: 6px;
+  letter-spacing: 0;
+}
+
+.htp-body {
+  padding: 0.55rem 0.62rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.htp-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 900;
+  line-height: 1.2;
+  color: var(--ink-primary, #121417);
+}
+
+.htp-desc {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--ink-secondary, #3b4048);
+}
+
+.htp-demo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: 4px;
+  border: 1.5px solid var(--border-ink, #121417);
+  background: var(--gold-soft, #fef3c7);
+  color: var(--ink-primary, #121417);
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  margin-inline-start: auto;
+}
+
+.video-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(18, 20, 23, 0.76);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.video-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.video-modal-dialog {
+  width: min(420px, 94vw);
+  max-height: 92vh;
+  background: var(--bg-card, #fcf9f2);
+  border: 3px solid var(--border-ink, #121417);
+  border-radius: 12px;
+  box-shadow: 6px 6px 0 var(--gold-trophy, #eab308);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.video-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  background: #121417;
+  color: #fcf9f2;
+  border-bottom: 2px solid var(--gold-trophy, #eab308);
+}
+
+.video-modal-head h3 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #fcf9f2;
+}
+
+.video-modal-close {
+  background: transparent;
+  color: #fcf9f2;
+  border: 1.5px solid rgba(252, 249, 242, 0.45);
+  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+.video-modal-player {
+  width: 100%;
+  max-height: 68vh;
+  background: #0b0d10;
+  display: block;
+}
+
+.video-modal-desc {
+  margin: 0;
+  padding: 0.6rem 0.8rem 0.72rem;
+  font-size: 0.8rem;
+  color: var(--ink-secondary, #3b4048);
+}

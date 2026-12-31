@@ -108,6 +108,22 @@ func jsSimulateLeague(_ js.Value, args []js.Value) any {
 	return string(out)
 }
 
+func jsExpertAnalysis(_ js.Value, args []js.Value) any {
+	if len(args) < 1 {
+		return jsonError("missing sim config JSON argument")
+	}
+	var cfg SimConfig
+	if err := json.Unmarshal([]byte(args[0].String()), &cfg); err != nil {
+		return jsonError(fmt.Sprintf("invalid sim config: %v", err))
+	}
+	res := ComputeExpertAnalysis(cfg)
+	out, err := json.Marshal(res)
+	if err != nil {
+		return jsonError(fmt.Sprintf("marshal error: %v", err))
+	}
+	return string(out)
+}
+
 func main() {
 	api := js.Global().Get("Object").New()
 	api.Set("initPlayerDB", js.FuncOf(jsInitPlayerDB))
@@ -116,6 +132,7 @@ func main() {
 	api.Set("simulateTournament", js.FuncOf(jsSimulateTournament))
 	api.Set("simulateLeague", js.FuncOf(jsSimulateLeague))
 	api.Set("searchPlayers", js.FuncOf(jsSearchPlayers))
+	api.Set("expertAnalysis", js.FuncOf(jsExpertAnalysis))
 	js.Global().Set("PaperSoccerSim", api)
 
 	// Keep the Go runtime alive to handle calls from JS.

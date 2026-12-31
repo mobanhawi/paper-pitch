@@ -202,15 +202,41 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
 
-            # 3b. Coaching Tactics picker panel is visible and switches tactic cleanly
+            # 3b. Coaching Tactics picker panel is visible, shows drain badges, and switches tactic cleanly
             page.wait_for_selector("#tacticPickerPanel:not(.hidden)", timeout=5_000)
+            self.assertEqual(page.locator("#tacticCardGrid .tactic-drain-badge").count(), 6)
+            self.assertTrue(page.locator("#teamAFitPill").is_visible())
+            self.assertTrue(page.locator("#teamBFitPill").is_visible())
             page.locator('#tacticCardGrid [data-tactic-value="counter_attack"]').click()
             page.wait_for_selector('#tacticCardGrid [data-tactic-value="counter_attack"].is-selected', timeout=5_000)
             self.assertIn("Counter", page.locator("#teamATacticBtn").inner_text())
 
-            # 4. Run 100-game simulation theater
+            # 3c. Unified Pre-Kickoff Matchday Checklist renders all 5 sections
+            page.wait_for_selector("#preKickoffSummaryBar", timeout=5_000)
+            self.assertTrue(page.locator("#preKickoffSummaryBar").is_visible())
+            for sec in ("formation", "tactic", "captain", "trumps", "bans"):
+                sec_loc = page.locator(f'#preKickoffSummaryBar [data-pk-section="{sec}"]')
+                self.assertEqual(sec_loc.count(), 1, f"Missing pre-kickoff section: {sec}")
+                self.assertTrue(len(sec_loc.inner_text().strip()) > 3, f"Empty pre-kickoff section: {sec}")
+
+            # 4. Hardcoded 100-game series -> Pre-Match Expert Analysis modal -> Kick Off
             self.assertEqual(page.locator("#numGamesInput").input_value(), "100")
+            self.assertEqual(page.locator("#numGamesInput").get_attribute("type"), "hidden")
             page.click("#btnSimulate")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
+            self.assertEqual(page.locator("#expertAnalysisModal .ea-duel-card").count(), 3)
+            odds_sum = page.evaluate(
+                """() => {
+                    const m = document.getElementById('expertAnalysisModal');
+                    const nums = Array.from(m.querySelectorAll('.ea-odds-labels b')).map(b => parseInt(b.textContent, 10) || 0);
+                    return nums.reduce((a, b) => a + b, 0);
+                }"""
+            )
+            self.assertEqual(odds_sum, 100, f"Expected Expert Analysis odds to sum to 100, got {odds_sum}")
+            self._assert_no_horizontal_overflow(page, "desktop-expert-modal")
+
+            # Click Kick Off inside Expert Analysis modal -> launches live simulation theater
+            page.click("#btnExpertKickoff")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
 
             # Skip animation to settle results quickly and verify Outcome Modal + Results + El3alamy stamp
@@ -475,6 +501,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
             page.click("#btnSimulate")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
+            page.click("#btnExpertKickoff")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=15_000)

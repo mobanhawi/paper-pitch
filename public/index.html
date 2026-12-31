@@ -623,6 +623,7 @@
             <span id="teamAElo" class="elo-value">1000</span>
             <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
             <span id="teamAChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
+            <span id="teamAFitPill" class="fit-pill fit-mid" title="Squad Fitness Engine from PHY, OOP tax, DEF Chem & Style of Play">⚡ FIT 78</span>
           </div>
           <div id="teamAMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
           <div id="teamAChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
@@ -641,6 +642,7 @@
             <span class="kit-swatch swatch-b" aria-hidden="true"></span>
           </div>
           <div class="elo-readout">
+            <span id="teamBFitPill" class="fit-pill fit-mid" title="Squad Fitness Engine from PHY, OOP tax, DEF Chem & Style of Play">⚡ FIT 78</span>
             <span id="teamBChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
             <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
             <span id="teamBElo" class="elo-value">1000</span>
@@ -778,31 +780,26 @@
           </button>
         </div>
         <div id="tacticCardGrid" class="tactic-card-grid" role="group" aria-label="Tactical stances"></div>
+        <div id="tacticStaminaWarning" class="tactic-stamina-warning hidden" role="alert" aria-live="polite"></div>
       </div>
 
-      <!-- STEP 3: SERIES KICKOFF BAR -->
-      <div class="sim-controls">
+      <!-- PRE-KICKOFF MATCHDAY CHECKLIST -->
+      <div id="preKickoffSummaryBar" class="pre-kickoff-bar" aria-label="Pre-Kickoff Matchday Checklist"></div>
+
+      <!-- STEP 3: HARDCODED 100-MATCH KICKOFF BAR -->
+      <div class="sim-controls sim-controls-single">
         <div class="sim-controls-left">
-          <span class="kicker" data-i18n="kickerGames">How Many Games?</span>
-          <div class="preset-group" role="group" aria-label="Number of games presets">
-            <button class="btn-chip" data-n="1" type="button" data-i18n="preset1">1 Final</button>
-            <button class="btn-chip" data-n="10" type="button" data-i18n="preset10">10 Cup</button>
-            <button class="btn-chip active" data-n="100" type="button" data-i18n="preset100">100 Series</button>
-            <button class="btn-chip" data-n="1000" type="button" data-i18n="preset1000">1,000</button>
-          </div>
+          <span class="kicker" id="simSeriesKicker" data-i18n="seriesKickoffSub">100-match series · Identical drama on every screen</span>
         </div>
 
         <div class="sim-controls-right">
-          <label class="inline-field">
-            <span data-i18n="labelMatches">Matches</span>
-            <input id="numGamesInput" type="number" min="1" max="10000" value="100" />
-          </label>
+          <input id="numGamesInput" type="hidden" value="100" />
           <input id="dynamicEloCheck" type="checkbox" checked hidden aria-hidden="true" />
           <button id="btnSimulate" class="btn btn-kickoff" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M6 4.5l10 5.5-10 5.5v-11Z" />
             </svg>
-            <span id="btnSimulateLabel" data-i18n="btnKickoff">Kick Off!</span>
+            <span id="btnSimulateLabel" data-i18n="btnKickoff">Kick Off 100-Match Series!</span>
           </button>
         </div>
       </div>
@@ -879,15 +876,17 @@
           <div id="theaterStreakPill" class="theater-streak-pill">All Square</div>
 
           <div class="theater-stamina-wrap">
-            <div class="stamina-row">
+            <div id="theaterStamRowA" class="stamina-row">
               <span id="theaterStamLabelA" class="stamina-lbl blue-text">Blue Energy</span>
               <div class="stamina-track"><div id="theaterStamBarA" class="stamina-fill fill-a" style="width:100%"></div></div>
               <span id="theaterStamValA" class="mono stamina-val">100%</span>
+              <span id="theaterStamGassedA" class="stamina-gassed-badge hidden">🥵 GASSED</span>
             </div>
-            <div class="stamina-row">
+            <div id="theaterStamRowB" class="stamina-row">
               <span id="theaterStamLabelB" class="stamina-lbl red-text">Red Energy</span>
               <div class="stamina-track"><div id="theaterStamBarB" class="stamina-fill fill-b" style="width:100%"></div></div>
               <span id="theaterStamValB" class="mono stamina-val">100%</span>
+              <span id="theaterStamGassedB" class="stamina-gassed-badge hidden">🥵 GASSED</span>
             </div>
           </div>
 
@@ -1274,6 +1273,22 @@
           </div>
           <button id="btnOutcomeTipJar" class="btn-tip-outcome" type="button" data-tip-trigger><span dir="ltr" data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="expertAnalysisModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="expertModalTitle">
+    <div class="expert-modal-card">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="eaKicker">PRE-MATCH STUDIO</span>
+          <h3 id="expertModalTitle" class="expert-title">📊 <span data-i18n="eaTitle">EXPERT ANALYSIS</span></h3>
+        </div>
+        <button id="btnCloseExpertModal" class="expert-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="expertAnalysisBody" class="expert-modal-body"></div>
+      <div class="expert-modal-foot">
+        <button id="btnExpertKickoff" class="btn btn-kickoff expert-kickoff-btn" type="button" data-i18n="eaKickoffBtn">Kick Off Match ▶</button>
       </div>
     </div>
   </div>

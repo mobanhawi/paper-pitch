@@ -2952,6 +2952,692 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
   display: none !important;
 }
 
+/* ===== Scoreboard FIT Pill ===== */
+.fit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.16rem 0.48rem;
+  border-radius: var(--radius-xs);
+  border: 1.5px solid var(--border-ink);
+  box-shadow: 1.5px 1.5px 0 var(--border-ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.fit-pill.fit-high {
+  background: #dcfce7;
+  border-color: #166534;
+  color: #14532d;
+}
+
+.fit-pill.fit-mid {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.fit-pill.fit-low {
+  background: #fee2e2;
+  border-color: #991b1b;
+  color: #7f1d1d;
+}
+
+/* ===== Tactic Stamina Drain Badges & Warning ===== */
+.tactic-drain-badge,
+.pk-drain-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  font-size: 0.64rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.tactic-drain-badge {
+  margin-top: 0.18rem;
+}
+
+.drain-park_the_bus {
+  background: #dcfce7;
+  border-color: #166534;
+  color: #14532d;
+}
+
+.drain-counter_attack {
+  background: #d1fae5;
+  border-color: #047857;
+  color: #065f46;
+}
+
+.drain-balanced {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.drain-all_out_attack {
+  background: #ffedd5;
+  border-color: #c2410c;
+  color: #7c2d12;
+}
+
+.drain-high_press {
+  background: #fee2e2;
+  border-color: #991b1b;
+  color: #7f1d1d;
+}
+
+.tactic-stamina-warning {
+  padding: 0.5rem 0.72rem;
+  background: #fee2e2;
+  border: 2px solid #991b1b;
+  border-radius: var(--radius-sm);
+  box-shadow: 2px 2px 0 #991b1b;
+  color: #7f1d1d;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+/* ===== Unified Pre-Kickoff Matchday Checklist ===== */
+.pre-kickoff-bar {
+  margin-bottom: 0.85rem;
+  padding: 0.85rem 0.95rem;
+  background: var(--bg-card);
+  border: 2.5px solid var(--border-ink);
+  border-top: 5px solid var(--gold-trophy);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.pk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.pk-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--turf-primary);
+}
+
+.pk-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.pk-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.pk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.52rem 0.58rem;
+  background: var(--bg-newsprint);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  min-width: 0;
+}
+
+.pk-item-lbl {
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+  border-bottom: 1.5px dashed rgba(18, 20, 23, 0.22);
+  padding-bottom: 0.2rem;
+}
+
+.pk-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.26rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  line-height: 1.3;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.pk-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1px solid var(--border-ink);
+}
+
+.pk-dot.is-blue { background: #1b499b; }
+.pk-dot.is-red { background: #c81d25; }
+
+.pk-secret {
+  color: #854d0e;
+  font-weight: 800;
+}
+
+.pk-form-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.26rem;
+  margin-top: 0.2rem;
+}
+
+.pk-mini-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.pk-mini-tab {
+  appearance: none;
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--ink-secondary);
+  font-size: 0.64rem;
+  font-weight: 800;
+  padding: 0.12rem 0.42rem;
+  cursor: pointer;
+}
+
+.pk-mini-tab.is-active.is-blue {
+  background: #1b499b;
+  color: #fcf9f2;
+}
+
+.pk-mini-tab.is-active.is-red {
+  background: #c81d25;
+  color: #fcf9f2;
+}
+
+.pk-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.24rem;
+}
+
+.pk-preset-btn {
+  appearance: none;
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 800;
+  padding: 0.14rem 0.34rem;
+  cursor: pointer;
+}
+
+.pk-preset-btn.is-active {
+  background: var(--gold-trophy);
+  color: #121417;
+  box-shadow: 1px 1px 0 var(--border-ink);
+}
+
+.pk-cap-select {
+  max-width: 100%;
+  min-width: 0;
+  flex: 1;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.16rem 0.28rem;
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+}
+
+.pk-bans-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.pk-ban-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.38rem;
+  border-radius: 999px;
+  background: #fee2e2;
+  border: 1px solid #991b1b;
+  color: #7f1d1d;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.pk-none {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.sim-controls.sim-controls-single {
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 980px) {
+  .pk-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .pk-grid {
+    grid-template-columns: 1fr;
+  }
+  .pre-kickoff-bar {
+    padding: 0.7rem;
+  }
+}
+
+/* ===== Mini-League Pre-Season Squad Recap ===== */
+.league-squad-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  padding: 0.24rem 0.5rem;
+  background: var(--bg-inset);
+  border-bottom: 1px solid rgba(18, 20, 23, 0.16);
+}
+
+.cap-tag {
+  display: inline-block;
+  padding: 0.02rem 0.26rem;
+  margin-inline-start: 0.2rem;
+  border-radius: 4px;
+  background: var(--gold-trophy);
+  color: #121417;
+  font-size: 0.62rem;
+  font-weight: 900;
+}
+
+.league-preseason-recap {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+
+.league-recap-chip {
+  padding: 0.45rem 0.6rem;
+  background: var(--bg-card);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 2px 2px 0 var(--border-ink);
+  font-size: 0.72rem;
+  min-width: 0;
+}
+
+.league-recap-head {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin-bottom: 0.2rem;
+}
+
+.league-recap-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.5rem;
+  color: var(--ink-secondary);
+  font-size: 0.67rem;
+}
+
+.league-recap-picks {
+  margin-top: 0.2rem;
+  font-size: 0.64rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== Pre-Match Expert Analysis Modal ===== */
+.expert-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.9rem;
+  background: rgba(18, 20, 23, 0.74);
+  backdrop-filter: blur(4px);
+}
+
+.expert-modal-backdrop.hidden {
+  display: none !important;
+}
+
+.expert-modal-card {
+  width: min(640px, 100%);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  border: 3px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: 6px 6px 0 var(--border-ink);
+  overflow: hidden;
+}
+
+.expert-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  background: #121417;
+  color: #fcf9f2;
+  border-bottom: 2.5px solid var(--gold-trophy);
+}
+
+.expert-modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.expert-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--gold-trophy);
+}
+
+.expert-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: #fcf9f2;
+}
+
+.expert-close-x {
+  appearance: none;
+  border: 1.5px solid rgba(252, 249, 242, 0.45);
+  background: transparent;
+  color: #fcf9f2;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.expert-modal-body {
+  padding: 0.85rem 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.ea-recap-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: var(--bg-newsprint);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+}
+
+.ea-recap-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  min-width: 0;
+}
+
+.ea-recap-col.is-blue .ea-recap-team { color: #1b499b; }
+.ea-recap-col.is-red .ea-recap-team { color: #c81d25; }
+
+.ea-recap-team {
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+
+.ea-recap-meta {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.24rem;
+  line-height: 1.25;
+}
+
+.ea-recap-bans,
+.ea-tactic-edge {
+  grid-column: 1 / -1;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding-top: 0.3rem;
+  border-top: 1px dashed rgba(18, 20, 23, 0.22);
+  color: var(--ink-primary);
+}
+
+.ea-tactic-edge.is-blue { color: #1b499b; }
+.ea-tactic-edge.is-red { color: #c81d25; }
+
+.ea-section-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--turf-primary);
+  margin-bottom: 0.32rem;
+}
+
+.ea-odds-box {
+  padding: 0.65rem 0.75rem;
+  background: var(--bg-newsprint);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+}
+
+.ea-odds-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  margin-bottom: 0.32rem;
+  flex-wrap: wrap;
+}
+
+.ea-odd-blue { color: #1b499b; }
+.ea-odd-draw { color: var(--ink-secondary); }
+.ea-odd-red { color: #c81d25; }
+
+.ea-odds-bar {
+  display: flex;
+  width: 100%;
+  height: 16px;
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+
+.ea-seg-blue { background: #1b499b; }
+.ea-seg-draw { background: #9ca3af; }
+.ea-seg-red { background: #c81d25; }
+
+.ea-proj-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+}
+
+.ea-proj-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.34rem 0.55rem;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-xs);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.ea-duels-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.ea-duel-card {
+  padding: 0.5rem;
+  background: var(--bg-newsprint);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ea-duel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem;
+}
+
+.ea-duel-lane {
+  font-size: 0.66rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.ea-duel-badge {
+  font-size: 0.6rem;
+  font-weight: 900;
+  padding: 0.06rem 0.34rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-ink);
+}
+
+.ea-duel-badge.is-blue { background: #e8effc; color: #123678; border-color: #1b499b; }
+.ea-duel-badge.is-red { background: #fcebec; color: #8f141a; border-color: #c81d25; }
+.ea-duel-badge.is-even { background: var(--bg-inset); color: var(--ink-secondary); }
+
+.ea-duel-vs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.08rem;
+  font-size: 0.7rem;
+}
+
+.ea-duel-player.is-blue b { color: #1b499b; }
+.ea-duel-player.is-red b { color: #c81d25; }
+.ea-duel-sep {
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.ea-duel-note {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  line-height: 1.25;
+}
+
+.ea-verdict-box {
+  padding: 0.55rem 0.75rem;
+  background: #fef9c3;
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 2px 2px 0 var(--border-ink);
+}
+
+.ea-verdict-lbl {
+  font-size: 0.64rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #78350f;
+}
+
+.ea-verdict-txt {
+  margin: 0.16rem 0 0;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #121417;
+  line-height: 1.35;
+}
+
+.expert-modal-foot {
+  padding: 0.7rem 1rem;
+  background: var(--bg-newsprint);
+  border-top: 2px solid var(--border-ink);
+  display: flex;
+  justify-content: center;
+}
+
+.expert-kickoff-btn {
+  width: 100%;
+  justify-content: center;
+  font-size: 0.96rem;
+  padding: 0.72rem 1rem;
+}
+
+@media (max-width: 600px) {
+  .ea-recap-strip {
+    grid-template-columns: 1fr;
+  }
+  .ea-duels-grid {
+    grid-template-columns: 1fr;
+  }
+  .ea-proj-row {
+    grid-template-columns: 1fr;
+  }
+  .expert-modal-body {
+    padding: 0.68rem 0.75rem;
+  }
+}
+
+
 /* ================================================================== */
 /* Tip Jar ("Buy me coffee") — Warm Newsprint & Gold                  */
 /* ================================================================== */

@@ -1597,6 +1597,73 @@
     }
   }
 
+  function getPreKickoffStatus(liveRoom, isDaily) {
+    if (isDaily) {
+      return {
+        offInDaily: true,
+        trumps: [
+          { state: "off", labelEn: "Off in Daily", labelAr: "مفيش في تحدي اليوم" },
+          { state: "off", labelEn: "Off in Daily", labelAr: "مفيش في تحدي اليوم" },
+        ],
+        bans: [],
+      };
+    }
+
+    if (liveRoom) {
+      const ts = liveRoom.trumpState || {};
+      const myIdx = liveRoom.you?.teamIdx;
+      const isSpec = liveRoom.you?.role === "spectator";
+      const isFinished = liveRoom.phase === "finished";
+      const trumps = [0, 1].map((idx) => {
+        if (!isSpec && idx === myIdx) {
+          if (ts.yourUsed && ts.yourCardId && TRUMP_CARDS[ts.yourCardId]) {
+            const c = TRUMP_CARDS[ts.yourCardId];
+            return { state: "played", cardId: c.id, badge: c.badge, nameEn: c.nameEn, nameAr: c.nameAr };
+          }
+          if (ts.yourCardId && TRUMP_CARDS[ts.yourCardId]) {
+            return { state: "hidden_ready", labelEn: "🔒 Hidden card ready", labelAr: "🔒 كارت مستخبي جاهز" };
+          }
+          return { state: "none", labelEn: "None yet", labelAr: "مفيش لسه" };
+        }
+        if (ts.oppUsed && ts.oppCardId && TRUMP_CARDS[ts.oppCardId]) {
+          const c = TRUMP_CARDS[ts.oppCardId];
+          return { state: "played", cardId: c.id, badge: c.badge, nameEn: c.nameEn, nameAr: c.nameAr };
+        }
+        if (ts.oppUsed) {
+          return { state: "played", badge: "🃏", nameEn: "Played", nameAr: "اتلعب" };
+        }
+        if (ts.oppDrawn || (!isFinished && liveRoom.phase !== "lobby")) {
+          if (ts.oppDrawn) {
+            return { state: "hidden_ready", labelEn: "🔒 Hidden card ready", labelAr: "🔒 كارت مستخبي جاهز" };
+          }
+        }
+        return { state: "none", labelEn: "None yet", labelAr: "مفيش لسه" };
+      });
+      const bans = Array.isArray(liveRoom.bannedPlayers) ? liveRoom.bannedPlayers.map((b) => ({
+        name: b.name || "",
+        wiki: b.wiki || "",
+      })) : [];
+      return { offInDaily: false, trumps, bans };
+    }
+
+    const trumps = [0, 1].map((idx) => {
+      const played = mgState.lastPlayedByTeam[idx];
+      if (played && played.cardId && TRUMP_CARDS[played.cardId]) {
+        const c = TRUMP_CARDS[played.cardId];
+        return { state: "played", cardId: c.id, badge: c.badge, nameEn: c.nameEn, nameAr: c.nameAr };
+      }
+      if (mgState.drawnCard[idx]) {
+        return { state: "hidden_ready", labelEn: "🔒 Hidden card ready", labelAr: "🔒 كارت مستخبي جاهز" };
+      }
+      return { state: "none", labelEn: "None yet", labelAr: "مفيش لسه" };
+    });
+    const bans = mgState.localBans.map((b) => ({
+      name: getPlayerDisplay(b),
+      wiki: b.wiki || "",
+    }));
+    return { offInDaily: false, trumps, bans };
+  }
+
   window.ElTashkeelaMindGames = {
     resetForNewDraft,
     isLocallyBanned,
@@ -1605,6 +1672,7 @@
     setPreviewCandidate,
     handlePitchTokenTap,
     onDraftPickComplete,
+    getPreKickoffStatus,
     sayDraft,
     sayTheater,
     clearHesitationNudge,

@@ -512,21 +512,90 @@
     });
   }
 
+  function inferLeagueSquadFormation(players) {
+    let def = 0, mid = 0, fwd = 0;
+    for (const p of players || []) {
+      const pos = String(p.assignedPos || p.pos || "").toUpperCase();
+      if (pos === "GK") continue;
+      if (["CB", "LB", "RB", "LWB", "RWB"].includes(pos)) def++;
+      else if (["CDM", "CM", "CAM", "LM", "RM", "DM", "AM"].includes(pos)) mid++;
+      else fwd++;
+    }
+    return `${def}-${mid}-${fwd}`;
+  }
+
+  function findLeagueSquadCaptain(team) {
+    const players = team?.players || [];
+    if (!players.length) return null;
+    if (team.captainId) {
+      const explicit = players.find((p) => p.id === team.captainId);
+      if (explicit) return explicit;
+    }
+    const flagged = players.find((p) => p.isCaptain);
+    if (flagged) return flagged;
+    return players.reduce((best, p) => ((Number(p.ovr) || 0) > (Number(best.ovr) || 0) ? p : best), players[0]);
+  }
+
+  function renderLeaguePreSeasonRecap(league) {
+    const tickerCard = $("leagueTickerCard");
+    if (!tickerCard || !tickerCard.parentElement) return;
+    let strip = $("leaguePreSeasonRecap");
+    if (!strip) {
+      strip = document.createElement("div");
+      strip.id = "leaguePreSeasonRecap";
+      strip.className = "league-preseason-recap";
+      tickerCard.parentElement.insertBefore(strip, tickerCard);
+    }
+    const fLbl = t("leagueFormationLbl");
+    const cLbl = t("leagueCaptainLbl");
+    const dLbl = t("leagueDraftedLbl");
+    strip.innerHTML = (league.teams || [])
+      .map((team) => {
+        const players = team.players || [];
+        const form = inferLeagueSquadFormation(players);
+        const cap = findLeagueSquadCaptain(team);
+        const picksTxt = players.map((p) => `${p.name} (${p.assignedPos || p.pos})`).join(", ");
+        return `
+          <div class="league-recap-chip">
+            <div class="league-recap-head">
+              <span class="league-seat-dot" style="background:${esc(team.color)}"></span>
+              <strong>${esc(team.name)}</strong>
+            </div>
+            <div class="league-recap-meta">
+              <span>📐 ${esc(fLbl)}: <b>${esc(form)}</b></span>
+              <span>👑 ${esc(cLbl)}: <b>${esc(cap ? `${cap.name} (C)` : "—")}</b></span>
+            </div>
+            <div class="league-recap-picks" title="${esc(picksTxt)}">${esc(dLbl)} (${players.length}): ${esc(picksTxt || "—")}</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   function renderLeagueSquads(league) {
     const grid = $("leagueSquadsGrid");
     if (!grid) return;
     const mySeat = league.you?.seatIdx;
+    const fLbl = t("leagueFormationLbl");
+    const cLbl = t("leagueCaptainLbl");
+    const dLbl = t("leagueDraftedLbl");
     grid.innerHTML = (league.teams || [])
       .map((team, idx) => {
-        const rows = (team.players || [])
+        const players = team.players || [];
+        const form = inferLeagueSquadFormation(players);
+        const cap = findLeagueSquadCaptain(team);
+        const rows = players
           .map(
-            (p) => `
+            (p) => {
+              const isCap = cap && cap === p;
+              return `
             <li class="league-squad-row">
               <span class="pos-pill">${esc(p.assignedPos || p.pos)}</span>
-              <span class="league-squad-pname">${esc(p.name)}</span>
+              <span class="league-squad-pname">${esc(p.name)}${isCap ? ' <span class="cap-tag">(C)</span>' : ""}</span>
               <span class="mono league-squad-ovr">${p.ovr}</span>
             </li>
-          `
+          `;
+            }
           )
           .join("");
         return `
@@ -534,7 +603,11 @@
             <div class="league-squad-head">
               <span class="league-seat-dot" style="background:${esc(team.color)}"></span>
               <strong>${esc(team.name)}</strong>
-              <span class="mono">${(team.players || []).length}</span>
+              <span class="mono">${esc(dLbl)}: ${players.length}</span>
+            </div>
+            <div class="league-squad-meta-row">
+              <span>📐 ${esc(fLbl)} <b>${esc(form)}</b></span>
+              <span>👑 ${esc(cLbl)} <b>${esc(cap ? cap.name : "—")}</b></span>
             </div>
             <ul class="league-squad-list">${rows || '<li class="league-squad-empty">—</li>'}</ul>
           </div>
@@ -598,6 +671,7 @@
       sendAction({ type: "report_standings", standingsOrder: simRes.standingsOrder });
     }
 
+    renderLeaguePreSeasonRecap(league);
     renderLeagueFixturesAccordion(simRes);
     renderLeagueRunItBackBtn(league);
     renderLeagueBar(league);

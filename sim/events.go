@@ -43,10 +43,22 @@ type matchEventContext struct {
 	PrevStreakCount int
 	NewStreakTeam   int
 	NewStreakCount  int
-	CSStreakA       int // consecutive clean sheets for A including this game
-	CSStreakB       int // consecutive clean sheets for B including this game
-	Goals           []GoalEvent
-	Incidents       []MatchIncident
+	CSStreakA            int // consecutive clean sheets for A including this game
+	CSStreakB            int // consecutive clean sheets for B including this game
+	EndStaminaA          float64
+	EndStaminaB          float64
+	ConcededLateGassedA  int
+	ConcededLateGassedB  int
+	ScoredLateFreshA     int
+	ScoredLateFreshB     int
+	DuelWinnerTeam       int // -1 if none, 0 = A, 1 = B
+	DuelAttacker         string
+	DuelDefender         string
+	DuelLaneEn           string
+	DuelLaneAr           string
+	DuelEdge             int
+	Goals                []GoalEvent
+	Incidents            []MatchIncident
 }
 
 // matchDramaAnalysis summarizes chronological goal/lead progression for a single match.
@@ -286,6 +298,8 @@ func cardPriority(c SeriesEventCard) int {
 	case "captain_buried":
 		return base + 19
 	case "chaos_thriller":
+		return base + 18
+	case "legs_gone", "iron_lungs", "duel_winner":
 		return base + 18
 	case "win_streak":
 		return base + 16
@@ -808,6 +822,93 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 				"GHOST (C)", "اختفى (C)",
 			)
 		}
+	}
+
+	// 15. legs_gone: team ran below 55% stamina after 65' and conceded late.
+	if ctx.ConcededLateGassedA > 0 {
+		sev := 2
+		if ctx.ConcededLateGassedA >= 2 {
+			sev = 3
+		}
+		stamPct := int(math.Round(ctx.EndStaminaA))
+		gWordEn := "goal"
+		gWordAr := "جول"
+		if ctx.ConcededLateGassedA > 1 {
+			gWordEn = "goals"
+			gWordAr = "أجوال"
+		}
+		add(
+			"legs_gone", "chaos", sev, 0, 78,
+			fmt.Sprintf("Gassed Out! 🥵 %s collapse late", tA.Name),
+			fmt.Sprintf("نَفَسهم اتقطع! 🥵 %s انهاروا في الآخر", tA.Name),
+			fmt.Sprintf("%s ran dry (%d%% left) and conceded %d late %s after 65' (%s)", tA.Name, stamPct, ctx.ConcededLateGassedA, gWordEn, scoreStr),
+			fmt.Sprintf("%s فطسوا بدنياً (%d%% بس) ودخل فيهم %d %s بعد الدقيقة ٦٥ (%s)", tA.Name, stamPct, ctx.ConcededLateGassedA, gWordAr, scoreStr),
+			"GASSED", "نَفَس مقطوع",
+		)
+	} else if ctx.ConcededLateGassedB > 0 {
+		sev := 2
+		if ctx.ConcededLateGassedB >= 2 {
+			sev = 3
+		}
+		stamPct := int(math.Round(ctx.EndStaminaB))
+		gWordEn := "goal"
+		gWordAr := "جول"
+		if ctx.ConcededLateGassedB > 1 {
+			gWordEn = "goals"
+			gWordAr = "أجوال"
+		}
+		add(
+			"legs_gone", "chaos", sev, 1, 78,
+			fmt.Sprintf("Gassed Out! 🥵 %s collapse late", tB.Name),
+			fmt.Sprintf("نَفَسهم اتقطع! 🥵 %s انهاروا في الآخر", tB.Name),
+			fmt.Sprintf("%s ran dry (%d%% left) and conceded %d late %s after 65' (%s)", tB.Name, stamPct, ctx.ConcededLateGassedB, gWordEn, scoreStr),
+			fmt.Sprintf("%s فطسوا بدنياً (%d%% بس) ودخل فيهم %d %s بعد الدقيقة ٦٥ (%s)", tB.Name, stamPct, ctx.ConcededLateGassedB, gWordAr, scoreStr),
+			"GASSED", "نَفَس مقطوع",
+		)
+	}
+
+	// 16. iron_lungs: fresh squad punished a gassed opponent late (65'+).
+	if ctx.ScoredLateFreshA > 0 {
+		stamPct := int(math.Round(ctx.EndStaminaA))
+		add(
+			"iron_lungs", "momentum", 2, 0, 80,
+			fmt.Sprintf("Iron Lungs! 🔋 %s outrun tired legs", tA.Name),
+			fmt.Sprintf("لياقة حديد! 🔋 %s خلّصوا الماتش جري", tA.Name),
+			fmt.Sprintf("Fresh legs (%d%% left) let %s punish gassed opponents after 65' (%s)", stamPct, tA.Name, scoreStr),
+			fmt.Sprintf("لياقة حديد (%d%% لسه) خلت %s يدوسوا عليهم بعد الدقيقة ٦٥ (%s)", stamPct, tA.Name, scoreStr),
+			"IRON LUNGS", "لياقة حديد",
+		)
+	} else if ctx.ScoredLateFreshB > 0 {
+		stamPct := int(math.Round(ctx.EndStaminaB))
+		add(
+			"iron_lungs", "momentum", 2, 1, 80,
+			fmt.Sprintf("Iron Lungs! 🔋 %s outrun tired legs", tB.Name),
+			fmt.Sprintf("لياقة حديد! 🔋 %s خلّصوا الماتش جري", tB.Name),
+			fmt.Sprintf("Fresh legs (%d%% left) let %s punish gassed opponents after 65' (%s)", stamPct, tB.Name, scoreStr),
+			fmt.Sprintf("لياقة حديد (%d%% لسه) خلت %s يدوسوا عليهم بعد الدقيقة ٦٥ (%s)", stamPct, tB.Name, scoreStr),
+			"IRON LUNGS", "لياقة حديد",
+		)
+	}
+
+	// 17. duel_winner: decisive positional 1v1 lane mismatch.
+	if (ctx.DuelWinnerTeam == 0 || ctx.DuelWinnerTeam == 1) && ctx.DuelAttacker != "" && ctx.DuelDefender != "" && ctx.DuelEdge >= 4 {
+		winName := teamNameForIdx(tA, tB, ctx.DuelWinnerTeam)
+		laneEn := ctx.DuelLaneEn
+		laneAr := ctx.DuelLaneAr
+		if laneEn == "" {
+			laneEn = "flank"
+		}
+		if laneAr == "" {
+			laneAr = "الجبهة"
+		}
+		add(
+			"duel_winner", "goals", 2, ctx.DuelWinnerTeam, 0,
+			fmt.Sprintf("1v1 Mismatch! 🔥 %s torched %s", ctx.DuelAttacker, ctx.DuelDefender),
+			fmt.Sprintf("عدّى منه بالراحة! 🔥 %s دوّخ %s", ctx.DuelAttacker, ctx.DuelDefender),
+			fmt.Sprintf("%s ruled the %s 1v1 against %s for %s (%s)", ctx.DuelAttacker, laneEn, ctx.DuelDefender, winName, scoreStr),
+			fmt.Sprintf("%s دوّخ %s طول الماتش في %s مع %s (%s)", ctx.DuelAttacker, ctx.DuelDefender, laneAr, winName, scoreStr),
+			"1V1 DUEL", "صراع ١×١",
+		)
 	}
 
 	return cards

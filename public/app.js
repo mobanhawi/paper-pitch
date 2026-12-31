@@ -8398,6 +8398,11 @@ function wireEvents() {
       htKicker: "HALF-TIME · 45'",
       htTitle: "Touchline Adjustment",
       htResumeBtn: "Resume 2nd Half ▶",
+      btnCoachHints: "Hints",
+      hintsKicker: "COACH'S CHEAT SHEET",
+      hintsTitle: "Winning Tips",
+      hintsFullGuideBtn: "Open Full Playbook",
+      hintsCloseBtn: "Close",
     },
     {
       lobbyPoolLbl: "الدوري",
@@ -8413,8 +8418,32 @@ function wireEvents() {
       htKicker: "بين الشوطين · ٤٥'",
       htTitle: "تعديل من الخط",
       htResumeBtn: "كمّل الشوط التاني ▶",
+      btnCoachHints: "تلميحات",
+      hintsKicker: "بطاقة المدرب السريعة",
+      hintsTitle: "تلميحات الفوز",
+      hintsFullGuideBtn: "افتح دليل اللعب الكامل",
+      hintsCloseBtn: "إغلاق",
     }
   );
+
+  const openCoachHints = () => {
+    $("coachHintsModal")?.classList.remove("hidden");
+    window.ElTashkeelaSfx?.playPop?.();
+  };
+  const closeCoachHints = () => {
+    $("coachHintsModal")?.classList.add("hidden");
+  };
+  $("btnOpenHints")?.addEventListener("click", openCoachHints);
+  $("btnCloseCoachHints")?.addEventListener("click", closeCoachHints);
+  $("btnCloseCoachHintsFoot")?.addEventListener("click", closeCoachHints);
+  $("coachHintsModal")?.addEventListener("click", (e) => {
+    if (e.target === $("coachHintsModal")) closeCoachHints();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("coachHintsModal")?.classList.contains("hidden")) {
+      closeCoachHints();
+    }
+  });
 
   window.addEventListener("eltashkeela:langchange", () => {
     renderTeamTacticPills();

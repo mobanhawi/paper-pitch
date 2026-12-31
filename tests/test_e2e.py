@@ -38,6 +38,12 @@ class _QuietPublicHandler(http.server.SimpleHTTPRequestHandler):
         ".json": "application/json; charset=utf-8",
     }
 
+    def do_GET(self) -> None:
+        clean = self.path.split("?", 1)[0].rstrip("/")
+        if clean in {"/guide", "/about", "/faq", "/privacy"}:
+            self.path = f"{clean}.html"
+        super().do_GET()
+
     def log_message(self, format: str, *args: object) -> None:  # noqa: A002
         return
 
@@ -876,6 +882,41 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultsSection:not(.hidden)", timeout=10_000)
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Halftime test: {page_errors}")
+        finally:
+            ctx.close()
+
+    def test_playbook_guide_doc_pages_and_coach_hints_modal(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            for route in ("/guide", "/about", "/faq", "/privacy"):
+                resp = page.goto(f"{self.base_url}{route}", wait_until="domcontentloaded")
+                self.assertEqual(resp.status, 200, f"Expected HTTP 200 on {route}")
+                body_en = page.locator("main").inner_text()
+                self.assertNotIn("\u2014", body_en, f"Found em dash on {route} (EN)")
+                self._assert_no_horizontal_overflow(page, f"mobile-{route.strip('/')}-ltr")
+                if route == "/guide":
+                    low = body_en.lower()
+                    for banned in ("simulation", "simulate", "simulator", "utc", "webassembly", "durable object"):
+                        self.assertNotIn(banned, low, f"Found banned word {banned!r} on /guide (EN)")
+
+                page.click("#btnLangToggle")
+                page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+                body_ar = page.locator("main").inner_text()
+                self.assertNotIn("\u2014", body_ar, f"Found em dash on {route} (AR)")
+                self._assert_no_horizontal_overflow(page, f"mobile-{route.strip('/')}-rtl")
+                if route == "/guide":
+                    for banned_ar in ("محاكاة", "المحاكي"):
+                        self.assertNotIn(banned_ar, body_ar, f"Found banned Arabic word {banned_ar!r} on /guide (AR)")
+                page.click("#btnLangToggle")
+                page.wait_for_function("() => document.documentElement.dir === 'ltr'", timeout=5_000)
+
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+            page.click("#btnOpenHints")
+            page.wait_for_selector("#coachHintsModal:not(.hidden)", timeout=5_000)
+            page.click("#btnCloseCoachHints")
+            page.wait_for_selector("#coachHintsModal", state="hidden", timeout=5_000)
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Playbook/Hints test: {page_errors}")
         finally:
             ctx.close()
 

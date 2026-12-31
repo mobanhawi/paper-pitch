@@ -1376,3 +1376,67 @@ func TestBudgetPaced11v11CalibrationGoalsAndDrawRate(t *testing.T) {
 		}
 	}
 }
+
+func TestExpertAnalysisAll25TacticPairsMatchRPS(t *testing.T) {
+	tactics := []string{
+		TacticBalanced,
+		TacticHighPress,
+		TacticCounter,
+		TacticParkTheBus,
+		TacticAllOutAttack,
+	}
+	// Exact expected winner matching frontend public/app.js rpsPairs:
+	// 0 = Team A counters Team B, 1 = Team B counters Team A, -1 = Even
+	expectedWinner := func(tA, tB string) int {
+		if tA == tB {
+			return -1
+		}
+		beats := map[[2]string]bool{
+			{TacticParkTheBus, TacticCounter}:      true,
+			{TacticCounter, TacticHighPress}:       true,
+			{TacticCounter, TacticAllOutAttack}:    true,
+			{TacticHighPress, TacticParkTheBus}:    true,
+			{TacticAllOutAttack, TacticParkTheBus}: true,
+			{TacticHighPress, TacticAllOutAttack}:  true,
+			{TacticHighPress, TacticBalanced}:      true,
+			{TacticAllOutAttack, TacticBalanced}:   true,
+		}
+		if beats[[2]string{tA, tB}] {
+			return 0
+		}
+		if beats[[2]string{tB, tA}] {
+			return 1
+		}
+		return -1
+	}
+
+	for _, tA := range tactics {
+		for _, tB := range tactics {
+			// Intentionally give Team A strong manager + stadium + style fit asymmetry
+			// to prove mirrors & even clashes NEVER claim a tactical counter.
+			teamA := makeBalancedXI("Blue", "Barcelona", "Spain", "modern", tA, 88)
+			teamB := makeBalancedXI("Red", "Real Madrid", "Spain", "modern", tB, 86)
+			teamA.Tactic = tA
+			teamB.Tactic = tB
+			teamA.Manager = "pep_guardiola"
+			teamA.Stadium = "camp_nou"
+			teamB.Manager = ""
+			teamB.Stadium = ""
+			for i := range teamA.Players {
+				teamA.Players[i].PreferredStyle = tA
+			}
+			for i := range teamB.Players {
+				teamB.Players[i].PreferredStyle = TacticBalanced
+			}
+
+			ea := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{teamA, teamB}})
+			want := expectedWinner(tA, tB)
+			if ea.TacticEdgeTeam != want {
+				t.Fatalf("pair (%s vs %s): got TacticEdgeTeam=%d (%q), want %d", tA, tB, ea.TacticEdgeTeam, ea.TacticEdgeEn, want)
+			}
+			if tA == tB && ea.TacticEdgeTeam != -1 {
+				t.Fatalf("mirror (%s vs %s) must never claim a counter, got %q", tA, tB, ea.TacticEdgeEn)
+			}
+		}
+	}
+}

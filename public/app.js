@@ -55,7 +55,9 @@ const state = {
     ahwaAiTimerId: null,
     ahwaAiTrumpPlayed: false,
     practiceAi: false,
+    warOfNerves: true,
   },
+  mobilePitchView: "auto",
   swap: {
     active: false,
     first: null, // { teamIdx, playerIdx }
@@ -355,35 +357,69 @@ const FORMATION_PRESETS = {
 };
 let activeFormationPresetTeamIdx = 0;
 
+function scoreFormationSlotFit(player, slot) {
+  const natPos = String(player.naturalPos || player.pos || player.assignedPos || "").toUpperCase();
+  const natRole = String(player.naturalRole || player.role || roleForPos(natPos) || "MID").toUpperCase();
+  const slotPos = String(slot.pos || "").toUpperCase();
+  const slotRole = String(slot.role || "").toUpperCase();
+  if (natRole === "GK" && slotRole === "GK") return 200;
+  if (natRole === "GK" || slotRole === "GK") return -150;
+  if (natPos === slotPos) return 120;
+  const wingLeft = new Set(["LW", "LM", "LB"]);
+  const wingRight = new Set(["RW", "RM", "RB"]);
+  const midSpine = new Set(["CDM", "CM", "CAM"]);
+  const fwdSpine = new Set(["ST", "CF"]);
+  if (natRole === slotRole) {
+    if ((wingLeft.has(natPos) && wingLeft.has(slotPos)) || (wingRight.has(natPos) && wingRight.has(slotPos))) return 92;
+    if ((midSpine.has(natPos) && midSpine.has(slotPos)) || (fwdSpine.has(natPos) && fwdSpine.has(slotPos))) return 88;
+    return 72;
+  }
+  if ((wingLeft.has(natPos) && wingLeft.has(slotPos)) || (wingRight.has(natPos) && wingRight.has(slotPos))) return 42;
+  if ((natRole === "MID" && slotRole === "FWD") || (natRole === "FWD" && slotRole === "MID")) return 28;
+  if ((natRole === "DEF" && slotRole === "MID") || (natRole === "MID" && slotRole === "DEF")) return 24;
+  return -10;
+}
+
 function applyFormationPreset(teamIdx, presetKey) {
   if (state.live.active || isTacticTeamLocked(teamIdx)) return;
   const slots = FORMATION_PRESETS[presetKey];
   const team = state.matchup?.teams?.[teamIdx];
   if (!slots || !team || !team.players?.length) return;
 
-  // Keep GK anchored to GK slot, then order outfielders naturally from DEF -> MID -> FWD.
-  const gkIdx = team.players.findIndex((p) => p.assignedRole === "GK" || p.naturalRole === "GK");
-  const outfield = team.players.filter((_, i) => i !== gkIdx);
-  const roleRank = { DEF: 0, MID: 1, FWD: 2, GK: 3 };
-  outfield.sort((a, b) => {
-    const ra = roleRank[a.naturalRole || a.assignedRole] ?? 1;
-    const rb = roleRank[b.naturalRole || b.assignedRole] ?? 1;
-    if (ra !== rb) return ra - rb;
-    return (Number(a.x) || 50) - (Number(b.x) || 50);
-  });
+  const players = team.players;
+  const usedPlayers = new Set();
+  const usedSlots = new Set();
+  const pairs = [];
+  for (let pIdx = 0; pIdx < players.length; pIdx++) {
+    for (let sIdx = 0; sIdx < slots.length; sIdx++) {
+      pairs.push({
+        pIdx,
+        sIdx,
+        score: scoreFormationSlotFit(players[pIdx], slots[sIdx]),
+        ovr: Number(players[pIdx].ovr || 75),
+      });
+    }
+  }
+  // Highest positional fit first; tie-break by player OVR and stable slot order
+  pairs.sort((a, b) => (b.score - a.score) || (b.ovr - a.ovr) || (a.sIdx - b.sIdx));
 
-  if (gkIdx >= 0) {
-    const gkSlot = slots[0];
-    const gkP = team.players[gkIdx];
-    gkP.assignedPos = gkSlot.pos;
-    gkP.assignedRole = gkSlot.role;
-    gkP.x = gkSlot.x;
-    gkP.y = teamIdx === 0 ? gkSlot.yA : gkSlot.yB;
+  for (const pair of pairs) {
+    if (usedPlayers.has(pair.pIdx) || usedSlots.has(pair.sIdx)) continue;
+    usedPlayers.add(pair.pIdx);
+    usedSlots.add(pair.sIdx);
+    const p = players[pair.pIdx];
+    const slot = slots[pair.sIdx];
+    p.assignedPos = slot.pos;
+    p.assignedRole = slot.role;
+    p.x = slot.x;
+    p.y = teamIdx === 0 ? slot.yA : slot.yB;
+    if (usedPlayers.size === players.length || usedSlots.size === slots.length) break;
   }
 
-  const outSlots = slots.slice(1);
-  outfield.forEach((p, idx) => {
-    const slot = outSlots[idx % outSlots.length];
+  // Fallback for any extra players (>11)
+  players.forEach((p, idx) => {
+    if (usedPlayers.has(idx)) return;
+    const slot = slots[idx % slots.length];
     p.assignedPos = slot.pos;
     p.assignedRole = slot.role;
     p.x = slot.x;
@@ -623,16 +659,22 @@ function renderPreKickoffSummaryBar() {
   const isLive = Boolean(state.live.active && state.live.room);
   const isDaily = Boolean(state.daily?.active);
   const isGhost = Boolean(state.ghost?.active);
+  const isAhwaAi = Boolean(!isLive && !isDaily && !isGhost && state.draft?.ahwaOpponentMode === "ai");
+  const isAiBlueHidden = Boolean(
+    isAhwaAi &&
+    !state.draft?.ahwaRevealAll &&
+    !window.ElTashkeelaMindGames?.isTeamRevealedByTrump?.(1, 0)
+  );
   const isPreFinishedLive = isLive && state.live.room?.phase !== "finished";
   const myTeamIdx = isLive ? state.live.room?.you?.teamIdx : null;
   const isSpec = isLive && state.live.room?.you?.role === "spectator";
   const lang = i18n()?.getLang?.() || "en";
   const blueLbl = t("pkBlueLabel");
   const redLbl = t("pkRedLabel");
-  const isBlueSecretPass = Boolean(!isLive && !isDaily && !isGhost && state.passSecretLocked);
+  const isBlueSecretPass = Boolean(!isLive && !isDaily && !isGhost && !isAhwaAi && state.passSecretLocked);
 
   // Keep formation preset tab targeting an unlocked squad.
-  if (isDaily || isGhost) {
+  if (isDaily || isGhost || isAhwaAi) {
     activeFormationPresetTeamIdx = 1;
   } else if (activeFormationPresetTeamIdx !== 0 && activeFormationPresetTeamIdx !== 1) {
     activeFormationPresetTeamIdx = 0;
@@ -644,7 +686,7 @@ function renderPreKickoffSummaryBar() {
   const canSwitchForm = !isLive && (teamA.players.length >= 1 || teamB.players.length >= 1);
   const presetBtnsHtml = canSwitchForm
     ? `<div class="pk-form-switch">` +
-      (!isDaily && !isGhost
+      (!isDaily && !isGhost && !isAhwaAi
         ? `<div class="pk-mini-tabs">` +
           `<button type="button" class="pk-mini-tab ${activeFormationPresetTeamIdx === 0 ? "is-active is-blue" : ""}" data-pk-form-team="0">${escapeHtml(blueLbl)}</button>` +
           `<button type="button" class="pk-mini-tab ${activeFormationPresetTeamIdx === 1 ? "is-active is-red" : ""}" data-pk-form-team="1">${escapeHtml(redLbl)}</button>` +
@@ -660,11 +702,15 @@ function renderPreKickoffSummaryBar() {
       `</div></div>`
     : "";
 
-  // 2. Style of Play + Coach + Stadium + stamina drain tags (secret for opponent in Live 1v1 or Pass Lock)
+  // 2. Style of Play + Coach + Stadium + stamina drain tags (secret for opponent in Live 1v1, Pass Lock, or vs Ahwa AI)
   const renderStyleLine = (team, idx) => {
     const label = idx === 0 ? blueLbl : redLbl;
     const cls = idx === 0 ? "is-blue" : "is-red";
-    if ((isPreFinishedLive && team.tactic === "secret" && (isSpec || idx !== myTeamIdx)) || (isBlueSecretPass && idx === 0)) {
+    if (
+      (isPreFinishedLive && team.tactic === "secret" && (isSpec || idx !== myTeamIdx)) ||
+      (isBlueSecretPass && idx === 0) ||
+      (isAiBlueHidden && idx === 0)
+    ) {
       return `<div class="pk-line"><span class="pk-dot ${cls}"></span><b>${escapeHtml(label)}:</b> <span class="pk-secret">${escapeHtml(t("pkSecretLocked"))}</span></div>`;
     }
     const eff = getEffectiveTacticForTeam(team);
@@ -682,16 +728,19 @@ function renderPreKickoffSummaryBar() {
     );
   };
 
-  // 3. Captain (C) + 1-tap inline <select> for unlocked team(s), showing required placeholder until confirmed
+  // 3. Captain (C) + 1-tap inline <select> for unlocked team(s), hiding AI captain names under Fog-of-War
   const renderCaptainLine = (team, idx) => {
     const label = idx === 0 ? blueLbl : redLbl;
     const cls = idx === 0 ? "is-blue" : "is-red";
+    if (isAiBlueHidden && idx === 0) {
+      return `<div class="pk-line"><span class="pk-dot ${cls}"></span><b>${escapeHtml(label)}:</b> <span class="pk-secret" id="captainSelectA">🔒 ${escapeHtml(t("hiddenAiCaptain"))}</span></div>`;
+    }
     const confirmed = isTeamCaptainConfirmed(idx);
     const cap = confirmed ? getActiveCaptainForTeam(team) : null;
     const locked =
       isSpec ||
       (isLive && (idx !== myTeamIdx || state.live.room?.phase === "finished")) ||
-      ((isDaily || isGhost) && idx === 0) ||
+      ((isDaily || isGhost || isAhwaAi) && idx === 0) ||
       !team.players?.length;
     if (locked) {
       const displayCap = getActiveCaptainForTeam(team);
@@ -706,7 +755,8 @@ function renderPreKickoffSummaryBar() {
           `<option value="${escapeHtml(p.id)}" ${confirmed && cap && p.id === cap.id ? "selected" : ""}>${escapeHtml(getPlayerDisplayName(p))} (${p.ovr})</option>`
       )
       .join("");
-    return `<div class="pk-line pk-cap-line"><span class="pk-dot ${cls}"></span><b>${escapeHtml(label)}:</b> <select class="pk-cap-select ${confirmed ? "" : "is-unconfirmed"}" data-pk-cap-team="${idx}" aria-label="${escapeHtml(label)} Captain">${placeholderOpt}${opts}</select></div>`;
+    const selId = idx === 0 ? "captainSelectA" : "captainSelectB";
+    return `<div class="pk-line pk-cap-line"><span class="pk-dot ${cls}"></span><b>${escapeHtml(label)}:</b> <select id="${selId}" class="pk-cap-select ${confirmed ? "" : "is-unconfirmed"}" data-pk-cap-team="${idx}" aria-label="${escapeHtml(label)} Captain">${placeholderOpt}${opts}</select></div>`;
   };
 
   // 4. Trump Cards & 5. Blocked Players from ElTashkeelaMindGames
@@ -730,7 +780,7 @@ function renderPreKickoffSummaryBar() {
     `<div class="pk-grid">` +
     `<div class="pk-item" data-pk-section="formation">` +
     `<div class="pk-item-lbl">📐 ${escapeHtml(t("pkFormation"))}</div>` +
-    `<div class="pk-line"><span class="pk-dot is-blue"></span><b>${escapeHtml(blueLbl)}:</b> <span class="mono">${escapeHtml(teamA.formation || "0-0-0")}</span></div>` +
+    `<div class="pk-line"><span class="pk-dot is-blue"></span><b>${escapeHtml(blueLbl)}:</b> ${isAiBlueHidden ? `<span class="pk-secret">🔒 ???</span>` : `<span class="mono">${escapeHtml(teamA.formation || "0-0-0")}</span>`}</div>` +
     `<div class="pk-line"><span class="pk-dot is-red"></span><b>${escapeHtml(redLbl)}:</b> <span class="mono">${escapeHtml(teamB.formation || "0-0-0")}</span></div>` +
     presetBtnsHtml +
     `</div>` +
@@ -777,16 +827,36 @@ function renderPreKickoffSummaryBar() {
     });
   });
 
-  // Also keep Kick Off CTA synced to Daily vs 100-Match Series!
+  // Sync Ahwa 11v11 Match Format Selector (1-Match Final / Best of 3 / 100-Match Series)
+  const fmtBar = $("ahwaSeriesFormatBar");
+  const curNumGames = Number($("numGamesInput")?.value) || 100;
+  if (fmtBar) {
+    const showFmtBar = !isLive && !isDaily && !isGhost;
+    fmtBar.classList.toggle("hidden", !showFmtBar);
+    if (showFmtBar) {
+      fmtBar.querySelectorAll("[data-series-n]").forEach((btn) => {
+        const active = Number(btn.dataset.seriesN) === curNumGames;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+  }
+
+  // Also keep Kick Off CTA synced to Daily vs 1-Match Final / Best of 3 / 100-Match Series!
   const simLabel = $("btnSimulateLabel");
   const simKicker = $("simSeriesKicker");
   if (simLabel) {
     if (isDaily) simLabel.textContent = t("btnKickoffDaily");
     else if (isLive) simLabel.textContent = t("btnKickoffLive");
+    else if (curNumGames === 1) simLabel.textContent = t("btnKickoffSingle");
+    else if (curNumGames === 3) simLabel.textContent = t("btnKickoffBo3");
     else simLabel.textContent = t("btnKickoff");
   }
   if (simKicker) {
-    simKicker.textContent = isDaily ? t("dailyKickoffSub") : t("seriesKickoffSub");
+    if (isDaily) simKicker.textContent = t("dailyKickoffSub");
+    else if (!isLive && curNumGames === 1) simKicker.textContent = t("seriesKickerSingle");
+    else if (!isLive && curNumGames === 3) simKicker.textContent = t("seriesKickerBo3");
+    else simKicker.textContent = t("seriesKickoffSub");
   }
   renderCaptainChoicePrompt();
 }
@@ -794,11 +864,17 @@ function renderPreKickoffSummaryBar() {
 function renderTeamTacticPills() {
   if (!state.matchup?.teams || state.matchup.teams.length < 2) return;
   const ids = ["teamATacticBtn", "teamBTacticBtn"];
+  const isAhwaAi = Boolean(!state.live.active && !state.daily?.active && !state.ghost?.active && state.draft?.ahwaOpponentMode === "ai");
+  const isAiBlueHidden = Boolean(
+    isAhwaAi &&
+    !state.draft?.ahwaRevealAll &&
+    !window.ElTashkeelaMindGames?.isTeamRevealedByTrump?.(1, 0)
+  );
   state.matchup.teams.slice(0, 2).forEach((team, idx) => {
     const btn = $(ids[idx]);
     if (!btn) return;
-    const isPassHidden = Boolean(!state.live.active && !state.daily?.active && !state.ghost?.active && state.passSecretLocked && idx === 0);
-    const tactic = isPassHidden ? "secret" : (team.tactic || "auto");
+    const isPassHidden = Boolean(!state.live.active && !state.daily?.active && !state.ghost?.active && !isAhwaAi && state.passSecretLocked && idx === 0);
+    const tactic = (isPassHidden || (isAiBlueHidden && idx === 0)) ? "secret" : (team.tactic || "auto");
     const inferred = team.inferredTactic || "balanced";
     const effective = tactic === "secret" ? "secret" : (tactic === "auto" ? inferred : tactic);
     btn.textContent = formatTacticLabel(tactic, inferred);
@@ -1002,11 +1078,17 @@ function renderTacticPickerPanel() {
   const passRow = $("tacticPassSecretRow");
   if (!panel || !grid || !state.matchup?.teams || state.matchup.teams.length < 2) return;
 
-  // Keep active coach tab pointed at an unlocked team when in Live 1v1 / Daily / Ghost / Pass Secret Lock
-  const isPassMode = Boolean(!state.live.active && !state.daily?.active && !state.ghost?.active && window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
+  // Keep active coach tab pointed at an unlocked team when in Live 1v1 / Daily / Ghost / vs Ahwa AI / Pass Secret Lock
+  const isAhwaAi = Boolean(!state.live.active && !state.daily?.active && !state.ghost?.active && state.draft?.ahwaOpponentMode === "ai");
+  const isAiBlueHidden = Boolean(
+    isAhwaAi &&
+    !state.draft?.ahwaRevealAll &&
+    !window.ElTashkeelaMindGames?.isTeamRevealedByTrump?.(1, 0)
+  );
+  const isPassMode = Boolean(!state.live.active && !state.daily?.active && !state.ghost?.active && !isAhwaAi && window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
   if (state.live.active && (state.live.room?.you?.role === "red" || state.live.room?.you?.role === "blue")) {
     activeTacticTeamIdx = state.live.room.you.teamIdx;
-  } else if (state.daily?.active || state.ghost?.active) {
+  } else if (state.daily?.active || state.ghost?.active || isAhwaAi) {
     activeTacticTeamIdx = 1;
   } else if (isPassMode && state.passSecretLocked) {
     activeTacticTeamIdx = 1;
@@ -1018,6 +1100,7 @@ function renderTacticPickerPanel() {
     const tIdx = Number(tab.dataset.tacticTeam);
     const locked = isTacticTeamLocked(tIdx) || (isPassMode && state.passSecretLocked && tIdx === 0);
     const active = tIdx === activeTacticTeamIdx;
+    tab.classList.toggle("hidden", isAhwaAi && tIdx === 0);
     tab.classList.toggle("is-active", active);
     tab.setAttribute("aria-selected", active ? "true" : "false");
     tab.disabled = locked;
@@ -1044,9 +1127,9 @@ function renderTacticPickerPanel() {
   }
 
   if (badge) {
-    if (isPassMode && state.passSecretLocked) {
-      badge.className = "tactic-matchup-badge";
-      badge.textContent = `🔒 ${t("passTacticLockedNote")}`;
+    if ((isPassMode && state.passSecretLocked) || isAiBlueHidden) {
+      badge.className = "tactic-matchup-badge is-secret-lock";
+      badge.textContent = `🔒 ${isAiBlueHidden ? t("tacticEdgeLocked") : t("passTacticLockedNote")}`;
     } else {
       const edge = computeTacticEdgeSummary(state.matchup.teams[0], state.matchup.teams[1]);
       badge.className = `tactic-matchup-badge${edge.cls ? ` ${edge.cls}` : ""}`;
@@ -1543,6 +1626,7 @@ function getPitchShortName(name) {
     .replace(/\s*\([^)]*\)\s*$/, "")
     .trim();
   const isCompactMobile = typeof window !== "undefined" && window.innerWidth < 480;
+  const maxLen = isCompactMobile ? 9 : 13;
   const isArabic = /[\u0600-\u06ff]/.test(clean);
   if (isArabic) {
     if (!isCompactMobile && clean.length <= 14) return clean;
@@ -1550,26 +1634,26 @@ function getPitchShortName(name) {
     if (parts.length >= 2) {
       const last = parts[parts.length - 1];
       const prev = parts[parts.length - 2];
-      if (["أبو", "ابو", "عبد", "بن", "دي", "فان", "ديل", "تير", "ماك"].includes(prev)) {
+      if (!isCompactMobile && ["أبو", "ابو", "عبد", "بن", "دي", "فان", "ديل", "تير", "ماك"].includes(prev)) {
         const pair = `${prev} ${last}`;
         return pair.length <= 15 ? pair : `${pair.slice(0, 14)}…`;
       }
-      return last.length <= 14 ? last : `${last.slice(0, 13)}…`;
+      return last.length <= maxLen ? last : `${last.slice(0, maxLen - 1)}…`;
     }
-    return clean.length <= 14 ? clean : `${clean.slice(0, 13)}…`;
+    return clean.length <= maxLen ? clean : `${clean.slice(0, maxLen - 1)}…`;
   }
   if (!isCompactMobile && clean.length <= 12) return clean;
   const parts = clean.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     const last = parts[parts.length - 1];
     const prev = parts[parts.length - 2];
-    if (["van", "de", "da", "del", "di", "la", "le", "el", "al"].includes(prev.toLowerCase()) || last.toLowerCase() === "jr" || last.toLowerCase() === "jr.") {
+    if (!isCompactMobile && (["van", "de", "da", "del", "di", "la", "le", "el", "al"].includes(prev.toLowerCase()) || last.toLowerCase() === "jr" || last.toLowerCase() === "jr.")) {
       const pair = `${prev} ${last}`;
       if (pair.length <= 13) return pair;
     }
-    return last.length <= 13 ? last : `${last.slice(0, 11)}…`;
+    return last.length <= maxLen ? last : `${last.slice(0, maxLen - 1)}…`;
   }
-  return clean.length <= 12 ? clean : `${clean.slice(0, 11)}…`;
+  return clean.length <= maxLen ? clean : `${clean.slice(0, maxLen - 1)}…`;
 }
 
 function formatEraPillLabel(player) {
@@ -2352,6 +2436,7 @@ function restorePreDailySettings() {
   state.daily.prevTheme = null;
   state.daily.active = false;
   window.ElTashkeelaDaily?.setDailyActive?.(false);
+  updateDraftBudgetUI(null);
 }
 
 function isTeamMaskedInAhwa(teamIdx) {
@@ -2581,15 +2666,34 @@ function pickRolePacedCandidate(teamIdx, slot, candidates, personaOverride = nul
     (p) => !findPlayerClash(p.name, p.wiki) && !isPlayerBannedInRoom(p.name, p.wiki)
   );
   if (!available.length) return null;
+  const targetRole = String(slot?.role || roleForPos(slot?.pos || "CM")).toUpperCase();
+  const targetPos = String(slot?.pos || "").toUpperCase();
+  const naturalAvailable = available.filter(
+    (p) => String(p.role || roleForPos(p.pos)).toUpperCase() === targetRole
+  );
   const cap = getActiveDraftBudgetCap();
-  const affordable = cap > 0 ? available.filter((p) => canAffordInDraft(teamIdx, p).ok) : available;
-  const pool = affordable.length ? affordable : [...available].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
+  let pool;
+  if (cap > 0) {
+    const affordableNatural = naturalAvailable.filter((p) => canAffordInDraft(teamIdx, p).ok);
+    const affordableAny = available.filter((p) => canAffordInDraft(teamIdx, p).ok);
+    if (affordableNatural.length) {
+      pool = affordableNatural;
+    } else if (affordableAny.length) {
+      pool = affordableAny;
+    } else if (naturalAvailable.length) {
+      pool = [...naturalAvailable].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
+    } else {
+      pool = [...available].sort((a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr));
+    }
+  } else {
+    pool = naturalAvailable.length ? naturalAvailable : available;
+  }
 
   const dailyShares = window.ElTashkeelaDaily?.ROLE_BUDGET_SHARES_11V11 || { FWD: 0.38, MID: 0.29, DEF: 0.24, GK: 0.09 };
   const shares = personaOverride?.shares || dailyShares;
   const roleCounts = { GK: 1, DEF: 4, MID: 3, FWD: 3 };
   const targetPrice = cap > 0
-    ? (cap * (shares[slot.role] || 0.25)) / (roleCounts[slot.role] || 3)
+    ? (cap * (shares[targetRole] || 0.25)) / (roleCounts[targetRole] || 3)
     : 999;
 
   const chemW = personaOverride?.chemWeight ?? 1.25;
@@ -2599,15 +2703,16 @@ function pickRolePacedCandidate(teamIdx, slot, candidates, personaOverride = nul
 
   let best = pool[0];
   let bestScore = -1e9;
-  const scan = pool.slice(0, Math.min(pool.length, 60));
+  const scan = pool.slice(0, Math.min(pool.length, 80));
   for (const cand of scan) {
     const ovr = Number(cand.ovr || 75);
     const price = getPlayerBudgetPrice(ovr);
     const delta = computeCandidateLinkDelta(teamIdx, cand, slot);
     const chemPts = Math.min(8, Number(delta?.linkScore || 0)) * 0.55 * chemW;
-    const roleBias = (slot.role === "FWD" ? attBias : (slot.role === "DEF" || slot.role === "GK") ? defBias : 0);
+    const roleBias = (targetRole === "FWD" ? attBias : (targetRole === "DEF" || targetRole === "GK") ? defBias : 0);
+    const posBonus = String(cand.pos || "").toUpperCase() === targetPos ? 1.2 : 0;
     const pacePenalty = cap > 0 ? Math.max(0, price - targetPrice * 1.22) * 1.4 : 0;
-    const score = ovr * ovrW + chemPts + roleBias - pacePenalty;
+    const score = ovr * ovrW + chemPts + roleBias + posBonus - pacePenalty;
     if (score > bestScore) {
       bestScore = score;
       best = cand;
@@ -2661,8 +2766,8 @@ function scheduleAhwaAiStep() {
     const slot = getCurrentDraftSlot();
     if (!slot || slot.teamIdx !== 0) return;
 
-    // Play 1 War of Nerves card mid-draft once if still holding it
-    if (!state.draft.ahwaAiTrumpPlayed && state.draft.step >= 8 && state.draft.step <= 16) {
+    // Play 1 War of Nerves card mid-draft once if still holding it and War of Nerves is enabled
+    if (state.draft.warOfNerves !== false && !state.draft.ahwaAiTrumpPlayed && state.draft.step >= 8 && state.draft.step <= 16) {
       const trayCandidates = searchLocalCatalog("", {
         preferredPos: slot.pos,
         preferredRole: slot.role,
@@ -2672,6 +2777,8 @@ function scheduleAhwaAiStep() {
       const played = window.ElTashkeelaMindGames?.playAiTrumpTurn?.({
         active: true,
         isLive: false,
+        isAhwaAi: true,
+        warOfNerves: state.draft.warOfNerves !== false,
         activePool: state.draft.theme || "all",
         matchesPool: playerMatchesPool,
         slot,
@@ -2683,6 +2790,7 @@ function scheduleAhwaAiStep() {
         isPlayerBanned: isPlayerBannedInRoom,
         forcePickForSlot,
         stealOpponentPlayer,
+        swapOpponentPlayer,
         setForceNeutralVenue: (v) => { state.forceNeutralVenue = Boolean(v); },
         onMutated: () => {
           recalculateAndRender();
@@ -2723,19 +2831,27 @@ function startDraftMode(opts = {}) {
   const nextPersona = opts.persona || state.draft.ahwaPersona || "el_mo3allem";
   const personaDef = getAhwaPersonaDef(nextPersona);
   state.soloMode = "solo";
+  state.mobilePitchView = "auto";
   trackTelemetry("draft_started", {
     mode: "solo",
     source: isAiPractice ? "practice_ai" : (nextOppMode === "ai" ? `ai_${nextPersona.replace(/^el_?/, "")}` : "pass_play"),
   });
   hideBanner();
 
+  if (opts.budgetCap !== undefined) {
+    const cap = Number(opts.budgetCap) || 0;
+    state.draft.budgetEnabled = cap > 0;
+    state.draft.budgetCap = cap > 0 ? cap : DRAFT_BUDGET_CAP;
+  }
+
   const blueName = nextOppMode === "ai" ? `${personaDef.name} (AI)` : "Blue Tashkeela";
+  const redName = (opts.redTeamName || "").trim() || "Red Tashkeela";
   const resolved = JSON.parse(
     window.PaperSoccerSim.resolveTeams(
       JSON.stringify({
         teams: [
           { name: blueName, color: "#1b499b", players: [] },
-          { name: "Red Tashkeela", color: "#c81d25", players: [] },
+          { name: redName, color: "#c81d25", players: [] },
         ],
       })
     )
@@ -2755,7 +2871,13 @@ function startDraftMode(opts = {}) {
   state.passSecretLocked = false;
   stopDraftPickTimer();
   const timerSelect = $("draftTimerSelect");
-  const selectedSec = timerSelect ? parseInt(timerSelect.value, 10) || 0 : state.draft.timerSeconds || 0;
+  const selectedSec = opts.timerSeconds !== undefined
+    ? Math.max(0, Number(opts.timerSeconds) || 0)
+    : (timerSelect ? parseInt(timerSelect.value, 10) || 0 : state.draft.timerSeconds || 0);
+  if (timerSelect && opts.timerSeconds !== undefined) {
+    const hasOpt = Array.from(timerSelect.options || []).some((o) => Number(o.value) === selectedSec);
+    if (hasOpt) timerSelect.value = String(selectedSec);
+  }
   state.draft = {
     ...state.draft,
     active: true,
@@ -2772,6 +2894,7 @@ function startDraftMode(opts = {}) {
     ahwaAiTimerId: null,
     ahwaAiTrumpPlayed: false,
     practiceAi: isAiPractice,
+    warOfNerves: opts.warOfNerves !== undefined ? Boolean(opts.warOfNerves) : true,
     lockerSetupTeamIdx: 1,
     lockerSetupLocked: [nextOppMode === "ai", false],
     localBanTurn: 0, // 0 = Blue Ban/Skip, 1 = Red Ban/Skip, 2 = Done (start Pick #1)
@@ -2784,6 +2907,7 @@ function startDraftMode(opts = {}) {
   $("resultsSection").classList.add("hidden");
   selectSquadTab(nextOppMode === "ai" ? 1 : 0);
   window.ElTashkeelaMindGames?.resetForNewDraft?.();
+  updateDraftBudgetUI(null);
   renderPitchAndRosters();
   renderDraftBar();
   if (nextOppMode === "ai") {
@@ -3267,6 +3391,7 @@ function stealOpponentPlayer(oppTeamIdx, oppPlayerIdx, myTeamIdx) {
       !state.live.active &&
       !state.ghost.active &&
       !state.daily?.active &&
+      state.draft.ahwaOpponentMode !== "ai" &&
       nextSlot.teamIdx !== myTeamIdx &&
       Boolean(window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
     if (shouldPassHandoff) {
@@ -3282,10 +3407,79 @@ function stealOpponentPlayer(oppTeamIdx, oppPlayerIdx, myTeamIdx) {
           startDraftPickTimer();
         }
       );
+    } else if (!state.live.active && state.draft.ahwaOpponentMode === "ai" && nextSlot.teamIdx === 0) {
+      stopDraftPickTimer();
+      scheduleAhwaAiStep();
     } else {
       startDraftPickTimer();
     }
   }
+  return true;
+}
+
+function swapOpponentPlayer(activeTeamIdx, myPlayerId, targetTeamIdx, targetPlayerIdx) {
+  if (!state.matchup || state.live.active) return false;
+  const myTeam = state.matchup.teams?.[activeTeamIdx];
+  const oppTeam = state.matchup.teams?.[targetTeamIdx];
+  if (!myTeam || !oppTeam) return false;
+  const myIdx = myTeam.players.findIndex((p) => String(p.id) === String(myPlayerId));
+  if (myIdx === -1) return false;
+  const myPlayer = myTeam.players[myIdx];
+  const oppPlayer = oppTeam.players[targetPlayerIdx];
+  if (!myPlayer || !oppPlayer) return false;
+
+  const mySlotCoords = {
+    x: myPlayer.x,
+    y: myPlayer.y,
+    assignedPos: myPlayer.assignedPos,
+    assignedRole: myPlayer.assignedRole,
+  };
+  const oppSlotCoords = {
+    x: oppPlayer.x,
+    y: oppPlayer.y,
+    assignedPos: oppPlayer.assignedPos,
+    assignedRole: oppPlayer.assignedRole,
+  };
+
+  const movedToMy = {
+    ...oppPlayer,
+    x: mySlotCoords.x,
+    y: mySlotCoords.y,
+    assignedPos: mySlotCoords.assignedPos,
+    assignedRole: mySlotCoords.assignedRole,
+    isCaptain: false,
+  };
+  const movedToOpp = {
+    ...myPlayer,
+    x: oppSlotCoords.x,
+    y: oppSlotCoords.y,
+    assignedPos: oppSlotCoords.assignedPos,
+    assignedRole: oppSlotCoords.assignedRole,
+    isCaptain: false,
+  };
+
+  myTeam.players[myIdx] = movedToMy;
+  oppTeam.players[targetPlayerIdx] = movedToOpp;
+
+  if (myPlayer.isCaptain || String(myTeam.captainId || "") === String(myPlayer.id)) {
+    myTeam.captainId = "";
+    myTeam.captainConfirmed = false;
+  }
+  if (oppPlayer.isCaptain || String(oppTeam.captainId || "") === String(oppPlayer.id)) {
+    oppTeam.captainId = "";
+    if (state.draft?.ahwaOpponentMode === "ai" && targetTeamIdx === 0 && oppTeam.players.length) {
+      const star = oppTeam.players.reduce((a, b) => ((Number(b.ovr) || 0) > (Number(a.ovr) || 0) ? b : a), oppTeam.players[0]);
+      oppTeam.players.forEach((p) => { p.isCaptain = String(p.id) === String(star.id); });
+      oppTeam.captainId = star.id;
+      oppTeam.captainConfirmed = true;
+    } else {
+      oppTeam.captainConfirmed = false;
+    }
+  }
+
+  clearDraftPreview();
+  recalculateAndRender();
+  renderDraftBar();
   return true;
 }
 
@@ -3323,6 +3517,12 @@ function renderPitchGhostSlot() {
     return;
   }
 
+  const pitchView = getEffectiveMobilePitchView();
+  if (pitchView.visibleTeamIdx !== null && activeSlot.teamIdx !== pitchView.visibleTeamIdx) {
+    ghostLayer.innerHTML = "";
+    return;
+  }
+
   const showHint = shouldShowFirstVisitHint();
   const hintBadge = showHint
     ? `<span class="ghost-first-hint">${escapeHtml(t("tapToPick"))}</span>`
@@ -3334,12 +3534,13 @@ function renderPitchGhostSlot() {
       .map((s) => {
         const isActive = s.slotIdx === activeSlot.slotIdx;
         const colorCls = s.teamIdx === 1 ? "ghost-red" : "ghost-blue";
+        const dispY = mapPitchDisplayY(s.y, s.teamIdx, pitchView);
         return `
           <button
             type="button"
             class="pitch-ghost-slot ${colorCls} ${isActive ? "is-focused" : "is-open-slot"}"
             data-slot-idx="${s.slotIdx}"
-            style="left:${s.x}%;top:${s.y}%;"
+            style="left:${s.x}%;top:${dispY}%;"
             title="${escapeHtml(s.label)} (${escapeHtml(s.pos)})"
           >
             ${escapeHtml(s.pos)}
@@ -3362,8 +3563,9 @@ function renderPitchGhostSlot() {
   }
 
   const colorCls = activeSlot.teamIdx === 1 ? "ghost-red" : "ghost-blue";
+  const dispY = mapPitchDisplayY(activeSlot.y, activeSlot.teamIdx, pitchView);
   ghostLayer.innerHTML = `
-    <div class="pitch-ghost-slot ${colorCls} is-focused" style="left:${activeSlot.x}%;top:${activeSlot.y}%;">
+    <div class="pitch-ghost-slot ${colorCls} is-focused" style="left:${activeSlot.x}%;top:${dispY}%;">
       ${escapeHtml(activeSlot.pos)}
       ${hintBadge}
     </div>
@@ -3877,6 +4079,7 @@ function renderDraftBarInner() {
     timerSelect.value = String(state.draft.timerSeconds || 0);
   }
   syncDraftPoolUI(activeTheme, themePool);
+  updateDraftBudgetUI(null);
   const searchInput = $("draftSearchInput");
   if (searchInput) {
     const lang = i18n()?.getLang() || "en";
@@ -3998,6 +4201,8 @@ function renderDraftBarInner() {
       matchesPool: playerMatchesPool,
       isGhost: state.ghost.active,
       isDaily: Boolean(state.daily?.active),
+      isAhwaAi: Boolean(!state.daily?.active && !state.ghost.active && state.draft.ahwaOpponentMode === "ai"),
+      warOfNerves: state.draft.warOfNerves !== false,
       ahwaRevealAll: Boolean(state.draft.ahwaRevealAll),
       setForceNeutralVenue: (v) => { state.forceNeutralVenue = Boolean(v); },
       step: state.draft.step,
@@ -4011,6 +4216,7 @@ function renderDraftBarInner() {
       isPlayerBanned: isPlayerBannedInRoom,
       forcePickForSlot,
       stealOpponentPlayer,
+      swapOpponentPlayer,
       onMutated: () => {
         recalculateAndRender();
         renderDraftBar();
@@ -4535,6 +4741,8 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     matchesPool: playerMatchesPool,
     isGhost: state.ghost.active,
     isDaily: Boolean(state.daily?.active),
+    isAhwaAi: Boolean(!state.live.active && !state.daily?.active && !state.ghost.active && state.draft.ahwaOpponentMode === "ai"),
+    warOfNerves: state.live.active ? (state.live.room?.warOfNerves !== false) : (state.draft.warOfNerves !== false),
     ahwaRevealAll: Boolean(state.draft.ahwaRevealAll),
     setForceNeutralVenue: (v) => { state.forceNeutralVenue = Boolean(v); },
     step: state.draft.step,
@@ -4548,8 +4756,10 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     isPlayerBanned: isPlayerBannedInRoom,
     forcePickForSlot,
     stealOpponentPlayer,
+    swapOpponentPlayer,
     onMutated: ({ clearPreview } = {}) => {
       if (clearPreview) clearDraftPreview();
+      recalculateAndRender();
       renderDraftBar();
     },
   });
@@ -5909,13 +6119,76 @@ function chemTierClass(chem) {
   return "chem-low";
 }
 
+function getEffectiveMobilePitchView() {
+  if (typeof window === "undefined" || window.innerWidth >= 480) {
+    return { isMobile: false, mode: "both", visibleTeamIdx: null, myTeamIdx: 1 };
+  }
+  let myIdx = 1;
+  if (state.live.active && (state.live.room?.you?.teamIdx === 0 || state.live.room?.you?.teamIdx === 1)) {
+    myIdx = state.live.room.you.teamIdx;
+  } else if (state.daily?.active || state.ghost?.active || state.draft?.ahwaOpponentMode === "ai") {
+    myIdx = 1;
+  } else if (state.draft.active) {
+    const slot = getCurrentDraftSlot();
+    if (slot && (slot.teamIdx === 0 || slot.teamIdx === 1)) myIdx = slot.teamIdx;
+  }
+  const raw = state.mobilePitchView || "auto";
+  const isActivelyDrafting = Boolean(state.draft.active && getCurrentDraftSlot());
+  const mode = raw === "auto" ? (isActivelyDrafting ? "my" : "both") : raw;
+  const visibleTeamIdx = mode === "my" ? myIdx : mode === "opp" ? (myIdx === 1 ? 0 : 1) : null;
+  return { isMobile: true, mode, visibleTeamIdx, myTeamIdx: myIdx };
+}
+
+function mapPitchDisplayY(y, teamIdx, view) {
+  const numY = Number(y) || 50;
+  if (!view || !view.isMobile) return numY;
+  if (view.visibleTeamIdx !== null) {
+    if (teamIdx === 0) {
+      const frac = Math.max(0, Math.min(1, (numY - 6) / 38));
+      return Math.round((13 + frac * 72) * 10) / 10;
+    }
+    const frac = Math.max(0, Math.min(1, (numY - 56) / 38));
+    return Math.round((14 + frac * 73) * 10) / 10;
+  }
+  // Dual-XI mobile view: keep generous padding inside top/bottom pitch edges
+  if (teamIdx === 0) {
+    const frac = Math.max(0, Math.min(1, (numY - 6) / 38));
+    return Math.round((7.5 + frac * 35.5) * 10) / 10;
+  }
+  const frac = Math.max(0, Math.min(1, (numY - 56) / 38));
+  return Math.round((56.5 + frac * 35.0) * 10) / 10;
+}
+
 function renderPitchChemLinks() {
   if (!state.matchup) return;
   if (window.ElTashkeelaChem?.renderPitchChemLinks) {
-    window.ElTashkeelaChem.renderPitchChemLinks(state.matchup, state.draft.previewLinks, [
-      isTeamMaskedInAhwa(0),
-      isTeamMaskedInAhwa(1),
-    ]);
+    const pitchView = getEffectiveMobilePitchView();
+    if (!pitchView.isMobile) {
+      window.ElTashkeelaChem.renderPitchChemLinks(state.matchup, state.draft.previewLinks, [
+        isTeamMaskedInAhwa(0),
+        isTeamMaskedInAhwa(1),
+      ]);
+      return;
+    }
+    const mappedTeams = state.matchup.teams.map((tm, tIdx) => ({
+      ...tm,
+      players:
+        pitchView.visibleTeamIdx !== null && pitchView.visibleTeamIdx !== tIdx
+          ? []
+          : (tm.players || []).map((p) => ({ ...p, y: mapPitchDisplayY(p.y, tIdx, pitchView) })),
+    }));
+    const mappedPreviews = (state.draft.previewLinks || [])
+      .filter((l) => pitchView.visibleTeamIdx === null || l.teamIdx === pitchView.visibleTeamIdx)
+      .map((l) => ({
+        ...l,
+        fromY: mapPitchDisplayY(l.fromY, l.teamIdx, pitchView),
+        toY: mapPitchDisplayY(l.toY, l.teamIdx, pitchView),
+      }));
+    window.ElTashkeelaChem.renderPitchChemLinks(
+      { ...state.matchup, teams: mappedTeams },
+      mappedPreviews,
+      [isTeamMaskedInAhwa(0), isTeamMaskedInAhwa(1)]
+    );
   }
 }
 
@@ -5976,17 +6249,36 @@ function renderPitchAndRosters() {
   $("rosterHeadingA").textContent = `${defendingChamp === "blue" ? "👑 " : ""}${teamA.name} (${teamA.players.length})`;
   $("rosterHeadingB").textContent = `${defendingChamp === "red" ? "👑 " : ""}${teamB.name} (${teamB.players.length})`;
 
+  const pitchView = getEffectiveMobilePitchView();
+  const pitchEl = $("soccerPitch");
+  if (pitchEl) {
+    pitchEl.classList.toggle("is-single-xi-view", pitchView.visibleTeamIdx !== null);
+  }
+  const viewBar = $("mobilePitchViewBar");
+  if (viewBar) {
+    viewBar.querySelectorAll("[data-pitch-view]").forEach((btn) => {
+      const active = btn.dataset.pitchView === pitchView.mode;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  $("pitchLabelA")?.classList.toggle("hidden", pitchView.visibleTeamIdx === 1);
+  $("pitchZoneChemA")?.classList.toggle("hidden", pitchView.visibleTeamIdx === 1);
+  $("pitchLabelB")?.classList.toggle("hidden", pitchView.visibleTeamIdx === 0);
+  $("pitchZoneChemB")?.classList.toggle("hidden", pitchView.visibleTeamIdx === 0);
+
   window.ElTashkeelaChem?.renderPitchZoneChemBadges?.(state.matchup, [maskA, maskB]);
 
   const layer = $("pitchPlayersLayer");
   layer.innerHTML = "";
   state.matchup.teams.forEach((team, tIdx) => {
+    if (pitchView.visibleTeamIdx !== null && pitchView.visibleTeamIdx !== tIdx) return;
     const masked = tIdx === 0 ? maskA : maskB;
     team.players.forEach((p, pIdx) => {
       const token = document.createElement("div");
       token.className = `pitch-token token-team-${tIdx}${!masked && p.isCaptain ? " is-captain" : ""}${masked ? " is-fog-masked" : ""}`;
       token.style.left = `${p.x}%`;
-      token.style.top = `${p.y}%`;
+      token.style.top = `${mapPitchDisplayY(p.y, tIdx, pitchView)}%`;
       token.dataset.teamIdx = String(tIdx);
       token.dataset.playerIdx = String(pIdx);
 
@@ -6059,7 +6351,7 @@ function renderPitchAndRosters() {
 function renderRosterList(container, team, teamIdx, masked = false) {
   container.innerHTML = "";
   if (!team.players.length) {
-    container.innerHTML = `<div class="roster-empty">No players picked yet. Search above or pick from the tray!</div>`;
+    container.innerHTML = `<div class="roster-empty">${escapeHtml(t("rosterEmpty"))}</div>`;
     return;
   }
   const isAr = (i18n()?.getLang?.() || "en") === "ar";
@@ -8536,12 +8828,51 @@ function wireEvents() {
   });
   $("btnLobbyPracticeAi")?.addEventListener("click", () => {
     const room = state.live.room;
-    const pool = room?.draftPool || "all";
-    const cap = Number(room?.budgetCap || 0);
+    const pool = room?.draftPool || $("lobbyPoolSelect")?.value || "all";
+    const cap = Number(room?.budgetCap ?? $("lobbyBudgetSelect")?.value ?? 0) || 0;
+    const turnMs = Number(room?.turnDurationMs ?? $("lobbyTimerSelect")?.value ?? 0) || 0;
+    const timerSeconds = turnMs > 0 ? Math.round(turnMs / 1000) : 0;
+    const warOfNerves = room ? room.warOfNerves !== false : true;
+    const hostName = (room?.teams?.[1]?.name || $("hostTeamNameInput")?.value || "").trim();
     if (state.live.active) leaveLiveRoom();
-    state.draft.budgetEnabled = cap > 0;
-    if (cap > 0) state.draft.budgetCap = cap;
-    startDraftMode({ practiceAi: true, ahwaMode: "ai", persona: "el_mo3allem", theme: pool });
+    startDraftMode({
+      practiceAi: true,
+      ahwaMode: "ai",
+      persona: "el_mo3allem",
+      theme: pool,
+      budgetCap: cap,
+      timerSeconds,
+      warOfNerves,
+      redTeamName: hostName,
+    });
+  });
+
+  document.querySelectorAll("#mobilePitchViewBar [data-pitch-view]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = btn.dataset.pitchView;
+      if (!["my", "opp", "both"].includes(next)) return;
+      state.mobilePitchView = next;
+      window.ElTashkeelaSfx?.playClick?.();
+      if (state.matchup) renderPitchAndRosters();
+    });
+  });
+
+  document.querySelectorAll("#ahwaSeriesFormatBar [data-series-n]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const n = Number(btn.dataset.seriesN) || 100;
+      if ($("numGamesInput")) $("numGamesInput").value = String(n);
+      window.ElTashkeelaSfx?.playClick?.();
+      renderPreKickoffSummaryBar();
+    });
+  });
+
+  let lastIsCompactMobile = typeof window !== "undefined" && window.innerWidth < 480;
+  window.addEventListener("resize", () => {
+    const nowCompact = window.innerWidth < 480;
+    if (nowCompact !== lastIsCompactMobile) {
+      lastIsCompactMobile = nowCompact;
+      if (state.matchup) renderPitchAndRosters();
+    }
   });
 
   window.ElTashkeelaI18n?.registerStrings?.(
@@ -8577,6 +8908,18 @@ function wireEvents() {
       hintLocker: "Pick your Captain (C), Playstyle, Coach, and Home Stadium before kickoff.",
       hintKickoff: "Both squads are locked! Check your War of Nerves card or tap Go to Kick Off.",
       ratingHelpBody: "Team Rating (1500 to 2100+) measures full XI strength with Chemistry, Manager, Stadium, and Fitness combined. ATT / MID / DEF / GK (0 to 99) show each line's raw average.",
+      hiddenAiCaptain: "Hidden AI Captain",
+      pitchViewMy: "My XI",
+      pitchViewOpp: "Opponent XI",
+      pitchViewBoth: "Both",
+      seriesFmt1: "1-Match Final",
+      seriesFmt3: "Best of 3",
+      seriesFmt100: "100-Match Series",
+      btnKickoffSingle: "Kick Off 1-Match Final!",
+      btnKickoffBo3: "Kick Off Best of 3!",
+      seriesKickerSingle: "1-Match Final · 45' Halftime tactical adjustment enabled",
+      seriesKickerBo3: "Best of 3 · First to win the 3-match clash",
+      rosterEmpty: "No players picked yet. Search above or pick from the tray!",
     },
     {
       lobbyPoolLbl: "الدوري",
@@ -8610,6 +8953,18 @@ function wireEvents() {
       hintLocker: "اختار الكابتن (C)، خطة اللعب، المدرب، وملعبك قبل ضربة البداية.",
       hintKickoff: "التشكيلة جاهزة! العب كارت الضغط بتاعك أو اضغط ابدأ الماتش.",
       ratingHelpBody: "تقييم التشكيلة (1500 لحد 2100+) بيجمع قوة الـ ١١ لاعب مع الكيمستري والمدرب والملعب واللياقة. أما ATT / MID / DEF / GK (من 0 لـ 99) فهو متوسط كل خط لوحده.",
+      hiddenAiCaptain: "كابتن الـ AI مخفي",
+      pitchViewMy: "تشكيلتي",
+      pitchViewOpp: "تشكيلة الخصم",
+      pitchViewBoth: "الاثنين",
+      seriesFmt1: "نهائي ماتش واحد",
+      seriesFmt3: "أفضل من ٣",
+      seriesFmt100: "سلسلة ١٠٠ ماتش",
+      btnKickoffSingle: "ابدأ نهائي الماتش الواحد!",
+      btnKickoffBo3: "ابدأ سلسلة الـ ٣ ماتشات!",
+      seriesKickerSingle: "نهائي ماتش واحد · تعديل تكتيكي بين الشوطين في الدقيقة ٤٥",
+      seriesKickerBo3: "أفضل من ٣ ماتشات · اللي يكسب السلسلة ياخد الكاس",
+      rosterEmpty: "لسه مختارتش لاعيبة. دوّر فوق أو اختار من الكروت!",
     }
   );
 
@@ -8637,6 +8992,7 @@ function wireEvents() {
     renderTeamFitPills();
     renderTacticPickerPanel();
     renderPreKickoffSummaryBar();
+    if (state.matchup) renderPitchAndRosters();
     if (expertModalState.open) renderExpertAnalysisModal();
     if (state.draft.active) renderDraftBar();
     updateMatchFlowStepper();

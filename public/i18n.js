@@ -260,7 +260,7 @@
       leagueTickerSkip: "Skip Ticker",
       leagueChampionLabel: "CHAMPION",
       leagueWoodenSpoonLabel: "WOODEN SPOON · RELEGATED",
-      leagueWoodenSpoonBadge: "Relegated · هبوط للدرجة التانية",
+      leagueWoodenSpoonBadge: "Relegated · 2nd Division",
       leagueWildestLabel: "Wildest Match of the Season",
       leagueStandingsTitle: "Final Mini-League Table (20 Matches)",
       btnLeagueReceipt: "Share League Card",

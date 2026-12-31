@@ -1344,6 +1344,9 @@
     container.querySelector("#btnCloseDailyPanel")?.addEventListener("click", () => {
       dailyPanelOpen = false;
       container.classList.add("hidden");
+      if (isDailyActive) {
+        window.ElTashkeelaApp?.resetModeSwitchState?.();
+      }
     });
     container.querySelector("#btnDailyStartDraft")?.addEventListener("click", startDailyChallenge);
     container.querySelector("#btnDailyReplay")?.addEventListener("click", startDailyChallenge);

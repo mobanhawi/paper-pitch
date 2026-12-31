@@ -350,7 +350,11 @@
       teams: data.teams,
       standingsOrder: data.standingsOrder,
       you: {
-        seatIdx: slot ? slot.seatIdx : 0,
+        seatIdx: (() => {
+          const humanSeats = data.seats.map((s, i) => (s.isBot ? -1 : i)).filter((i) => i >= 0);
+          if (humanSeats.length === 1) return humanSeats[0];
+          return slot && !data.seats[slot.seatIdx]?.isBot ? slot.seatIdx : (humanSeats[0] ?? 0);
+        })(),
         isHost: true,
         isSpectator: false,
         queue: [],
@@ -1398,12 +1402,12 @@
     tbody.innerHTML = standings
       .map((row, idx) => {
         let badge = "";
+        const tObj = titlesMap[row.teamIdx ?? idx];
         if (isFinal && row.rank === 1) {
           badge = ` <span class="league-badge-champ">🏆</span>`;
-        } else if (isFinal && row.rank === lastRank) {
+        } else if (isFinal && row.rank === lastRank && !tObj) {
           badge = ` <span class="league-badge-spoon">${lang === "ar" ? "🥄 هبوط" : "🥄 Relegated"}</span>`;
         }
-        const tObj = titlesMap[row.teamIdx ?? idx];
         if (isFinal && tObj) {
           const tText = lang === "ar" ? `${tObj.badge} ${tObj.ar}` : `${tObj.badge} ${tObj.en}`;
           badge += ` <span class="league-title-pill tone-${esc(tObj.tone)}">${esc(tText)}</span>`;

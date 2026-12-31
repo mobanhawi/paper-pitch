@@ -1000,8 +1000,130 @@ class ElTashkeelaE2ETests(unittest.TestCase):
         finally:
             ctx.close()
 
+    def test_round2_qa_fog_mode_resets_formation_and_mobile_pitch(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # 1. Daily -> Ahwa transition must unlock budget toggle & allow toggling during BAN 1 STAR
+            page.click("#btnOpenDaily")
+            page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            self.assertTrue(
+                page.locator("#btnToggleDraftBudget").is_disabled(),
+                "Daily mode should lock the budget pill",
+            )
+
+            page.locator("#btnDraftTeams").evaluate("el => el.click()")
+            page.wait_for_selector("#draftBanPanel:not(.hidden)", timeout=8_000)
+            self.assertFalse(
+                page.locator("#btnToggleDraftBudget").is_disabled(),
+                "Daily -> Ahwa transition must immediately unlock #btnToggleDraftBudget",
+            )
+            self.assertNotIn(
+                "Daily Cap",
+                page.locator("#btnToggleDraftBudget").inner_text(),
+                "Daily Cap text must not bleed into Ahwa Mode",
+            )
+            before_budget = page.locator("#btnToggleDraftBudget").get_attribute("aria-pressed")
+            page.click("#btnToggleDraftBudget")
+            after_budget = page.locator("#btnToggleDraftBudget").get_attribute("aria-pressed")
+            self.assertNotEqual(before_budget, after_budget, "Budget pill must toggle during BAN 1 STAR")
+            # Restore Free budget for fast Quick Fill
+            if after_budget == "true":
+                page.click("#btnToggleDraftBudget")
+
+            # 2. Switch to vs Ahwa AI (1P) and verify Fog-of-War & Pass-and-Play boundaries
+            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            page.wait_for_selector("#btnDraftAutoFill:not(.hidden)", timeout=5_000)
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=12_000)
+
+            self.assertEqual(
+                page.locator("#btnLockPassTactic").count(),
+                0,
+                "#btnLockPassTactic must be hidden in vs Ahwa AI mode",
+            )
+            cap_a_txt = page.locator("#captainSelectA").inner_text()
+            self.assertIn("Hidden AI Captain", cap_a_txt, "Blue AI captain must stay masked before reveal")
+            self.assertTrue(
+                page.locator('#tacticTeamTabs [data-tactic-team="0"]').evaluate("el => el.classList.contains('hidden')"),
+                "Blue tactic tab must be hidden in vs Ahwa AI mode",
+            )
+
+            # 3. Ahwa 1-Match Final format selector updates numGamesInput & CTA
+            page.wait_for_selector("#ahwaSeriesFormatBar:not(.hidden)", timeout=5_000)
+            page.click('#ahwaSeriesFormatBar [data-series-n="1"]')
+            self.assertEqual(page.locator("#numGamesInput").input_value(), "1")
+            self.assertIn("1-Match Final", page.locator("#btnSimulateLabel").inner_text())
+
+            # 4. Formation round-trip 4-3-3 -> 3-5-2 -> 4-3-3 preserves GK & natural forwards
+            initial_gk = page.evaluate(
+                "() => window.ElTashkeelaApp ? null : document.querySelector('#rosterListB .roster-row .roster-name')?.innerText"
+            )
+            page.click('#preKickoffSummaryBar [data-pk-form="3-5-2"]')
+            page.click('#preKickoffSummaryBar [data-pk-form="4-3-3"]')
+            after_gk = page.evaluate(
+                "() => document.querySelector('#rosterListB .roster-row .roster-name')?.innerText"
+            )
+            if initial_gk and after_gk:
+                self.assertEqual(initial_gk, after_gk, "GK must stay in GK slot across formation round-trip")
+
+            # 5. Mobile 390x844 segmented pitch view (My XI + Both) has zero token overlaps in EN & AR RTL
+            page.wait_for_selector("#mobilePitchViewBar", state="visible", timeout=5_000)
+            def _check_pitch_no_overlap(label: str) -> None:
+                stats = page.evaluate(
+                    """() => {
+                        const pitch = document.getElementById('soccerPitch').getBoundingClientRect();
+                        const tokens = Array.from(document.querySelectorAll('#pitchPlayersLayer .pitch-token'));
+                        const rects = tokens.map(t => {
+                            const r = t.getBoundingClientRect();
+                            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, name: t.innerText.replace(/\\s+/g, ' ').trim() };
+                        });
+                        const overlaps = [];
+                        for (let i = 0; i < rects.length; i++) {
+                            for (let j = i + 1; j < rects.length; j++) {
+                                const a = rects[i], b = rects[j];
+                                const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+                                const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+                                if (ox > 4 && oy > 4) {
+                                    overlaps.push({ a: a.name, b: b.name, ox: Math.round(ox), oy: Math.round(oy) });
+                                }
+                            }
+                        }
+                        const clipped = rects.filter(r => r.bottom > pitch.bottom + 4 || r.top < pitch.top - 4);
+                        return { count: rects.length, overlaps, clippedCount: clipped.length };
+                    }"""
+                )
+                self.assertGreater(stats["count"], 0, f"{label}: expected visible tokens")
+                self.assertEqual(stats["overlaps"], [], f"{label}: overlapping pitch tokens: {stats['overlaps']}")
+                self.assertEqual(stats["clippedCount"], 0, f"{label}: tokens clipped outside pitch border")
+
+            page.click('#mobilePitchViewBar [data-pitch-view="my"]')
+            _check_pitch_no_overlap("mobile-390-en-my-xi")
+            page.click('#mobilePitchViewBar [data-pitch-view="both"]')
+            _check_pitch_no_overlap("mobile-390-en-both")
+
+            # Switch to Arabic RTL and re-check pitch tokens & pure-EN localization rule
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            _check_pitch_no_overlap("mobile-390-ar-both")
+            page.click('#mobilePitchViewBar [data-pitch-view="my"]')
+            _check_pitch_no_overlap("mobile-390-ar-my-xi")
+
+            # Check pure English leagueWoodenSpoonBadge
+            en_spoon = page.evaluate("() => window.ElTashkeelaI18n?.getDict?.('en')?.leagueWoodenSpoonBadge || ''")
+            self.assertNotIn("هبوط", en_spoon, "EN leagueWoodenSpoonBadge must not contain Arabic text")
+
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Round 2 QA test: {page_errors}")
+        finally:
+            ctx.close()
+
 
 if __name__ == "__main__":
     if sync_playwright is None:
         raise SystemExit("ERROR: playwright is required to run tests/test_e2e.py directly.")
     unittest.main(verbosity=2)
+

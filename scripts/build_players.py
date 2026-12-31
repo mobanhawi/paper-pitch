@@ -30,6 +30,7 @@ DEFAULT_CSV_PATH = ROOT / "scripts" / "data" / "epl_2026_27.csv"
 DEFAULT_LEGENDS_PATH = ROOT / "scripts" / "data" / "egypt_legends.json"
 DEFAULT_ERA_VARIANTS_PATH = ROOT / "scripts" / "data" / "era_variants.json"
 DEFAULT_AR_NAMES_PATH = ROOT / "scripts" / "data" / "ar_names_map.json"
+DEFAULT_TM_PATH = ROOT / "scripts" / "data" / "transfermarkt_2026.json"
 
 MIN_MINUTES_FLOOR = 450
 
@@ -58,6 +59,43 @@ CANONICAL_NAME_ALIASES: dict[str, str] = {
     "ahmed hossam mido": "mido",
     "moustafa abdou": "mostafa abdou",
     "nasser mansi": "nasser mansy",
+    "alisson": "alisson becker",
+    "heung min son": "son heung min",
+    "neymar": "neymar jr",
+    "daniel carvajal": "dani carvajal",
+}
+
+INTL_LEGEND_ERA_OVERRIDES: dict[str, str] = {
+    "pele": "classic",
+    "diego maradona": "classic",
+    "johan cruyff": "classic",
+    "alfredo di stefano": "classic",
+    "franz beckenbauer": "classic",
+    "ferenc puskas": "classic",
+    "garrincha": "classic",
+    "eusebio": "classic",
+    "gerd muller": "classic",
+    "lev yashin": "classic",
+    "george best": "classic",
+    "bobby charlton": "classic",
+    "bobby moore": "classic",
+    "michel platini": "classic",
+    "zico": "classic",
+    "socrates": "classic",
+    "marco van basten": "90s",
+    "ruud gullit": "90s",
+    "lothar matthaus": "90s",
+    "franco baresi": "90s",
+    "roberto baggio": "90s",
+    "romario": "90s",
+    "dennis bergkamp": "90s",
+    "eric cantona": "90s",
+    "gabriel batistuta": "90s",
+    "hristo stoichkov": "90s",
+    "peter schmeichel": "90s",
+    "marcel desailly": "90s",
+    "rivaldo": "90s",
+    "george weah": "90s",
 }
 
 CANONICAL_ID_OVERRIDES: dict[str, str] = {
@@ -502,14 +540,139 @@ def merge_aliases(existing: list[str], added: list[str], name_ar: str = "") -> l
     return out
 
 
+def unpack_catalog_json(raw: Any) -> list[dict[str, Any]]:
+    """Decode either v1 JSON array or v2 dictionary-interned packed tuple JSON."""
+    if isinstance(raw, list):
+        return raw
+    if not isinstance(raw, dict) or int(raw.get("v") or 0) != 2:
+        raise ValueError("Unsupported players catalog format")
+
+    clubs: list[str] = raw.get("c") or []
+    nations: list[str] = raw.get("n") or []
+    positions: list[str] = raw.get("p") or []
+    roles: list[str] = raw.get("r") or []
+    eras: list[str] = raw.get("e") or []
+    scopes: list[str] = raw.get("sc") or []
+    styles: list[str] = raw.get("st") or []
+
+    def pick(table: list[str], idx: int, default: str = "") -> str:
+        return table[idx] if 0 <= idx < len(table) else default
+
+    out: list[dict[str, Any]] = []
+    for row in raw.get("rows") or []:
+        name_ar = str(row[2] or "")
+        wiki = str(row[22]) if len(row) > 22 and row[22] else ""
+        extra_aliases = list(row[23]) if len(row) > 23 and isinstance(row[23], list) else []
+        aliases = merge_aliases(extra_aliases, [], name_ar)
+        rec: dict[str, Any] = {
+            "id": str(row[0]),
+            "name": str(row[1]),
+            "aliases": aliases,
+            "club": pick(clubs, int(row[3]), "World Football"),
+            "nation": pick(nations, int(row[4]), "World"),
+            "pos": pick(positions, int(row[5]), "CM"),
+            "role": pick(roles, int(row[6]), "MID"),
+            "ovr": int(row[7]),
+            "att": int(row[8]),
+            "pac": int(row[9]),
+            "sho": int(row[10]),
+            "pas": int(row[11]),
+            "dri": int(row[12]),
+            "def": int(row[13]),
+            "phy": int(row[14]),
+            "gk": int(row[15]),
+            "era": pick(eras, int(row[16]), "modern"),
+            "scope": pick(scopes, int(row[17]), "2026/27 Modern"),
+            "preferredStyle": pick(styles, int(row[18]), "balanced"),
+            "stats": {"g": int(row[19]), "a": int(row[20]), "apps": int(row[21])},
+        }
+        if name_ar:
+            rec["nameAr"] = name_ar
+        if wiki:
+            rec["wiki"] = wiki
+        out.append(rec)
+    return out
+
+
+def pack_catalog_v2(players: list[dict[str, Any]]) -> dict[str, Any]:
+    """Encode players into compact dictionary-interned v2 tuple JSON."""
+    def make_table(values: list[str]) -> tuple[list[str], dict[str, int]]:
+        table = sorted(set(values))
+        return table, {v: i for i, v in enumerate(table)}
+
+    clubs, c_idx = make_table([str(p.get("club") or "World Football") for p in players])
+    nations, n_idx = make_table([str(p.get("nation") or "World") for p in players])
+    positions, p_idx = make_table([str(p.get("pos") or "CM") for p in players])
+    roles, r_idx = make_table([str(p.get("role") or "MID") for p in players])
+    eras, e_idx = make_table([str(p.get("era") or "modern") for p in players])
+    scopes, sc_idx = make_table([str(p.get("scope") or "2026/27 Modern") for p in players])
+    styles, st_idx = make_table([str(p.get("preferredStyle") or "balanced") for p in players])
+
+    rows: list[list[Any]] = []
+    for p in players:
+        name_ar = str(p.get("nameAr") or "")
+        name_ar_l = name_ar.lower()
+        # Omit nameAr from wire aliases (unpacker re-injects it automatically)
+        extra_aliases = [
+            a for a in (p.get("aliases") or [])
+            if str(a or "").strip() and str(a).strip().lower() != name_ar_l
+        ]
+        wiki = str(p.get("wiki") or "")
+        stats = p.get("stats") or {}
+        row: list[Any] = [
+            str(p["id"]),
+            str(p["name"]),
+            name_ar,
+            c_idx[str(p.get("club") or "World Football")],
+            n_idx[str(p.get("nation") or "World")],
+            p_idx[str(p.get("pos") or "CM")],
+            r_idx[str(p.get("role") or "MID")],
+            int(p["ovr"]),
+            int(p["att"]),
+            int(p["pac"]),
+            int(p["sho"]),
+            int(p["pas"]),
+            int(p["dri"]),
+            int(p["def"]),
+            int(p["phy"]),
+            int(p["gk"]),
+            e_idx[str(p.get("era") or "modern")],
+            sc_idx[str(p.get("scope") or "2026/27 Modern")],
+            st_idx[str(p.get("preferredStyle") or "balanced")],
+            int(stats.get("g", 0)),
+            int(stats.get("a", 0)),
+            int(stats.get("apps", 0)),
+        ]
+        if extra_aliases:
+            row.append(wiki)
+            row.append(extra_aliases)
+        elif wiki:
+            row.append(wiki)
+        rows.append(row)
+
+    return {
+        "v": 2,
+        "c": clubs,
+        "n": nations,
+        "p": positions,
+        "r": roles,
+        "e": eras,
+        "sc": scopes,
+        "st": styles,
+        "rows": rows,
+    }
+
+
 def build_players(
     base_path: Path = DEFAULT_BASE_PATH,
     csv_path: Path = DEFAULT_CSV_PATH,
     legends_path: Path = DEFAULT_LEGENDS_PATH,
     ar_names_path: Path = DEFAULT_AR_NAMES_PATH,
     era_variants_path: Path = DEFAULT_ERA_VARIANTS_PATH,
+    tm_path: Path = DEFAULT_TM_PATH,
 ) -> list[dict[str, Any]]:
-    base_players: list[dict[str, Any]] = json.loads(base_path.read_text(encoding="utf-8")) if base_path.exists() else []
+    raw_base = json.loads(base_path.read_text(encoding="utf-8")) if base_path.exists() else []
+    base_players: list[dict[str, Any]] = unpack_catalog_json(raw_base) if raw_base else []
     by_norm_name: dict[str, dict[str, Any]] = {}
     ordered_keys: list[str] = []
 
@@ -532,13 +695,13 @@ def build_players(
         if prev_name and prev_name != str(player.get("name") or "").strip():
             extra_aliases.append(prev_name)
         cur["aliases"] = merge_aliases(cur.get("aliases", []), extra_aliases, player.get("nameAr", ""))
-        if player.get("nameAr"):
+        if player.get("nameAr") and (prefer_incoming_ratings or not cur.get("nameAr")):
             cur["nameAr"] = player["nameAr"]
-        if player.get("era"):
+        if player.get("era") and (prefer_incoming_ratings or not cur.get("era")):
             cur["era"] = player["era"]
-        if player.get("scope"):
+        if player.get("scope") and (prefer_incoming_ratings or not cur.get("scope")):
             cur["scope"] = player["scope"]
-        if player.get("stats"):
+        if player.get("stats") and (prefer_incoming_ratings or not cur.get("stats")):
             cur["stats"] = player["stats"]
         if player.get("wiki") and not cur.get("wiki"):
             cur["wiki"] = player["wiki"]
@@ -553,6 +716,10 @@ def build_players(
     for p in base_players:
         entry = dict(p)
         era, scope = infer_era_and_scope(entry)
+        norm_k = canonical_name_key(entry.get("name", ""))
+        if norm_k in INTL_LEGEND_ERA_OVERRIDES:
+            era = INTL_LEGEND_ERA_OVERRIDES[norm_k]
+            scope = "All-Time Legend" if era == "classic" else f"{era.upper()} Legend"
         entry["era"] = era
         entry["scope"] = scope
         entry["role"] = entry.get("role") or role_for_pos(entry.get("pos", "CM"))
@@ -591,7 +758,18 @@ def build_players(
             entry["stats"] = synthesize_stats_if_missing(entry)
             upsert(entry, prefer_incoming_ratings=True)
 
-    # 5. Merge curated Arabic names map (keyed by player id or normalized English name)
+    # 5. Merge comprehensive active Transfermarkt 2025/26 catalog without overwriting curated stars
+    if tm_path.exists():
+        tm_players: list[dict[str, Any]] = json.loads(tm_path.read_text(encoding="utf-8"))
+        for tp in tm_players:
+            entry = dict(tp)
+            entry["role"] = entry.get("role") or role_for_pos(entry.get("pos", "CM"))
+            att, _ = compute_att_def_split(entry)
+            entry["att"] = int(entry.get("att") or att)
+            entry["stats"] = synthesize_stats_if_missing(entry)
+            upsert(entry, prefer_incoming_ratings=False)
+
+    # 6. Merge curated Arabic names map (keyed by player id or normalized English name)
     ar_by_id: dict[str, str] = {}
     ar_by_norm_name: dict[str, str] = {}
     if ar_names_path.exists():
@@ -662,9 +840,10 @@ def build_players(
 def main() -> None:
     players = build_players()
     out_path = DEFAULT_BASE_PATH
-    out_path.write_text(json.dumps(players, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    packed = pack_catalog_v2(players)
+    out_path.write_text(json.dumps(packed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     egypt_count = sum(1 for p in players if p["nation"] == "Egypt" or p["scope"] == "2026/27 EPL")
-    print(f"Built {out_path} with {len(players)} players ({egypt_count} Egypt/EPL).")
+    print(f"Built {out_path} (v2 packed) with {len(players)} players ({egypt_count} Egypt/EPL), {out_path.stat().st_size:,} bytes.")
 
 
 if __name__ == "__main__":

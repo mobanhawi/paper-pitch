@@ -152,21 +152,29 @@
     "modern",
   ];
   const PL_CLUBS = new Set([
-    "arsenal", "arsenal legends", "aston villa", "brighton", "chelsea", "chelsea legends",
-    "everton", "liverpool", "liverpool legends", "manchester city", "manchester city legends",
-    "manchester united", "manchester united legends", "newcastle united", "newcastle legends",
-    "tottenham", "west ham", "crystal palace", "fulham", "brentford", "wolves", "leicester city",
+    "arsenal", "arsenal legends", "aston villa", "bournemouth", "brentford", "brighton",
+    "burnley", "chelsea", "chelsea legends", "crystal palace", "everton", "fulham",
+    "ipswich town", "leeds united", "leicester city", "liverpool", "liverpool legends",
+    "manchester city", "manchester city legends", "manchester united", "manchester united legends",
+    "newcastle united", "newcastle legends", "nottingham forest", "southampton", "sunderland",
+    "tottenham", "west ham", "wolves",
   ]);
   const LA_LIGA_CLUBS = new Set([
     "real madrid", "real madrid legends", "barcelona", "barcelona legends",
     "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
-    "sevilla", "villarreal", "valencia", "real betis",
+    "sevilla", "villarreal", "valencia", "real betis", "girona", "celta vigo",
+    "osasuna", "mallorca", "getafe", "rayo vallecano", "espanyol", "alavés", "alaves",
+    "las palmas", "levante", "elche", "real oviedo",
   ]);
   const UCL_EXTRA_CLUBS = new Set([
     "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
-    "psg", "inter milan", "inter milan legends", "ac milan", "ac milan legends",
-    "juventus", "juventus legends", "napoli", "as roma", "as roma legends",
-    "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
+    "rb leipzig", "eintracht frankfurt", "vfb stuttgart", "psg", "as monaco", "lille",
+    "olympique marseille", "olympique lyon", "brest", "inter milan", "inter milan legends",
+    "ac milan", "ac milan legends", "juventus", "juventus legends", "napoli", "as roma",
+    "as roma legends", "atalanta", "bologna", "lazio", "fiorentina", "ajax", "ajax legends",
+    "psv eindhoven", "feyenoord", "benfica", "fc porto", "sporting cp", "galatasaray",
+    "fenerbahçe", "fenerbahce", "beşiktaş", "besiktas", "club brugge", "celtic", "rangers",
+    "rb salzburg", "shakhtar donetsk",
   ]);
   const POOL_LABELS = {
     all: { en: "All Stars", ar: "كل النجوم" },

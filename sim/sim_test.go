@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"os"
 	"sort"
 	"testing"
 )
@@ -1270,4 +1271,40 @@ func TestPlayerPreferredStyleManagersAndStyleDisadvantages(t *testing.T) {
 		t.Fatalf("expected auto tactic to infer park_the_bus, got %s", got)
 	}
 }
+
+func TestParsePlayerCatalogV2AndV1(t *testing.T) {
+	// 1. Legacy v1 JSON array compatibility
+	v1Raw := `[{"id":"salah","name":"Mohamed Salah","nameAr":"محمد صلاح","club":"Liverpool","nation":"Egypt","pos":"RW","role":"FWD","ovr":91,"pac":90,"sho":89,"pas":84,"dri":90,"def":45,"phy":76,"gk":18,"preferredStyle":"counter_attack"}]`
+	v1Players, err := ParsePlayerCatalogJSON([]byte(v1Raw))
+	if err != nil {
+		t.Fatalf("v1 parse failed: %v", err)
+	}
+	if len(v1Players) != 1 || v1Players[0].ID != "salah" || v1Players[0].OVR != 91 {
+		t.Fatalf("unexpected v1 decode: %+v", v1Players)
+	}
+
+	// 2. Production v2 packed tuple JSON on disk
+	data, err := os.ReadFile("../public/players.min.json")
+	if err != nil {
+		t.Fatalf("failed to read public/players.min.json: %v", err)
+	}
+	v2Players, err := ParsePlayerCatalogJSON(data)
+	if err != nil {
+		t.Fatalf("v2 parse failed: %v", err)
+	}
+	if len(v2Players) < 2000 {
+		t.Fatalf("expected >= 2000 players in packed v2 catalog, got %d", len(v2Players))
+	}
+
+	// Verify key players & Arabic search still resolve cleanly on unpacked v2 catalog
+	gotSalah, score := MatchPlayer("محمد صلاح", v2Players)
+	if gotSalah == nil || gotSalah.ID != "salah" || score < 0.85 {
+		t.Fatalf("expected Arabic MatchPlayer(محمد صلاح) -> salah, got %+v (score=%.2f)", gotSalah, score)
+	}
+	gotYamal, yScore := MatchPlayer("Lamine Yamal", v2Players)
+	if gotYamal == nil || yScore < 0.85 {
+		t.Fatalf("expected MatchPlayer(Lamine Yamal) hit in expanded v2 catalog, got %+v (score=%.2f)", gotYamal, yScore)
+	}
+}
+
 

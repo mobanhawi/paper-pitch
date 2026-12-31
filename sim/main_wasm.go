@@ -19,8 +19,8 @@ func jsInitPlayerDB(_ js.Value, args []js.Value) any {
 	if len(args) < 1 {
 		return jsonError("missing players JSON argument")
 	}
-	var loaded []CatalogPlayer
-	if err := json.Unmarshal([]byte(args[0].String()), &loaded); err != nil {
+	loaded, err := ParsePlayerCatalogJSON([]byte(args[0].String()))
+	if err != nil {
 		return jsonError(fmt.Sprintf("invalid player catalog JSON: %v", err))
 	}
 	playerCatalog = loaded

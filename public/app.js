@@ -1681,23 +1681,31 @@ function findFreeSpotOnPitch(teamIdx, pos) {
 
 // --- Themed Draft Pools ---
 const PL_CLUBS = new Set([
-  "arsenal", "arsenal legends", "aston villa", "brighton", "chelsea", "chelsea legends",
-  "everton", "liverpool", "liverpool legends", "manchester city", "manchester city legends",
-  "manchester united", "manchester united legends", "newcastle united", "newcastle legends",
-  "tottenham", "west ham", "crystal palace", "fulham", "brentford", "wolves", "leicester city",
+  "arsenal", "arsenal legends", "aston villa", "bournemouth", "brentford", "brighton",
+  "burnley", "chelsea", "chelsea legends", "crystal palace", "everton", "fulham",
+  "ipswich town", "leeds united", "leicester city", "liverpool", "liverpool legends",
+  "manchester city", "manchester city legends", "manchester united", "manchester united legends",
+  "newcastle united", "newcastle legends", "nottingham forest", "southampton", "sunderland",
+  "tottenham", "west ham", "wolves",
 ]);
 
 const LA_LIGA_CLUBS = new Set([
   "real madrid", "real madrid legends", "barcelona", "barcelona legends",
   "atlético madrid", "atletico madrid", "athletic bilbao", "real sociedad",
-  "sevilla", "villarreal", "valencia", "real betis",
+  "sevilla", "villarreal", "valencia", "real betis", "girona", "celta vigo",
+  "osasuna", "mallorca", "getafe", "rayo vallecano", "espanyol", "alavés", "alaves",
+  "las palmas", "levante", "elche", "real oviedo",
 ]);
 
 const UCL_EXTRA_CLUBS = new Set([
   "bayern munich", "bayern munich legends", "borussia dortmund", "bayer leverkusen",
-  "psg", "inter milan", "inter milan legends", "ac milan", "ac milan legends",
-  "juventus", "juventus legends", "napoli", "as roma", "as roma legends",
-  "ajax", "ajax legends", "benfica", "fc porto", "sporting cp", "galatasaray", "fiorentina",
+  "rb leipzig", "eintracht frankfurt", "vfb stuttgart", "psg", "as monaco", "lille",
+  "olympique marseille", "olympique lyon", "brest", "inter milan", "inter milan legends",
+  "ac milan", "ac milan legends", "juventus", "juventus legends", "napoli", "as roma",
+  "as roma legends", "atalanta", "bologna", "lazio", "fiorentina", "ajax", "ajax legends",
+  "psv eindhoven", "feyenoord", "benfica", "fc porto", "sporting cp", "galatasaray",
+  "fenerbahçe", "fenerbahce", "beşiktaş", "besiktas", "club brugge", "celtic", "rangers",
+  "rb salzburg", "shakhtar donetsk",
 ]);
 
 function playerMatchesPool(p, poolKey) {
@@ -4901,6 +4909,55 @@ function tryLoadSharedReportFromHash() {
   }
 }
 
+function unpackPlayerCatalog(raw) {
+  if (Array.isArray(raw)) return raw;
+  if (!raw || raw.v !== 2 || !Array.isArray(raw.rows)) {
+    throw new Error("Unsupported player catalog format");
+  }
+  const clubs = raw.c || [];
+  const nations = raw.n || [];
+  const positions = raw.p || [];
+  const roles = raw.r || [];
+  const eras = raw.e || [];
+  const scopes = raw.sc || [];
+  const styles = raw.st || [];
+
+  return raw.rows.map((row) => {
+    const nameAr = row[2] || "";
+    const wiki = row.length > 22 && row[22] ? row[22] : "";
+    const extraAliases = row.length > 23 && Array.isArray(row[23]) ? row[23] : [];
+    const aliases = extraAliases.slice();
+    if (nameAr && !aliases.some((a) => String(a).toLowerCase() === nameAr.toLowerCase())) {
+      aliases.push(nameAr);
+    }
+    const rec = {
+      id: row[0],
+      name: row[1],
+      aliases,
+      club: clubs[row[3]] || "World Football",
+      nation: nations[row[4]] || "World",
+      pos: positions[row[5]] || "CM",
+      role: roles[row[6]] || "MID",
+      ovr: row[7],
+      att: row[8],
+      pac: row[9],
+      sho: row[10],
+      pas: row[11],
+      dri: row[12],
+      def: row[13],
+      phy: row[14],
+      gk: row[15],
+      era: eras[row[16]] || "modern",
+      scope: scopes[row[17]] || "2026/27 Modern",
+      preferredStyle: styles[row[18]] || "balanced",
+      stats: { g: row[19], a: row[20], apps: row[21] },
+    };
+    if (nameAr) rec.nameAr = nameAr;
+    if (wiki) rec.wiki = wiki;
+    return rec;
+  });
+}
+
 // --- Bootstrapping Simulator & Player Catalog ---
 async function boot() {
   try {
@@ -4912,7 +4969,7 @@ async function boot() {
     go.run(wasmRes.instance);
 
     const catalogText = await catalogRes.text();
-    state.catalog = JSON.parse(catalogText);
+    state.catalog = unpackPlayerCatalog(JSON.parse(catalogText));
 
     const initOut = JSON.parse(window.PaperSoccerSim.initPlayerDB(catalogText));
     if (initOut.error) throw new Error(initOut.error);

@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/theater.css" />
   <link rel="stylesheet" href="/daily.css" />
   <link rel="stylesheet" href="/titles.css" />
+  <link rel="stylesheet" href="/videos.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -127,6 +128,7 @@
               <div class="live-card-badge">
                 <span class="live-dot" aria-hidden="true"></span>
                 <span data-i18n="liveCardKicker">LIVE MULTIPLAYER</span>
+                <button class="htp-demo-link" type="button" data-video-id="1v1" data-i18n="htpWatchDemo">▶ 15s</button>
               </div>
               <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (1v1)</h3>
               <p class="live-card-hint" data-i18n="liveCardHint">
@@ -171,6 +173,7 @@
               <div class="live-card-badge">
                 <span class="live-dot" aria-hidden="true"></span>
                 <span data-i18n="leagueKicker">5-PLAYER MINI-LEAGUE</span>
+                <button class="htp-demo-link" type="button" data-video-id="league" data-i18n="htpWatchDemo">▶ 15s</button>
               </div>
               <h3 class="live-card-title" data-i18n="leagueCardTitle">5-Player Blitz Mini-League</h3>
               <p class="live-card-hint" data-i18n="leagueCardHint">
@@ -1028,6 +1031,15 @@
     <!-- Non-intrusive AdSense container strictly below the fold (auto-hidden until data-ad-enabled="true") -->
     <aside class="ad-slot" data-ad-slot="below-fold-banner" aria-label="Sponsored"></aside>
 
+    <!-- HOW TO PLAY — 15s MODE EXPLAINER CLIPS (0 video bytes until tapped) -->
+    <section id="howToPlaySection" class="htp-section" aria-labelledby="htpHeading">
+      <div class="htp-head">
+        <p class="kicker" data-i18n="htpKicker">HOW TO PLAY · 15S CLIPS</p>
+        <h2 id="htpHeading" data-i18n="htpTitle">Learn Any Mode in 15 Seconds</h2>
+      </div>
+      <div id="howToPlayGrid" class="htp-grid"></div>
+    </section>
+
     <!-- INDEXABLE EDITORIAL OVERVIEW (SEO & AdSense context) -->
     <section class="info-overview" aria-labelledby="infoOverviewTitle">
       <div class="info-overview-head">
@@ -1161,6 +1173,17 @@
     </form>
   </dialog>
 
+  <div id="videoPlayerModal" class="video-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="videoModalTitle">
+    <div class="video-modal-dialog">
+      <div class="video-modal-head">
+        <h3 id="videoModalTitle">How to Play</h3>
+        <button id="btnCloseVideoModal" class="video-modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <video id="videoModalPlayer" class="video-modal-player" controls playsinline loop preload="none"></video>
+      <p id="videoModalDesc" class="video-modal-desc"></p>
+    </div>
+  </div>
+
   <script src="/i18n.js"></script>
   <script src="/wasm_exec.js"></script>
   <script src="/kit-avatars.js"></script>
@@ -1168,6 +1191,7 @@
   <script src="/sfx.js"></script>
   <script src="/theater.js"></script>
   <script src="/titles.js"></script>
+  <script src="/videos.js"></script>
   <script src="/receipt.js"></script>
   <script src="/daily.js"></script>
   <script src="/app.js"></script>

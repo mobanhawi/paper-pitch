@@ -7175,6 +7175,16 @@ html[dir="rtl"] .draft-pos-label {
 }
 
 @media (max-width: 640px) {
+  /* Prevent CSS Grid intrinsic min-content width from overflowing 390px iOS Safari viewports */
+  .entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry-copy,
+  .entry-sheet-col,
+  .live-room-card {
+    min-width: 0;
+    max-width: 100%;
+  }
   /* Cleaner mobile landing: keep 4 Game Mode cards cleanly above the fold */
   .hero-poster-frame {
     max-height: 118px;
@@ -7189,10 +7199,13 @@ html[dir="rtl"] .draft-pos-label {
     margin: 0.2rem 0 0.5rem;
   }
   .mode-hub-grid {
-    gap: 0.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.48rem;
   }
-  .mode-card {
-    padding: 0.62rem 0.72rem;
+  .mode-hub-grid .mode-card {
+    min-width: 0;
+    padding: 0.56rem 0.56rem;
+    overflow: hidden;
   }
 
   /* Sticky bottom primary forward CTAs on mobile so players never hunt below accordions */

@@ -42,6 +42,8 @@ from room_logic import (
     build_analytics_datapoint,
     build_public_info,
     build_snapshot,
+    classify_device_bucket,
+    compute_daily_visitor_id,
     create_room_state,
     generate_room_code,
     get_canonical_redirect_url,
@@ -49,6 +51,7 @@ from room_logic import (
     normalize_room_code,
     normalize_telemetry_path,
     render_squad_og_svg,
+    sanitize_city,
     sanitize_telemetry_event,
 )
 
@@ -65,6 +68,7 @@ PAGE_VIEW_MODES = {
     "/about": "about",
     "/faq": "faq",
     "/privacy": "privacy",
+    "/guide": "guide",
     "/room": "1v1",
     "/league": "league",
 }
@@ -96,6 +100,38 @@ def _extract_country(request: Any) -> str:
         return ""
 
 
+def _extract_city(request: Any) -> str:
+    try:
+        cf_obj = getattr(request, "cf", None)
+        city = getattr(cf_obj, "city", "") if cf_obj is not None else ""
+        return sanitize_city(str(city or ""))
+    except Exception:
+        return ""
+
+
+def _extract_visitor_meta(request: Any, env: Any) -> dict[str, str]:
+    try:
+        ip = str(request.headers.get("cf-connecting-ip") or "")
+    except Exception:
+        ip = ""
+    try:
+        ua = str(request.headers.get("user-agent") or "")
+    except Exception:
+        ua = ""
+    try:
+        referer = str(request.headers.get("referer") or "")
+    except Exception:
+        referer = ""
+    salt = str(getattr(env, "TELEMETRY_SALT", "") or "") if env is not None else ""
+    return {
+        "country": _extract_country(request),
+        "city": _extract_city(request),
+        "visitor_id": compute_daily_visitor_id(ip, ua, salt=salt),
+        "device": classify_device_bucket(ua),
+        "referrer": normalize_referrer_source(referer),
+    }
+
+
 def _write_analytics_point(
     env: Any,
     record: dict[str, Any],
@@ -103,12 +139,25 @@ def _write_analytics_point(
     country: str = "",
     path: str = "",
     detail: str = "",
+    visitor_id: str = "",
+    city: str = "",
+    device: str = "",
+    referrer: str = "",
 ) -> None:
     analytics = getattr(env, "ANALYTICS", None) if env is not None else None
     if analytics is None:
         return
     try:
-        dp = build_analytics_datapoint(record, country=country, path=path, detail=detail)
+        dp = build_analytics_datapoint(
+            record,
+            country=country,
+            path=path,
+            detail=detail,
+            visitor_id=visitor_id,
+            city=city,
+            device=device,
+            referrer=referrer,
+        )
         analytics.writeDataPoint(_to_js(dp, dict_converter=Object.fromEntries))
     except Exception as exc:
         print(f"analytics_engine_write_error: {exc}")
@@ -122,13 +171,28 @@ def _log_telemetry(
     lang: str = "en",
     country: str = "",
     path: str = "",
+    detail: str = "",
+    visitor_id: str = "",
+    city: str = "",
+    device: str = "",
+    referrer: str = "",
     **extra: Any,
 ) -> None:
     record = sanitize_telemetry_event({"event": event, "mode": mode, "lang": lang, **extra})
     if not record:
         return
     print(json.dumps(record, separators=(",", ":")))
-    _write_analytics_point(env, record, country=country, path=path)
+    _write_analytics_point(
+        env,
+        record,
+        country=country,
+        path=path,
+        detail=detail,
+        visitor_id=visitor_id,
+        city=city,
+        device=device,
+        referrer=referrer,
+    )
 
 
 def _get_websockets(ctx: Any) -> list[Any]:
@@ -313,6 +377,7 @@ class MatchRoom(DurableObject):
 
         had_blue = room["seats"]["blue"] is not None
         had_red = room["seats"]["red"] is not None
+        vmeta = _extract_visitor_meta(request, self.env)
         role = assign_seat(
             room,
             token,
@@ -328,9 +393,31 @@ class MatchRoom(DurableObject):
                 env=self.env,
                 mode="1v1",
                 lang=lang,
-                country=country,
                 path="/room",
                 matchNumber=room.get("matchNumber", 1),
+                role="player",
+                phase=room.get("phase"),
+                pool=room.get("draftPool"),
+                budgetCap=room.get("budgetCap", 0),
+                warOfNerves=room.get("warOfNerves", True),
+                source="online",
+                **vmeta,
+            )
+        elif role == "spectator":
+            _log_telemetry(
+                "spectator_joined",
+                env=self.env,
+                mode="1v1",
+                lang=lang,
+                path="/room",
+                detail="spectator",
+                matchNumber=room.get("matchNumber", 1),
+                role="spectator",
+                phase=room.get("phase"),
+                pool=room.get("draftPool"),
+                budgetCap=room.get("budgetCap", 0),
+                source="online",
+                **vmeta,
             )
 
         client, server = WebSocketPair.new().object_values()
@@ -648,6 +735,7 @@ class LeagueRoom(DurableObject):
         country = _extract_country(request)
 
         before_claimed = sum(1 for s in league["seats"] if s is not None)
+        vmeta = _extract_visitor_meta(request, self.env)
         seat_idx = assign_league_seat(
             league,
             token,
@@ -664,9 +752,31 @@ class LeagueRoom(DurableObject):
                 mode="league",
                 lang=lang,
                 format=league.get("format"),
-                country=country,
                 path="/league",
                 matchNumber=league.get("seasonNumber", 1),
+                role="player",
+                phase=league.get("phase"),
+                pool=league.get("draftPool"),
+                budgetCap=league.get("budgetCap", 0),
+                source="online",
+                **vmeta,
+            )
+        elif seat_idx is None:
+            _log_telemetry(
+                "spectator_joined",
+                env=self.env,
+                mode="league",
+                lang=lang,
+                format=league.get("format"),
+                detail="spectator",
+                path="/league",
+                matchNumber=league.get("seasonNumber", 1),
+                role="spectator",
+                phase=league.get("phase"),
+                pool=league.get("draftPool"),
+                budgetCap=league.get("budgetCap", 0),
+                source="online",
+                **vmeta,
             )
 
         client, server = WebSocketPair.new().object_values()
@@ -906,12 +1016,13 @@ class Default(WorkerEntrypoint):
                         if str(request.headers.get("accept-language") or "").strip().lower().startswith("ar")
                         else "en"
                     )
+                    vmeta = _extract_visitor_meta(request, self.env)
                     _write_analytics_point(
                         self.env,
                         {"event": "page_view", "mode": PAGE_VIEW_MODES[bucket], "lang": req_lang},
-                        country=_extract_country(request),
                         path=bucket,
-                        detail=normalize_referrer_source(request.headers.get("referer") or ""),
+                        detail=vmeta["referrer"],
+                        **vmeta,
                     )
 
         return await self.env.ASSETS.fetch(request)
@@ -931,11 +1042,12 @@ class Default(WorkerEntrypoint):
 
         print(json.dumps(record, separators=(",", ":")))
         ref_path = urlparse(str(request.headers.get("referer") or "")).path
+        vmeta = _extract_visitor_meta(request, self.env)
         _write_analytics_point(
             self.env,
             record,
-            country=_extract_country(request),
             path=ref_path,
+            **vmeta,
         )
         return Response(None, status=204, headers={"Cache-Control": "no-store"})
 
@@ -953,7 +1065,7 @@ class Default(WorkerEntrypoint):
             return _json_response({"error": "Invalid JSON body"}, status=400)
 
         lang = str(body.get("lang") or "en").strip().lower()
-        country = _extract_country(request)
+        vmeta = _extract_visitor_meta(request, self.env)
         for _ in range(5):
             code = generate_room_code()
             stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(code))
@@ -976,9 +1088,14 @@ class Default(WorkerEntrypoint):
                     env=self.env,
                     mode="1v1",
                     lang=lang,
-                    country=country,
                     path="/room",
                     numGames=body.get("numGames", 100),
+                    source="online",
+                    phase="lobby",
+                    pool=info.get("draftPool"),
+                    budgetCap=info.get("budgetCap", 0),
+                    warOfNerves=info.get("warOfNerves", True),
+                    **vmeta,
                 )
                 return _json_response(
                     {
@@ -1007,7 +1124,7 @@ class Default(WorkerEntrypoint):
             return _json_response({"error": "Invalid JSON body"}, status=400)
 
         lang = str(body.get("lang") or "en").strip().lower()
-        country = _extract_country(request)
+        vmeta = _extract_visitor_meta(request, self.env)
         fmt = "5v5"
         draft_pool = str(body.get("draftPool") or "all").strip().lower()
         budget_cap = body.get("budgetCap") or 0
@@ -1036,8 +1153,12 @@ class Default(WorkerEntrypoint):
                     mode="league",
                     lang=lang,
                     format=fmt,
-                    country=country,
                     path="/league",
+                    source="online",
+                    phase="lobby",
+                    pool=draft_pool,
+                    budgetCap=int(budget_cap or 0),
+                    **vmeta,
                 )
                 return _json_response(
                     {

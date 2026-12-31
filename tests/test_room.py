@@ -170,20 +170,33 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(normalize_referrer_source("https://www.eltashkeela.com/about"), "direct")
         self.assertEqual(normalize_referrer_source("https://www.t.co/xyz123?a=1"), "t.co")
 
-        # Analytics Engine datapoint formatting
+        # Analytics Engine 9-blob / 3-double datapoint formatting
+        from room_logic import classify_device_bucket, compute_daily_visitor_id
+
+        vid = compute_daily_visitor_id("203.0.113.7", "Mozilla/5.0 (iPhone)", salt="s1", date_key="2026-12-31")
+        vid_next_day = compute_daily_visitor_id("203.0.113.7", "Mozilla/5.0 (iPhone)", salt="s1", date_key="2027-01-01")
+        self.assertEqual(len(vid), 16)
+        self.assertNotEqual(vid, vid_next_day)
+        self.assertEqual(classify_device_bucket("Mozilla/5.0 (Linux; Android 13; Mobile)"), "mob")
+        self.assertEqual(classify_device_bucket("Mozilla/5.0 (iPad; CPU OS 16_0)"), "tab")
+        self.assertEqual(classify_device_bucket("Mozilla/5.0 (X11; Linux x86_64)"), "desk")
+
         dp = build_analytics_datapoint(
             ev,
             country="eg",
             path="/room/KORA72",
+            visitor_id=vid,
+            city="Cairo",
+            device="mob",
+            referrer="instagram.com",
         )
-        self.assertEqual(
-            dp,
-            {
-                "blobs": ["room_created", "1v1", "ar", "EG", "/room", "5v5"],
-                "doubles": [100.0, 3.0],
-                "indexes": ["room_created:1v1"],
-            },
-        )
+        self.assertEqual(len(dp["blobs"]), 9)
+        self.assertEqual(dp["blobs"][:8], ["room_created", "1v1", "ar", "EG", "/room", "5v5", vid, "Cairo"])
+        self.assertIn("|d=mob|", dp["blobs"][8])
+        self.assertIn("|r=instagram.com|", dp["blobs"][8])
+        self.assertEqual(dp["doubles"], [100.0, 3.0, 0.0])
+        self.assertEqual(dp["indexes"], ["room_created:1v1"])
+
         dp_bad_country = build_analytics_datapoint(
             {"event": "page_view", "mode": "home", "lang": "en"},
             country="EGY",
@@ -193,11 +206,50 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(
             dp_bad_country,
             {
-                "blobs": ["page_view", "home", "en", "", "/", "t.co"],
-                "doubles": [0.0, 0.0],
+                "blobs": ["page_view", "home", "en", "", "/", "t.co", "", "", ""],
+                "doubles": [0.0, 0.0, 0.0],
                 "indexes": ["page_view:home"],
             },
         )
+
+        # Verify collision-free keys (t=trumpCard, r=referrer, tac=tactic, td=turnDurationSec, role=spectator, wn=warOfNerves)
+        spec_ev = sanitize_telemetry_event({
+            "event": "spectator_joined",
+            "mode": "1v1",
+            "lang": "ar",
+            "pool": "egypt",
+            "trumpCard": "hakam",
+            "budgetCap": 120,
+            "source": "online",
+            "role": "spectator",
+            "phase": "drafting",
+            "turnDurationSec": 30,
+            "warOfNerves": 1,
+            "tactic": "park_the_bus",
+            "activeDurationSec": 42.5,
+        })
+        self.assertIsNotNone(spec_ev)
+        dp_spec = build_analytics_datapoint(spec_ev, country="EG", path="/room/AB12", referrer="whatsapp.com")
+        b9 = dp_spec["blobs"][8]
+        for token in (
+            "|r=whatsapp.com|",
+            "|p=egypt|",
+            "|t=hakam|",
+            "|b=120|",
+            "|s=online|",
+            "|role=spectator|",
+            "|ph=drafting|",
+            "|td=30|",
+            "|wn=1|",
+            "|tac=park_the_bus|",
+        ):
+            self.assertIn(token, b9)
+        self.assertEqual(dp_spec["doubles"][2], 42.5)
+
+        ht_ev = sanitize_telemetry_event({"event": "halftime_adjusted", "mode": "daily", "tactic": "high_press", "source": "local"})
+        self.assertIsNotNone(ht_ev)
+        self.assertEqual(ht_ev["event"], "halftime_adjusted")
+        self.assertEqual(normalize_telemetry_path("/guide"), "/guide")
 
     def test_render_squad_og_svg_and_xss_escaping(self) -> None:
         svg = render_squad_og_svg({

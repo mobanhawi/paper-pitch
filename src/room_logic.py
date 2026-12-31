@@ -8,12 +8,14 @@ Python Durable Object.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import html
 import math
 import re
 import secrets
 import time
 import unicodedata
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -34,12 +36,19 @@ REDIRECT_LEGACY_HOSTS = frozenset({
 })
 
 ALLOWED_TELEMETRY_EVENTS = frozenset({
+    "page_view",
+    "session_ping",
     "room_created",
     "room_joined",
+    "spectator_joined",
     "draft_started",
     "draft_completed",
     "demo_started",
     "manual_started",
+    "pool_selected",
+    "trump_drawn",
+    "trump_played",
+    "halftime_adjusted",
     "sim_run",
     "sim_shared",
     "landing_view",
@@ -50,9 +59,20 @@ ALLOWED_TELEMETRY_EVENTS = frozenset({
     "rematch_clicked",
     "lang_switched",
 })
-ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual"})
+ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual", "home", "about", "faq", "privacy", "guide"})
 ALLOWED_TELEMETRY_FORMATS = frozenset({"5v5", "11v11"})
 ALLOWED_SHARE_CHANNELS = frozenset({"link", "whatsapp", "png"})
+ALLOWED_TELEMETRY_SOURCES = frozenset({
+    "online",
+    "local",
+    "pass_play",
+    "ai_mo3allem",
+    "ai_hafez",
+    "ai_3alamy",
+    "practice_ai",
+})
+ALLOWED_TELEMETRY_ROLES = frozenset({"player", "spectator"})
+ALLOWED_TELEMETRY_PHASES = frozenset({"lobby", "banning", "drafting", "captain", "ready", "finished"})
 
 DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -254,6 +274,33 @@ def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
     share_channel = str(payload.get("shareChannel") or "").strip().lower()
     if share_channel in ALLOWED_SHARE_CHANNELS:
         out["shareChannel"] = share_channel
+    pool = str(payload.get("pool") or "").strip().lower()
+    if pool in VALID_POOL_SET:
+        out["pool"] = pool
+    trump_card = str(payload.get("trumpCard") or "").strip().lower()
+    if trump_card in TRUMP_CARD_IDS:
+        out["trumpCard"] = trump_card
+    if "budgetCap" in payload and not isinstance(payload.get("budgetCap"), bool):
+        out["budgetCap"] = clamp_int(payload.get("budgetCap"), 0, 500, 0)
+    source = str(payload.get("source") or "").strip().lower()
+    if source in ALLOWED_TELEMETRY_SOURCES:
+        out["source"] = source
+    role = str(payload.get("role") or "").strip().lower()
+    if role in ALLOWED_TELEMETRY_ROLES:
+        out["role"] = role
+    phase = str(payload.get("phase") or "").strip().lower()
+    if phase in ALLOWED_TELEMETRY_PHASES:
+        out["phase"] = phase
+    if "turnDurationSec" in payload and not isinstance(payload.get("turnDurationSec"), bool):
+        out["turnDurationSec"] = clamp_int(payload.get("turnDurationSec"), 0, 120, 0)
+    if "warOfNerves" in payload:
+        wn_val = payload.get("warOfNerves")
+        out["warOfNerves"] = 1 if wn_val in (True, 1, "1", "true", "on") else 0
+    tactic = str(payload.get("tactic") or "").strip().lower()
+    if tactic in VALID_TACTICS:
+        out["tactic"] = tactic
+    if "activeDurationSec" in payload:
+        out["activeDurationSec"] = round(clamp_float(payload.get("activeDurationSec"), 0.0, 3600.0, 0.0), 1)
     return out
 
 
@@ -409,7 +456,7 @@ def normalize_telemetry_path(path: str) -> str:
         return "/"
     if len(clean) > 1 and clean.endswith("/"):
         clean = clean.rstrip("/")
-    if clean in {"/about", "/faq", "/privacy"}:
+    if clean in {"/about", "/faq", "/privacy", "/guide"}:
         return clean
     if clean == "/room" or clean.startswith("/room/"):
         return "/room"
@@ -434,17 +481,88 @@ def normalize_referrer_source(referer: str) -> str:
     return sanitized or "direct"
 
 
+def classify_device_bucket(user_agent: str) -> str:
+    ua = str(user_agent or "").lower()
+    if not ua:
+        return "unk"
+    if any(k in ua for k in ("bot", "crawler", "spider", "headless", "curl/", "python-")):
+        return "bot"
+    if any(k in ua for k in ("ipad", "tablet", "silk/")):
+        return "tab"
+    if any(k in ua for k in ("mobi", "iphone", "android", "windows phone")):
+        return "mob"
+    return "desk"
+
+
+def sanitize_city(city: str) -> str:
+    raw = re.sub(r"[\x00-\x1f\x7f|]+", " ", str(city or ""))
+    return re.sub(r"\s+", " ", raw).strip()[:40]
+
+
+def compute_daily_visitor_id(ip: str, user_agent: str, *, salt: str = "", date_key: str = "") -> str:
+    """Return a non-reversible daily-rotating 16-char HMAC-SHA256 visitor hash (zero raw PII)."""
+    if not ip and not user_agent:
+        return ""
+    dk = date_key if DATE_KEY_RE.match(str(date_key or "")) else datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    secret_key = f"eltashkeela-telemetry:{dk}:{salt}".encode("utf-8")
+    msg = f"{str(ip or '').strip()}|{str(user_agent or '').strip()[:160]}".encode("utf-8")
+    return hmac.new(secret_key, msg, hashlib.sha256).hexdigest()[:16]
+
+
 def build_analytics_datapoint(
     record: dict[str, Any],
     *,
     country: str = "",
     path: str = "",
     detail: str = "",
+    visitor_id: str = "",
+    city: str = "",
+    device: str = "",
+    referrer: str = "",
 ) -> dict[str, Any]:
-    """Format a sanitized event into a Cloudflare Workers Analytics Engine data point."""
+    """Format a sanitized event into a Cloudflare Workers Analytics Engine 9-blob / 3-double data point."""
     raw_country = str(country or "").strip().upper()
     clean_country = raw_country if re.fullmatch(r"[A-Z]{2}", raw_country) else ""
-    extra_detail = str(detail or record.get("format") or record.get("shareChannel") or "")[:40]
+    clean_vid = str(visitor_id or "").strip().lower()[:16]
+    if clean_vid and not re.fullmatch(r"[0-9a-f]{1,16}", clean_vid):
+        clean_vid = ""
+    clean_city = sanitize_city(city)
+    dev_val = str(device or "").strip().lower()
+    if dev_val not in {"mob", "tab", "desk", "bot", "unk"}:
+        dev_val = ""
+    ref_val = re.sub(r"[^a-z0-9._-]+", "", str(referrer or "").strip().lower())[:40]
+    pool_val = str(record.get("pool") or "")
+    trump_val = str(record.get("trumpCard") or "")
+    ch_val = str(record.get("shareChannel") or "")
+    cap_val = str(record["budgetCap"]) if "budgetCap" in record else ""
+    src_val = str(record.get("source") or "")
+    role_val = str(record.get("role") or "")
+    phase_val = str(record.get("phase") or "")
+    td_val = str(record["turnDurationSec"]) if "turnDurationSec" in record else ""
+    wn_val = str(record["warOfNerves"]) if "warOfNerves" in record else ""
+    tac_val = str(record.get("tactic") or "")
+
+    # Collision-free pipe-delimited kv bag: keep t= for trumpCard, r= for referrer, tac= for tactic, td= for turn duration (s)
+    parts: list[str] = []
+    for k, v in (
+        ("d", dev_val),
+        ("r", ref_val),
+        ("p", pool_val),
+        ("t", trump_val),
+        ("c", ch_val),
+        ("b", cap_val),
+        ("s", src_val),
+        ("role", role_val),
+        ("ph", phase_val),
+        ("td", td_val),
+        ("wn", wn_val),
+        ("tac", tac_val),
+    ):
+        if v != "":
+            parts.append(f"{k}={v}")
+    blob9 = f"|{'|'.join(parts)}|" if parts else ""
+
+    extra_detail = str(detail or record.get("format") or record.get("tactic") or record.get("shareChannel") or "")[:40]
     event = str(record.get("event") or "")
     mode = str(record.get("mode") or "")
     return {
@@ -455,10 +573,14 @@ def build_analytics_datapoint(
             clean_country,
             normalize_telemetry_path(path),
             extra_detail,
+            clean_vid,
+            clean_city,
+            blob9,
         ],
         "doubles": [
             float(record.get("numGames") or 0),
             float(record.get("matchNumber") or 0),
+            float(record.get("activeDurationSec") or 0),
         ],
         "indexes": [
             f"{event}:{mode}"[:96],

@@ -1,5 +1,4 @@
-/* El Tashkeela (التشكيلة) · Lazy-Loaded 15s Mode Explainer Videos Modal */
-(function () {
+(function() {
   const VIDEO_CLIPS = [
     {
       id: "ahwa",
@@ -11,7 +10,7 @@
       titleEn: "Ahwa Mode (11v11)",
       titleAr: "قعدة القهوة (١١ ضد ١١)",
       descEn: "Pass one phone, draft 11v11, watch drama popups & crown your champ.",
-      descAr: "مرر الموبايل في القعدة، اختار الـ ١١ نجم، وعيش دراما الماتش.",
+      descAr: "مرر الموبايل في القعدة، اختار الـ ١١ نجم، وعيش دراما الماتش."
     },
     {
       id: "daily",
@@ -23,7 +22,7 @@
       titleEn: "Daily Tashkeela",
       titleAr: "تشكيلة اليوم",
       descEn: "Beat today's worldwide XI to build your streak & climb to El3alamy.",
-      descAr: "اكسب تشكيلة النهارده عشان تحافظ على سلسلتك وتوصل للقب العالمي.",
+      descAr: "اكسب تشكيلة النهارده عشان تحافظ على سلسلتك وتوصل للقب العالمي."
     },
     {
       id: "1v1",
@@ -35,7 +34,7 @@
       titleEn: "Online 1v1 Challenge",
       titleAr: "تحدي ١ ضد ١ ع الهوا",
       descEn: "Send a WhatsApp room link, ban 1 star, pick your Captain & play.",
-      descAr: "ابعت رابط الغرفة على واتساب، احظر نجم، اختار الكابتن والعبوا سوا.",
+      descAr: "ابعت رابط الغرفة على واتساب، احظر نجم، اختار الكابتن والعبوا سوا."
     },
     {
       id: "league",
@@ -47,25 +46,19 @@
       titleEn: "Khomasy 5v5 League",
       titleAr: "دوري حجز خماسي",
       descEn: "25 fast picks, 20 Home & Away matches, Champion & Relegation card.",
-      descAr: "٢٥ اختيار سريع، ٢٠ ماتش ذهاب وعودة، وبطل الدوري وكارت الهبوط.",
-    },
+      descAr: "٢٥ اختيار سريع، ٢٠ ماتش ذهاب وعودة، وبطل الدوري وكارت الهبوط."
+    }
   ];
-
   function getLang() {
-    if (window.ElTashkeelaI18n?.getLang) {
+    var _a;
+    if ((_a = window.ElTashkeelaI18n) == null ? void 0 : _a.getLang) {
       return window.ElTashkeelaI18n.getLang() === "ar" ? "ar" : "en";
     }
     return document.documentElement.lang === "ar" || document.documentElement.dir === "rtl" ? "ar" : "en";
   }
-
   function esc(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+    return String(s != null ? s : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-
   function renderStrip() {
     const grid = document.getElementById("howToPlayGrid");
     if (!grid) return;
@@ -90,7 +83,6 @@
       `;
     }).join("");
   }
-
   function closeModal() {
     const modal = document.getElementById("videoPlayerModal");
     const vid = document.getElementById("videoModalPlayer");
@@ -103,7 +95,6 @@
       modal.classList.add("hidden");
     }
   }
-
   function openVideo(videoId) {
     const clip = VIDEO_CLIPS.find((c) => c.id === videoId) || VIDEO_CLIPS[0];
     const modal = document.getElementById("videoPlayerModal");
@@ -111,28 +102,27 @@
     const titleEl = document.getElementById("videoModalTitle");
     const descEl = document.getElementById("videoModalDesc");
     if (!modal || !vid || !clip) return;
-
     const isAr = getLang() === "ar";
     if (titleEl) titleEl.textContent = isAr ? clip.titleAr : clip.titleEn;
     if (descEl) descEl.textContent = isAr ? clip.descAr : clip.descEn;
-
     vid.poster = clip.poster;
     vid.src = clip.src;
     vid.currentTime = 0;
     modal.classList.remove("hidden");
-    vid.play().catch(() => {});
+    vid.play().catch(() => {
+    });
   }
-
   function init() {
     renderStrip();
     document.addEventListener("click", (e) => {
-      const trigger = e.target.closest?.("[data-video-id]");
+      var _a, _b, _c, _d;
+      const trigger = (_b = (_a = e.target).closest) == null ? void 0 : _b.call(_a, "[data-video-id]");
       if (trigger) {
         const id = trigger.getAttribute("data-video-id");
         if (id) openVideo(id);
         return;
       }
-      if (e.target.closest?.("#btnCloseVideoModal") || e.target.id === "videoPlayerModal") {
+      if (((_d = (_c = e.target).closest) == null ? void 0 : _d.call(_c, "#btnCloseVideoModal")) || e.target.id === "videoPlayerModal") {
         closeModal();
       }
     });
@@ -141,17 +131,15 @@
     });
     window.addEventListener("eltashkeela:langchange", renderStrip);
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {
     init();
   }
-
   window.ElTashkeelaVideos = {
     VIDEO_CLIPS,
     openVideo,
     closeModal,
-    renderStrip,
+    renderStrip
   };
 })();

@@ -106,3 +106,32 @@ jobs:
 
       - name: Run Playwright E2E suite (Desktop, Mobile, Arabic RTL)
         run: python3 tests/test_e2e.py
+
+  ios-webkit-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: sim/go.mod
+
+      - name: Build Go-Wasm binary
+        run: make build-wasm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright & WebKit (iOS / iPadOS Safari engine)
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install --with-deps webkit
+
+      - name: Run iOS / iPadOS Safari WebKit E2E & Safari 12 compat suite
+        run: python3 tests/test_ios_safari.py
+

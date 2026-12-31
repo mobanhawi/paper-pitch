@@ -10,12 +10,12 @@
   <meta property="og:site_name" content="El Tashkeela" />
   <meta property="og:title" content="El Tashkeela (التشكيلة) · Live 1v1 Football Draft & Cup Simulator" />
   <meta property="og:description" content="Draft your dream XI turn-by-turn against a friend live, then simulate 1 final or a 1,000-game tournament!" />
-  <meta property="og:image" content="https://eltashkeela.com/assets/banner.webp" />
+  <meta property="og:image" content="https://eltashkeela.com/assets/banner.jpg" />
   <meta property="og:url" content="https://eltashkeela.com/" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
-  <link rel="preload" as="image" href="/assets/banner.webp" fetchpriority="high" />
+  <link rel="preload" as="image" href="/assets/banner.webp" type="image/webp" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
@@ -34,7 +34,10 @@
   <header class="topbar no-print">
     <div class="topbar-inner">
       <a href="/" class="brand brand-link">
-        <img src="/assets/logo.webp" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" />
+        <picture>
+          <source srcset="/assets/logo.webp" type="image/webp" />
+          <img src="/assets/logo.png" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" />
+        </picture>
         <div class="brand-text">
           <h1 data-i18n="brandName">El Tashkeela</h1>
           <p class="subtitle" data-i18n="brandSubtitle">Draft it. Challenge a friend. Play it!</p>
@@ -74,7 +77,10 @@
       <div class="entry-grid">
         <div class="entry-copy">
           <div class="hero-poster-frame">
-            <img src="/assets/banner.webp" alt="El Tashkeela trophy banner" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
+            <picture class="hero-poster-pic">
+              <source srcset="/assets/banner.webp" type="image/webp" />
+              <img src="/assets/banner.jpg" alt="El Tashkeela trophy banner" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
+            </picture>
           </div>
           <h2 class="hero-hub-heading" data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
 
@@ -734,7 +740,10 @@
 
         <div id="draftCompleteBanner" class="draft-complete hidden">
           <span data-i18n="draftCompleteMsg">All 22 players drafted, both squads are locked and ready!</span>
-          <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button" data-i18n="btnDraftKickoff">Go to Kick Off</button>
+          <div class="draft-complete-actions">
+            <button id="btnDraftGoLocker" class="btn btn-outline btn-sm" type="button" data-i18n="btnDraftGoLocker">👑 Captain &amp; Tactics</button>
+            <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button" data-i18n="btnDraftKickoff">Go to Kick Off</button>
+          </div>
         </div>
       </div>
 
@@ -1067,7 +1076,10 @@
       <div id="sharedReportBanner" class="shared-report-banner hidden" role="status" aria-live="polite"></div>
       <div class="champion-banner">
         <div class="champion-left">
-          <img src="/assets/badge-champion.webp" alt="Champion Trophy" class="champion-trophy-img" width="84" height="84" />
+          <picture>
+            <source srcset="/assets/badge-champion.webp" type="image/webp" />
+            <img src="/assets/badge-champion.png" alt="Champion Trophy" class="champion-trophy-img" width="84" height="84" />
+          </picture>
           <div class="champion-main">
             <div id="championSubtitle" class="champion-sub">100-GAME TOURNAMENT CHAMPION</div>
             <h2 id="championName">Blue Squad</h2>
@@ -1230,7 +1242,7 @@
       <!-- Subtle Ahwa Tip Jar card below match results -->
       <div id="resultsTipCard" class="results-tip-card hidden">
         <p class="results-tip-text" data-i18n="tipJarResultsText">Enjoyed the match? Support the dev if you'd like!</p>
-        <button id="btnResultsTipJar" class="btn btn-sun btn-sm btn-tip-inline" type="button" data-tip-trigger><span dir="ltr" data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+        <button id="btnResultsTipJar" class="btn btn-sun btn-sm btn-tip-inline" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
       </div>
     </section>
 
@@ -1296,7 +1308,7 @@
           <a href="/faq" data-i18n="navFaq">FAQ</a>
           <a href="/privacy" data-i18n="navPrivacy">Privacy</a>
         </nav>
-        <button id="btnFooterTipJar" class="btn-tip-footer" type="button" data-tip-trigger><span dir="ltr" data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+        <button id="btnFooterTipJar" class="btn-tip-footer" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
       </div>
     </div>
   </footer>
@@ -1423,7 +1435,7 @@
             </button>
             <button id="btnCloseOutcomeModal" class="btn btn-primary" type="button" data-i18n="outcomeViewReport">View Full Report</button>
           </div>
-          <button id="btnOutcomeTipJar" class="btn-tip-outcome hidden" type="button" data-tip-trigger><span dir="ltr" data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+          <button id="btnOutcomeTipJar" class="btn-tip-outcome hidden" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
         </div>
       </div>
     </div>
@@ -1597,6 +1609,7 @@
     </div>
   </div>
 
+  <script src="/compat.js"></script>
   <script src="/i18n.js"></script>
   <script src="/wasm_exec.js"></script>
   <script src="/kit-avatars.js"></script>

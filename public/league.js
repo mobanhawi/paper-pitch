@@ -1,15 +1,8 @@
-/* El Tashkeela (التشكيلة) · 5-Player Mini-League Client
- * Supports 5-a-Side Blitz (25 picks, 15s clock) & 11v11 Snake Drafts,
- * 1-tap Pre-Draft Queue, Host Force-Pick, WhatsApp Async Nudge,
- * Client-Side Deterministic Double Round-Robin (20 Home & Away Matches),
- * 5-Second Matchday 1-10 Ticker (with instant Skip), Run It Back Season 2,
- * and 9:16 Viral League Table Receipt PNG.
- */
 (() => {
+  var _a, _b;
   const $ = (id) => document.getElementById(id);
   const i18n = () => window.ElTashkeelaI18n;
-  const t = (key, vars) => (i18n() ? i18n().t(key, vars) : key);
-
+  const t = (key, vars) => i18n() ? i18n().t(key, vars) : key;
   const KHOMASY_COLORS = ["#1b499b", "#c81d25", "#0e7c44", "#d97706", "#7c3aed"];
   const KHOMASY_NAMES_EN = ["Blue Squad", "Red Squad", "Green Squad", "Gold Squad", "Purple Squad"];
   const KHOMASY_NAMES_AR = ["الفريق الأزرق", "الفريق الأحمر", "الفريق الأخضر", "الفريق الدهبي", "الفريق البنفسجي"];
@@ -18,7 +11,7 @@
     { pos: "CB", role: "DEF", x: 50, y: 26, label: "Defender" },
     { pos: "CM", role: "MID", x: 50, y: 46, label: "Midfielder" },
     { pos: "LW", role: "FWD", x: 26, y: 68, label: "Winger" },
-    { pos: "ST", role: "FWD", x: 66, y: 78, label: "Striker" },
+    { pos: "ST", role: "FWD", x: 66, y: 78, label: "Striker" }
   ];
   const POOL_LABELS = {
     all: { en: "All Stars", ar: "كل النجوم" },
@@ -28,7 +21,7 @@
     la_liga: { en: "La Liga", ar: "الدوري الإسباني" },
     champions_league: { en: "Champions League", ar: "دوري الأبطال" },
     legends: { en: "Legends", ar: "أساطير" },
-    modern: { en: "Current Stars", ar: "نجوم دلوقتي" },
+    modern: { en: "Current Stars", ar: "نجوم دلوقتي" }
   };
   const CARD_ART_MAP = {
     red_card: "/assets/cards/card-red-card.webp",
@@ -47,43 +40,40 @@
     captain_buried: "/assets/cards/card-injury.webp",
     legs_gone: "/assets/cards/card-injury.webp",
     iron_lungs: "/assets/cards/card-streak.webp",
-    duel_winner: "/assets/cards/card-top-bins.webp",
+    duel_winner: "/assets/cards/card-top-bins.webp"
   };
-
   function cardArtForKind(kind) {
     return CARD_ART_MAP[String(kind || "")] || "/assets/cards/card-drama.webp";
   }
-
   function budgetPrice(ovr) {
-    return appBridge()?.getPlayerBudgetPrice?.(ovr) ?? (window.ElTashkeelaDaily?.getPlayerBudgetPrice?.(ovr) ?? 2);
+    var _a2, _b2, _c, _d, _e, _f;
+    return (_f = (_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.getPlayerBudgetPrice) == null ? void 0 : _b2.call(_a2, ovr)) != null ? _f : (_e = (_d = (_c = window.ElTashkeelaDaily) == null ? void 0 : _c.getPlayerBudgetPrice) == null ? void 0 : _d.call(_c, ovr)) != null ? _e : 2;
   }
-
   function matchesPool(player, poolKey) {
+    var _a2, _b2;
     const key = String(poolKey || "all");
     if (key === "all") return true;
-    if (appBridge()?.playerMatchesPool) return appBridge().playerMatchesPool(player, key);
-    if (window.ElTashkeelaDaily?.playerMatchesPool) return window.ElTashkeelaDaily.playerMatchesPool(player, key);
+    if ((_a2 = appBridge()) == null ? void 0 : _a2.playerMatchesPool) return appBridge().playerMatchesPool(player, key);
+    if ((_b2 = window.ElTashkeelaDaily) == null ? void 0 : _b2.playerMatchesPool) return window.ElTashkeelaDaily.playerMatchesPool(player, key);
     return true;
   }
-
   function teamSpent(team) {
-    return Math.round(((team?.players || []).reduce((acc, p) => acc + budgetPrice(p.ovr), 0)) * 2) / 2;
+    return Math.round(((team == null ? void 0 : team.players) || []).reduce((acc, p) => acc + budgetPrice(p.ovr), 0) * 2) / 2;
   }
-
   function maxSpendableForSeat(league, seatIdx) {
-    const cap = Number(league?.budgetCap || 0);
+    var _a2, _b2;
+    const cap = Number((league == null ? void 0 : league.budgetCap) || 0);
     if (!cap || cap <= 0) return null;
-    const team = league.teams?.[seatIdx];
+    const team = (_a2 = league.teams) == null ? void 0 : _a2[seatIdx];
     const spent = teamSpent(team);
-    const openAfter = Math.max(0, KHOMASY_ROUNDS.length - (team?.players?.length || 0) - 1);
+    const openAfter = Math.max(0, KHOMASY_ROUNDS.length - (((_b2 = team == null ? void 0 : team.players) == null ? void 0 : _b2.length) || 0) - 1);
     return Math.round(Math.max(0, cap - spent - openAfter) * 2) / 2;
   }
-
   function poolDisplay(poolKey) {
+    var _a2, _b2;
     const info = POOL_LABELS[poolKey] || POOL_LABELS.all;
-    return i18n()?.getLang?.() === "ar" ? info.ar : info.en;
+    return ((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) === "ar" ? info.ar : info.en;
   }
-
   const leagueState = {
     active: false,
     localMode: false,
@@ -101,67 +91,58 @@
     simKey: null,
     simResult: null,
     tickerTimer: null,
-    tickerSkipped: false,
+    tickerSkipped: false
   };
-
   function appBridge() {
     return window.ElTashkeelaApp || null;
   }
-
   function esc(str) {
-    if (appBridge()?.escapeHtml) return appBridge().escapeHtml(str);
-    return String(str ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;")
-      .replaceAll("'", "&#39;");
+    var _a2;
+    if ((_a2 = appBridge()) == null ? void 0 : _a2.escapeHtml) return appBridge().escapeHtml(str);
+    return String(str != null ? str : "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
   }
-
   function getLeagueToken(code) {
     const key = `eltashkeela_league_token_${code}`;
     try {
       let tok = localStorage.getItem(key);
       if (!tok) {
-        tok = (crypto?.randomUUID ? crypto.randomUUID() : `lg_${Date.now()}_${Math.random().toString(36).slice(2)}`).replaceAll("-", "");
+        tok = ((crypto == null ? void 0 : crypto.randomUUID) ? crypto.randomUUID() : `lg_${Date.now()}_${Math.random().toString(36).slice(2)}`).replaceAll("-", "");
         localStorage.setItem(key, tok);
       }
       return tok;
-    } catch {
+    } catch (e) {
       return `lg_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     }
   }
-
   function normalizeCode(raw) {
     return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
   }
-
   function setHeroModeTab(mode) {
+    var _a2, _b2, _c, _d, _e, _f;
     const isLeague = mode === "league";
-    $("tabMode1v1")?.classList.toggle("active", !isLeague);
-    $("tabMode1v1")?.setAttribute("aria-selected", String(!isLeague));
-    $("tabModeLeague")?.classList.toggle("active", isLeague);
-    $("tabModeLeague")?.setAttribute("aria-selected", String(isLeague));
-    $("paneMode1v1")?.classList.toggle("hidden", isLeague);
-    $("paneModeLeague")?.classList.toggle("hidden", !isLeague);
+    (_a2 = $("tabMode1v1")) == null ? void 0 : _a2.classList.toggle("active", !isLeague);
+    (_b2 = $("tabMode1v1")) == null ? void 0 : _b2.setAttribute("aria-selected", String(!isLeague));
+    (_c = $("tabModeLeague")) == null ? void 0 : _c.classList.toggle("active", isLeague);
+    (_d = $("tabModeLeague")) == null ? void 0 : _d.setAttribute("aria-selected", String(isLeague));
+    (_e = $("paneMode1v1")) == null ? void 0 : _e.classList.toggle("hidden", isLeague);
+    (_f = $("paneModeLeague")) == null ? void 0 : _f.classList.toggle("hidden", !isLeague);
   }
-
   function setLeagueFormatPref(fmt) {
+    var _a2, _b2;
     leagueState.formatPref = fmt === "11v11" ? "11v11" : "5v5";
-    $("btnLeagueFmt5v5")?.classList.toggle("active", leagueState.formatPref === "5v5");
-    $("btnLeagueFmt11v11")?.classList.toggle("active", leagueState.formatPref === "11v11");
+    (_a2 = $("btnLeagueFmt5v5")) == null ? void 0 : _a2.classList.toggle("active", leagueState.formatPref === "5v5");
+    (_b2 = $("btnLeagueFmt11v11")) == null ? void 0 : _b2.classList.toggle("active", leagueState.formatPref === "11v11");
   }
-
   function showLeagueSection(show) {
-    $("leagueSection")?.classList.toggle("hidden", !show);
+    var _a2, _b2, _c, _d, _e;
+    (_a2 = $("leagueSection")) == null ? void 0 : _a2.classList.toggle("hidden", !show);
     if (show) {
-      $("pitchSection")?.classList.add("hidden");
-      $("simTheater")?.classList.add("hidden");
-      $("resultsSection")?.classList.add("hidden");
-      $("leagueSection")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      (_b2 = $("pitchSection")) == null ? void 0 : _b2.classList.add("hidden");
+      (_c = $("simTheater")) == null ? void 0 : _c.classList.add("hidden");
+      (_d = $("resultsSection")) == null ? void 0 : _d.classList.add("hidden");
+      (_e = $("leagueSection")) == null ? void 0 : _e.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
-
   function computeLocalSlot(data, step = data.draftStep) {
     const total = KHOMASY_ROUNDS.length * 5;
     if (step < 0 || step >= total) return null;
@@ -172,30 +153,26 @@
     const r = KHOMASY_ROUNDS[roundIdx];
     return { step, round: roundIdx + 1, seatIdx, pos: r.pos, role: r.role, x: r.x, y: r.y, label: r.label };
   }
-
   function playerKey(p) {
-    return String(p?.wiki || p?.id || p?.name || "").trim().toLowerCase();
+    return String((p == null ? void 0 : p.wiki) || (p == null ? void 0 : p.id) || (p == null ? void 0 : p.name) || "").trim().toLowerCase();
   }
-
   function localDraftedKeys(data) {
-    const set = new Set();
+    const set = /* @__PURE__ */ new Set();
     (data.teams || []).forEach((tm) => (tm.players || []).forEach((p) => {
       if (p.wiki) set.add(String(p.wiki).toLowerCase().trim());
       if (p.name) set.add(String(p.name).toLowerCase().trim());
     }));
     return set;
   }
-
-  const ROLE_BUDGET_SHARES_5V5 = { FWD: 0.44, MID: 0.22, DEF: 0.20, GK: 0.14 };
-
+  const ROLE_BUDGET_SHARES_5V5 = { FWD: 0.44, MID: 0.22, DEF: 0.2, GK: 0.14 };
   function clearLocalBotTimer() {
     if (leagueState.botTimerId) {
       clearTimeout(leagueState.botTimerId);
       leagueState.botTimerId = null;
     }
   }
-
   function renderBotFeed() {
+    var _a2, _b2;
     const feed = $("leagueBotFeed");
     if (!feed) return;
     const entry = leagueState.lastBotPick;
@@ -204,25 +181,22 @@
       feed.innerHTML = "";
       return;
     }
-    const isAr = i18n()?.getLang?.() === "ar";
+    const isAr = ((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) === "ar";
     const priceHtml = entry.price > 0 ? `<span class="league-bot-feed-price">${entry.price}M</span>` : "";
-    const msg = isAr
-      ? `${esc(entry.teamName)} اختار ${esc(entry.playerName)} (${esc(entry.pos)})`
-      : `${esc(entry.teamName)} picked ${esc(entry.playerName)} (${esc(entry.pos)})`;
+    const msg = isAr ? `${esc(entry.teamName)} اختار ${esc(entry.playerName)} (${esc(entry.pos)})` : `${esc(entry.teamName)} picked ${esc(entry.playerName)} (${esc(entry.pos)})`;
     feed.innerHTML = `<span class="league-bot-feed-dot" style="background:${esc(entry.color || "#eab308")}"></span><span>🤖 ${msg}</span>${priceHtml}`;
     feed.classList.remove("hidden");
   }
-
   function chooseLocalAutoPick(data, slot) {
-    const catalog = appBridge()?.getCatalog?.() || [];
+    var _a2, _b2, _c, _d;
+    const catalog = ((_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b2.call(_a2)) || [];
     const drafted = localDraftedKeys(data);
     const maxSpend = maxSpendableForSeat(data, slot.seatIdx);
-    const cap = Number(data?.budgetCap || 0);
-    const teamPlayers = data.teams?.[slot.seatIdx]?.players || [];
+    const cap = Number((data == null ? void 0 : data.budgetCap) || 0);
+    const teamPlayers = ((_d = (_c = data.teams) == null ? void 0 : _c[slot.seatIdx]) == null ? void 0 : _d.players) || [];
     const share = ROLE_BUDGET_SHARES_5V5[slot.role] || 0.22;
     const countForRole = slot.role === "FWD" ? 2 : 1;
-    const targetPrice = cap > 0 ? (cap * share) / countForRole : 999;
-
+    const targetPrice = cap > 0 ? cap * share / countForRole : 999;
     const eligible = catalog.filter((p) => {
       if (drafted.has(String(p.name || "").toLowerCase().trim())) return false;
       if (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) return false;
@@ -230,16 +204,12 @@
       if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
       return true;
     });
-    const fallbackPool = eligible.length
-      ? eligible
-      : catalog.filter((p) => !drafted.has(String(p.name || "").toLowerCase().trim()) && matchesPool(p, data.draftPool));
+    const fallbackPool = eligible.length ? eligible : catalog.filter((p) => !drafted.has(String(p.name || "").toLowerCase().trim()) && matchesPool(p, data.draftPool));
     const exact = fallbackPool.filter((p) => p.pos === slot.pos);
     const sameRole = fallbackPool.filter((p) => p.role === slot.role);
     const list = (exact.length ? exact : sameRole.length ? sameRole : fallbackPool).slice();
-
     const clubs = new Set(teamPlayers.map((tp) => String(tp.club || "").trim().toLowerCase()).filter(Boolean));
     const nations = new Set(teamPlayers.map((tp) => String(tp.nation || tp.country || "").trim().toLowerCase()).filter(Boolean));
-
     list.sort((a, b) => {
       const score = (cand) => {
         const ovr = Number(cand.ovr || 75);
@@ -248,7 +218,7 @@
         const cNat = String(cand.nation || cand.country || "").trim().toLowerCase();
         const sameC = cClub && clubs.has(cClub);
         const sameN = cNat && nations.has(cNat);
-        const chem = sameC && sameN ? 3.5 : (sameC || sameN) ? 1.5 : 0;
+        const chem = sameC && sameN ? 3.5 : sameC || sameN ? 1.5 : 0;
         const pacePen = cap > 0 ? Math.max(0, price - targetPrice * 1.2) * 1.45 : 0;
         return ovr + chem - pacePen;
       };
@@ -256,7 +226,6 @@
     });
     return list[0] || { id: `auto_${slot.step}`, name: `Star ${slot.step + 1}`, pos: slot.pos, role: slot.role, ovr: 80, club: "El Tashkeela", nation: "Egypt" };
   }
-
   function commitLocalPick(data, slot, player, autoPicked = false) {
     const pick = {
       ...player,
@@ -264,53 +233,53 @@
       role: slot.role,
       x: slot.x,
       y: slot.y,
-      autoPicked,
+      autoPicked
     };
     data.teams[slot.seatIdx].players.push(pick);
     data.draftStep += 1;
     if (data.draftStep >= KHOMASY_ROUNDS.length * 5) {
       data.phase = "finished";
-      data.leagueSeed = Math.floor(Math.random() * 2_000_000_000) + 1;
+      data.leagueSeed = Math.floor(Math.random() * 2e9) + 1;
     }
   }
-
   function scheduleLocalBots(data) {
+    var _a2;
     clearLocalBotTimer();
     if (!leagueState.localMode || leagueState.localData !== data || data.phase !== "drafting") return;
     const slot = computeLocalSlot(data);
-    if (!slot || !data.seats[slot.seatIdx]?.isBot) return;
+    if (!slot || !((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot)) return;
     leagueState.botTimerId = setTimeout(() => {
+      var _a3;
       leagueState.botTimerId = null;
       if (!leagueState.localMode || leagueState.localData !== data || data.phase !== "drafting") return;
       const curSlot = computeLocalSlot(data);
-      if (!curSlot || !data.seats[curSlot.seatIdx]?.isBot) return;
+      if (!curSlot || !((_a3 = data.seats[curSlot.seatIdx]) == null ? void 0 : _a3.isBot)) return;
       const botPick = chooseLocalAutoPick(data, curSlot);
       const team = data.teams[curSlot.seatIdx];
       commitLocalPick(data, curSlot, botPick, true);
       leagueState.lastBotPick = {
-        teamName: team?.name || `Bot ${curSlot.seatIdx + 1}`,
-        color: team?.color || "#eab308",
+        teamName: (team == null ? void 0 : team.name) || `Bot ${curSlot.seatIdx + 1}`,
+        color: (team == null ? void 0 : team.color) || "#eab308",
         playerName: botPick.name,
         pos: curSlot.pos,
-        price: Number(data.budgetCap || 0) > 0 ? budgetPrice(botPick.ovr) : 0,
+        price: Number(data.budgetCap || 0) > 0 ? budgetPrice(botPick.ovr) : 0
       };
       handleLeagueSnapshot(buildLocalSnapshot(data));
       renderBotFeed();
       scheduleLocalBots(data);
     }, 320);
   }
-
   function advanceLocalBots(data) {
+    var _a2;
     let guard = 0;
     while (data.phase === "drafting" && guard < 25) {
       guard += 1;
       const slot = computeLocalSlot(data);
       if (!slot) break;
-      if (!data.seats[slot.seatIdx]?.isBot) break;
+      if (!((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot)) break;
       commitLocalPick(data, slot, chooseLocalAutoPick(data, slot), true);
     }
   }
-
   function buildLocalSnapshot(data) {
     const slot = data.phase === "drafting" ? computeLocalSlot(data) : null;
     const cap = Number(data.budgetCap || 0);
@@ -344,39 +313,39 @@
           color: data.teams[idx].color,
           playerCount: data.teams[idx].players.length,
           budgetSpent: spent,
-          budgetRemaining: cap > 0 ? Math.round(Math.max(0, cap - spent) * 2) / 2 : null,
+          budgetRemaining: cap > 0 ? Math.round(Math.max(0, cap - spent) * 2) / 2 : null
         };
       }),
       teams: data.teams,
       standingsOrder: data.standingsOrder,
       you: {
         seatIdx: (() => {
-          const humanSeats = data.seats.map((s, i) => (s.isBot ? -1 : i)).filter((i) => i >= 0);
+          var _a2, _b2;
+          const humanSeats = data.seats.map((s, i) => s.isBot ? -1 : i).filter((i) => i >= 0);
           if (humanSeats.length === 1) return humanSeats[0];
-          return slot && !data.seats[slot.seatIdx]?.isBot ? slot.seatIdx : (humanSeats[0] ?? 0);
+          return slot && !((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot) ? slot.seatIdx : (_b2 = humanSeats[0]) != null ? _b2 : 0;
         })(),
         isHost: true,
         isSpectator: false,
-        queue: [],
+        queue: []
       },
-      spectatorCount: 0,
+      spectatorCount: 0
     };
   }
-
   function startLocalKhomasy() {
-    if (!appBridge()?.isWasmReady?.()) {
-      appBridge()?.showBanner?.("Still warming up the pitch, try again in a second!", "info");
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k;
+    if (!((_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.isWasmReady) == null ? void 0 : _b2.call(_a2))) {
+      (_d = (_c = appBridge()) == null ? void 0 : _c.showBanner) == null ? void 0 : _d.call(_c, "Still warming up the pitch, try again in a second!", "info");
       return;
     }
     clearLocalBotTimer();
     leaveLeague({ keepUrl: true });
-    appBridge()?.resetModeSwitchState?.();
-    const humans = Math.max(1, Math.min(5, parseInt($("khomasyHumansSelect")?.value || "5", 10) || 5));
-    const draftPool = String($("khomasyPoolSelect")?.value || "all");
-    const budgetCap = parseInt($("khomasyBudgetSelect")?.value || "70", 10) || 0;
-    const isAr = i18n()?.getLang?.() === "ar";
+    (_f = (_e = appBridge()) == null ? void 0 : _e.resetModeSwitchState) == null ? void 0 : _f.call(_e);
+    const humans = Math.max(1, Math.min(5, parseInt(((_g = $("khomasyHumansSelect")) == null ? void 0 : _g.value) || "5", 10) || 5));
+    const draftPool = String(((_h = $("khomasyPoolSelect")) == null ? void 0 : _h.value) || "all");
+    const budgetCap = parseInt(((_i = $("khomasyBudgetSelect")) == null ? void 0 : _i.value) || "70", 10) || 0;
+    const isAr = ((_k = (_j = i18n()) == null ? void 0 : _j.getLang) == null ? void 0 : _k.call(_j)) === "ar";
     const names = isAr ? KHOMASY_NAMES_AR : KHOMASY_NAMES_EN;
-
     const data = {
       code: "LOCAL5",
       format: "5v5",
@@ -392,10 +361,9 @@
       teams: Array.from({ length: 5 }, (_, i) => ({
         name: i >= humans ? `${names[i]} (AI)` : names[i],
         color: KHOMASY_COLORS[i],
-        players: [],
-      })),
+        players: []
+      }))
     };
-
     leagueState.active = true;
     leagueState.localMode = true;
     leagueState.localData = data;
@@ -408,7 +376,6 @@
     renderBotFeed();
     scheduleLocalBots(data);
   }
-
   function quickFillLocalKhomasy() {
     const data = leagueState.localData;
     if (!leagueState.localMode || !data || data.phase !== "drafting") return;
@@ -424,28 +391,28 @@
     renderBotFeed();
     handleLeagueSnapshot(buildLocalSnapshot(data));
   }
-
   function handleLocalAction(payload) {
+    var _a2, _b2, _c, _d, _e, _f, _g;
     const data = leagueState.localData;
     if (!data || !payload) return;
     if (payload.type === "draft_pick" && data.phase === "drafting") {
       const slot = computeLocalSlot(data);
       if (!slot || !payload.player) return;
-      if (data.seats[slot.seatIdx]?.isBot) return;
+      if ((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot) return;
       const p = payload.player;
       const drafted = localDraftedKeys(data);
-      if (drafted.has(String(p.name || "").toLowerCase().trim()) || (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim()))) {
-        appBridge()?.showBanner?.(`${p.name} is already drafted!`, "error");
+      if (drafted.has(String(p.name || "").toLowerCase().trim()) || p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) {
+        (_c = (_b2 = appBridge()) == null ? void 0 : _b2.showBanner) == null ? void 0 : _c.call(_b2, `${p.name} is already drafted!`, "error");
         return;
       }
       if (!matchesPool(p, data.draftPool)) {
-        appBridge()?.showBanner?.(`${p.name} is outside the locked ${poolDisplay(data.draftPool)} pool!`, "error");
+        (_e = (_d = appBridge()) == null ? void 0 : _d.showBanner) == null ? void 0 : _e.call(_d, `${p.name} is outside the locked ${poolDisplay(data.draftPool)} pool!`, "error");
         return;
       }
       const maxSpend = maxSpendableForSeat(data, slot.seatIdx);
       const price = budgetPrice(p.ovr);
       if (maxSpend !== null && price > maxSpend) {
-        appBridge()?.showBanner?.(`${p.name} (${price}M) exceeds remaining spendable budget (${maxSpend}M max now)!`, "error");
+        (_g = (_f = appBridge()) == null ? void 0 : _f.showBanner) == null ? void 0 : _g.call(_f, `${p.name} (${price}M) exceeds remaining spendable budget (${maxSpend}M max now)!`, "error");
         return;
       }
       clearLocalBotTimer();
@@ -461,16 +428,16 @@
       scheduleLocalBots(data);
     } else if (payload.type === "run_it_back" && data.phase === "finished") {
       clearLocalBotTimer();
-      const ord = Array.isArray(payload.standingsOrder) && payload.standingsOrder.length === 5
-        ? payload.standingsOrder.slice().reverse()
-        : data.draftOrder.slice().reverse();
+      const ord = Array.isArray(payload.standingsOrder) && payload.standingsOrder.length === 5 ? payload.standingsOrder.slice().reverse() : data.draftOrder.slice().reverse();
       data.draftOrder = ord;
       data.seasonNumber += 1;
       data.draftStep = 0;
       data.leagueSeed = null;
       data.standingsOrder = null;
       data.phase = "drafting";
-      data.teams.forEach((tm) => { tm.players = []; });
+      data.teams.forEach((tm) => {
+        tm.players = [];
+      });
       leagueState.simKey = null;
       leagueState.simResult = null;
       leagueState.lastBotPick = null;
@@ -479,7 +446,6 @@
       scheduleLocalBots(data);
     }
   }
-
   function sendAction(payload) {
     if (leagueState.localMode) {
       handleLocalAction(payload);
@@ -489,79 +455,74 @@
       leagueState.ws.send(JSON.stringify(payload));
     }
   }
-
   async function createLeague() {
-    appBridge()?.resetModeSwitchState?.();
-    const teamName = ($("leagueTeamNameInput")?.value || "").trim();
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
+    (_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.resetModeSwitchState) == null ? void 0 : _b2.call(_a2);
+    const teamName = (((_c = $("leagueTeamNameInput")) == null ? void 0 : _c.value) || "").trim();
     try {
       const resp = await fetch("/api/leagues", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          hostTeamName: teamName || undefined,
+          hostTeamName: teamName || void 0,
           format: "5v5",
-          draftPool: String($("khomasyPoolSelect")?.value || "all"),
-          budgetCap: parseInt($("khomasyBudgetSelect")?.value || "0", 10) || 0,
-          lang: window.ElTashkeelaI18n?.getLang() || "en",
-        }),
+          draftPool: String(((_d = $("khomasyPoolSelect")) == null ? void 0 : _d.value) || "all"),
+          budgetCap: parseInt(((_e = $("khomasyBudgetSelect")) == null ? void 0 : _e.value) || "0", 10) || 0,
+          lang: ((_f = window.ElTashkeelaI18n) == null ? void 0 : _f.getLang()) || "en"
+        })
       });
       const data = await resp.json();
       if (!resp.ok || !data.code) {
-        appBridge()?.showBanner?.(data.error || "Could not create mini-league.", "error");
+        (_h = (_g = appBridge()) == null ? void 0 : _g.showBanner) == null ? void 0 : _h.call(_g, data.error || "Could not create mini-league.", "error");
         return;
       }
       joinLeague(data.code, teamName, { preferredSeat: 0, skipPicker: true });
-    } catch {
-      appBridge()?.showBanner?.("Network error creating mini-league.", "error");
+    } catch (e) {
+      (_j = (_i = appBridge()) == null ? void 0 : _i.showBanner) == null ? void 0 : _j.call(_i, "Network error creating mini-league.", "error");
     }
   }
-
   async function joinLeague(rawCode, requestedTeamName = "", opts = {}) {
-    appBridge()?.resetModeSwitchState?.();
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i;
+    (_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.resetModeSwitchState) == null ? void 0 : _b2.call(_a2);
     const code = normalizeCode(rawCode);
     if (code.length < 4 || code.length > 10) {
-      appBridge()?.showBanner?.("Enter a valid 6-character league code.", "error");
+      (_d = (_c = appBridge()) == null ? void 0 : _c.showBanner) == null ? void 0 : _d.call(_c, "Enter a valid 6-character league code.", "error");
       return;
     }
-
     const token = getLeagueToken(code);
     const paramsUrl = new URLSearchParams(window.location.search || "");
     const forceWatch = Boolean(opts.asSpectator || paramsUrl.get("watch") === "1");
-    let chosenSeat = opts.preferredSeat !== undefined && opts.preferredSeat !== null ? String(opts.preferredSeat) : "";
+    let chosenSeat = opts.preferredSeat !== void 0 && opts.preferredSeat !== null ? String(opts.preferredSeat) : "";
     let chosenName = requestedTeamName || "";
     let asSpectator = forceWatch;
-
     if (!opts.skipPicker && !forceWatch) {
       try {
         const checkResp = await fetch(`/api/leagues/${encodeURIComponent(code)}?token=${encodeURIComponent(token)}`);
         if (!checkResp.ok) {
           const errData = await checkResp.json().catch(() => ({}));
-          appBridge()?.showBanner?.(errData.error || `League ${code} was not found or has expired.`, "error");
+          (_f = (_e = appBridge()) == null ? void 0 : _e.showBanner) == null ? void 0 : _f.call(_e, errData.error || `League ${code} was not found or has expired.`, "error");
           return;
         }
         const info = await checkResp.json();
-        // Returning seated manager bypasses picker and reconnects seamlessly!
-        if (info.yourSeatIdx === null || info.yourSeatIdx === undefined) {
-          const openPicker = appBridge()?.openRoomJoinPicker;
+        if (info.yourSeatIdx === null || info.yourSeatIdx === void 0) {
+          const openPicker = (_g = appBridge()) == null ? void 0 : _g.openRoomJoinPicker;
           if (typeof openPicker === "function") {
-            const seats = Array.isArray(info.seats)
-              ? info.seats.map((s) => ({
-                  id: String(s.seatIdx),
-                  label: s.teamName || `Team ${s.seatIdx + 1}`,
-                  color: s.color || KHOMASY_COLORS[s.seatIdx % KHOMASY_COLORS.length],
-                  taken: Boolean(s.claimed),
-                  isBot: Boolean(s.isBot),
-                }))
-              : [];
+            const seats = Array.isArray(info.seats) ? info.seats.map((s) => ({
+              id: String(s.seatIdx),
+              label: s.teamName || `Team ${s.seatIdx + 1}`,
+              color: s.color || KHOMASY_COLORS[s.seatIdx % KHOMASY_COLORS.length],
+              taken: Boolean(s.claimed),
+              isBot: Boolean(s.isBot)
+            })) : [];
             const choice = await openPicker({
               mode: "5v5",
               code,
               phase: info.phase || "lobby",
               seats,
               defaultTeamName: chosenName,
-              spectatorCount: Number(info.spectatorCount || 0),
+              spectatorCount: Number(info.spectatorCount || 0)
             });
-            if (!choice) return; // User dismissed modal
+            if (!choice) return;
             if (choice.asSpectator) {
               asSpectator = true;
               chosenSeat = "spectator";
@@ -571,12 +532,11 @@
             }
           }
         }
-      } catch {
-        appBridge()?.showBanner?.(`Could not check league ${code}.`, "error");
+      } catch (e) {
+        (_i = (_h = appBridge()) == null ? void 0 : _h.showBanner) == null ? void 0 : _i.call(_h, `Could not check league ${code}.`, "error");
         return;
       }
     }
-
     leaveLeague({ keepUrl: true });
     leagueState.active = true;
     leagueState.code = code;
@@ -585,39 +545,34 @@
     leagueState.simKey = null;
     leagueState.simResult = null;
     leagueState.timeoutSentForStep = -1;
-
     try {
       const nextPath = `/league/${code}`;
       if (window.location.pathname !== nextPath) {
         window.history.pushState({ leagueCode: code }, "", nextPath);
       }
-    } catch {
-      // Ignore history errors
+    } catch (e) {
     }
-
     showLeagueSection(true);
     connectLeagueWS(code, chosenName, { preferredSeat: chosenSeat, asSpectator });
   }
-
   function connectLeagueWS(code, requestedTeamName = "", opts = {}) {
+    var _a2;
     if (!leagueState.active || leagueState.code !== code) return;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const params = new URLSearchParams({
       token: leagueState.token,
-      lang: window.ElTashkeelaI18n?.getLang() || "en",
+      lang: ((_a2 = window.ElTashkeelaI18n) == null ? void 0 : _a2.getLang()) || "en"
     });
     if (requestedTeamName) params.set("team", requestedTeamName);
     if (opts.asSpectator) {
       params.set("role", "spectator");
       params.set("seat", "spectator");
-    } else if (opts.preferredSeat !== undefined && opts.preferredSeat !== "" && opts.preferredSeat !== null) {
+    } else if (opts.preferredSeat !== void 0 && opts.preferredSeat !== "" && opts.preferredSeat !== null) {
       params.set("seat", String(opts.preferredSeat));
     }
     const url = `${proto}//${window.location.host}/api/leagues/${code}/ws?${params.toString()}`;
-
     const ws = new WebSocket(url);
     leagueState.ws = ws;
-
     ws.addEventListener("open", () => {
       leagueState.reconnectAttempts = 0;
       clearInterval(leagueState.pingTimer);
@@ -625,38 +580,35 @@
         if (ws.readyState === WebSocket.OPEN) {
           try {
             ws.send(JSON.stringify({ type: "ping" }));
-          } catch {
-            // Ignore transient send error
+          } catch (e) {
           }
         }
-      }, 25000);
+      }, 25e3);
     });
-
     ws.addEventListener("message", (ev) => {
+      var _a3, _b2;
       let msg;
       try {
         msg = JSON.parse(ev.data);
-      } catch {
+      } catch (e) {
         return;
       }
       if (msg.type === "pong") return;
       if (msg.type === "league_state" && msg.league) {
         handleLeagueSnapshot(msg.league);
       } else if (msg.type === "error" && msg.message) {
-        appBridge()?.showBanner?.(msg.message, "error");
+        (_b2 = (_a3 = appBridge()) == null ? void 0 : _a3.showBanner) == null ? void 0 : _b2.call(_a3, msg.message, "error");
       }
     });
-
     ws.addEventListener("close", () => {
       clearInterval(leagueState.pingTimer);
       if (!leagueState.active || leagueState.code !== code) return;
       leagueState.reconnectAttempts += 1;
-      const delay = Math.min(8000, 600 * Math.pow(1.6, leagueState.reconnectAttempts));
+      const delay = Math.min(8e3, 600 * Math.pow(1.6, leagueState.reconnectAttempts));
       clearTimeout(leagueState.reconnectTimer);
       leagueState.reconnectTimer = setTimeout(() => connectLeagueWS(code, "", opts), delay);
     });
   }
-
   function leaveLeague(opts = {}) {
     clearLocalBotTimer();
     leagueState.active = false;
@@ -676,8 +628,7 @@
     if (leagueState.ws) {
       try {
         leagueState.ws.close();
-      } catch {
-        // Ignore
+      } catch (e) {
       }
       leagueState.ws = null;
     }
@@ -687,29 +638,25 @@
         if (window.location.pathname.startsWith("/league/")) {
           window.history.pushState({}, "", "/");
         }
-      } catch {
-        // Ignore
+      } catch (e) {
       }
     }
   }
-
   function handleLeagueSnapshot(league) {
+    var _a2, _b2, _c, _d, _e;
     leagueState.snapshot = league;
     if (league.serverNow) {
       leagueState.clockOffsetMs = league.serverNow - Date.now();
     }
     renderLeagueBar(league);
     renderLeagueSeats(league);
-
     const isLobby = league.phase === "lobby";
     const isDrafting = league.phase === "drafting";
     const isFinished = league.phase === "finished";
-
-    $("leagueLobbyNotice")?.classList.toggle("hidden", !isLobby);
-    $("btnLeagueStartNow")?.classList.toggle("hidden", !(isLobby && league.you?.isHost));
-    $("leagueDraftArea")?.classList.toggle("hidden", !isDrafting);
-    $("leagueResultsArea")?.classList.toggle("hidden", !isFinished);
-
+    (_a2 = $("leagueLobbyNotice")) == null ? void 0 : _a2.classList.toggle("hidden", !isLobby);
+    (_c = $("btnLeagueStartNow")) == null ? void 0 : _c.classList.toggle("hidden", !(isLobby && ((_b2 = league.you) == null ? void 0 : _b2.isHost)));
+    (_d = $("leagueDraftArea")) == null ? void 0 : _d.classList.toggle("hidden", !isDrafting);
+    (_e = $("leagueResultsArea")) == null ? void 0 : _e.classList.toggle("hidden", !isFinished);
     if (isDrafting && league.currentSlot) {
       clearTimeout(leagueState.tickerTimer);
       document.body.dataset.khomasyTurn = String(league.currentSlot.seatIdx);
@@ -720,7 +667,6 @@
       delete document.body.dataset.khomasyTurn;
       clearInterval(leagueState.countdownTimer);
     }
-
     if (isFinished && league.leagueSeed) {
       const key = `${league.code}:S${league.seasonNumber}:${league.leagueSeed}`;
       if (leagueState.simKey !== key) {
@@ -731,44 +677,45 @@
       }
     }
   }
-
   function buildWhatsAppNudgeUrl(league) {
-    const isAr = i18n()?.getLang?.() === "ar";
+    var _a2, _b2, _c, _d, _e;
+    const isAr = ((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) === "ar";
     const url = `${window.location.origin}/league/${league.code}`;
     let text = "";
     if (league.phase === "lobby") {
       const joined = (league.seats || []).filter((s) => s.claimed).length;
-      text = isAr
-        ? `🏆 تعالى دوري الـ ٥ لاعبين في التشكيلة! (${joined}/5 موجودين)\nالكود: ${league.code}\n${url}`
-        : `🏆 Join our 5-Player Mini-League on El Tashkeela! (${joined}/5 seats claimed)\nCode: ${league.code}\n${url}`;
+      text = isAr ? `🏆 تعالى دوري الـ ٥ لاعبين في التشكيلة! (${joined}/5 موجودين)
+الكود: ${league.code}
+${url}` : `🏆 Join our 5-Player Mini-League on El Tashkeela! (${joined}/5 seats claimed)
+Code: ${league.code}
+${url}`;
     } else if (league.phase === "drafting" && league.currentSlot) {
-      const activeTeam = league.teams?.[league.currentSlot.seatIdx]?.name || "Manager";
-      text = isAr
-        ? `⏰ يلا يا ${activeTeam}! دورك تختار في التشكيلة (${league.code}) · قدامك ١٥ ثانية!\n${url}`
-        : `⏰ Hey ${activeTeam}! You're on the clock in El Tashkeela Mini-League (${league.code}) · 15s left!\n${url}`;
+      const activeTeam = ((_d = (_c = league.teams) == null ? void 0 : _c[league.currentSlot.seatIdx]) == null ? void 0 : _d.name) || "Manager";
+      text = isAr ? `⏰ يلا يا ${activeTeam}! دورك تختار في التشكيلة (${league.code}) · قدامك ١٥ ثانية!
+${url}` : `⏰ Hey ${activeTeam}! You're on the clock in El Tashkeela Mini-League (${league.code}) · 15s left!
+${url}`;
     } else {
-      const champ = leagueState.simResult?.championName || "";
-      text = isAr
-        ? `🏆 خلص موسم دوري التشكيلة (${league.code})${champ ? ` والبطل: ${champ}` : ""}! شوف الجدول والهبوط:\n${url}`
-        : `🏆 El Tashkeela Mini-League (${league.code}) Season ${league.seasonNumber} finished${champ ? ` · Champion: ${champ}` : ""}! Check the table:\n${url}`;
+      const champ = ((_e = leagueState.simResult) == null ? void 0 : _e.championName) || "";
+      text = isAr ? `🏆 خلص موسم دوري التشكيلة (${league.code})${champ ? ` والبطل: ${champ}` : ""}! شوف الجدول والهبوط:
+${url}` : `🏆 El Tashkeela Mini-League (${league.code}) Season ${league.seasonNumber} finished${champ ? ` · Champion: ${champ}` : ""}! Check the table:
+${url}`;
     }
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
-
   function renderLeagueBar(league) {
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     $("leagueCodeText").textContent = league.code;
     $("leagueSeasonBadge").textContent = t("leagueSeason", { n: league.seasonNumber || 1 });
     $("leagueFormatBadge").textContent = league.format === "11v11" ? t("leagueFormat11v11") : t("leagueFormat5v5");
-
     const you = league.you || {};
     const youBadge = $("leagueYouBadge");
     if (youBadge) {
       if (you.isSpectator || you.seatIdx == null) {
-        const isAr = i18n()?.getLang?.() === "ar";
+        const isAr = ((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) === "ar";
         youBadge.textContent = isAr ? "👁 متفرج ع الهوا" : "👁 LIVE VIEWER";
         youBadge.classList.add("is-viewer");
       } else {
-        const teamName = league.teams?.[you.seatIdx]?.name || `Seat ${you.seatIdx + 1}`;
+        const teamName = ((_d = (_c = league.teams) == null ? void 0 : _c[you.seatIdx]) == null ? void 0 : _d.name) || `Seat ${you.seatIdx + 1}`;
         youBadge.textContent = `${you.isHost ? "★ " : ""}${teamName}`;
         youBadge.classList.remove("is-viewer");
       }
@@ -778,11 +725,10 @@
       const cnt = Number(league.spectatorCount || 0);
       specBadge.classList.toggle("hidden", cnt <= 0);
       if (cnt > 0) {
-        const isAr = i18n()?.getLang?.() === "ar";
+        const isAr = ((_f = (_e = i18n()) == null ? void 0 : _e.getLang) == null ? void 0 : _f.call(_e)) === "ar";
         specBadge.textContent = isAr ? `👁 ${cnt} بيتفرجوا ع الهوا` : `👁 ${cnt} watching`;
       }
     }
-
     const poolBadge = $("leaguePoolBadge");
     if (poolBadge) {
       poolBadge.textContent = `${league.poolLocked ? "🔒 " : ""}${poolDisplay(league.draftPool || "all")}`;
@@ -791,49 +737,38 @@
     if (budgetBadge) {
       const cap = Number(league.budgetCap || 0);
       if (cap > 0) {
-        const activeSeat = league.currentSlot ? league.currentSlot.seatIdx : (you.seatIdx ?? 0);
-        const rem = league.seats?.[activeSeat]?.budgetRemaining;
+        const activeSeat = league.currentSlot ? league.currentSlot.seatIdx : (_g = you.seatIdx) != null ? _g : 0;
+        const rem = (_i = (_h = league.seats) == null ? void 0 : _h[activeSeat]) == null ? void 0 : _i.budgetRemaining;
         const maxNow = maxSpendableForSeat(league, activeSeat);
-        budgetBadge.textContent = rem != null && league.phase === "drafting"
-          ? `💰 ${rem}M / ${cap}M (max ${maxNow}M)`
-          : `💰 ${cap}M`;
+        budgetBadge.textContent = rem != null && league.phase === "drafting" ? `💰 ${rem}M / ${cap}M (max ${maxNow}M)` : `💰 ${cap}M`;
         budgetBadge.classList.remove("hidden");
       } else {
         budgetBadge.classList.add("hidden");
       }
     }
-    $("btnCopyLeagueLink")?.classList.toggle("hidden", Boolean(league.localMode));
-    $("btnCopyLeagueViewerLink")?.classList.toggle("hidden", Boolean(league.localMode));
+    (_j = $("btnCopyLeagueLink")) == null ? void 0 : _j.classList.toggle("hidden", Boolean(league.localMode));
+    (_k = $("btnCopyLeagueViewerLink")) == null ? void 0 : _k.classList.toggle("hidden", Boolean(league.localMode));
     const waBtn = $("btnLeagueWhatsAppNudge");
     if (waBtn) {
       waBtn.classList.toggle("hidden", Boolean(league.localMode));
       if (!league.localMode) waBtn.href = buildWhatsAppNudgeUrl(league);
     }
-    $("leagueTimerBadge")?.classList.toggle("hidden", Boolean(league.localMode));
-    $("leagueQueueBar")?.classList.toggle("hidden", Boolean(league.localMode));
-    $("btnLeagueQuickFill")?.classList.toggle("hidden", !(league.localMode && league.phase === "drafting"));
+    (_l = $("leagueTimerBadge")) == null ? void 0 : _l.classList.toggle("hidden", Boolean(league.localMode));
+    (_m = $("leagueQueueBar")) == null ? void 0 : _m.classList.toggle("hidden", Boolean(league.localMode));
+    (_n = $("btnLeagueQuickFill")) == null ? void 0 : _n.classList.toggle("hidden", !(league.localMode && league.phase === "drafting"));
   }
-
   function renderLeagueSeats(league) {
+    var _a2, _b2;
     const strip = $("leagueSeatsStrip");
     if (!strip) return;
-    const activeSeat = league.phase === "drafting" ? league.currentSlot?.seatIdx : -1;
+    const activeSeat = league.phase === "drafting" ? (_a2 = league.currentSlot) == null ? void 0 : _a2.seatIdx : -1;
     const totalPerTeam = league.format === "11v11" ? 11 : 5;
-    const mySeat = league.you?.seatIdx;
-
-    strip.innerHTML = (league.seats || [])
-      .map((s) => {
-        const isTurn = s.seatIdx === activeSeat;
-        const isMe = s.seatIdx === mySeat;
-        const statusLabel =
-          s.connectionStatus === "bot"
-            ? "AI"
-            : s.connectionStatus === "live"
-              ? t("seatOnline")
-              : s.connectionStatus === "reconnecting"
-                ? t("seatOffline")
-                : t("seatWaiting");
-        return `
+    const mySeat = (_b2 = league.you) == null ? void 0 : _b2.seatIdx;
+    strip.innerHTML = (league.seats || []).map((s) => {
+      const isTurn = s.seatIdx === activeSeat;
+      const isMe = s.seatIdx === mySeat;
+      const statusLabel = s.connectionStatus === "bot" ? "AI" : s.connectionStatus === "live" ? t("seatOnline") : s.connectionStatus === "reconnecting" ? t("seatOffline") : t("seatWaiting");
+      return `
           <div class="league-seat-chip ${isTurn ? "is-turn" : ""} ${isMe ? "is-me" : ""}">
             <span class="league-seat-dot" style="background:${esc(s.color)}"></span>
             <div class="league-seat-meta">
@@ -842,12 +777,10 @@
             </div>
           </div>
         `;
-      })
-      .join("");
+    }).join("");
   }
-
   function getDraftedKeysSet(league) {
-    const set = new Set();
+    const set = /* @__PURE__ */ new Set();
     for (const team of league.teams || []) {
       for (const p of team.players || []) {
         if (p.name) set.add(p.name.toLowerCase().trim());
@@ -856,29 +789,25 @@
     }
     return set;
   }
-
   function renderLeagueQueue(league) {
+    var _a2, _b2;
     const bar = $("leagueQueueBar");
     const chips = $("leagueQueueChips");
     const cnt = $("leagueQueueCount");
     if (!bar || !chips) return;
-
-    if (league.localMode || league.you?.isSpectator) {
+    if (league.localMode || ((_a2 = league.you) == null ? void 0 : _a2.isSpectator)) {
       bar.classList.add("hidden");
       return;
     }
     bar.classList.remove("hidden");
-    const q = league.you?.queue || [];
+    const q = ((_b2 = league.you) == null ? void 0 : _b2.queue) || [];
     if (cnt) cnt.textContent = String(q.length);
-
     if (!q.length) {
       chips.innerHTML = `<span class="league-queue-empty">${esc(t("leagueQueueEmpty"))}</span>`;
       return;
     }
-
-    chips.innerHTML = q
-      .map(
-        (p, idx) => `
+    chips.innerHTML = q.map(
+      (p, idx) => `
         <span class="league-queue-chip">
           <span class="mono">${idx + 1}.</span>
           <strong>${esc(p.name)}</strong>
@@ -886,9 +815,7 @@
           <button type="button" class="league-queue-rm" data-qidx="${idx}" aria-label="Remove">✕</button>
         </span>
       `
-      )
-      .join("");
-
+    ).join("");
     chips.querySelectorAll(".league-queue-rm").forEach((btn) => {
       btn.addEventListener("click", () => {
         const idx = Number(btn.dataset.qidx);
@@ -897,11 +824,11 @@
       });
     });
   }
-
   function toggleQueuePlayer(player) {
+    var _a2, _b2;
     const league = leagueState.snapshot;
-    if (!league || league.you?.isSpectator) return;
-    const q = Array.isArray(league.you?.queue) ? [...league.you.queue] : [];
+    if (!league || ((_a2 = league.you) == null ? void 0 : _a2.isSpectator)) return;
+    const q = Array.isArray((_b2 = league.you) == null ? void 0 : _b2.queue) ? [...league.you.queue] : [];
     const existsIdx = q.findIndex((item) => item.name.toLowerCase() === player.name.toLowerCase());
     if (existsIdx >= 0) {
       q.splice(existsIdx, 1);
@@ -920,20 +847,19 @@
         def: player.def,
         phy: player.phy,
         gk: player.gk,
-        wiki: player.wiki || "",
+        wiki: player.wiki || ""
       });
     }
     sendAction({ type: "set_queue", queue: q });
   }
-
   function findLeagueCandidates(league, queryText) {
-    const catalog = appBridge()?.getCatalog?.() || [];
+    var _a2, _b2, _c;
+    const catalog = ((_b2 = (_a2 = appBridge()) == null ? void 0 : _a2.getCatalog) == null ? void 0 : _b2.call(_a2)) || [];
     const slot = league.currentSlot;
     const drafted = getDraftedKeysSet(league);
     const q = (queryText || "").trim();
     const activePool = league.draftPool || "all";
     const maxSpend = slot ? maxSpendableForSeat(league, slot.seatIdx) : null;
-
     const ok = (p) => {
       if (!p) return false;
       if (drafted.has(String(p.name || "").toLowerCase().trim())) return false;
@@ -942,26 +868,23 @@
       if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
       return true;
     };
-
     let matches = [];
-    if (q && window.PaperSoccerSim?.searchPlayers) {
+    if (q && ((_c = window.PaperSoccerSim) == null ? void 0 : _c.searchPlayers)) {
       try {
         const raw = JSON.parse(
           window.PaperSoccerSim.searchPlayers(
-            JSON.stringify({ query: q, pos: slot?.pos || "", role: slot?.role || "", limit: 25 })
+            JSON.stringify({ query: q, pos: (slot == null ? void 0 : slot.pos) || "", role: (slot == null ? void 0 : slot.role) || "", limit: 25 })
           )
         );
         if (Array.isArray(raw)) {
-          matches = raw.map((m) => m.player).filter(ok);
+          matches = raw.map((m2) => m2.player).filter(ok);
         }
-      } catch {
-        // Fallback below
+      } catch (e) {
       }
     }
-
     if (!matches.length) {
-      const targetRole = slot?.role || "";
-      const targetPos = slot?.pos || "";
+      const targetRole = (slot == null ? void 0 : slot.role) || "";
+      const targetPos = (slot == null ? void 0 : slot.pos) || "";
       const filtered = catalog.filter((p) => {
         if (!ok(p)) return false;
         if (!q) return !targetRole || p.role === targetRole;
@@ -976,62 +899,49 @@
       });
       matches = filtered;
     }
-
     return matches.slice(0, 5);
   }
-
   function renderLeagueDraft(league) {
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     const slot = league.currentSlot;
     if (!slot) return;
-
-    const mySeat = league.you?.seatIdx;
-    const isMyTurn = !league.you?.isSpectator && mySeat === slot.seatIdx;
-    const activeSeat = league.seats?.[slot.seatIdx];
-    const activeTeamName = league.teams?.[slot.seatIdx]?.name || `Seat ${slot.seatIdx + 1}`;
-    const posLbl = i18n()?.posLabel?.(slot.pos, slot.label) || slot.label;
+    const mySeat = (_a2 = league.you) == null ? void 0 : _a2.seatIdx;
+    const isMyTurn = !((_b2 = league.you) == null ? void 0 : _b2.isSpectator) && mySeat === slot.seatIdx;
+    const activeSeat = (_c = league.seats) == null ? void 0 : _c[slot.seatIdx];
+    const activeTeamName = ((_e = (_d = league.teams) == null ? void 0 : _d[slot.seatIdx]) == null ? void 0 : _e.name) || `Seat ${slot.seatIdx + 1}`;
+    const posLbl = ((_g = (_f = i18n()) == null ? void 0 : _f.posLabel) == null ? void 0 : _g.call(_f, slot.pos, slot.label)) || slot.label;
     const humanCount = (league.seats || []).filter((s) => !s.isBot).length;
-    const isAr = (i18n()?.getLang?.() || "en") === "ar";
-
+    const isAr = (((_i = (_h = i18n()) == null ? void 0 : _h.getLang) == null ? void 0 : _i.call(_h)) || "en") === "ar";
     $("leagueStepBadge").textContent = t("leaguePickCounter", {
       current: league.draftStep + 1,
-      total: league.totalPicks,
+      total: league.totalPicks
     });
-    if (league.localMode && activeSeat?.isBot) {
-      $("leagueTurnTitle").textContent = isAr
-        ? `🤖 ${activeTeamName} بيفكر في ${posLbl} (${slot.pos})...`
-        : `🤖 ${activeTeamName} is picking ${posLbl} (${slot.pos})...`;
+    if (league.localMode && (activeSeat == null ? void 0 : activeSeat.isBot)) {
+      $("leagueTurnTitle").textContent = isAr ? `🤖 ${activeTeamName} بيفكر في ${posLbl} (${slot.pos})...` : `🤖 ${activeTeamName} is picking ${posLbl} (${slot.pos})...`;
     } else if (league.localMode && humanCount === 1) {
-      $("leagueTurnTitle").textContent = isAr
-        ? `اختيارك · ${posLbl} (${slot.pos})`
-        : `Your Pick · ${posLbl} (${slot.pos})`;
+      $("leagueTurnTitle").textContent = isAr ? `اختيارك · ${posLbl} (${slot.pos})` : `Your Pick · ${posLbl} (${slot.pos})`;
     } else if (league.localMode) {
       $("leagueTurnTitle").textContent = `${t("khomasyPassPhone", { name: activeTeamName })} · ${posLbl} (${slot.pos})`;
     } else {
-      $("leagueTurnTitle").textContent = isMyTurn
-        ? t("leagueTurnYours", { label: posLbl, pos: slot.pos })
-        : t("leagueTurnOther", { team: activeTeamName, label: posLbl, pos: slot.pos });
+      $("leagueTurnTitle").textContent = isMyTurn ? t("leagueTurnYours", { label: posLbl, pos: slot.pos }) : t("leagueTurnOther", { team: activeTeamName, label: posLbl, pos: slot.pos });
     }
-
-    $("btnLeagueForcePick")?.classList.toggle("hidden", Boolean(league.localMode) || !league.you?.isHost);
+    (_k = $("btnLeagueForcePick")) == null ? void 0 : _k.classList.toggle("hidden", Boolean(league.localMode) || !((_j = league.you) == null ? void 0 : _j.isHost));
     renderLeagueQueue(league);
-    renderLeagueCandidates(league, $("leagueSearchInput")?.value || "");
+    renderLeagueCandidates(league, ((_l = $("leagueSearchInput")) == null ? void 0 : _l.value) || "");
     renderBotFeed();
   }
-
   function renderLeagueCandidates(league, queryText) {
+    var _a2, _b2, _c;
     const tray = $("leagueCandidatesTray");
-    if (!tray || !league?.currentSlot) return;
-
+    if (!tray || !(league == null ? void 0 : league.currentSlot)) return;
     const slot = league.currentSlot;
-    const isMyTurn = !league.you?.isSpectator && league.you?.seatIdx === slot.seatIdx;
-    const queuedNames = new Set((league.you?.queue || []).map((q) => q.name.toLowerCase()));
+    const isMyTurn = !((_a2 = league.you) == null ? void 0 : _a2.isSpectator) && ((_b2 = league.you) == null ? void 0 : _b2.seatIdx) === slot.seatIdx;
+    const queuedNames = new Set((((_c = league.you) == null ? void 0 : _c.queue) || []).map((q) => q.name.toLowerCase()));
     const candidates = findLeagueCandidates(league, queryText);
-
-    tray.innerHTML = candidates
-      .map((p) => {
-        const isQueued = queuedNames.has(p.name.toLowerCase());
-        const ctaLabel = isMyTurn ? t("leagueBtnPick") : isQueued ? t("leagueBtnQueued") : t("leagueBtnQueue");
-        return `
+    tray.innerHTML = candidates.map((p) => {
+      const isQueued = queuedNames.has(p.name.toLowerCase());
+      const ctaLabel = isMyTurn ? t("leagueBtnPick") : isQueued ? t("leagueBtnQueued") : t("leagueBtnQueue");
+      return `
           <div class="draft-card league-card ${isMyTurn ? "is-pickable" : ""}" data-pid="${esc(p.id)}">
             <div class="draft-card-top">
               <span class="draft-card-ovr mono">${p.ovr}</span>
@@ -1045,13 +955,12 @@
             </button>
           </div>
         `;
-      })
-      .join("");
-
+    }).join("");
     tray.querySelectorAll(".league-card").forEach((card, idx) => {
+      var _a3;
       const player = candidates[idx];
       if (!player) return;
-      card.querySelector(".league-card-btn")?.addEventListener("click", () => {
+      (_a3 = card.querySelector(".league-card-btn")) == null ? void 0 : _a3.addEventListener("click", () => {
         if (isMyTurn) {
           sendAction({ type: "draft_pick", player });
           if ($("leagueSearchInput")) $("leagueSearchInput").value = "";
@@ -1061,7 +970,6 @@
       });
     });
   }
-
   function inferLeagueSquadFormation(players) {
     let def = 0, mid = 0, fwd = 0;
     for (const p of players || []) {
@@ -1073,9 +981,8 @@
     }
     return `${def}-${mid}-${fwd}`;
   }
-
   function findLeagueSquadCaptain(team) {
-    const players = team?.players || [];
+    const players = (team == null ? void 0 : team.players) || [];
     if (!players.length) return null;
     if (team.captainId) {
       const explicit = players.find((p) => p.id === team.captainId);
@@ -1083,9 +990,8 @@
     }
     const flagged = players.find((p) => p.isCaptain);
     if (flagged) return flagged;
-    return players.reduce((best, p) => ((Number(p.ovr) || 0) > (Number(best.ovr) || 0) ? p : best), players[0]);
+    return players.reduce((best, p) => (Number(p.ovr) || 0) > (Number(best.ovr) || 0) ? p : best, players[0]);
   }
-
   function renderLeaguePreSeasonRecap(league) {
     const tickerCard = $("leagueTickerCard");
     if (!tickerCard || !tickerCard.parentElement) return;
@@ -1099,25 +1005,16 @@
     const fLbl = t("leagueFormationLbl");
     const cLbl = t("leagueCaptainLbl");
     const dLbl = t("leagueDraftedLbl");
-    strip.innerHTML = (league.teams || [])
-      .map((team) => {
-        const players = team.players || [];
-        const form = inferLeagueSquadFormation(players);
-        const cap = findLeagueSquadCaptain(team);
-        const picksTxt = players.map((p) => `${p.name} (${p.assignedPos || p.pos})`).join(", ");
-        const canEdit = !league.you?.isSpectator && (league.localMode || league.teams.indexOf(team) === league.you?.seatIdx);
-        const tac = team.tactic || "auto";
-        const setupHtml = canEdit && players.length
-          ? `<div class="league-quick-setup" data-setup-seat="${league.teams.indexOf(team)}">` +
-            `<select class="league-setup-sel" data-setup-cap="1" aria-label="Captain">` +
-            players.map((p) => `<option value="${esc(p.id)}" ${cap && p.id === cap.id ? "selected" : ""}>© ${esc(p.name)}</option>`).join("") +
-            `</select>` +
-            `<select class="league-setup-sel" data-setup-tac="1" aria-label="Playstyle">` +
-            [["auto","Auto"],["balanced","Balanced"],["high_press","High Press"],["counter_attack","Counter"],["all_out_attack","All-Out"],["park_the_bus","Park Bus"]]
-              .map(([k, lbl]) => `<option value="${k}" ${tac === k ? "selected" : ""}>${lbl}</option>`).join("") +
-            `</select></div>`
-          : "";
-        return `
+    strip.innerHTML = (league.teams || []).map((team) => {
+      var _a2, _b2;
+      const players = team.players || [];
+      const form = inferLeagueSquadFormation(players);
+      const cap = findLeagueSquadCaptain(team);
+      const picksTxt = players.map((p) => `${p.name} (${p.assignedPos || p.pos})`).join(", ");
+      const canEdit = !((_a2 = league.you) == null ? void 0 : _a2.isSpectator) && (league.localMode || league.teams.indexOf(team) === ((_b2 = league.you) == null ? void 0 : _b2.seatIdx));
+      const tac = team.tactic || "auto";
+      const setupHtml = canEdit && players.length ? `<div class="league-quick-setup" data-setup-seat="${league.teams.indexOf(team)}"><select class="league-setup-sel" data-setup-cap="1" aria-label="Captain">` + players.map((p) => `<option value="${esc(p.id)}" ${cap && p.id === cap.id ? "selected" : ""}>© ${esc(p.name)}</option>`).join("") + `</select><select class="league-setup-sel" data-setup-tac="1" aria-label="Playstyle">` + [["auto", "Auto"], ["balanced", "Balanced"], ["high_press", "High Press"], ["counter_attack", "Counter"], ["all_out_attack", "All-Out"], ["park_the_bus", "Park Bus"]].map(([k, lbl]) => `<option value="${k}" ${tac === k ? "selected" : ""}>${lbl}</option>`).join("") + `</select></div>` : "";
+      return `
           <div class="league-recap-chip">
             <div class="league-recap-head">
               <span class="league-seat-dot" style="background:${esc(team.color)}"></span>
@@ -1131,23 +1028,27 @@
             <div class="league-recap-picks" title="${esc(picksTxt)}">${esc(dLbl)} (${players.length}): ${esc(picksTxt || "Auto")}</div>
           </div>
         `;
-      })
-      .join("");
+    }).join("");
     strip.querySelectorAll("[data-setup-seat]").forEach((wrap) => {
+      var _a2, _b2;
       const sIdx = Number(wrap.getAttribute("data-setup-seat"));
-      wrap.querySelector("[data-setup-cap]")?.addEventListener("change", (ev) => {
+      (_a2 = wrap.querySelector("[data-setup-cap]")) == null ? void 0 : _a2.addEventListener("change", (ev) => {
+        var _a3, _b3;
         const cid = ev.target.value;
-        if (league.localMode && leagueState.localData?.teams?.[sIdx]) {
+        if (league.localMode && ((_b3 = (_a3 = leagueState.localData) == null ? void 0 : _a3.teams) == null ? void 0 : _b3[sIdx])) {
           const tm = leagueState.localData.teams[sIdx];
           tm.captainId = cid;
-          tm.players.forEach((p) => { p.isCaptain = p.id === cid; });
+          tm.players.forEach((p) => {
+            p.isCaptain = p.id === cid;
+          });
         } else {
           sendAction({ type: "set_team_setup", captainId: cid });
         }
       });
-      wrap.querySelector("[data-setup-tac]")?.addEventListener("change", (ev) => {
+      (_b2 = wrap.querySelector("[data-setup-tac]")) == null ? void 0 : _b2.addEventListener("change", (ev) => {
+        var _a3, _b3;
         const tac = ev.target.value;
-        if (league.localMode && leagueState.localData?.teams?.[sIdx]) {
+        if (league.localMode && ((_b3 = (_a3 = leagueState.localData) == null ? void 0 : _a3.teams) == null ? void 0 : _b3[sIdx])) {
           leagueState.localData.teams[sIdx].tactic = tac;
         } else {
           sendAction({ type: "set_team_setup", tactic: tac });
@@ -1155,34 +1056,31 @@
       });
     });
   }
-
   function renderLeagueSquads(league) {
+    var _a2;
     const grid = $("leagueSquadsGrid");
     if (!grid) return;
-    const mySeat = league.you?.seatIdx;
+    const mySeat = (_a2 = league.you) == null ? void 0 : _a2.seatIdx;
     const fLbl = t("leagueFormationLbl");
     const cLbl = t("leagueCaptainLbl");
     const dLbl = t("leagueDraftedLbl");
-    grid.innerHTML = (league.teams || [])
-      .map((team, idx) => {
-        const players = team.players || [];
-        const form = inferLeagueSquadFormation(players);
-        const cap = findLeagueSquadCaptain(team);
-        const rows = players
-          .map(
-            (p) => {
-              const isCap = cap && cap === p;
-              return `
+    grid.innerHTML = (league.teams || []).map((team, idx) => {
+      const players = team.players || [];
+      const form = inferLeagueSquadFormation(players);
+      const cap = findLeagueSquadCaptain(team);
+      const rows = players.map(
+        (p) => {
+          const isCap = cap && cap === p;
+          return `
             <li class="league-squad-row">
               <span class="pos-pill">${esc(p.assignedPos || p.pos)}</span>
               <span class="league-squad-pname">${esc(p.name)}${isCap ? ' <span class="cap-tag">(C)</span>' : ""}</span>
               <span class="mono league-squad-ovr">${p.ovr}</span>
             </li>
           `;
-            }
-          )
-          .join("");
-        return `
+        }
+      ).join("");
+      return `
           <div class="league-squad-card ${idx === mySeat ? "is-me" : ""}">
             <div class="league-squad-head">
               <span class="league-seat-dot" style="background:${esc(team.color)}"></span>
@@ -1196,10 +1094,8 @@
             <ul class="league-squad-list">${rows || '<li class="league-squad-empty">-</li>'}</ul>
           </div>
         `;
-      })
-      .join("");
+    }).join("");
   }
-
   function startLeagueCountdown() {
     clearInterval(leagueState.countdownTimer);
     const update = () => {
@@ -1208,7 +1104,7 @@
       if (!league || league.phase !== "drafting" || !league.turnDeadline || !badge) return;
       const nowServer = Date.now() + leagueState.clockOffsetMs;
       const remMs = Math.max(0, league.turnDeadline - nowServer);
-      const secs = Math.ceil(remMs / 1000);
+      const secs = Math.ceil(remMs / 1e3);
       badge.textContent = `0:${String(secs).padStart(2, "0")}`;
       badge.classList.toggle("is-urgent", secs <= 5);
       if (remMs <= 0 && leagueState.timeoutSentForStep !== league.draftStep) {
@@ -1219,9 +1115,9 @@
     update();
     leagueState.countdownTimer = setInterval(update, 250);
   }
-
   function runDeterministicLeagueSim(league) {
-    if (!window.PaperSoccerSim?.simulateLeague || !window.PaperSoccerSim?.resolveTeams) return;
+    var _a2, _b2, _c, _d, _e, _f, _g;
+    if (!((_a2 = window.PaperSoccerSim) == null ? void 0 : _a2.simulateLeague) || !((_b2 = window.PaperSoccerSim) == null ? void 0 : _b2.resolveTeams)) return;
     const scanPayload = {
       teams: (league.teams || []).map((tm) => ({
         name: tm.name,
@@ -1234,45 +1130,40 @@
           pos: p.assignedPos || p.pos,
           x: Number(p.x) || 50,
           y: Number(p.y) || 50,
-          isCaptain: Boolean(p.isCaptain || (tm.captainId && tm.captainId === p.id)),
-        })),
-      })),
+          isCaptain: Boolean(p.isCaptain || tm.captainId && tm.captainId === p.id)
+        }))
+      }))
     };
     const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(scanPayload)));
     if (resolved.error || !Array.isArray(resolved.teams)) return;
     resolved.teams.forEach((rt, idx) => {
-      const src = league.teams?.[idx];
+      var _a3;
+      const src = (_a3 = league.teams) == null ? void 0 : _a3[idx];
       if (!src) return;
       rt.tactic = src.tactic || "auto";
       rt.captainId = src.captainId || rt.captainId || "";
     });
-
     const simRes = JSON.parse(
       window.PaperSoccerSim.simulateLeague(
         JSON.stringify({
           teams: resolved.teams,
-          seed: Number(league.leagueSeed) || 424242,
+          seed: Number(league.leagueSeed) || 424242
         })
       )
     );
     if (simRes.error) return;
-
     leagueState.simResult = simRes;
     leagueState.tickerSkipped = false;
-
-    // Host reports deterministic standings order to DO so Run It Back knows 5th -> 1st order
-    if (league.you?.isHost && Array.isArray(simRes.standingsOrder) && !league.standingsOrder) {
+    if (((_c = league.you) == null ? void 0 : _c.isHost) && Array.isArray(simRes.standingsOrder) && !league.standingsOrder) {
       sendAction({ type: "report_standings", standingsOrder: simRes.standingsOrder });
     }
-
     renderLeaguePreSeasonRecap(league);
     renderLeagueFixturesAccordion(simRes);
     renderLeagueRunItBackBtn(league);
     renderLeagueBar(league);
-
-    const openOpta = appBridge()?.openCustomExpertModal;
-    if (openOpta && window.PaperSoccerSim?.expertAnalysis && resolved.teams.length === 5) {
-      const lang = i18n()?.getLang?.() || "en";
+    const openOpta = (_d = appBridge()) == null ? void 0 : _d.openCustomExpertModal;
+    if (openOpta && ((_e = window.PaperSoccerSim) == null ? void 0 : _e.expertAnalysis) && resolved.teams.length === 5) {
+      const lang = ((_g = (_f = i18n()) == null ? void 0 : _f.getLang) == null ? void 0 : _g.call(_f)) || "en";
       const isAr = lang === "ar";
       const projPts = [0, 0, 0, 0, 0];
       const fitScores = [0, 0, 0, 0, 0];
@@ -1293,33 +1184,33 @@
                 allDuels.push({ ...d, scoreAbs: Math.abs(d.edgeScore || 0), teamA: resolved.teams[i].name, teamB: resolved.teams[j].name });
               });
             }
-          } catch {
-            // Skip failed pair gracefully
+          } catch (e) {
           }
         }
       }
       const weights = projPts.map((pt) => Math.exp(pt * 0.45));
       const sumW = weights.reduce((a, b) => a + b, 0) || 1;
-      const rawOdds = weights.map((w) => (w / sumW) * 100);
+      const rawOdds = weights.map((w) => w / sumW * 100);
       const rounded = rawOdds.map((x) => Math.floor(x));
       let rem = 100 - rounded.reduce((a, b) => a + b, 0);
       rawOdds.map((x, idx) => ({ idx, frac: x - Math.floor(x) })).sort((a, b) => b.frac - a.frac).forEach((o) => {
-        if (rem > 0) { rounded[o.idx] += 1; rem -= 1; }
+        if (rem > 0) {
+          rounded[o.idx] += 1;
+          rem -= 1;
+        }
       });
-
       const ranked = resolved.teams.map((tm, idx) => ({
         idx,
         name: tm.name,
         color: tm.color || KHOMASY_COLORS[idx],
         pts: Math.round(projPts[idx] * 10) / 10,
         odds: rounded[idx],
-        fit: fitScores[idx] || 80,
+        fit: fitScores[idx] || 80
       })).sort((a, b) => b.odds - a.odds || b.pts - a.pts);
-
       allDuels.sort((a, b) => b.scoreAbs - a.scoreAbs);
       const topDuels = [];
-      const seenPlayers = new Set();
-      const seenLanes = new Set();
+      const seenPlayers = /* @__PURE__ */ new Set();
+      const seenLanes = /* @__PURE__ */ new Set();
       for (const d of allDuels) {
         const pA = String(d.playerA || "").toLowerCase();
         const pB = String(d.playerB || "").toLowerCase();
@@ -1345,10 +1236,7 @@
       const fav = ranked[0];
       const dark = ranked[1] || ranked[0];
       const verdictText = t("khomasyOptaVerdict", { fav: fav.name, pct: fav.odds, dark: dark.name });
-
-      const bodyHtml =
-        `<div class="ea-khomasy-odds">` +
-        ranked.map((r, rIdx) => `
+      const bodyHtml = `<div class="ea-khomasy-odds">` + ranked.map((r, rIdx) => `
           <div class="ea-khomasy-row">
             <span class="ea-khomasy-rank mono">#${rIdx + 1}</span>
             <span class="ea-khomasy-dot" style="background:${esc(r.color)}"></span>
@@ -1356,9 +1244,7 @@
             <span class="ea-khomasy-fit mono">FIT ${r.fit}</span>
             <span class="ea-khomasy-pts mono">${r.pts.toFixed(1)} pts</span>
             <b class="ea-khomasy-pct mono">${r.odds}%</b>
-          </div>`).join("") +
-        `</div>` +
-        (topDuels.length ? `
+          </div>`).join("") + `</div>` + (topDuels.length ? `
           <div class="ea-section-kicker">${esc(t("khomasyOptaDuels"))}</div>
           <div class="ea-duels-grid">
             ${topDuels.map((d) => `
@@ -1371,9 +1257,7 @@
                 </div>
                 <div class="ea-duel-note">${esc(isAr ? d.noteAr : d.noteEn)}</div>
               </div>`).join("")}
-          </div>` : "") +
-        `<div class="ea-verdict-box"><span class="ea-verdict-lbl">🎙️ ${esc(t("eaVerdictLabel"))}</span><p class="ea-verdict-txt">${esc(verdictText)}</p></div>`;
-
+          </div>` : "") + `<div class="ea-verdict-box"><span class="ea-verdict-lbl">🎙️ ${esc(t("eaVerdictLabel"))}</span><p class="ea-verdict-txt">${esc(verdictText)}</p></div>`;
       openOpta({
         kickerEn: t("khomasyOptaKicker"),
         kickerAr: t("khomasyOptaKicker"),
@@ -1383,37 +1267,34 @@
         kickoffLabelEn: "Start 20-Match Season ▶",
         kickoffLabelAr: "ابدأ موسم الـ ٢٠ ماتش ▶",
         autoCountdownSec: league.localMode ? 0 : 4,
-        onKickoff: () => startLeagueTicker(simRes),
+        onKickoff: () => startLeagueTicker(simRes)
       });
       return;
     }
-
     startLeagueTicker(simRes);
   }
-
   function renderLeagueStandingsRows(standings, isFinal) {
+    var _a2, _b2;
     const tbody = $("leagueStandingsBody");
     if (!tbody) return;
     const lastRank = standings.length;
-    const titlesMap = isFinal && window.ElTashkeelaTitles?.evaluateLeagueTitles
-      ? window.ElTashkeelaTitles.evaluateLeagueTitles(standings)
-      : {};
-    const lang = i18n()?.getLang() || "en";
-    tbody.innerHTML = standings
-      .map((row, idx) => {
-        let badge = "";
-        const tObj = titlesMap[row.teamIdx ?? idx];
-        if (isFinal && row.rank === 1) {
-          badge = ` <span class="league-badge-champ">🏆</span>`;
-        } else if (isFinal && row.rank === lastRank && !tObj) {
-          badge = ` <span class="league-badge-spoon">${lang === "ar" ? "🥄 هبوط" : "🥄 Relegated"}</span>`;
-        }
-        if (isFinal && tObj) {
-          const tText = lang === "ar" ? `${tObj.badge} ${tObj.ar}` : `${tObj.badge} ${tObj.en}`;
-          badge += ` <span class="league-title-pill tone-${esc(tObj.tone)}">${esc(tText)}</span>`;
-        }
-        const gdSign = row.goalDiff > 0 ? `+${row.goalDiff}` : String(row.goalDiff);
-        return `
+    const titlesMap = isFinal && ((_a2 = window.ElTashkeelaTitles) == null ? void 0 : _a2.evaluateLeagueTitles) ? window.ElTashkeelaTitles.evaluateLeagueTitles(standings) : {};
+    const lang = ((_b2 = i18n()) == null ? void 0 : _b2.getLang()) || "en";
+    tbody.innerHTML = standings.map((row, idx) => {
+      var _a3;
+      let badge = "";
+      const tObj = titlesMap[(_a3 = row.teamIdx) != null ? _a3 : idx];
+      if (isFinal && row.rank === 1) {
+        badge = ` <span class="league-badge-champ">🏆</span>`;
+      } else if (isFinal && row.rank === lastRank && !tObj) {
+        badge = ` <span class="league-badge-spoon">${lang === "ar" ? "🥄 هبوط" : "🥄 Relegated"}</span>`;
+      }
+      if (isFinal && tObj) {
+        const tText = lang === "ar" ? `${tObj.badge} ${tObj.ar}` : `${tObj.badge} ${tObj.en}`;
+        badge += ` <span class="league-title-pill tone-${esc(tObj.tone)}">${esc(tText)}</span>`;
+      }
+      const gdSign = row.goalDiff > 0 ? `+${row.goalDiff}` : String(row.goalDiff);
+      return `
           <tr class="${isFinal && row.rank === 1 ? "row-champ" : isFinal && row.rank === lastRank ? "row-spoon" : ""}">
             <td class="mono">${row.rank}</td>
             <td>
@@ -1429,21 +1310,18 @@
             <td class="mono league-chem-cell">${row.attChem}/${row.defChem}</td>
           </tr>
         `;
-      })
-      .join("");
+    }).join("");
   }
-
   function finishLeagueTicker(simRes) {
+    var _a2, _b2, _c, _d, _e, _f, _g;
     clearTimeout(leagueState.tickerTimer);
     leagueState.tickerSkipped = true;
-    $("leagueTickerCard")?.classList.add("hidden");
-    $("leagueBanterBanner")?.classList.remove("hidden");
-
-    const champ = simRes.standings?.[0];
-    const spoon = simRes.standings?.[simRes.standings.length - 1];
+    (_a2 = $("leagueTickerCard")) == null ? void 0 : _a2.classList.add("hidden");
+    (_b2 = $("leagueBanterBanner")) == null ? void 0 : _b2.classList.remove("hidden");
+    const champ = (_c = simRes.standings) == null ? void 0 : _c[0];
+    const spoon = (_d = simRes.standings) == null ? void 0 : _d[simRes.standings.length - 1];
     const wild = simRes.wildestMatch;
-    const isAr = i18n()?.getLang?.() === "ar";
-
+    const isAr = ((_f = (_e = i18n()) == null ? void 0 : _e.getLang) == null ? void 0 : _f.call(_e)) === "ar";
     if (champ) {
       $("leagueChampName").textContent = `🏆 ${champ.teamName}`;
       $("leagueChampMeta").textContent = `${champ.points} pts · ${champ.wins}W-${champ.draws}D-${champ.losses}L · GD ${champ.goalDiff >= 0 ? "+" : ""}${champ.goalDiff}`;
@@ -1456,17 +1334,14 @@
       $("leagueWildestMeta").textContent = `MD ${wild.matchday} · ${isAr ? wild.summaryAr : wild.summaryEn}`;
     }
     renderLeagueStandingsRows(simRes.standings || [], true);
-    $("leagueLiveHighlight")?.classList.add("hidden");
+    (_g = $("leagueLiveHighlight")) == null ? void 0 : _g.classList.add("hidden");
     const deck = $("leagueHighlightsDeck");
     const cards = simRes.eventCards || [];
     if (deck && cards.length) {
-      deck.innerHTML =
-        `<div class="panel-head"><h3>🔥 ${esc(t("khomasyHighlightsTitle"))}</h3></div>` +
-        `<div class="league-hl-grid">` +
-        cards.slice(0, 6).map((c) => {
-          const title = isAr ? (c.titleAr || c.titleEn) : (c.titleEn || c.titleAr);
-          const detail = isAr ? (c.detailAr || c.detailEn) : (c.detailEn || c.detailAr);
-          return `
+      deck.innerHTML = `<div class="panel-head"><h3>🔥 ${esc(t("khomasyHighlightsTitle"))}</h3></div><div class="league-hl-grid">` + cards.slice(0, 6).map((c) => {
+        const title = isAr ? c.titleAr || c.titleEn : c.titleEn || c.titleAr;
+        const detail = isAr ? c.detailAr || c.detailEn : c.detailEn || c.detailAr;
+        return `
             <article class="league-hl-card">
               <img src="${esc(cardArtForKind(c.kind))}" alt="" width="320" height="180" loading="lazy" decoding="async" />
               <div class="league-hl-body">
@@ -1475,60 +1350,54 @@
                 <p>${esc(detail)}</p>
               </div>
             </article>`;
-        }).join("") +
-        `</div>`;
+      }).join("") + `</div>`;
       deck.classList.remove("hidden");
     }
   }
-
   function startLeagueTicker(simRes) {
+    var _a2, _b2, _c, _d;
     const matchdays = simRes.matchdays || [];
     if (!matchdays.length) {
       finishLeagueTicker(simRes);
       return;
     }
-
-    $("leagueTickerCard")?.classList.remove("hidden");
-    $("leagueBanterBanner")?.classList.add("hidden");
-    const isAr = i18n()?.getLang?.() === "ar";
+    (_a2 = $("leagueTickerCard")) == null ? void 0 : _a2.classList.remove("hidden");
+    (_b2 = $("leagueBanterBanner")) == null ? void 0 : _b2.classList.add("hidden");
+    const isAr = ((_d = (_c = i18n()) == null ? void 0 : _c.getLang) == null ? void 0 : _d.call(_c)) === "ar";
     let idx = 0;
-
     const step = () => {
+      var _a3, _b3;
       if (leagueState.tickerSkipped) return;
       if (idx >= matchdays.length) {
         finishLeagueTicker(simRes);
         return;
       }
       const snap = matchdays[idx];
-      const pct = Math.round(((idx + 1) / matchdays.length) * 100);
+      const pct = Math.round((idx + 1) / matchdays.length * 100);
       $("leagueTickerBadge").textContent = t("leagueTickerTitle", {
         md: snap.matchday,
-        total: matchdays.length,
+        total: matchdays.length
       });
       $("leagueTickerHeadline").textContent = isAr ? snap.highlightAr : snap.highlightEn;
       $("leagueTickerFill").style.width = `${pct}%`;
       $("leagueTickerPct").textContent = `${pct}%`;
-
       const fxWrap = $("leagueTickerFixtures");
       if (fxWrap) {
-        fxWrap.innerHTML = (snap.fixtures || [])
-          .map(
-            (fx) => `
+        fxWrap.innerHTML = (snap.fixtures || []).map(
+          (fx) => `
             <div class="league-ticker-fx ${fx.isUpset ? "is-upset" : ""} ${fx.isTitleDecider ? "is-decider" : ""}">
               <span class="fx-team">${esc(fx.homeName)}</span>
               <strong class="fx-score mono">${fx.homeGoals} – ${fx.awayGoals}</strong>
               <span class="fx-team">${esc(fx.awayName)}</span>
             </div>
           `
-          )
-          .join("");
+        ).join("");
       }
-
       const hlEl = $("leagueLiveHighlight");
       const mdCard = (snap.fixtures || []).flatMap((fx) => fx.eventCards || [])[0];
       if (hlEl && mdCard) {
-        const title = isAr ? (mdCard.titleAr || mdCard.titleEn) : (mdCard.titleEn || mdCard.titleAr);
-        const detail = isAr ? (mdCard.detailAr || mdCard.detailEn) : (mdCard.detailEn || mdCard.detailAr);
+        const title = isAr ? mdCard.titleAr || mdCard.titleEn : mdCard.titleEn || mdCard.titleAr;
+        const detail = isAr ? mdCard.detailAr || mdCard.detailEn : mdCard.detailEn || mdCard.detailAr;
         hlEl.innerHTML = `
           <img class="league-live-hl-img" src="${esc(cardArtForKind(mdCard.kind))}" alt="" width="96" height="72" />
           <div class="league-live-hl-copy">
@@ -1536,107 +1405,88 @@
             <span>${esc(detail)}</span>
           </div>`;
         hlEl.classList.remove("hidden");
-        window.ElTashkeelaSfx?.playCardPop?.(mdCard.kind);
+        (_b3 = (_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playCardPop) == null ? void 0 : _b3.call(_a3, mdCard.kind);
       } else if (hlEl) {
         hlEl.classList.add("hidden");
       }
       renderLeagueStandingsRows(snap.standings || [], false);
-      // Pause ~900ms on Title Decider or Biggest Upset, ~360ms on normal matchdays (~5s total!)
       const delay = snap.pauseReason ? 900 : 360;
       idx += 1;
       leagueState.tickerTimer = setTimeout(step, delay);
     };
-
     step();
   }
-
   function renderLeagueFixturesAccordion(simRes) {
     const list = $("leagueFixturesList");
     if (!list) return;
-    list.innerHTML = (simRes.matchdays || [])
-      .map((md) => {
-        const items = (md.fixtures || [])
-          .map(
-            (fx) => `
+    list.innerHTML = (simRes.matchdays || []).map((md) => {
+      const items = (md.fixtures || []).map(
+        (fx) => `
             <div class="league-fx-line">
               <span>${esc(fx.homeName)}</span>
               <strong class="mono">${fx.homeGoals} – ${fx.awayGoals}</strong>
               <span>${esc(fx.awayName)}</span>
             </div>
           `
-          )
-          .join("");
-        return `
+      ).join("");
+      return `
           <div class="league-md-group">
             <div class="league-md-title">MD ${md.matchday}</div>
             ${items}
           </div>
         `;
-      })
-      .join("");
+    }).join("");
   }
-
   function renderLeagueRunItBackBtn(league) {
+    var _a2;
     const btn = $("btnLeagueRunItBack");
     if (!btn) return;
-    const show = league.phase === "finished" && Boolean(league.you?.isHost);
+    const show = league.phase === "finished" && Boolean((_a2 = league.you) == null ? void 0 : _a2.isHost);
     btn.classList.toggle("hidden", !show);
     btn.textContent = t("btnLeagueRunItBack", { n: (league.seasonNumber || 1) + 1 });
   }
-
   async function exportLeagueReceiptPng() {
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
     const league = leagueState.snapshot;
     const simRes = leagueState.simResult;
     if (!league || !simRes) return;
-
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
     canvas.height = 1920;
     const ctx = canvas.getContext("2d");
-
     const drawRR = (x, y, w, h, r) => {
-      if (appBridge()?.drawRoundRect) {
+      var _a3;
+      if ((_a3 = appBridge()) == null ? void 0 : _a3.drawRoundRect) {
         appBridge().drawRoundRect(ctx, x, y, w, h, r);
         return;
       }
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, r);
     };
-
-    // Deep pitch emerald gradient backdrop (zero ads on canvas!)
     const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
     grad.addColorStop(0, "#0b3d1e");
     grad.addColorStop(0.5, "#105c2c");
     grad.addColorStop(1, "#082914");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1080, 1920);
-
-    // Subtle pitch markings
     ctx.strokeStyle = "rgba(255,255,255,0.09)";
     ctx.lineWidth = 4;
     ctx.strokeRect(48, 48, 984, 1824);
     ctx.beginPath();
     ctx.arc(540, 960, 180, 0, Math.PI * 2);
     ctx.stroke();
-
-    // Header
     ctx.fillStyle = "#ffd41a";
     ctx.font = "800 32px 'Nunito', 'Cairo', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(`EL TASHKEELA · التشكيلة · MINI-LEAGUE SEASON ${league.seasonNumber || 1}`, 540, 134);
-
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 58px 'Fredoka', 'Cairo', system-ui, sans-serif";
     ctx.fillText("5-PLAYER LEAGUE RECEIPT", 540, 212);
-
     ctx.fillStyle = "#bbf7d0";
     ctx.font = "700 26px 'JetBrains Mono', monospace";
     ctx.fillText(`CODE ${league.code} · 20 HOME & AWAY MATCHES · SEED #${simRes.seed}`, 540, 266);
-
-    // Champion & Wooden Spoon Banter Cards
-    const champ = simRes.standings?.[0];
-    const spoon = simRes.standings?.[simRes.standings.length - 1];
-
+    const champ = (_a2 = simRes.standings) == null ? void 0 : _a2[0];
+    const spoon = (_b2 = simRes.standings) == null ? void 0 : _b2[simRes.standings.length - 1];
     drawRR(76, 320, 928, 178, 28);
     ctx.fillStyle = "rgba(255, 212, 26, 0.16)";
     ctx.fill();
@@ -1649,37 +1499,33 @@
     ctx.fillText("🏆 CHAMPION · بطل الدوري", 116, 372);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 50px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText((champ?.teamName || "-").slice(0, 26), 116, 434);
+    ctx.fillText(((champ == null ? void 0 : champ.teamName) || "-").slice(0, 26), 116, 434);
     ctx.fillStyle = "#dcfce7";
     ctx.font = "700 24px 'JetBrains Mono', monospace";
     ctx.fillText(
-      `${champ?.points ?? 0} PTS · ${champ?.wins ?? 0}W-${champ?.draws ?? 0}D-${champ?.losses ?? 0}L · GD ${(champ?.goalDiff ?? 0) >= 0 ? "+" : ""}${champ?.goalDiff ?? 0}`,
+      `${(_c = champ == null ? void 0 : champ.points) != null ? _c : 0} PTS · ${(_d = champ == null ? void 0 : champ.wins) != null ? _d : 0}W-${(_e = champ == null ? void 0 : champ.draws) != null ? _e : 0}D-${(_f = champ == null ? void 0 : champ.losses) != null ? _f : 0}L · GD ${((_g = champ == null ? void 0 : champ.goalDiff) != null ? _g : 0) >= 0 ? "+" : ""}${(_h = champ == null ? void 0 : champ.goalDiff) != null ? _h : 0}`,
       116,
       476
     );
-
     drawRR(76, 526, 928, 152, 28);
     ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
     ctx.fill();
     ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
     ctx.lineWidth = 3;
     ctx.stroke();
-    const isArCard = (i18n()?.getLang?.() || "en") === "ar";
+    const isArCard = (((_j = (_i = i18n()) == null ? void 0 : _i.getLang) == null ? void 0 : _j.call(_i)) || "en") === "ar";
     ctx.fillStyle = "#fca5a5";
     ctx.font = "800 24px 'Nunito', 'Cairo', system-ui, sans-serif";
     ctx.fillText(isArCard ? "🥄 الملعقة الخشب · هبوط للدرجة التانية" : "🥄 WOODEN SPOON · RELEGATED", 116, 578);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 44px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText((spoon?.teamName || "-").slice(0, 26), 116, 642);
-
-    // 5-Row Standings Table Card
+    ctx.fillText(((spoon == null ? void 0 : spoon.teamName) || "-").slice(0, 26), 116, 642);
     drawRR(76, 718, 928, 640, 28);
     ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.16)";
     ctx.lineWidth = 2;
     ctx.stroke();
-
     ctx.fillStyle = "#86efac";
     ctx.font = "800 22px 'JetBrains Mono', monospace";
     ctx.fillText("#", 114, 774);
@@ -1688,7 +1534,6 @@
     ctx.fillText("W-D-L", 710, 774);
     ctx.fillText("GD", 826, 774);
     ctx.fillText("PTS", 960, 774);
-
     (simRes.standings || []).forEach((row, i) => {
       const y = 856 + i * 102;
       if (i === 0 || i === 4) {
@@ -1700,12 +1545,10 @@
       ctx.fillStyle = i === 0 ? "#ffd41a" : i === 4 ? "#fca5a5" : "#e2e8f0";
       ctx.font = "800 32px 'JetBrains Mono', monospace";
       ctx.fillText(String(row.rank), 114, y);
-
       ctx.fillStyle = "#ffffff";
       ctx.font = "800 34px 'Fredoka', 'Cairo', system-ui, sans-serif";
       const tag = i === 0 ? " 🏆" : i === 4 ? " 🥄" : "";
       ctx.fillText(`${row.teamName.slice(0, 18)}${tag}`, 174, y);
-
       ctx.textAlign = "right";
       ctx.fillStyle = "#cbd5e1";
       ctx.font = "700 28px 'JetBrains Mono', monospace";
@@ -1715,8 +1558,6 @@
       ctx.font = "800 34px 'JetBrains Mono', monospace";
       ctx.fillText(String(row.points), 960, y);
     });
-
-    // Wildest Match of the Season Card
     const wild = simRes.wildestMatch;
     drawRR(76, 1396, 928, 224, 28);
     ctx.fillStyle = "rgba(255,255,255,0.09)";
@@ -1727,15 +1568,11 @@
     ctx.fillText("🔥 WILDEST MATCH OF THE SEASON · أجن ماتش في الموسم", 116, 1452);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 42px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    const wildLine = wild
-      ? `${wild.homeName} ${wild.homeGoals} – ${wild.awayGoals} ${wild.awayName}`
-      : "-";
+    const wildLine = wild ? `${wild.homeName} ${wild.homeGoals} – ${wild.awayGoals} ${wild.awayName}` : "-";
     ctx.fillText(wildLine.slice(0, 34), 116, 1522);
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "600 24px 'Nunito', 'Cairo', system-ui, sans-serif";
     ctx.fillText(wild ? `Matchday ${wild.matchday} · ${wild.summaryEn.slice(0, 52)}` : "", 116, 1578);
-
-    // Footer
     ctx.textAlign = "center";
     ctx.fillStyle = "#ffd41a";
     ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
@@ -1743,17 +1580,14 @@
     ctx.fillStyle = "rgba(255,255,255,0.88)";
     ctx.font = "700 26px 'JetBrains Mono', monospace";
     ctx.fillText(`eltashkeela.com/league/${league.code}`, 540, 1802);
-
     const shareUrl = `${window.location.origin}/league/${league.code}`;
     try {
-      if (navigator.clipboard?.writeText) {
+      if ((_k = navigator.clipboard) == null ? void 0 : _k.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        appBridge()?.showBanner?.(t("receiptCopiedToast"), "info");
+        (_m = (_l = appBridge()) == null ? void 0 : _l.showBanner) == null ? void 0 : _m.call(_l, t("receiptCopiedToast"), "info");
       }
-    } catch {
-      // Clipboard optional
+    } catch (e) {
     }
-
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     const filename = `eltashkeela-league-${league.code}-s${league.seasonNumber || 1}.png`;
     let sharedNatively = false;
@@ -1764,12 +1598,12 @@
           await navigator.share({
             files: [file],
             title: `El Tashkeela Mini-League ${league.code}`,
-            text: `🏆 ${champ?.teamName || ""} won Season ${league.seasonNumber || 1}! 🥄 ${spoon?.teamName || ""} relegated!\n${shareUrl}`,
+            text: `🏆 ${(champ == null ? void 0 : champ.teamName) || ""} won Season ${league.seasonNumber || 1}! 🥄 ${(spoon == null ? void 0 : spoon.teamName) || ""} relegated!
+${shareUrl}`
           });
           sharedNatively = true;
         }
-      } catch {
-        // Fallback to PNG download
+      } catch (e) {
       }
     }
     if (!sharedNatively) {
@@ -1778,30 +1612,29 @@
       a.href = canvas.toDataURL("image/png");
       a.click();
     }
-    appBridge()?.trackTelemetry?.("sim_shared", {
+    (_o = (_n = appBridge()) == null ? void 0 : _n.trackTelemetry) == null ? void 0 : _o.call(_n, "sim_shared", {
       mode: "league",
       format: league.format,
       matchNumber: league.seasonNumber,
-      shareChannel: "png",
+      shareChannel: "png"
     });
   }
-
   function wireLeagueEvents() {
-    $("tabMode1v1")?.addEventListener("click", () => setHeroModeTab("1v1"));
-    $("tabModeLeague")?.addEventListener("click", () => setHeroModeTab("league"));
-
-    $("btnLeagueFmt5v5")?.addEventListener("click", () => setLeagueFormatPref("5v5"));
-    $("btnLeagueFmt11v11")?.addEventListener("click", () => setLeagueFormatPref("11v11"));
-
-    $("btnStartLocalKhomasy")?.addEventListener("click", startLocalKhomasy);
-    $("btnLeagueQuickFill")?.addEventListener("click", quickFillLocalKhomasy);
-    $("btnCreateLeague")?.addEventListener("click", createLeague);
-    $("joinLeagueForm")?.addEventListener("submit", (e) => {
+    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
+    (_a2 = $("tabMode1v1")) == null ? void 0 : _a2.addEventListener("click", () => setHeroModeTab("1v1"));
+    (_b2 = $("tabModeLeague")) == null ? void 0 : _b2.addEventListener("click", () => setHeroModeTab("league"));
+    (_c = $("btnLeagueFmt5v5")) == null ? void 0 : _c.addEventListener("click", () => setLeagueFormatPref("5v5"));
+    (_d = $("btnLeagueFmt11v11")) == null ? void 0 : _d.addEventListener("click", () => setLeagueFormatPref("11v11"));
+    (_e = $("btnStartLocalKhomasy")) == null ? void 0 : _e.addEventListener("click", startLocalKhomasy);
+    (_f = $("btnLeagueQuickFill")) == null ? void 0 : _f.addEventListener("click", quickFillLocalKhomasy);
+    (_g = $("btnCreateLeague")) == null ? void 0 : _g.addEventListener("click", createLeague);
+    (_h = $("joinLeagueForm")) == null ? void 0 : _h.addEventListener("submit", (e) => {
+      var _a3, _b3;
       e.preventDefault();
-      joinLeague($("joinLeagueCodeInput")?.value || "", ($("leagueTeamNameInput")?.value || "").trim());
+      joinLeague(((_a3 = $("joinLeagueCodeInput")) == null ? void 0 : _a3.value) || "", (((_b3 = $("leagueTeamNameInput")) == null ? void 0 : _b3.value) || "").trim());
     });
-
-    $("btnCopyLeagueLink")?.addEventListener("click", async () => {
+    (_i = $("btnCopyLeagueLink")) == null ? void 0 : _i.addEventListener("click", async () => {
+      var _a3, _b3, _c2, _d2, _e2, _f2;
       if (!leagueState.code) return;
       const url = `${window.location.origin}/league/${leagueState.code}`;
       try {
@@ -1812,18 +1645,18 @@
         setTimeout(() => {
           btn.textContent = prev;
         }, 1800);
-        appBridge()?.trackTelemetry?.("sim_shared", {
+        (_d2 = (_a3 = appBridge()) == null ? void 0 : _a3.trackTelemetry) == null ? void 0 : _d2.call(_a3, "sim_shared", {
           mode: "league",
-          format: leagueState.snapshot?.format || leagueState.formatPref,
-          matchNumber: leagueState.snapshot?.seasonNumber || 1,
-          shareChannel: "link",
+          format: ((_b3 = leagueState.snapshot) == null ? void 0 : _b3.format) || leagueState.formatPref,
+          matchNumber: ((_c2 = leagueState.snapshot) == null ? void 0 : _c2.seasonNumber) || 1,
+          shareChannel: "link"
         });
-      } catch {
-        appBridge()?.showBanner?.(`League link: ${url}`, "info");
+      } catch (e) {
+        (_f2 = (_e2 = appBridge()) == null ? void 0 : _e2.showBanner) == null ? void 0 : _f2.call(_e2, `League link: ${url}`, "info");
       }
     });
-
-    $("btnCopyLeagueViewerLink")?.addEventListener("click", async () => {
+    (_j = $("btnCopyLeagueViewerLink")) == null ? void 0 : _j.addEventListener("click", async () => {
+      var _a3, _b3, _c2, _d2, _e2, _f2;
       if (!leagueState.code) return;
       const url = `${window.location.origin}/league/${leagueState.code}?watch=1`;
       try {
@@ -1834,38 +1667,33 @@
         setTimeout(() => {
           btn.textContent = prev;
         }, 1800);
-        appBridge()?.trackTelemetry?.("sim_shared", {
+        (_d2 = (_a3 = appBridge()) == null ? void 0 : _a3.trackTelemetry) == null ? void 0 : _d2.call(_a3, "sim_shared", {
           mode: "league",
-          format: leagueState.snapshot?.format || leagueState.formatPref,
-          matchNumber: leagueState.snapshot?.seasonNumber || 1,
-          shareChannel: "viewer_link",
+          format: ((_b3 = leagueState.snapshot) == null ? void 0 : _b3.format) || leagueState.formatPref,
+          matchNumber: ((_c2 = leagueState.snapshot) == null ? void 0 : _c2.seasonNumber) || 1,
+          shareChannel: "viewer_link"
         });
-      } catch {
-        appBridge()?.showBanner?.(`Viewer link: ${url}`, "info");
+      } catch (e) {
+        (_f2 = (_e2 = appBridge()) == null ? void 0 : _e2.showBanner) == null ? void 0 : _f2.call(_e2, `Viewer link: ${url}`, "info");
       }
     });
-
-    $("btnLeaveLeague")?.addEventListener("click", () => leaveLeague());
-    $("btnLeagueStartNow")?.addEventListener("click", () => sendAction({ type: "start_draft" }));
-    $("btnLeagueForcePick")?.addEventListener("click", () => sendAction({ type: "force_pick" }));
-
-    $("leagueSearchInput")?.addEventListener("input", (e) => {
+    (_k = $("btnLeaveLeague")) == null ? void 0 : _k.addEventListener("click", () => leaveLeague());
+    (_l = $("btnLeagueStartNow")) == null ? void 0 : _l.addEventListener("click", () => sendAction({ type: "start_draft" }));
+    (_m = $("btnLeagueForcePick")) == null ? void 0 : _m.addEventListener("click", () => sendAction({ type: "force_pick" }));
+    (_n = $("leagueSearchInput")) == null ? void 0 : _n.addEventListener("input", (e) => {
       if (leagueState.snapshot) {
         renderLeagueCandidates(leagueState.snapshot, e.target.value);
       }
     });
-
-    $("btnSkipLeagueTicker")?.addEventListener("click", () => {
+    (_o = $("btnSkipLeagueTicker")) == null ? void 0 : _o.addEventListener("click", () => {
       if (leagueState.simResult) finishLeagueTicker(leagueState.simResult);
     });
-
-    $("btnShareLeagueReceipt")?.addEventListener("click", exportLeagueReceiptPng);
-
-    $("btnLeagueRunItBack")?.addEventListener("click", () => {
-      const order = leagueState.simResult?.standingsOrder || leagueState.snapshot?.standingsOrder;
+    (_p = $("btnShareLeagueReceipt")) == null ? void 0 : _p.addEventListener("click", exportLeagueReceiptPng);
+    (_q = $("btnLeagueRunItBack")) == null ? void 0 : _q.addEventListener("click", () => {
+      var _a3, _b3;
+      const order = ((_a3 = leagueState.simResult) == null ? void 0 : _a3.standingsOrder) || ((_b3 = leagueState.snapshot) == null ? void 0 : _b3.standingsOrder);
       sendAction({ type: "run_it_back", standingsOrder: order });
     });
-
     window.addEventListener("eltashkeela:langchange", () => {
       if (leagueState.active && leagueState.snapshot) {
         renderLeagueBar(leagueState.snapshot);
@@ -1878,19 +1706,15 @@
       }
     });
   }
-
   window.ElTashkeelaLeague = {
     createLeague,
     joinLeague,
     leaveLeague,
-    setHeroModeTab,
+    setHeroModeTab
   };
-
   wireLeagueEvents();
-
-  // If boot() already finished before league.js loaded and URL is /league/<CODE>, join now.
   const m = window.location.pathname.match(/^\/league\/([A-Za-z0-9]{4,10})\/?$/);
-  if (m && appBridge()?.isWasmReady?.()) {
+  if (m && ((_b = (_a = appBridge()) == null ? void 0 : _a.isWasmReady) == null ? void 0 : _b.call(_a))) {
     joinLeague(m[1]);
   }
 })();

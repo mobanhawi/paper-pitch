@@ -1900,6 +1900,17 @@ function renderDraftBar() {
       $("draftPickerBody").classList.add("hidden");
       $("draftWaitingOpponent").classList.remove("hidden");
       $("draftWaitingText").textContent = waitMsg;
+      window.ElTashkeelaMindGames?.renderMindGamesBar?.({
+        active: true,
+        isLive: true,
+        liveRoom: room,
+        sendLiveAction,
+        slot,
+        matchup: state.matchup,
+        catalog: state.catalog,
+        findPlayerClash,
+        isPlayerBanned: isPlayerBannedInRoom,
+      });
     }
 
     renderPitchGhostSlot();
@@ -2281,6 +2292,8 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
   window.ElTashkeelaMindGames?.renderMindGamesBar?.({
     active: state.draft.active || state.live.active,
     isLive: state.live.active,
+    liveRoom: state.live.room,
+    sendLiveAction,
     isGhost: state.ghost.active,
     isDaily: Boolean(state.daily?.active),
     step: state.draft.step,

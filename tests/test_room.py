@@ -537,5 +537,47 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(info["blueStatus"], "reconnecting")
 
 
+    def test_war_of_nerves_trump_cards_draw_secrecy_and_play(self) -> None:
+        room = create_room_state("TRUMP1", now_ms=10_000)
+        assign_seat(room, "red_tok", "Red FC", now_ms=10_100)
+        assign_seat(room, "blue_tok", "Blue FC", now_ms=10_200)
+        _complete_ban_round(room)
+
+        # Red draws slot 0 from shuffled deck; Blue cannot see Red's secret cardId
+        res = apply_action(room, "red", {"type": "draw_trump_card", "slot": 0}, now_ms=10_300)
+        self.assertEqual(res["kind"], "broadcast")
+        red_snap = build_snapshot(room, "red", {"redOnline": True, "blueOnline": True})
+        blue_snap = build_snapshot(room, "blue", {"redOnline": True, "blueOnline": True})
+        self.assertIn(red_snap["trumpState"]["yourCardId"], ("daght", "a3sabo", "khatf", "hakam"))
+        self.assertFalse(red_snap["trumpState"]["yourUsed"])
+        self.assertTrue(blue_snap["trumpState"]["oppDrawn"])
+        self.assertIsNone(blue_snap["trumpState"]["oppCardId"])
+
+        # Force deterministic card for testing daght (block)
+        room["trumpCards"]["red"]["cardId"] = "daght"
+        res_play = apply_action(
+            room,
+            "red",
+            {"type": "play_trump_card", "player": {"name": "Mohamed Salah", "pos": "RW", "ovr": 90}},
+            now_ms=10_400,
+        )
+        self.assertEqual(res_play["kind"], "broadcast")
+        self.assertTrue(any(b["name"] == "Mohamed Salah" for b in room["bans"]))
+        # Playing twice must error
+        res_again = apply_action(
+            room,
+            "red",
+            {"type": "play_trump_card", "player": {"name": "Lionel Messi", "pos": "RW", "ovr": 93}},
+            now_ms=10_500,
+        )
+        self.assertEqual(res_again["kind"], "error")
+
+        # Rematch resets trumpCards for both seats
+        apply_action(room, "red", {"type": "rematch"}, now_ms=11_000)
+        snap_after = build_snapshot(room, "red", {"redOnline": True, "blueOnline": True})
+        self.assertIsNone(snap_after["trumpState"]["yourCardId"])
+        self.assertFalse(snap_after["trumpState"]["yourUsed"])
+
+
 if __name__ == "__main__":
     unittest.main()

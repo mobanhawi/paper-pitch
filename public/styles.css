@@ -10,7 +10,7 @@
   --navy: #0b2a6b;
   --ink: #112240;
   --ink-2: #3d4f6a;
-  --ink-muted: #64748b;
+  --ink-muted: #525861;
   --rule: #e3dac6;
   --rule-strong: #c8bc9f;
 
@@ -105,7 +105,7 @@ body::before {
   top: 0;
   z-index: 30;
   background: rgba(250, 246, 236, 0.94);
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
   border-bottom: 2px solid var(--rule);
 }
 
@@ -2287,7 +2287,7 @@ h3 {
 
 .modal::backdrop {
   background: rgba(11, 42, 107, 0.48);
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
 }
 
 .modal-box {

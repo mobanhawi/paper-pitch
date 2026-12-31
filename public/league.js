@@ -616,6 +616,16 @@
 
     ws.addEventListener("open", () => {
       leagueState.reconnectAttempts = 0;
+      clearInterval(leagueState.pingTimer);
+      leagueState.pingTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({ type: "ping" }));
+          } catch {
+            // Ignore transient send error
+          }
+        }
+      }, 25000);
     });
 
     ws.addEventListener("message", (ev) => {
@@ -625,6 +635,7 @@
       } catch {
         return;
       }
+      if (msg.type === "pong") return;
       if (msg.type === "league_state" && msg.league) {
         handleLeagueSnapshot(msg.league);
       } else if (msg.type === "error" && msg.message) {
@@ -633,6 +644,7 @@
     });
 
     ws.addEventListener("close", () => {
+      clearInterval(leagueState.pingTimer);
       if (!leagueState.active || leagueState.code !== code) return;
       leagueState.reconnectAttempts += 1;
       const delay = Math.min(8000, 600 * Math.pow(1.6, leagueState.reconnectAttempts));
@@ -654,6 +666,7 @@
     leagueState.simKey = null;
     leagueState.simResult = null;
     clearTimeout(leagueState.reconnectTimer);
+    clearInterval(leagueState.pingTimer);
     clearInterval(leagueState.countdownTimer);
     clearTimeout(leagueState.tickerTimer);
     if (leagueState.ws) {
@@ -786,6 +799,7 @@
       }
     }
     $("btnCopyLeagueLink")?.classList.toggle("hidden", Boolean(league.localMode));
+    $("btnCopyLeagueViewerLink")?.classList.toggle("hidden", Boolean(league.localMode));
     const waBtn = $("btnLeagueWhatsAppNudge");
     if (waBtn) {
       waBtn.classList.toggle("hidden", Boolean(league.localMode));
@@ -1087,7 +1101,7 @@
         const form = inferLeagueSquadFormation(players);
         const cap = findLeagueSquadCaptain(team);
         const picksTxt = players.map((p) => `${p.name} (${p.assignedPos || p.pos})`).join(", ");
-        const canEdit = !league.you?.isSpectator && (league.localMode || league.you?.seatIdx === players.teamIdx || league.teams.indexOf(team) === league.you?.seatIdx);
+        const canEdit = !league.you?.isSpectator && (league.localMode || league.teams.indexOf(team) === league.you?.seatIdx);
         const tac = team.tactic || "auto";
         const setupHtml = canEdit && players.length
           ? `<div class="league-quick-setup" data-setup-seat="${league.teams.indexOf(team)}">` +
@@ -1802,6 +1816,28 @@
         });
       } catch {
         appBridge()?.showBanner?.(`League link: ${url}`, "info");
+      }
+    });
+
+    $("btnCopyLeagueViewerLink")?.addEventListener("click", async () => {
+      if (!leagueState.code) return;
+      const url = `${window.location.origin}/league/${leagueState.code}?watch=1`;
+      try {
+        await navigator.clipboard.writeText(url);
+        const btn = $("btnCopyLeagueViewerLink");
+        const prev = btn.textContent;
+        btn.textContent = t("btnCopied");
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1800);
+        appBridge()?.trackTelemetry?.("sim_shared", {
+          mode: "league",
+          format: leagueState.snapshot?.format || leagueState.formatPref,
+          matchNumber: leagueState.snapshot?.seasonNumber || 1,
+          shareChannel: "viewer_link",
+        });
+      } catch {
+        appBridge()?.showBanner?.(`Viewer link: ${url}`, "info");
       }
     });
 

@@ -10,7 +10,7 @@
   --bg-inset: #e8e0ce;
   --ink-primary: #121417;
   --ink-secondary: #3b4048;
-  --ink-muted: #666c75;
+  --ink-muted: #525861;
   --border-ink: #121417;
   --border-rule: #cfc5b0;
   --turf-primary: #0e6334;
@@ -3336,7 +3336,7 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
   justify-content: center;
   padding: 0.9rem;
   background: rgba(18, 20, 23, 0.74);
-  backdrop-filter: blur(4px);
+  backdrop-filter: none;
 }
 
 .expert-modal-backdrop.hidden {
@@ -3759,7 +3759,7 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
   justify-content: center;
   padding: 1rem;
   background: rgba(18, 20, 23, 0.74);
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
   overflow-y: auto;
   box-sizing: border-box;
 }
@@ -5300,6 +5300,225 @@ html[dir="rtl"] .join-picker-kicker {
     grid-template-columns: 1fr;
   }
 }
+
+/* ========================================================================== */
+/* PR #40: Phase 3 Mobile Ergonomics, Stepper, Guided Hints, Contrast & Motion */
+/* ========================================================================== */
+
+/* 4-Step Match Flow Stepper */
+.match-flow-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  background: #fcf9f2;
+  border: 2px solid #121417;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #121417;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.match-flow-stepper::-webkit-scrollbar { display: none; }
+
+.flow-step-chip {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #525861;
+  white-space: nowrap;
+}
+
+.flow-step-chip.is-active {
+  background: #121417;
+  color: #eab308;
+}
+
+.flow-step-chip.is-done {
+  background: #dcfce7;
+  color: #0e6334;
+}
+
+/* Toggleable Guided Hint Bar */
+.guided-hint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  background: #fef9e7;
+  border: 1.5px solid #b45309;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #121417;
+}
+
+.guided-hint-toggle {
+  appearance: none;
+  border: 1.5px solid #121417;
+  border-radius: 999px;
+  background: #fcf9f2;
+  color: #121417;
+  padding: 3px 9px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.guided-hint-toggle.is-on {
+  background: #121417;
+  color: #eab308;
+}
+
+/* Tappable ? Rating Help Popover */
+.rating-help-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid #121417;
+  background: #eab308;
+  color: #121417;
+  font-family: var(--font-mono, "JetBrains Mono", monospace);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  vertical-align: middle;
+  margin-inline-start: 4px;
+}
+
+.rating-help-popover {
+  margin: 6px 0 10px;
+  padding: 10px 12px;
+  background: #121417;
+  color: #fcf9f2;
+  border: 2px solid #eab308;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rating-help-popover strong {
+  color: #eab308;
+}
+
+/* High-contrast Captain badge & Khomasy Amber contrast */
+.token-captain {
+  background: #eab308 !important;
+  color: #121417 !important;
+  border: 1.5px solid #121417 !important;
+  font-weight: 900 !important;
+}
+
+.league-seat-chip.seat-amber,
+.khomasy-amber-text {
+  color: #92400e !important;
+}
+
+/* Scrollable Draft Pool bar with inline-end fade mask (LTR & RTL safe) */
+.draft-theme-row {
+  overflow-x: auto;
+  flex-wrap: nowrap !important;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding-inline-end: 20px;
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+}
+html[dir="rtl"] .draft-theme-row {
+  -webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+}
+.draft-theme-row::-webkit-scrollbar { display: none; }
+.draft-theme-pills {
+  display: flex;
+  flex-wrap: nowrap !important;
+  gap: 6px;
+  min-width: max-content;
+}
+.draft-theme-pills .theme-pill {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Compact non-colliding 11v11 mobile pitch tokens (<480px) */
+@media (max-width: 480px) {
+  body.mobile-drafting .pitch-frame {
+    max-height: 60vh !important;
+  }
+  body.mobile-drafting #matchFlowStepper {
+    order: 0;
+  }
+  body.mobile-drafting #guidedHintBar {
+    order: 1;
+  }
+  .soccer-pitch {
+    aspect-ratio: 4 / 5.35 !important;
+    max-height: 57vh !important;
+  }
+  .pitch-token .token-avatar {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .pitch-token .token-plate {
+    padding: 1px 4px !important;
+    max-width: 62px !important;
+  }
+  .pitch-token .token-name {
+    font-size: 0.58rem !important;
+    line-height: 1.05 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 56px !important;
+  }
+  .pitch-token .token-pos {
+    font-size: 0.52rem !important;
+  }
+  .pitch-token .token-ovr {
+    font-size: 0.56rem !important;
+    padding: 0 3px !important;
+  }
+  .soccer-pitch:not(.is-chem-xray) .token-chem-pips {
+    display: none !important;
+  }
+  .flow-step-chip {
+    font-size: 0.64rem;
+    padding: 4px 5px;
+  }
+}
+
+/* Global reduced-motion respect */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 
 
 

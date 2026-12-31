@@ -1542,9 +1542,10 @@ function getPitchShortName(name) {
   const clean = String(name || "")
     .replace(/\s*\([^)]*\)\s*$/, "")
     .trim();
+  const isCompactMobile = typeof window !== "undefined" && window.innerWidth < 480;
   const isArabic = /[\u0600-\u06ff]/.test(clean);
   if (isArabic) {
-    if (clean.length <= 14) return clean;
+    if (!isCompactMobile && clean.length <= 14) return clean;
     const parts = clean.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) {
       const last = parts[parts.length - 1];
@@ -1555,10 +1556,10 @@ function getPitchShortName(name) {
       }
       return last.length <= 14 ? last : `${last.slice(0, 13)}…`;
     }
-    return `${clean.slice(0, 13)}…`;
+    return clean.length <= 14 ? clean : `${clean.slice(0, 13)}…`;
   }
-  if (clean.length <= 12) return clean;
-  const parts = clean.split(/\s+/);
+  if (!isCompactMobile && clean.length <= 12) return clean;
+  const parts = clean.split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     const last = parts[parts.length - 1];
     const prev = parts[parts.length - 2];
@@ -1568,7 +1569,7 @@ function getPitchShortName(name) {
     }
     return last.length <= 13 ? last : `${last.slice(0, 11)}…`;
   }
-  return `${clean.slice(0, 11)}…`;
+  return clean.length <= 12 ? clean : `${clean.slice(0, 11)}…`;
 }
 
 function formatEraPillLabel(player) {
@@ -2058,9 +2059,6 @@ function searchLocalCatalog(query, opts = {}) {
 }
 
 // --- 100% Offline-First Catalog (Zero Runtime External API Calls) ---
-async function searchGlobalFootballers() {
-  return [];
-}
 
 // --- Convert Catalog / Global / Custom Pick into a ResolvedPlayer ---
 function buildResolvedFromSelection(pick, teamIdx, assignedPos, coords) {
@@ -2273,31 +2271,16 @@ function attachPlayerAutocomplete({
       theme: activeTheme,
       limit: 7,
     });
+    renderMenu(query, local, [], false);
+  };
 
-    const trimmed = query.trim();
-    const shouldSearchGlobal = activeTheme === "all" && trimmed.length >= (ARABIC_RE.test(trimmed) ? 2 : 3);
-
-    renderMenu(query, local, [], shouldSearchGlobal);
-
+  const debouncedSearch = () => {
     clearTimeout(debounceTimer);
-    if (abortCtrl) {
-      abortCtrl.abort();
-      abortCtrl = null;
-    }
-
-    if (shouldSearchGlobal) {
-      debounceTimer = setTimeout(async () => {
-        abortCtrl = new AbortController();
-        const globalHits = await searchGlobalFootballers(trimmed, abortCtrl.signal);
-        if (inputEl.value.trim() === trimmed && !menuEl.classList.contains("hidden")) {
-          renderMenu(query, local, globalHits, false);
-        }
-      }, 240);
-    }
+    debounceTimer = setTimeout(triggerSearch, 120);
   };
 
   inputEl.addEventListener("focus", triggerSearch);
-  inputEl.addEventListener("input", triggerSearch);
+  inputEl.addEventListener("input", debouncedSearch);
 
   inputEl.addEventListener("keydown", (e) => {
     if (menuEl.classList.contains("hidden")) {
@@ -3315,6 +3298,7 @@ function closeDraftMode() {
   state.draft.focusedSlotIdx = null;
   document.body.classList.remove("mobile-drafting");
   $("draftBar").classList.add("hidden");
+  updateMatchFlowStepper();
   renderPitchGhostSlot();
 }
 
@@ -3571,7 +3555,114 @@ function renderCaptainPanel(room) {
   }
 }
 
+const GUIDED_HINTS_KEY = "eltashkeela_guided_hints_v1";
+
+function isGuidedHintsEnabled() {
+  try {
+    const val = localStorage.getItem(GUIDED_HINTS_KEY);
+    return val === null ? true : val !== "0";
+  } catch {
+    return true;
+  }
+}
+
+function setGuidedHintsEnabled(enabled) {
+  try {
+    localStorage.setItem(GUIDED_HINTS_KEY, enabled ? "1" : "0");
+  } catch {
+    // Ignore storage quota errors
+  }
+  updateMatchFlowStepper();
+}
+
+function updateMatchFlowStepper() {
+  const stepper = $("matchFlowStepper");
+  const hintBar = $("guidedHintBar");
+  const hintText = $("guidedHintText");
+  const hintBtn = $("btnGuidedHintsToggle");
+  if (!stepper || !hintBar) return;
+
+  const isLive = Boolean(state.live.active && state.live.room);
+  const room = isLive ? state.live.room : null;
+  const activeDraft = isLive
+    ? Boolean(room && room.phase !== "lobby" && room.phase !== "finished")
+    : Boolean(state.draft.active);
+
+  if (!activeDraft) {
+    stepper.classList.add("hidden");
+    hintBar.classList.add("hidden");
+    return;
+  }
+
+  let stepIdx = 1; // 0=ban, 1=draft, 2=locker, 3=kickoff
+  let hintKey = "hintDraft";
+  if (isLive) {
+    if (room.phase === "banning") {
+      stepIdx = 0;
+      hintKey = "hintBan";
+    } else if (room.phase === "drafting") {
+      stepIdx = 1;
+      hintKey = "hintDraft";
+    } else if (room.phase === "captain") {
+      stepIdx = 2;
+      hintKey = "hintLocker";
+    } else {
+      stepIdx = 3;
+      hintKey = "hintKickoff";
+    }
+  } else {
+    const isSingle = Boolean(state.daily?.active || state.ghost.active);
+    if (!isSingle && (state.draft.localBanTurn === 0 || state.draft.localBanTurn === 1)) {
+      stepIdx = 0;
+      hintKey = "hintBan";
+    } else if (getCurrentDraftSlot()) {
+      stepIdx = 1;
+      hintKey = "hintDraft";
+    } else {
+      const capDone = isSingle
+        ? Boolean(state.matchup?.teams?.[1]?.captainId)
+        : Boolean(state.matchup?.teams?.[0]?.captainId && state.matchup?.teams?.[1]?.captainId);
+      const locked = Array.isArray(state.draft.lockerSetupLocked) && (isSingle ? state.draft.lockerSetupLocked[1] : (state.draft.lockerSetupLocked[0] && state.draft.lockerSetupLocked[1]));
+      if (capDone && locked) {
+        stepIdx = 3;
+        hintKey = "hintKickoff";
+      } else {
+        stepIdx = 2;
+        hintKey = "hintLocker";
+      }
+    }
+  }
+
+  stepper.classList.remove("hidden");
+  const keys = ["ban", "draft", "locker", "kickoff"];
+  stepper.querySelectorAll(".flow-step-chip").forEach((chip) => {
+    const idx = keys.indexOf(chip.dataset.flowStep);
+    chip.classList.toggle("is-active", idx === stepIdx);
+    chip.classList.toggle("is-done", idx >= 0 && idx < stepIdx);
+  });
+
+  const hintsOn = isGuidedHintsEnabled();
+  hintBar.classList.remove("hidden");
+  if (hintText) {
+    hintText.textContent = hintsOn ? t(hintKey) : t("guidedHintsOffMsg");
+    hintText.classList.toggle("hidden", !hintsOn);
+  }
+  if (hintBtn) {
+    hintBtn.classList.toggle("is-on", hintsOn);
+    hintBtn.setAttribute("aria-pressed", hintsOn ? "true" : "false");
+    hintBtn.textContent = hintsOn ? t("guidedHintsOn") : t("guidedHintsOff");
+  }
+}
+
 function renderDraftBar() {
+  try {
+    renderDraftBarInner();
+  } finally {
+    updateMatchFlowStepper();
+  }
+}
+
+function renderDraftBarInner() {
   const bar = $("draftBar");
   if (!bar) return;
 
@@ -3667,6 +3758,7 @@ function renderDraftBar() {
 
     const slot = room.currentSlot;
     if (!slot || room.phase === "ready") {
+      document.body.classList.remove("mobile-drafting");
       bar.className = "draft-bar turn-done";
       $("draftStepBadge").textContent = t("draftDoneBadge", { total });
       $("draftTurnTitle").textContent = t("draftCompleteTitle");
@@ -3890,6 +3982,7 @@ function renderDraftBar() {
   const slot = getCurrentDraftSlot();
   if (!slot) {
     stopDraftPickTimer();
+    document.body.classList.remove("mobile-drafting");
     bar.className = "draft-bar turn-done";
     $("draftStepBadge").textContent = t("draftDoneBadge", { total });
     $("draftTurnTitle").textContent = t("draftCompleteTitle");
@@ -4608,6 +4701,7 @@ function connectLiveSocket(code, teamName = "", opts = {}) {
   state.live.ws = ws;
 
   ws.addEventListener("open", () => {
+    state.live.reconnectAttempts = 0;
     hideBanner();
     clearInterval(state.live.pingTimer);
     state.live.pingTimer = setInterval(() => {
@@ -4641,12 +4735,14 @@ function connectLiveSocket(code, teamName = "", opts = {}) {
   ws.addEventListener("close", () => {
     clearInterval(state.live.pingTimer);
     if (state.live.active && state.live.code === code) {
+      state.live.reconnectAttempts = (state.live.reconnectAttempts || 0) + 1;
+      const delay = Math.min(8000, 1000 * Math.pow(1.6, state.live.reconnectAttempts - 1));
       clearTimeout(state.live.reconnectTimer);
       state.live.reconnectTimer = setTimeout(() => {
         if (state.live.active && state.live.code === code) {
           connectLiveSocket(code, "", opts);
         }
-      }, 2000);
+      }, delay);
     }
   });
 }
@@ -4687,6 +4783,7 @@ function leaveLiveRoom() {
   $("pitchSectionNote").textContent = t("sectionNote");
   $("btnSimulateLabel").textContent = t("btnKickoff");
   $("draftBar")?.classList.add("hidden");
+  updateMatchFlowStepper();
   if (window.location.pathname.startsWith("/room/")) {
     window.history.pushState({}, "", "/");
   }
@@ -5648,13 +5745,28 @@ function unpackPlayerCatalog(raw) {
 }
 
 // --- Bootstrapping Simulator & Player Catalog ---
-async function boot() {
+async function boot(retryCount = 0) {
   try {
     const go = new Go();
-    const [wasmRes, catalogRes] = await Promise.all([
-      WebAssembly.instantiateStreaming(fetch("/sim.wasm"), go.importObject),
+    const [wasmFetchRes, catalogRes] = await Promise.all([
+      fetch("/sim.wasm"),
       fetch("/players.min.json"),
     ]);
+    if (!wasmFetchRes.ok) throw new Error(`sim.wasm HTTP ${wasmFetchRes.status}`);
+    if (!catalogRes.ok) throw new Error(`players.min.json HTTP ${catalogRes.status}`);
+
+    let wasmRes;
+    if (typeof WebAssembly.instantiateStreaming === "function") {
+      try {
+        wasmRes = await WebAssembly.instantiateStreaming(wasmFetchRes.clone(), go.importObject);
+      } catch {
+        const bytes = await wasmFetchRes.arrayBuffer();
+        wasmRes = await WebAssembly.instantiate(bytes, go.importObject);
+      }
+    } else {
+      const bytes = await wasmFetchRes.arrayBuffer();
+      wasmRes = await WebAssembly.instantiate(bytes, go.importObject);
+    }
     go.run(wasmRes.instance);
 
     const catalogText = await catalogRes.text();
@@ -5680,11 +5792,21 @@ async function boot() {
     state.catalogCount = initOut.count;
     setStatusBadge(t("statusReady", { count: initOut.count }), "is-ready");
 
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "https:" ||
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1")
+    ) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
     window.ElTashkeelaApp = {
       getCatalog: () => state.catalog,
       getManagers: () => state.managers,
       getStadiums: () => state.stadiums,
       isWasmReady: () => state.wasmReady,
+      isTeamMaskedInAhwa,
       trackTelemetry,
       showBanner,
       escapeHtml,
@@ -5718,6 +5840,11 @@ async function boot() {
       tryLoadSharedMatchupFromHash();
     }
   } catch (err) {
+    if (retryCount < 1) {
+      console.warn("Boot failed, retrying once in 1.2s:", err);
+      setTimeout(() => boot(retryCount + 1), 1200);
+      return;
+    }
     console.error("Failed to initialize game:", err);
     setStatusBadge(t("statusError"), "is-error");
     showBanner("The pitch is still waking up · try refreshing the page.", "error");
@@ -6349,9 +6476,6 @@ function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
   return `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Pitch activity heat map and shot map">
       <defs>
-        <filter id="hmBlur" x="-25%" y="-25%" width="150%" height="150%">
-          <feGaussianBlur stdDeviation="8" />
-        </filter>
         <clipPath id="pitchClip">
           <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" rx="10" />
         </clipPath>
@@ -6363,7 +6487,7 @@ function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
             ? `<rect x="${pad}" y="${pad + (i * ph) / 8}" width="${pw}" height="${ph / 8}" fill="rgba(255,255,255,0.06)" />`
             : ""
         ).join("")}
-        <g filter="url(#hmBlur)">${heatCircles.join("")}</g>
+        <g>${heatCircles.join("")}</g>
       </g>
       <rect x="${pad}" y="${pad}" width="${pw}" height="${ph}" rx="10" fill="none" stroke="rgba(255,255,255,0.82)" stroke-width="1.6" />
       <line x1="${pad}" y1="${h / 2}" x2="${w - pad}" y2="${h / 2}" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" />
@@ -6646,6 +6770,7 @@ function showResultOutcomeModal(res) {
 
 function closeResultOutcomeModal() {
   $("resultOutcomeModal")?.classList.add("hidden");
+  $("btnSkipReveal")?.classList.add("hidden");
 }
 
 function openHalftimeAdjustModal(curRes, resumeCb) {
@@ -7541,7 +7666,7 @@ function renderResults(res) {
     let userWon = res.winsA >= res.winsB;
     if (role === "red") userWon = res.winsB > res.winsA;
     else if (role === "blue") userWon = res.winsA > res.winsB;
-    else if (state.daily?.active || state.ghost?.active) userWon = res.winsB > res.winsA;
+    else if (state.daily?.active || state.ghost?.active || (!state.live.active && state.draft?.ahwaOpponentMode === "ai")) userWon = res.winsB > res.winsA;
     window.ElTashkeelaTitles.recordMatchOutcome({ won: userWon, titleId: titleObj?.id || "" });
   }
 
@@ -7646,10 +7771,10 @@ function renderResults(res) {
     .join("");
 
   const awards = [
-    { badge: "/assets/badge-mvp.png", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${formatRating(p.avgRating)} avg rating · ${p.motmAwards} MOTM` },
-    { badge: "/assets/badge-golden-boot.png", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
-    { badge: "/assets/badge-playmaker.png", title: "Top Playmaker", p: res.playmaker, stat: (p) => `${p.assists} assists · ${p.goals} goals` },
-    { badge: "/assets/badge-golden-glove.png", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
+    { badge: "/assets/badge-mvp.webp", title: "Player of the Tournament", p: res.tournamentMvp, stat: (p) => `${formatRating(p.avgRating)} avg rating · ${p.motmAwards} MOTM` },
+    { badge: "/assets/badge-golden-boot.webp", title: "Golden Boot", p: res.goldenBoot, stat: (p) => `${p.goals} goals · ${p.assists} assists` },
+    { badge: "/assets/badge-playmaker.webp", title: "Top Playmaker", p: res.playmaker, stat: (p) => `${p.assists} assists · ${p.goals} goals` },
+    { badge: "/assets/badge-golden-glove.webp", title: "Golden Glove", p: res.goldenGlove, stat: (p) => `${p.cleanSheets} clean sheets · ${p.saves} saves` },
   ];
 
   $("awardsGrid").innerHTML = awards
@@ -7899,6 +8024,23 @@ function wireEvents() {
       trackTelemetry("sim_shared", { mode: "1v1", matchNumber: state.live.room?.matchNumber, shareChannel: "link" });
     } catch {
       showBanner(`Invite link: ${url}`, "info");
+    }
+  });
+
+  $("btnCopyViewerLink")?.addEventListener("click", async () => {
+    if (!state.live.code) return;
+    const url = `${window.location.origin}/room/${state.live.code}?watch=1`;
+    try {
+      await navigator.clipboard.writeText(url);
+      const btn = $("btnCopyViewerLink");
+      const prev = btn.textContent;
+      btn.textContent = t("btnCopied");
+      setTimeout(() => {
+        btn.textContent = prev;
+      }, 1800);
+      trackTelemetry("sim_shared", { mode: "1v1", matchNumber: state.live.room?.matchNumber, shareChannel: "viewer_link" });
+    } catch {
+      showBanner(`Viewer link: ${url}`, "info");
     }
   });
 
@@ -8293,12 +8435,31 @@ function wireEvents() {
   $("resultOutcomeModal")?.addEventListener("click", (e) => {
     if (e.target === $("resultOutcomeModal")) closeResultOutcomeModal();
   });
+  const toggleRatingHelp = (forceOpen) => {
+    const pop = $("ratingHelpPopover");
+    const btn = $("btnRatingInfoA");
+    if (!pop || !btn) return;
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !willOpen);
+    btn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  };
+  $("btnRatingInfoA")?.addEventListener("click", () => toggleRatingHelp());
+  $("btnCloseRatingHelp")?.addEventListener("click", () => toggleRatingHelp(false));
+  $("btnGuidedHintsToggle")?.addEventListener("click", () => {
+    setGuidedHintsEnabled(!isGuidedHintsEnabled());
+    window.ElTashkeelaSfx?.playClick?.();
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (expertModalState.open && !state.live.active) {
         closeExpertAnalysisModal();
       } else if (!$("resultOutcomeModal")?.classList.contains("hidden")) {
         closeResultOutcomeModal();
+      } else if (!$("playerStatDrawer")?.classList.contains("hidden")) {
+        closePlayerStatDrawer();
+      } else if (!$("ratingHelpPopover")?.classList.contains("hidden")) {
+        toggleRatingHelp(false);
       }
     }
   });
@@ -8403,6 +8564,19 @@ function wireEvents() {
       hintsTitle: "Winning Tips",
       hintsFullGuideBtn: "Open Full Playbook",
       hintsCloseBtn: "Close",
+      btnCopyViewerLink: "Copy Viewer Link",
+      flowStepBan: "1. Ban",
+      flowStepDraft: "2. Pick XI",
+      flowStepLocker: "3. Locker Room",
+      flowStepKickoff: "4. Kick Off",
+      guidedHintsOn: "Hints: On",
+      guidedHintsOff: "Hints: Off",
+      guidedHintsOffMsg: "Hints paused",
+      hintBan: "Ban 1 danger star before Pick #1, or tap Skip Ban to jump right in.",
+      hintDraft: "Pick cards that boost your Club & Country links (+3 each, +7 both) and watch your budget.",
+      hintLocker: "Pick your Captain (C), Playstyle, Coach, and Home Stadium before kickoff.",
+      hintKickoff: "Both squads are locked! Check your War of Nerves card or tap Go to Kick Off.",
+      ratingHelpBody: "Team Rating (1500 to 2100+) measures full XI strength with Chemistry, Manager, Stadium, and Fitness combined. ATT / MID / DEF / GK (0 to 99) show each line's raw average.",
     },
     {
       lobbyPoolLbl: "الدوري",
@@ -8423,6 +8597,19 @@ function wireEvents() {
       hintsTitle: "تلميحات الفوز",
       hintsFullGuideBtn: "افتح دليل اللعب الكامل",
       hintsCloseBtn: "إغلاق",
+      btnCopyViewerLink: "نسخ رابط المشاهدة",
+      flowStepBan: "١. حظر",
+      flowStepDraft: "٢. اختار التشكيلة",
+      flowStepLocker: "٣. أوضة اللبس",
+      flowStepKickoff: "٤. ضربة البداية",
+      guidedHintsOn: "تلميحات: شغّالة",
+      guidedHintsOff: "تلميحات: مطفية",
+      guidedHintsOffMsg: "التلميحات مطفية",
+      hintBan: "احظر نجم واحد قبل أول اختيار، أو اضغط تخطّي وابدأ على طول.",
+      hintDraft: "اختار لاعيبة من نفس النادي أو المنتخب (+٣ لكل رابطة، +٧ للاثنين) وحافظ على ميزانيتك.",
+      hintLocker: "اختار الكابتن (C)، خطة اللعب، المدرب، وملعبك قبل ضربة البداية.",
+      hintKickoff: "التشكيلة جاهزة! العب كارت الضغط بتاعك أو اضغط ابدأ الماتش.",
+      ratingHelpBody: "تقييم التشكيلة (1500 لحد 2100+) بيجمع قوة الـ ١١ لاعب مع الكيمستري والمدرب والملعب واللياقة. أما ATT / MID / DEF / GK (من 0 لـ 99) فهو متوسط كل خط لوحده.",
     }
   );
 
@@ -8452,6 +8639,7 @@ function wireEvents() {
     renderPreKickoffSummaryBar();
     if (expertModalState.open) renderExpertAnalysisModal();
     if (state.draft.active) renderDraftBar();
+    updateMatchFlowStepper();
     if (state.outcomeModal?.res && !$("resultOutcomeModal")?.classList.contains("hidden")) {
       renderResultOutcomeModal();
     }

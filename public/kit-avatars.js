@@ -242,9 +242,11 @@
     const fontSize = label.length > 1 ? "9.2" : "10.5";
 
     const ariaLabel = escapeXml(club || nation || "Team kit");
+    const clipId = `kit-torso-${escapeXml(String(club || nation || "t").replace(/[^a-z0-9]/gi, "").slice(0, 12))}-${teamIdx || 0}`;
 
     return (
       `<svg class="kit-svg" viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="${ariaLabel}" xmlns="http://www.w3.org/2000/svg">` +
+      `<defs><clipPath id="${clipId}"><path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" /></clipPath></defs>` +
       // Left & right sleeves
       `<path d="M10.4 7.8 L3.2 12.6 L6.2 18.8 L10.2 16.4 Z" fill="${sleeveFill}" stroke="#121417" stroke-width="1.35" stroke-linejoin="round" />` +
       `<path d="M29.6 7.8 L36.8 12.6 L33.8 18.8 L29.8 16.4 Z" fill="${sleeveFill}" stroke="#121417" stroke-width="1.35" stroke-linejoin="round" />` +
@@ -253,8 +255,8 @@
       `<path d="M36.8 12.6 L33.8 18.8 L32.2 17.8 L35.1 11.7 Z" fill="${cuffFill}" opacity="0.92" />` +
       // Main torso base
       `<path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" fill="${kit.primary}" />` +
-      // Pattern overlays clipped manually inside torso bounds [10..30] x [6.5..35.6]
-      patternSvg +
+      // Pattern overlays clipped cleanly inside torso bounds
+      `<g clip-path="url(#${clipId})">${patternSvg}</g>` +
       // Clean outer torso outline on top of patterns
       `<path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" fill="none" stroke="#121417" stroke-width="1.45" stroke-linejoin="round" />` +
       // Crew collar trim

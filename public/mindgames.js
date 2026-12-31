@@ -1441,6 +1441,10 @@
     clearStealTargets();
     scheduleHesitationNudge(Boolean(isDraftActive));
 
+    if (window.ElTashkeelaApp?.isTeamMaskedInAhwa?.(teamIdx)) {
+      return;
+    }
+
     const team = matchup?.teams?.[teamIdx];
     const displayName = getPlayerDisplay(player);
     const defChem = Number(team?.ratings?.defChem ?? team?.ratings?.chemistry ?? 70);

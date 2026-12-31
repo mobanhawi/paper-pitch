@@ -920,6 +920,86 @@ class ElTashkeelaE2ETests(unittest.TestCase):
         finally:
             ctx.close()
 
+    def test_phase3_mobile_ux_stepper_hints_and_polish(self) -> None:
+        ctx, page, page_errors = self._new_page(390, 844)
+        try:
+            page.goto(self.base_url, wait_until="domcontentloaded")
+            self._wait_for_wasm_ready(page)
+
+            # Start Daily Tashkeela draft on mobile (390x844)
+            page.click("#btnOpenDaily")
+            page.wait_for_selector("#dailySection:not(.hidden)", timeout=8_000)
+            page.click("#btnDailyStartDraft")
+            page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+
+            # Search dropdown must NOT auto-open on draft load
+            self.assertTrue(
+                page.locator("#draftAcMenu").evaluate("el => el.classList.contains('hidden')"),
+                "#draftAcMenu should stay closed on draft load",
+            )
+
+            # Draft Pool bar must scroll horizontally without causing page overflow
+            self._assert_no_horizontal_overflow(page, "phase3-mobile-daily-ltr")
+            pool_scroll = page.locator("#draftThemeRow").evaluate(
+                "el => ({ overflowX: getComputedStyle(el).overflowX, scrollW: el.scrollWidth, clientW: el.clientWidth })"
+            )
+            self.assertIn(pool_scroll["overflowX"], ("auto", "scroll"))
+
+            # 4-step match flow stepper & toggleable guided hint bar visible
+            page.wait_for_selector("#matchFlowStepper:not(.hidden)", timeout=5_000)
+            page.wait_for_selector("#guidedHintBar:not(.hidden)", timeout=5_000)
+            page.click("#btnGuidedHintsToggle")
+            self.assertEqual(page.locator("#btnGuidedHintsToggle").get_attribute("aria-pressed"), "false")
+            page.click("#btnGuidedHintsToggle")
+            self.assertEqual(page.locator("#btnGuidedHintsToggle").get_attribute("aria-pressed"), "true")
+
+            # Escape closes player stat drawer if open
+            page.locator("#draftQuickPicks .candidate-card").first.click()
+            page.evaluate("() => { const d = document.getElementById('playerStatDrawer'); if (d) d.classList.remove('hidden'); }")
+            page.wait_for_selector("#playerStatDrawer:not(.hidden)", timeout=5_000)
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#playerStatDrawer", state="hidden", timeout=5_000)
+
+            # Finish draft -> mobile-drafting removed -> scoreboard & ? rating popover visible on mobile
+            page.click("#btnDraftAutoFill")
+            page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            page.click("#btnRatingInfoA")
+            page.wait_for_selector("#ratingHelpPopover:not(.hidden)", timeout=5_000)
+            self.assertEqual(page.locator("#btnRatingInfoA").get_attribute("aria-expanded"), "true")
+            page.click("#btnCloseRatingHelp")
+            page.wait_for_selector("#ratingHelpPopover", state="hidden", timeout=5_000)
+
+            # Pick captain and kick off Daily 1-match final -> Halftime -> Results
+            page.wait_for_selector("#captainChoicePrompt .cap-chip", timeout=8_000)
+            page.locator("#captainChoicePrompt .cap-chip").first.click()
+            page.click("#btnDraftKickoff")
+            page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=10_000)
+            page.click("#btnExpertKickoff")
+            page.wait_for_selector("#halftimeAdjustModal:not(.hidden)", timeout=20_000)
+            page.click("#btnHalftimeResume")
+            page.wait_for_selector("#halftimeAdjustModal", state="hidden", timeout=5_000)
+            page.click("#btnSkipSim")
+            page.wait_for_selector("#resultsSection:not(.hidden)", timeout=10_000)
+            page.evaluate("() => window.ElTashkeelaApp && document.getElementById('btnSkipReveal')?.classList.remove('hidden')")
+            page.evaluate("() => document.getElementById('btnCloseOutcomeModal')?.click()")
+            self.assertTrue(
+                page.locator("#btnSkipReveal").evaluate("el => el.classList.contains('hidden')"),
+                "#btnSkipReveal must be hidden after closing result outcome modal",
+            )
+
+            # Closing draft bar hides match flow stepper
+            if page.locator("#btnDraftClose").is_visible():
+                page.click("#btnDraftClose")
+            page.wait_for_selector("#matchFlowStepper", state="hidden", timeout=5_000)
+
+            # Arabic RTL check for no horizontal overflow
+            page.click("#btnLangToggle")
+            page.wait_for_function("() => document.documentElement.dir === 'rtl'", timeout=5_000)
+            self._assert_no_horizontal_overflow(page, "phase3-mobile-daily-rtl")
+            self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Phase 3 mobile UX test: {page_errors}")
+        finally:
+            ctx.close()
+
 
 if __name__ == "__main__":
     if sync_playwright is None:

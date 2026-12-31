@@ -1,0 +1,17 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/sim.wasm
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+
+/players.min.json
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/*.js
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
+
+/*.css
+  Cache-Control: public, max-age=300, stale-while-revalidate=3600
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate

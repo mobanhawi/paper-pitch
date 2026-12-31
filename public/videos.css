@@ -174,7 +174,7 @@ html[dir="rtl"] .htp-badge {
   inset: 0;
   z-index: 120;
   background: rgba(18, 20, 23, 0.76);
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
   display: flex;
   align-items: center;
   justify-content: center;

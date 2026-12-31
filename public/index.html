@@ -381,7 +381,7 @@
           <div class="league-banter-card banter-spoon">
             <span class="banter-kicker" data-i18n="leagueWoodenSpoonLabel">WOODEN SPOON · RELEGATED</span>
             <strong id="leagueSpoonName">🥄 -</strong>
-            <span class="banter-meta" data-i18n="leagueWoodenSpoonBadge">Relegated · هبوط للدرجة التانية</span>
+            <span class="banter-meta" data-i18n="leagueWoodenSpoonBadge">Relegated · 2nd Division</span>
           </div>
           <div class="league-banter-card banter-wild">
             <span class="banter-kicker" data-i18n="leagueWildestLabel">Wildest Match of the Season</span>
@@ -746,8 +746,8 @@
             <input id="teamANameInput" class="team-name-input" type="text" value="Blue Squad" aria-label="Team A Name" />
           </div>
           <div class="elo-readout">
-            <span id="teamAElo" class="elo-value">1000</span>
-            <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
+            <span id="teamAElo" class="elo-value" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">1000</span>
+            <span class="elo-unit" data-i18n="teamRatingUnit" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">TEAM RATING</span>
             <button id="btnRatingInfoA" class="rating-help-btn" type="button" aria-expanded="false" aria-controls="ratingHelpPopover" aria-label="Explain Team Rating vs ATT/DEF">?</button>
             <span id="teamAChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
             <span id="teamAFitPill" class="fit-pill fit-mid" title="Squad Fitness Engine from PHY, OOP tax, DEF Chem & Style of Play">⚡ FIT 78</span>
@@ -771,8 +771,8 @@
           <div class="elo-readout">
             <span id="teamBFitPill" class="fit-pill fit-mid" title="Squad Fitness Engine from PHY, OOP tax, DEF Chem & Style of Play">⚡ FIT 78</span>
             <span id="teamBChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
-            <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
-            <span id="teamBElo" class="elo-value">1000</span>
+            <span class="elo-unit" data-i18n="teamRatingUnit" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">TEAM RATING</span>
+            <span id="teamBElo" class="elo-value" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">1000</span>
           </div>
           <div id="teamBMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
           <div id="teamBChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
@@ -790,6 +790,11 @@
       <!-- Desktop 2-Column Workspace: Pitch + Squad Sheets -->
       <div class="board-workspace">
         <div class="pitch-column">
+          <div id="mobilePitchViewBar" class="mobile-pitch-view-bar" role="group" aria-label="Pitch view mode">
+            <button type="button" class="mobile-pitch-view-btn" data-pitch-view="my" aria-pressed="false" data-i18n="pitchViewMy">My XI</button>
+            <button type="button" class="mobile-pitch-view-btn" data-pitch-view="opp" aria-pressed="false" data-i18n="pitchViewOpp">Opponent XI</button>
+            <button type="button" class="mobile-pitch-view-btn is-active" data-pitch-view="both" aria-pressed="true" data-i18n="pitchViewBoth">Both</button>
+          </div>
           <div class="pitch-frame">
             <div id="soccerPitch" class="soccer-pitch" aria-label="Interactive soccer pitch">
               <svg class="pitch-markings" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden="true">
@@ -926,6 +931,11 @@
       <div class="sim-controls sim-controls-single">
         <div class="sim-controls-left">
           <span class="kicker" id="simSeriesKicker" data-i18n="seriesKickoffSub">100-match series · Identical drama on every screen</span>
+          <div id="ahwaSeriesFormatBar" class="ahwa-series-format-bar" role="group" aria-label="Match series format">
+            <button type="button" class="series-fmt-btn" data-series-n="1" aria-pressed="false" data-i18n="seriesFmt1">1-Match Final</button>
+            <button type="button" class="series-fmt-btn" data-series-n="3" aria-pressed="false" data-i18n="seriesFmt3">Best of 3</button>
+            <button type="button" class="series-fmt-btn is-active" data-series-n="100" aria-pressed="true" data-i18n="seriesFmt100">100-Match Series</button>
+          </div>
         </div>
 
         <div class="sim-controls-right">

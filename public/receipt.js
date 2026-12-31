@@ -606,7 +606,7 @@
     ctx.textAlign = "center";
     ctx.fillStyle = RULE;
     ctx.font = `700 16px ${FONT_MONO}`;
-    ctx.fillText("NO. 1919", 540, 1826);
+    ctx.fillText("NO. 1919", 425, 1826);
 
     // Copy challenge link to clipboard
     let shareUrl = "https://eltashkeela.com/";

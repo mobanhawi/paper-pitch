@@ -762,7 +762,18 @@
       (liveRole === "red" || liveRole === "blue") &&
       (livePhase === "drafting" || livePhase === "ready" || livePhase === "captain")
     );
-    const hasUnusedSoloCard = (mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0;
+    const isAhwaAi = Boolean(ctx && ctx.isAhwaAi && !ctx.isLive && !ctx.isGhost && !ctx.isDaily);
+    if (ctx && ctx.warOfNerves === false && !ctx.isLive) {
+      mgState.activeMode = null;
+      clearStealTargets();
+      bar.classList.remove("is-team-blue", "is-team-red");
+      bar.classList.add("hidden");
+      renderLocalBannedStrip();
+      return;
+    }
+    const hasUnusedSoloCard = isAhwaAi
+      ? (mgState.tokens[1] || 0) > 0
+      : ((mgState.tokens[0] || 0) > 0 || (mgState.tokens[1] || 0) > 0);
     const soloFinalCall = Boolean(
       ctx && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && !ctx.slot &&
       (ctx.matchup?.teams?.[0]?.players?.length || 0) > 0 &&
@@ -770,7 +781,7 @@
       hasUnusedSoloCard
     );
     const soloEligible = Boolean(
-      (ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot) || soloFinalCall
+      (ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot && (!isAhwaAi || ctx.slot.teamIdx === 1)) || soloFinalCall
     );
 
     if (!liveEligible && !soloEligible) {
@@ -790,7 +801,9 @@
     bar.classList.remove("hidden");
 
     if (soloFinalCall) {
-      if (mgState.finalCallTeamIdx !== 0 && mgState.finalCallTeamIdx !== 1) {
+      if (isAhwaAi) {
+        mgState.finalCallTeamIdx = 1;
+      } else if (mgState.finalCallTeamIdx !== 0 && mgState.finalCallTeamIdx !== 1) {
         mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
       } else if ((mgState.tokens[mgState.finalCallTeamIdx] || 0) <= 0) {
         mgState.finalCallTeamIdx = (mgState.tokens[1] || 0) > 0 ? 1 : 0;
@@ -799,9 +812,11 @@
 
     const activeTeamIdx = isLive
       ? (liveRole === "blue" ? 0 : 1)
-      : soloFinalCall
-        ? mgState.finalCallTeamIdx
-        : ctx.slot.teamIdx;
+      : isAhwaAi
+        ? 1
+        : soloFinalCall
+          ? mgState.finalCallTeamIdx
+          : ctx.slot.teamIdx;
     const oppTeamIdx = activeTeamIdx === 1 ? 0 : 1;
     const teamCls = activeTeamIdx === 0 ? "is-team-blue" : "is-team-red";
 
@@ -830,7 +845,7 @@
     const nudgePillHtml = showNudgePill
       ? `<span class="mg-nudge-pill">${esc(isAr ? "🔥 العب كارتك قبل الصفارة!" : "🔥 Play your card before kickoff!")}</span>`
       : "";
-    const finalTeamTabsHtml = soloFinalCall
+    const finalTeamTabsHtml = soloFinalCall && !isAhwaAi
       ? `<div class="mg-final-tabs">` +
         `<button type="button" class="mg-final-tab ${activeTeamIdx === 0 ? "is-active is-blue" : ""}" data-mg-final-team="0">🔵 ${esc(isAr ? "الأزرق" : "Blue")}${(mgState.tokens[0] || 0) <= 0 ? " ✓" : ""}</button>` +
         `<button type="button" class="mg-final-tab ${activeTeamIdx === 1 ? "is-active is-red" : ""}" data-mg-final-team="1">🔴 ${esc(isAr ? "الأحمر" : "Red")}${(mgState.tokens[1] || 0) <= 0 ? " ✓" : ""}</button>` +
@@ -838,7 +853,7 @@
       : "";
 
     const bindFinalTeamTabs = () => {
-      if (!soloFinalCall) return;
+      if (!soloFinalCall || isAhwaAi) return;
       bar.querySelectorAll("[data-mg-final-team]").forEach((btn) => {
         btn.addEventListener("click", () => {
           mgState.finalCallTeamIdx = Number(btn.getAttribute("data-mg-final-team")) === 0 ? 0 : 1;
@@ -1375,24 +1390,29 @@
       mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
       mgState.activeMode = null;
       clearStealTargets();
-      const myX = chosen.x;
-      const myY = chosen.y;
-      const myPos = chosen.assignedPos;
-      const myRole = chosen.role;
-      const oppX = oppPlayer.x;
-      const oppY = oppPlayer.y;
-      const oppPos = oppPlayer.assignedPos;
-      const oppRole = oppPlayer.role;
-      ctx.matchup.teams[activeTeamIdx].players[myIdx] = { ...oppPlayer, x: myX, y: myY, assignedPos: myPos, role: myRole, isCaptain: false };
-      ctx.matchup.teams[targetTeamIdx].players[targetPlayerIdx] = { ...chosen, x: oppX, y: oppY, assignedPos: oppPos, role: oppRole, isCaptain: false };
-      if (ctx.matchup.teams[activeTeamIdx].captainId === chosen.id) ctx.matchup.teams[activeTeamIdx].captainId = null;
-      if (ctx.matchup.teams[targetTeamIdx].captainId === oppPlayer.id) ctx.matchup.teams[targetTeamIdx].captainId = null;
+      if (typeof ctx.swapOpponentPlayer === "function") {
+        const ok = ctx.swapOpponentPlayer(activeTeamIdx, chosen.id, targetTeamIdx, targetPlayerIdx);
+        if (!ok) return false;
+      } else {
+        const myX = chosen.x;
+        const myY = chosen.y;
+        const myPos = chosen.assignedPos;
+        const myRole = chosen.role;
+        const oppX = oppPlayer.x;
+        const oppY = oppPlayer.y;
+        const oppPos = oppPlayer.assignedPos;
+        const oppRole = oppPlayer.role;
+        ctx.matchup.teams[activeTeamIdx].players[myIdx] = { ...oppPlayer, x: myX, y: myY, assignedPos: myPos, role: myRole, isCaptain: false };
+        ctx.matchup.teams[targetTeamIdx].players[targetPlayerIdx] = { ...chosen, x: oppX, y: oppY, assignedPos: oppPos, role: oppRole, isCaptain: false };
+        if (ctx.matchup.teams[activeTeamIdx].captainId === chosen.id) ctx.matchup.teams[activeTeamIdx].captainId = null;
+        if (ctx.matchup.teams[targetTeamIdx].captainId === oppPlayer.id) ctx.matchup.teams[targetTeamIdx].captainId = null;
+        if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: true });
+      }
       const detail = `${getPlayerDisplay(oppPlayer)} ↔ ${getPlayerDisplay(chosen)}`;
       mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "hakam", detail };
       showCardSlam({ cardId: "hakam", casterTeamIdx: activeTeamIdx, consequenceText: detail });
       sayDraft("ahwaSteal", { name: getPlayerDisplay(oppPlayer) }, "mindgame");
       window.ElTashkeelaApp?.showBanner?.(`🏁 ${detail}`, "success");
-      if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: true });
       return true;
     }
 

@@ -148,6 +148,8 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 	tacticB := resolveEffectiveTactic(teamB)
 	tacModA := computeTacticalModifiers(tacticA, tacticB)
 	tacModB := computeTacticalModifiers(tacticB, tacticA)
+	pureEdgeA := tacModA.matchupEdge
+	pureEdgeB := tacModB.matchupEdge
 
 	styleFitA, _, _ := computeTeamStyleFit(teamA, tacticA)
 	styleFitB, _, _ := computeTeamStyleFit(teamB, tacticB)
@@ -251,15 +253,17 @@ func ComputeExpertAnalysis(cfg SimConfig) ExpertAnalysisResult {
 	}
 	winA, drawP, winB := roundOddsTo100(pWinA, pDraw, pWinB)
 
-	// Tactical edge readout.
+	// Tactical edge readout computed strictly from pure pairwise RPS delta
+	// so mirrors never claim a counter and studio matches frontend Coaching Tactics.
+	pureDelta := pureEdgeA - pureEdgeB
 	tacEdgeTeam := -1
 	tacEdgeEn := fmt.Sprintf("Even tactical clash (%s vs %s)", tacticalLabelEn(tacticA), tacticalLabelEn(tacticB))
 	tacEdgeAr := fmt.Sprintf("مواجهة تكتيكية متوازنة (%s ضد %s)", tacticalLabelAr(tacticA), tacticalLabelAr(tacticB))
-	if tacModA.matchupEdge >= 0.8 {
+	if pureDelta >= 1.5 {
 		tacEdgeTeam = 0
 		tacEdgeEn = fmt.Sprintf("%s's %s counters %s's %s", teamA.Name, tacticalLabelEn(tacticA), teamB.Name, tacticalLabelEn(tacticB))
 		tacEdgeAr = fmt.Sprintf("خطة %s (%s) بتضرب %s (%s)", teamA.Name, tacticalLabelAr(tacticA), teamB.Name, tacticalLabelAr(tacticB))
-	} else if tacModB.matchupEdge >= 0.8 {
+	} else if pureDelta <= -1.5 {
 		tacEdgeTeam = 1
 		tacEdgeEn = fmt.Sprintf("%s's %s counters %s's %s", teamB.Name, tacticalLabelEn(tacticB), teamA.Name, tacticalLabelEn(tacticA))
 		tacEdgeAr = fmt.Sprintf("خطة %s (%s) بتضرب %s (%s)", teamB.Name, tacticalLabelAr(tacticB), teamA.Name, tacticalLabelAr(tacticA))

@@ -5474,31 +5474,52 @@ html[dir="rtl"] .draft-theme-row {
     order: 1;
   }
   .soccer-pitch {
-    aspect-ratio: 4 / 5.35 !important;
-    max-height: 57vh !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    aspect-ratio: auto !important;
+    height: 560px !important;
+    min-height: 560px !important;
+    max-height: none !important;
+  }
+  .soccer-pitch.is-single-xi-view {
+    aspect-ratio: auto !important;
+    height: 440px !important;
+    min-height: 440px !important;
+  }
+  body.mobile-drafting .pitch-frame {
+    max-height: none !important;
+    max-width: 100% !important;
+  }
+  .pitch-token {
+    max-width: 58px !important;
   }
   .pitch-token .token-avatar {
-    width: 28px !important;
-    height: 28px !important;
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 0.6rem !important;
   }
   .pitch-token .token-plate {
-    padding: 1px 4px !important;
-    max-width: 62px !important;
+    padding: 1px 3px !important;
+    max-width: 56px !important;
+    gap: 1px !important;
   }
   .pitch-token .token-name {
-    font-size: 0.58rem !important;
-    line-height: 1.05 !important;
+    font-size: 0.54rem !important;
+    line-height: 1.06 !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
-    max-width: 56px !important;
+    max-width: 52px !important;
   }
   .pitch-token .token-pos {
-    font-size: 0.52rem !important;
+    font-size: 0.46rem !important;
+    line-height: 1 !important;
   }
   .pitch-token .token-ovr {
-    font-size: 0.56rem !important;
+    font-size: 0.5rem !important;
     padding: 0 3px !important;
+    top: -4px !important;
+    right: -4px !important;
   }
   .soccer-pitch:not(.is-chem-xray) .token-chem-pips {
     display: none !important;
@@ -5507,6 +5528,73 @@ html[dir="rtl"] .draft-theme-row {
     font-size: 0.64rem;
     padding: 4px 5px;
   }
+}
+
+/* Mobile Pitch Segmented Control & Ahwa Series Format Selector */
+.mobile-pitch-view-bar {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 4px;
+  background: #fcf9f2;
+  border: 2px solid #121417;
+  border-radius: 8px;
+  box-shadow: 2px 2px 0 #121417;
+}
+
+@media (max-width: 480px) {
+  .mobile-pitch-view-bar {
+    display: flex;
+  }
+}
+
+.mobile-pitch-view-btn {
+  flex: 1;
+  appearance: none;
+  border: 1.5px solid transparent;
+  background: transparent;
+  color: #121417;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mobile-pitch-view-btn.is-active {
+  background: #121417;
+  color: #eab308;
+  border-color: #121417;
+}
+
+.ahwa-series-format-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.series-fmt-btn {
+  appearance: none;
+  border: 1.5px solid #121417;
+  border-radius: 6px;
+  background: #fcf9f2;
+  color: #121417;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 4px 9px;
+  cursor: pointer;
+}
+
+.series-fmt-btn.is-active {
+  background: #0e6334;
+  color: #fcf9f2;
+  border-color: #121417;
 }
 
 /* Global reduced-motion respect */

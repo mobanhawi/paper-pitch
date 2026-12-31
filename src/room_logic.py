@@ -288,12 +288,13 @@ AUTO_PICK_POOL: list[dict[str, Any]] = [
 
 
 def get_canonical_redirect_url(url: str) -> str | None:
-    """Return canonical https://eltashkeela.com URL if request arrived on a legacy/www host."""
+    """Return canonical https://eltashkeela.com URL for legacy/www hosts or plain HTTP."""
     parts = urlsplit(str(url or ""))
+    scheme = (parts.scheme or "").lower()
     host = (parts.hostname or "").lower()
-    if host not in REDIRECT_LEGACY_HOSTS:
-        return None
-    return urlunsplit(("https", CANONICAL_HOST, parts.path or "/", parts.query, ""))
+    if host in REDIRECT_LEGACY_HOSTS or (host == CANONICAL_HOST and scheme == "http"):
+        return urlunsplit(("https", CANONICAL_HOST, parts.path or "/", parts.query, ""))
+    return None
 
 
 def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:

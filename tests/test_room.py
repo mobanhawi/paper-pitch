@@ -62,6 +62,14 @@ class RoomLogicTests(unittest.TestCase):
             get_canonical_redirect_url("https://paper-pitch.mobanhawi.com/room/KORA72"),
             "https://eltashkeela.com/room/KORA72",
         )
+        self.assertEqual(
+            get_canonical_redirect_url("http://eltashkeela.com/"),
+            "https://eltashkeela.com/",
+        )
+        self.assertEqual(
+            get_canonical_redirect_url("http://eltashkeela.com/r/xaf6zyye?lang=ar"),
+            "https://eltashkeela.com/r/xaf6zyye?lang=ar",
+        )
         self.assertIsNone(get_canonical_redirect_url("https://eltashkeela.com/"))
         self.assertIsNone(get_canonical_redirect_url("http://localhost:8787/"))
 

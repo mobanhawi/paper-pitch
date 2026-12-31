@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/chemistry.css" />
   <link rel="stylesheet" href="/theater.css" />
   <link rel="stylesheet" href="/daily.css" />
+  <link rel="stylesheet" href="/titles.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -66,28 +67,13 @@
         <span class="daily-trigger-kicker">DAILY</span>
         <span>Daily Tashkeela</span>
       </button>
+      <span id="careerRankPill" class="career-rank-pill tier-bronze" aria-label="Your career rank"></span>
       <div id="clubBadgeBar" class="club-badge-bar" role="group" aria-label="Club allegiance badge"></div>
     </div>
     <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
 
     <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
-      <div class="masthead-strip">
-        <div class="masthead-meta-row">
-          <span class="masthead-issue" data-i18n="mastheadIssue">MATCHDAY EXTRA · ISSUE</span>
-          <span class="masthead-rule-dots" aria-hidden="true"></span>
-          <span class="masthead-edition" data-i18n="mastheadDate">FREE EDITION · NO LOGIN</span>
-        </div>
-        <div class="masthead-title-row">
-          <span class="masthead-wordmark-main" data-i18n="mastheadBrand">EL TASHKEELA</span>
-          <span class="masthead-sep" aria-hidden="true">·</span>
-          <span class="masthead-wordmark-alt" data-i18n="mastheadSubBrand">التشكيلة</span>
-        </div>
-        <div class="masthead-tagline-row">
-          <span class="masthead-tagline" data-i18n="mastheadTagline">Cairo Football Draft &amp; Cup Desk</span>
-        </div>
-      </div>
-
       <div class="entry-grid">
         <div class="entry-copy">
           <h2 data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
@@ -799,6 +785,8 @@
         <span id="theaterProgressPct" class="theater-progress-pct">0%</span>
       </div>
 
+      <div id="theaterDramaPopup" class="theater-drama-popup hidden" role="status" aria-live="assertive"></div>
+
       <div class="theater-grid">
         <!-- Live Pulsing Pitch Heat Map -->
         <div class="theater-card">
@@ -883,6 +871,7 @@
             <h2 id="championName">Blue Squad</h2>
             <p id="championHeadline" class="champion-headline"></p>
             <div id="verdictRoastPill" class="verdict-roast-pill hidden"></div>
+            <div id="resultTitleStamp" class="result-title-stamp hidden"></div>
           </div>
         </div>
         <div class="champion-actions">
@@ -1170,6 +1159,7 @@
   <script src="/chemistry.js"></script>
   <script src="/sfx.js"></script>
   <script src="/theater.js"></script>
+  <script src="/titles.js"></script>
   <script src="/receipt.js"></script>
   <script src="/daily.js"></script>
   <script src="/app.js"></script>

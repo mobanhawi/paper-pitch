@@ -3919,6 +3919,17 @@ function renderResults(res) {
     `${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L, ${tB.goalsFor} goals)`;
   $("simTimingBadge").textContent = `${res.numGames.toLocaleString()} ${res.numGames === 1 ? "match" : "matches"} played`;
 
+  if (window.ElTashkeelaTitles) {
+    window.ElTashkeelaTitles.renderResultTitleBadge(res, state.matchup);
+    const titleObj = window.ElTashkeelaTitles.evaluateMatchTitle(res, state.matchup);
+    const role = state.live.active ? state.live.room?.you?.role : null;
+    let userWon = res.winsA >= res.winsB;
+    if (role === "red") userWon = res.winsB > res.winsA;
+    else if (role === "blue") userWon = res.winsA > res.winsB;
+    else if (state.daily?.active || state.ghost?.active) userWon = res.winsA > res.winsB;
+    window.ElTashkeelaTitles.recordMatchOutcome({ won: userWon, titleId: titleObj?.id || "" });
+  }
+
   // Auto-generated bilingual Verdict roast line
   const roast = generateVerdictRoast(res);
   const roastEl = $("verdictRoastPill");

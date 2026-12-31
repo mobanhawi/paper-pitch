@@ -608,13 +608,22 @@
     const tbody = $("leagueStandingsBody");
     if (!tbody) return;
     const lastRank = standings.length;
+    const titlesMap = isFinal && window.ElTashkeelaTitles?.evaluateLeagueTitles
+      ? window.ElTashkeelaTitles.evaluateLeagueTitles(standings)
+      : {};
+    const lang = i18n()?.getLang() || "en";
     tbody.innerHTML = standings
-      .map((row) => {
+      .map((row, idx) => {
         let badge = "";
         if (isFinal && row.rank === 1) {
           badge = ` <span class="league-badge-champ">🏆</span>`;
         } else if (isFinal && row.rank === lastRank) {
           badge = ` <span class="league-badge-spoon">🥄 هبوط</span>`;
+        }
+        const tObj = titlesMap[row.teamIdx ?? idx];
+        if (isFinal && tObj) {
+          const tText = lang === "ar" ? `${tObj.badge} ${tObj.ar}` : `${tObj.badge} ${tObj.en}`;
+          badge += ` <span class="league-title-pill tone-${esc(tObj.tone)}">${esc(tText)}</span>`;
         }
         const gdSign = row.goalDiff > 0 ? `+${row.goalDiff}` : String(row.goalDiff);
         return `

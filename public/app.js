@@ -1731,17 +1731,18 @@ function normalizeClubChemKey(club, nation) {
 
 function computeCandidateLinkDelta(teamIdx, candidate, slot) {
   const team = state.matchup?.teams?.[teamIdx];
-  if (!team || !slot) return { chemDelta: 0, linkScore: 0, previewLinks: [] };
+  if (!team || !slot) return { chemDelta: 0, linkScore: 0, unitTag: "", previewLinks: [] };
 
   const candClub = normalizeClubChemKey(candidate.club, candidate.nation);
   const candNation = String(candidate.nation || "").trim().toLowerCase();
   const candEra = String(candidate.era || "").trim().toLowerCase();
+  const cleanCandClub = String(candidate.club || "").replace(/\s*\(legends?\)$|\s+legends?$/i, "").trim();
 
   let linkPoints = 0;
   const previewLinks = [];
-  for (const mate of team.players) {
+  team.players.forEach((mate, mateIdx) => {
     const dist = Math.hypot((mate.x || 50) - slot.x, (mate.y || 50) - slot.y);
-    if (dist > 52) continue;
+    if (dist > 32) return;
     const mateClub = normalizeClubChemKey(mate.club, mate.nation);
     const mateNation = String(mate.nation || "").trim().toLowerCase();
     const mateEra = String(mate.era || "").trim().toLowerCase();
@@ -1755,21 +1756,47 @@ function computeCandidateLinkDelta(teamIdx, candidate, slot) {
     if (sameEra) w += 1;
     if (w > 0) {
       linkPoints += w;
+      let tier = "era";
+      let label = String(candidate.era || "").toUpperCase();
+      if (sameClub && sameNation) {
+        tier = "perfect";
+        label = cleanCandClub || candidate.nation || "";
+      } else if (sameClub) {
+        tier = "club";
+        label = cleanCandClub;
+      } else if (sameNation) {
+        tier = "country";
+        label = candidate.nation || "";
+      }
       previewLinks.push({
+        teamIdx,
+        toIdx: mateIdx,
         fromX: slot.x,
         fromY: slot.y,
         toX: mate.x,
         toY: mate.y,
-        tier: sameClub ? "green" : "amber",
+        tier,
+        weight: w,
+        label,
       });
     }
-  }
+  });
 
   const posBonus = candidate.pos === slot.pos ? 3 : candidate.role === slot.role ? 1 : -4;
   const chemDelta = Math.max(0, Math.min(18, Math.round(linkPoints * 1.1 + (posBonus > 0 ? 1 : 0))));
+  const slotPos = String(slot.pos || "").toUpperCase();
+  const isAtt = slot.role === "FWD" || ["CAM", "CM", "LM", "RM", "AM"].includes(slotPos);
+  const isDef = slot.role === "GK" || slot.role === "DEF" || ["CDM", "CM", "DM"].includes(slotPos);
+  const lang = i18n()?.getLang() || "en";
+  let unitTag = "";
+  if (isAtt && !isDef) unitTag = lang === "ar" ? "هجوم" : "ATT";
+  else if (isDef && !isAtt) unitTag = lang === "ar" ? "دفاع" : "DEF";
+  else if (isAtt && isDef) unitTag = lang === "ar" ? "وسط" : "MID";
+
   return {
     chemDelta,
     linkScore: linkPoints * 1.6 + posBonus,
+    unitTag,
     previewLinks,
   };
 }
@@ -1825,6 +1852,7 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
   state.draft.previewCandidate = candidate;
   state.draft.previewLinks = deltaInfo.previewLinks || [];
   renderPitchChemLinks();
+  window.ElTashkeelaChem?.highlightPreviewTeammates(state.draft.previewLinks);
 
   document.querySelectorAll("#draftQuickPicks .candidate-card").forEach((el) => {
     el.classList.toggle("is-selected", el.dataset.playerId === candidate.id);
@@ -1834,10 +1862,13 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
   if (confirmBtn) {
     confirmBtn.classList.remove("hidden");
     const shortName = getPitchShortName(candidate.name);
-    confirmBtn.textContent =
-      deltaInfo.chemDelta > 0
-        ? t("lockInDelta", { name: shortName, delta: deltaInfo.chemDelta })
-        : t("lockIn", { name: shortName });
+    if (deltaInfo.chemDelta > 0) {
+      confirmBtn.textContent = deltaInfo.unitTag
+        ? t("lockInDelta", { name: shortName, delta: `${deltaInfo.chemDelta} ${deltaInfo.unitTag}` })
+        : t("lockInDelta", { name: shortName, delta: deltaInfo.chemDelta });
+    } else {
+      confirmBtn.textContent = t("lockIn", { name: shortName });
+    }
     confirmBtn.onclick = () => draftPickPlayer(candidate);
   }
 }
@@ -2597,44 +2628,9 @@ function chemTierClass(chem) {
 }
 
 function renderPitchChemLinks() {
-  const svg = $("pitchChemLayer");
-  const legend = $("pitchChemLegend");
-  if (!svg || !state.matchup) return;
-  const lines = [];
-  state.matchup.teams.forEach((team) => {
-    const links = team.chemLinks || [];
-    links.forEach((lk) => {
-      const p1 = team.players[lk.fromIndex];
-      const p2 = team.players[lk.toIndex];
-      if (!p1 || !p2) return;
-      let stroke = "rgba(255,255,255,0.72)";
-      let dash = 'stroke-dasharray="1.8 1.3"';
-      let width = "0.52";
-      if (lk.kind === "perfect") {
-        stroke = "#ffd41a";
-        dash = "";
-        width = "0.82";
-      } else if (lk.kind === "club") {
-        stroke = "#42f587";
-        dash = "";
-        width = "0.66";
-      }
-      lines.push(
-        `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" ${dash} opacity="0.88" />`
-      );
-    });
-  });
-  // Render preview green/amber links when tapping a candidate card in the draft tray
-  (state.draft.previewLinks || []).forEach((pl) => {
-    const stroke = pl.tier === "green" ? "#22c55e" : "#f59e0b";
-    lines.push(
-      `<line x1="${pl.fromX}" y1="${pl.fromY}" x2="${pl.toX}" y2="${pl.toY}" stroke="${stroke}" stroke-width="1.05" stroke-dasharray="2.2 1.2" stroke-linecap="round" opacity="0.96" />`
-    );
-  });
-
-  svg.innerHTML = lines.join("");
-  if (legend) {
-    legend.classList.toggle("hidden", lines.length === 0);
+  if (!state.matchup) return;
+  if (window.ElTashkeelaChem?.renderPitchChemLinks) {
+    window.ElTashkeelaChem.renderPitchChemLinks(state.matchup, state.draft.previewLinks);
   }
 }
 
@@ -2681,7 +2677,7 @@ function renderPitchAndRosters() {
   $("rosterHeadingA").textContent = `${defendingChamp === "blue" ? "👑 " : ""}${teamA.name} (${teamA.players.length})`;
   $("rosterHeadingB").textContent = `${defendingChamp === "red" ? "👑 " : ""}${teamB.name} (${teamB.players.length})`;
 
-  renderPitchChemLinks();
+  window.ElTashkeelaChem?.renderPitchZoneChemBadges(state.matchup);
 
   const layer = $("pitchPlayersLayer");
   layer.innerHTML = "";
@@ -2693,6 +2689,9 @@ function renderPitchAndRosters() {
       token.style.top = `${p.y}%`;
       token.dataset.teamIdx = String(tIdx);
       token.dataset.playerIdx = String(pIdx);
+      if (typeof p.chemPips === "number") {
+        token.dataset.chemPips = String(p.chemPips);
+      }
       token.title = `${p.name} (${p.assignedPos})${p.isCaptain ? " (C)" : ""}`;
 
       const cachedImg = p.img || (p.wiki && state.photoCache.get(p.wiki));
@@ -2706,12 +2705,16 @@ function renderPitchAndRosters() {
       const capBadge = p.isCaptain
         ? `<span class="token-captain" title="Captain (C)">C</span>`
         : "";
+      const pipsHtml = window.ElTashkeelaChem?.renderTokenChemPips
+        ? window.ElTashkeelaChem.renderTokenChemPips(p)
+        : "";
 
       token.innerHTML = `
         <div class="token-avatar" data-photo-id="${escapeHtml(p.id)}">${avatarInner}</div>
         <span class="token-ovr">${p.ovr}</span>
         ${capBadge}
         ${oopBadge}
+        ${pipsHtml}
         <div class="token-plate">
           <div class="token-name">${escapeHtml(getPitchShortName(p.name))}</div>
           <div class="token-pos">${escapeHtml(p.assignedPos)}</div>
@@ -2723,6 +2726,7 @@ function renderPitchAndRosters() {
     });
   });
 
+  renderPitchChemLinks();
   renderRosterList($("rosterListA"), teamA, 0);
   renderRosterList($("rosterListB"), teamB, 1);
   renderPitchGhostSlot();
@@ -2819,10 +2823,26 @@ function handleSwapTap(teamIdx, playerIdx, tokenEl) {
   toggleSwapMode(false);
 }
 
-// --- Drag-on-Pitch or Click-to-Edit ---
+// --- Drag-on-Pitch or Click-to-Edit (+ non-blocking Chemistry Inspection) ---
 function attachDragOrClick(token, teamIdx, playerIdx) {
+  // Desktop hover inspection (mouse only so touch taps stay crisp)
+  token.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse" && !token.classList.contains("dragging")) {
+      window.ElTashkeelaChem?.inspectPlayerLinks(teamIdx, playerIdx, state.matchup);
+    }
+  });
+  token.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "mouse") {
+      window.ElTashkeelaChem?.clearInspection();
+    }
+  });
+
   if (!canEditTeam(teamIdx)) {
     token.classList.add("is-locked");
+    token.addEventListener("click", (e) => {
+      e.stopPropagation();
+      window.ElTashkeelaChem?.inspectPlayerLinks(teamIdx, playerIdx, state.matchup);
+    });
     return;
   }
 
@@ -2843,7 +2863,10 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
     const onMove = (ev) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
-      if (Math.hypot(dx, dy) > 6) moved = true;
+      if (Math.hypot(dx, dy) > 6) {
+        if (!moved) window.ElTashkeelaChem?.clearInspection();
+        moved = true;
+      }
       if (!moved) return;
 
       const pctX = Math.max(5, Math.min(95, ((ev.clientX - pitchRect.left) / pitchRect.width) * 100));
@@ -2861,6 +2884,8 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
       if (!moved) {
         if (state.swap.active) {
           handleSwapTap(teamIdx, playerIdx, token);
+        } else if (window.ElTashkeelaChem?.isChemXrayActive()) {
+          window.ElTashkeelaChem.inspectPlayerLinks(teamIdx, playerIdx, state.matchup);
         } else {
           openEditModal(teamIdx, playerIdx);
         }
@@ -4212,6 +4237,12 @@ function wireEvents() {
   $("btnDraftUndo")?.addEventListener("click", undoDraftPick);
   $("btnDraftAutoFill")?.addEventListener("click", autoFillRemainingDraft);
   $("btnTrayQuickFill")?.addEventListener("click", autoFillRemainingDraft);
+  $("btnChemXray")?.addEventListener("click", () => window.ElTashkeelaChem?.toggleChemXray());
+  $("soccerPitch")?.addEventListener("click", (e) => {
+    if (!e.target.closest?.(".pitch-token") && !e.target.closest?.("#pitchChemTooltip")) {
+      window.ElTashkeelaChem?.clearInspection();
+    }
+  });
   $("btnSwapMode")?.addEventListener("click", () => toggleSwapMode());
   $("btnCloseStatDrawer")?.addEventListener("click", closePlayerStatDrawer);
   $("btnDraftClose")?.addEventListener("click", closeDraftMode);

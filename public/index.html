@@ -23,6 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/chemistry.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -415,6 +416,10 @@
         </div>
         <div class="section-bar-right">
           <p id="pitchSectionNote" class="section-note" data-i18n="sectionNote">Drag players on the pitch &middot; Tap anyone to edit</p>
+          <button id="btnChemXray" class="btn btn-outline btn-xs btn-chem-xray" type="button" aria-pressed="false">
+            <span class="chem-xray-dot" aria-hidden="true"></span>
+            <span data-chem-xray-label>Chem View</span>
+          </button>
           <button id="btnSwapMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnQuickSwap">Quick Swap (2 Players)</button>
           <button id="btnShareMatchup" class="btn btn-outline btn-xs" type="button" data-i18n="btnShareMatchup">Share Squad Link</button>
           <button id="btnStartDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnStartDraft">Start 11v11 Draft</button>
@@ -641,15 +646,19 @@
 
               <svg id="pitchChemLayer" class="pitch-chem-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
               <div id="pitchLabelA" class="pitch-half-label top-label">BLUE SQUAD</div>
+              <div id="pitchZoneChemA" class="pitch-zone-chem top-zone" aria-live="polite"></div>
               <div id="pitchLabelB" class="pitch-half-label bottom-label">RED SQUAD</div>
+              <div id="pitchZoneChemB" class="pitch-zone-chem bottom-zone" aria-live="polite"></div>
               <div id="pitchGhostLayer" class="pitch-ghost-layer"></div>
               <div id="pitchPlayersLayer" class="pitch-players-layer"></div>
+              <div id="pitchChemTooltip" class="pitch-chem-tooltip hidden" role="tooltip"></div>
             </div>
           </div>
           <div id="pitchChemLegend" class="pitch-chem-legend hidden">
             <span class="chem-key"><i class="chem-swatch perfect"></i>Club + Country</span>
             <span class="chem-key"><i class="chem-swatch club"></i>Same Club</span>
             <span class="chem-key"><i class="chem-swatch country"></i>Same Country</span>
+            <span class="chem-key"><i class="chem-swatch era"></i>Same Era</span>
           </div>
         </div>
 
@@ -1117,6 +1126,7 @@
 
   <script src="/i18n.js"></script>
   <script src="/wasm_exec.js"></script>
+  <script src="/chemistry.js"></script>
   <script src="/app.js"></script>
   <script src="/league.js"></script>
 </body>

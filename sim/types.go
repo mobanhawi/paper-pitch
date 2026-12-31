@@ -93,6 +93,8 @@ type ResolvedPlayer struct {
 	IsCustom     bool    `json:"isCustom"`
 	IsCaptain    bool    `json:"isCaptain,omitempty"`
 	MatchScore   float64 `json:"matchScore"` // 0..1 confidence from fuzzy matcher
+	ChemPips     int     `json:"chemPips,omitempty"`  // 0..3 per-player chemistry meter
+	ChemScore    int     `json:"chemScore,omitempty"` // 0..100 per-player chemistry score
 	WikiTitle    string  `json:"wiki,omitempty"`
 	ImageURL     string  `json:"img,omitempty"`
 }
@@ -104,6 +106,7 @@ type ChemistryLink struct {
 	Kind      string `json:"kind"` // "perfect" (club + country), "club", "country", or "era"
 	Label     string `json:"label"`
 	Weight    int    `json:"weight,omitempty"`
+	Unit      string `json:"unit,omitempty"` // "att", "def", or "mid"
 }
 
 // LineElos breaks a team's Elo strength down by tactical line and Attack/Defense chemistry.

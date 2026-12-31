@@ -177,8 +177,10 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnDraftTeams")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
 
-            # 2. War of Nerves (حرب الأعصاب) shuffled 4-card draw
+            # 2. War of Nerves (حرب الأعصاب) shuffled 4-card draw + ownership/opp status/privacy toggle
             page.wait_for_selector("#draftMindGamesBar:not(.hidden) [data-mg-draw]", timeout=8_000)
+            self.assertTrue(page.locator("#draftMindGamesBar .mg-owner-pill").is_visible())
+            self.assertTrue(page.locator("#draftMindGamesBar .mg-opp-status").is_visible())
             mystery_cards = page.locator("#draftMindGamesBar [data-mg-draw]")
             self.assertEqual(mystery_cards.count(), 4, "Expected 4 face-down War of Nerves cards")
             mystery_cards.first.click()
@@ -186,20 +188,61 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             # Drawn card should replace the face-down grid with the revealed card & action pills
             page.wait_for_selector("#draftMindGamesBar .mindgames-pills", timeout=5_000)
             self.assertEqual(page.locator("#draftMindGamesBar [data-mg-draw]").count(), 0)
+            self.assertTrue(page.locator("#draftMindGamesBar .mg-opp-status").is_visible())
+
+            # Ahwa privacy Hide -> Peek roundtrip
+            hide_btn = page.locator("#draftMindGamesBar [data-mg-hide]")
+            if hide_btn.count() > 0:
+                hide_btn.click()
+                page.wait_for_selector("#draftMindGamesBar .mg-privacy-mask", timeout=5_000)
+                page.click("#draftMindGamesBar [data-mg-peek]")
+                page.wait_for_selector("#draftMindGamesBar .mindgames-pills", timeout=5_000)
 
             # 3. Quick Fill rest of the 22 picks
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+
+            # 3b. Coaching Tactics picker panel is visible and switches tactic cleanly
+            page.wait_for_selector("#tacticPickerPanel:not(.hidden)", timeout=5_000)
+            page.locator('#tacticCardGrid [data-tactic-value="counter_attack"]').click()
+            page.wait_for_selector('#tacticCardGrid [data-tactic-value="counter_attack"].is-selected', timeout=5_000)
+            self.assertIn("Counter", page.locator("#teamATacticBtn").inner_text())
 
             # 4. Run 100-game simulation theater
             self.assertEqual(page.locator("#numGamesInput").input_value(), "100")
             page.click("#btnSimulate")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
 
-            # Skip animation to settle results quickly and verify Results + El3alamy title stamp
+            # Skip animation to settle results quickly and verify Outcome Modal + Results + El3alamy stamp
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultsSection:not(.hidden)", timeout=15_000)
             page.wait_for_selector("#resultTitleStamp:not(.hidden)", timeout=8_000)
+            page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=8_000)
+
+            # Verify illustrated winner/loser card loaded with naturalWidth > 0
+            page.wait_for_function(
+                "() => { const img = document.getElementById('resultOutcomeImg'); return img && img.complete && img.naturalWidth > 0; }",
+                timeout=8_000,
+            )
+            first_src = page.locator("#resultOutcomeImg").get_attribute("src") or ""
+            self.assertRegex(first_src, r"^/assets/cards/result-(win|lose)-(blue|red)-[12]\.webp$")
+
+            # Toggle to Loser Reaction (Ahwa Pass & Play) and confirm image updates & loads
+            toggle_btn = page.locator("#btnToggleOutcomeSide")
+            self.assertTrue(toggle_btn.is_visible(), "Expected Loser Reaction toggle button in Ahwa mode")
+            toggle_btn.click()
+            page.wait_for_function(
+                "(prev) => { const img = document.getElementById('resultOutcomeImg'); return img && img.getAttribute('src') !== prev && img.complete && img.naturalWidth > 0; }",
+                arg=first_src,
+                timeout=8_000,
+            )
+            second_src = page.locator("#resultOutcomeImg").get_attribute("src") or ""
+            self.assertRegex(second_src, r"^/assets/cards/result-(win|lose)-(blue|red)-[12]\.webp$")
+            self.assertNotEqual(first_src, second_src)
+
+            # Close outcome modal cleanly
+            page.click("#btnCloseOutcomeModal")
+            page.wait_for_selector("#resultOutcomeModal.hidden", state="attached", timeout=5_000)
 
             stamp_main = page.locator("#resultTitleStamp .rts-main").inner_text().strip()
             self.assertTrue(len(stamp_main) > 0, "Expected non-empty El3alamy title stamp in #resultTitleStamp")
@@ -210,8 +253,30 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertIn(stamp_main, valid_titles, f"Unexpected title stamp: {stamp_main}")
             self.assertIn("EL3ALAMY", valid_titles)
 
+            orig_champ = page.locator("#championName").inner_text().strip()
+            orig_headline = page.locator("#championHeadline").inner_text().strip()
+
+            # 5. Shareable Match Report link (#r=...) encodes & loads deterministically
+            page.click("#btnShareReportLink")
+            share_url = page.locator("#btnShareReportLink").get_attribute("data-share-url") or ""
+            self.assertIn("/#r=", share_url, f"Expected #r= share URL, got {share_url!r}")
+
             self._assert_no_horizontal_overflow(page, "desktop-results")
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in draft/sim flow: {page_errors}")
+
+            # Open the shared #r= URL in a fresh page and verify deterministic report load without modal
+            ctx2, page2, page_errors2 = self._new_page(1280, 800)
+            try:
+                page2.goto(share_url, wait_until="domcontentloaded")
+                self._wait_for_wasm_ready(page2)
+                page2.wait_for_selector("#resultsSection:not(.hidden)", timeout=15_000)
+                page2.wait_for_selector("#sharedReportBanner:not(.hidden)", timeout=8_000)
+                self.assertIn("hidden", page2.locator("#resultOutcomeModal").get_attribute("class") or "")
+                self.assertEqual(page2.locator("#championName").inner_text().strip(), orig_champ)
+                self.assertEqual(page2.locator("#championHeadline").inner_text().strip(), orig_headline)
+                self.assertEqual(page_errors2, [], f"Uncaught JS pageerrors on shared report load: {page_errors2}")
+            finally:
+                ctx2.close()
         finally:
             ctx.close()
 

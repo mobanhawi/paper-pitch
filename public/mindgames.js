@@ -261,6 +261,10 @@
       nameAr: "ضغط الجمهور",
       effectEn: "Block #1 star",
       effectAr: "اقفل على أقوى نجم",
+      howEn: "Blocks: {target} (or tap any card)",
+      howAr: "يمنع: {target} (أو اضغط على أي كارت)",
+      unlockEn: "Select or preview a candidate card first",
+      unlockAr: "اختار أو افتح كارت لاعب الأول",
       action: "block",
     },
     a3sabo: {
@@ -270,6 +274,10 @@
       nameAr: "أعصابه بايظة",
       effectEn: "Drop a trap player",
       effectAr: "دبّسه في لاعب ضعيف",
+      howEn: "Pick a low-OVR trap player for opponent's next slot",
+      howAr: "اختار مقلب منخفض التقييم لخانة خصمك الجاية",
+      unlockEn: "Unlocks while opponent has an open slot",
+      unlockAr: "يتفتح طول ما عند خصمك خانة فاضية",
       action: "stick",
     },
     khatf: {
@@ -279,6 +287,10 @@
       nameAr: "خطف في الـ ٩٠",
       effectEn: "Steal opponent star",
       effectAr: "اخطف نجم من خصمك",
+      howEn: "Hijack a glowing opponent player into your XI",
+      howAr: "اخطف أي لاعب منوّر من خصمك لتشكيلتك",
+      unlockEn: "Unlocks once opponent picks 1 player",
+      unlockAr: "يتفتح لما خصمك يختار لاعب واحد على الأقل",
       action: "steal",
     },
     hakam: {
@@ -288,6 +300,10 @@
       nameAr: "الحكم معانا",
       effectEn: "Swap with opponent",
       effectAr: "بدّل لاعب مع خصمك",
+      howEn: "Swap your {myLatest} ↔ tap a glowing opponent",
+      howAr: "بدّل {myLatest} ↔ اضغط على لاعب منوّر عند خصمك",
+      unlockEn: "Unlocks once both teams pick 1 player",
+      unlockAr: "يتفتح لما الفريقين يختاروا لاعب واحد على الأقل",
       action: "swap",
     },
   };
@@ -307,6 +323,9 @@
     decks: [shuffleCards(), shuffleCards()],
     drawnCard: [null, null], // [Blue (0), Red (1)]
     tokens: [1, 1], // 1 play per team per draft
+    lastPlayedByTeam: [null, null], // [{ cardId, detail } | null, ...]
+    hiddenForTurnKey: "",
+    revealedForTurnKey: "",
     localBans: [],
     activeMode: null, // null | "steal" | "stick" | "swap"
     lastCtx: null,
@@ -317,6 +336,9 @@
     mgState.decks = [shuffleCards(), shuffleCards()];
     mgState.drawnCard = [null, null];
     mgState.tokens = [1, 1];
+    mgState.lastPlayedByTeam = [null, null];
+    mgState.hiddenForTurnKey = "";
+    mgState.revealedForTurnKey = "";
     mgState.localBans = [];
     mgState.activeMode = null;
     clearStealTargets();
@@ -424,6 +446,37 @@
     else sayDraft("ahwaSteal", { name: ev.detail || "" }, "mindgame");
   }
 
+  function buildOppStatusHtml(isLive, isAr, liveRoom, oppTeamIdx) {
+    let oppDrawn = false;
+    let oppUsed = false;
+    let oppCardId = null;
+    if (isLive) {
+      const ts = liveRoom?.trumpState || {};
+      oppDrawn = Boolean(ts.oppDrawn);
+      oppUsed = Boolean(ts.oppUsed);
+      oppCardId = ts.oppCardId || null;
+    } else {
+      const played = mgState.lastPlayedByTeam[oppTeamIdx];
+      oppDrawn = Boolean(mgState.drawnCard[oppTeamIdx]);
+      oppUsed = Boolean(played);
+      oppCardId = played?.cardId || null;
+    }
+    if (oppUsed && oppCardId && TRUMP_CARDS[oppCardId]) {
+      const oc = TRUMP_CARDS[oppCardId];
+      const oTitle = isAr ? oc.nameAr : oc.nameEn;
+      const txt = isAr
+        ? `خصمك لعب: ${oc.badge} ${oTitle}`
+        : `Opponent played: ${oc.badge} ${oTitle}`;
+      return `<span class="mg-opp-status is-used">${esc(txt)}</span>`;
+    }
+    if (oppDrawn) {
+      const txt = isAr ? "🔒 خصمك معاه كارت مخفي" : "🔒 Opponent card ready";
+      return `<span class="mg-opp-status is-ready">${esc(txt)}</span>`;
+    }
+    const txt = isAr ? "الخصم: لسه مسحبش كارت" : "Opponent: No card yet";
+    return `<span class="mg-opp-status is-none">${esc(txt)}</span>`;
+  }
+
   function renderMindGamesBar(ctx) {
     mgState.lastCtx = ctx;
     const bar = document.getElementById("draftMindGamesBar");
@@ -456,6 +509,7 @@
     if (!liveEligible && !soloEligible) {
       mgState.activeMode = null;
       clearStealTargets();
+      bar.classList.remove("is-team-blue", "is-team-red");
       bar.classList.add("hidden");
       if (!ctx?.isLive) {
         renderLocalBannedStrip();
@@ -473,15 +527,25 @@
       : ctx.slot.teamIdx;
     const oppTeamIdx = activeTeamIdx === 1 ? 0 : 1;
 
+    bar.classList.toggle("is-team-blue", activeTeamIdx === 0);
+    bar.classList.toggle("is-team-red", activeTeamIdx === 1);
+
     const cardId = isLive
       ? (ctx.liveRoom?.trumpState?.yourCardId || null)
       : (mgState.drawnCard[activeTeamIdx] || null);
     const isUsed = isLive
       ? Boolean(ctx.liveRoom?.trumpState?.yourUsed)
       : ((mgState.tokens[activeTeamIdx] || 0) <= 0);
-    const oppDrawn = isLive ? Boolean(ctx.liveRoom?.trumpState?.oppDrawn) : Boolean(mgState.drawnCard[oppTeamIdx]);
 
+    const ownerPillText = isLive
+      ? (isAr ? "🃏 كارتك السري" : "🃏 Your Secret Card")
+      : activeTeamIdx === 0
+        ? (isAr ? "🔵 كارت الفريق الأزرق" : "🔵 Blue Squad's Card")
+        : (isAr ? "🔴 كارت الفريق الأحمر" : "🔴 Red Squad's Card");
+
+    const oppBadge = buildOppStatusHtml(isLive, isAr, ctx.liveRoom, oppTeamIdx);
     const kickerTitle = isAr ? "حرب الأعصاب · ورقتك الرابحة" : "WAR OF NERVES · TRUMP CARD";
+    const turnKey = `${ctx.step ?? 0}:${activeTeamIdx}`;
 
     // Phase 1: Shuffled 4 face-down cards — pick 1!
     if (!cardId) {
@@ -501,6 +565,10 @@
         .join("");
 
       bar.innerHTML =
+        `<div class="mg-owner-row">` +
+        `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
+        oppBadge +
+        `</div>` +
         `<div class="mindgames-row">` +
         `<div class="mindgames-meta">` +
         `<span class="mindgames-kicker">🃏 ${esc(kickerTitle)}</span>` +
@@ -518,6 +586,9 @@
           } else {
             const deck = mgState.decks[activeTeamIdx] || TRUMP_IDS;
             mgState.drawnCard[activeTeamIdx] = deck[slotIdx % deck.length];
+            // Reveal immediately after drawing on this turn; auto-masks when turn cycles back
+            mgState.revealedForTurnKey = turnKey;
+            mgState.hiddenForTurnKey = "";
             renderMindGamesBar(ctx);
           }
         });
@@ -525,10 +596,41 @@
       return;
     }
 
+    // Ahwa Pass & Play privacy mask: auto-masks when turn cycles back to protect card from friend next to you
+    const isMasked =
+      !isLive &&
+      !isUsed &&
+      (mgState.hiddenForTurnKey === turnKey || mgState.revealedForTurnKey !== turnKey);
+
+    if (isMasked) {
+      mgState.activeMode = null;
+      clearStealTargets();
+      const maskMsg = isAr
+        ? "كارتك السري مخفي عشان صاحبك جنبك مايشوفهوش"
+        : "Your secret card is hidden so the friend next to you can't peek";
+      const peekLabel = isAr ? "👁 اكشف الكارت" : "👁 Peek Card";
+      bar.innerHTML =
+        `<div class="mg-owner-row">` +
+        `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
+        oppBadge +
+        `</div>` +
+        `<div class="mg-privacy-mask">` +
+        `<span>🔒 ${esc(maskMsg)}</span>` +
+        `<button type="button" class="mg-privacy-peek-btn" data-mg-peek="1">${esc(peekLabel)}</button>` +
+        `</div>`;
+
+      bar.querySelector('[data-mg-peek="1"]')?.addEventListener("click", () => {
+        window.ElTashkeelaSfx?.playPop?.();
+        mgState.revealedForTurnKey = turnKey;
+        mgState.hiddenForTurnKey = "";
+        renderMindGamesBar(ctx);
+      });
+      return;
+    }
+
     // Phase 2: Secret Trump Card drawn — ready to slam!
     const cardDef = TRUMP_CARDS[cardId] || TRUMP_CARDS.daght;
     const cardTitle = isAr ? cardDef.nameAr : cardDef.nameEn;
-    const cardEffect = isAr ? cardDef.effectAr : cardDef.effectEn;
 
     const myPlayers = ctx.matchup?.teams?.[activeTeamIdx]?.players || [];
     const oppPlayers = ctx.matchup?.teams?.[oppTeamIdx]?.players || [];
@@ -537,18 +639,54 @@
       : (ctx.remainingSlots || []).filter((s) => s.teamIdx === oppTeamIdx);
 
     const blockTarget = ctx.previewCandidate || (ctx.rankedTray && ctx.rankedTray[0]?.player) || null;
+    const myLatest = myPlayers.length ? myPlayers[myPlayers.length - 1] : null;
+
     let canPlay = !isUsed;
-    if (cardDef.action === "block") canPlay = canPlay && Boolean(blockTarget);
-    else if (cardDef.action === "steal") canPlay = canPlay && oppPlayers.length > 0 && myPlayers.length < 11;
-    else if (cardDef.action === "stick") canPlay = canPlay && oppOpenSlots.length > 0;
-    else if (cardDef.action === "swap") canPlay = canPlay && oppPlayers.length > 0 && myPlayers.length > 0;
+    let lockReason = "";
+    if (cardDef.action === "block") {
+      if (!blockTarget) {
+        canPlay = false;
+        lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+      }
+    } else if (cardDef.action === "steal") {
+      if (myPlayers.length >= 11) {
+        canPlay = false;
+        lockReason = isAr ? "تشكيلتك اكتملت خلاص" : "Your XI is already full";
+      } else if (oppPlayers.length === 0) {
+        canPlay = false;
+        lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+      }
+    } else if (cardDef.action === "stick") {
+      if (oppOpenSlots.length === 0) {
+        canPlay = false;
+        lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+      }
+    } else if (cardDef.action === "swap") {
+      if (oppPlayers.length === 0 || myPlayers.length === 0) {
+        canPlay = false;
+        lockReason = isAr ? cardDef.unlockAr : cardDef.unlockEn;
+      }
+    }
 
     if (isUsed) mgState.activeMode = null;
+
+    // Explicit how-to-use copy naming exact target / swapped player
+    const rawHow = isAr ? cardDef.howAr : cardDef.howEn;
+    let howText = rawHow;
+    if (cardDef.action === "block") {
+      const targetName = blockTarget ? getPlayerDisplay(blockTarget) : (isAr ? "أقوى نجم" : "#1 star");
+      howText = rawHow.replaceAll("{target}", targetName);
+    } else if (cardDef.action === "swap") {
+      const latestName = myLatest ? getPlayerDisplay(myLatest) : (isAr ? "آخر لاعب" : "latest pick");
+      howText = rawHow.replaceAll("{myLatest}", latestName);
+    }
 
     let modeHtml = "";
     if ((mgState.activeMode === "steal" || mgState.activeMode === "swap") && canPlay) {
       const prompt = mgState.activeMode === "swap"
-        ? (isAr ? "اضغط على أي لاعب عند خصمك لتبديله مع آخر لاعب اخترته!" : "Tap any glowing opponent player to SWAP with your latest pick!")
+        ? (isAr
+            ? `اضغط على أي لاعب منوّر عند خصمك لتبديله مع ${myLatest ? getPlayerDisplay(myLatest) : "آخر لاعب"}!`
+            : `Tap any glowing opponent player to SWAP with ${myLatest ? getPlayerDisplay(myLatest) : "your latest pick"}!`)
         : tr("mgStealPrompt");
       modeHtml =
         `<div class="mg-mode-banner">` +
@@ -576,27 +714,42 @@
         `<div class="mg-stick-tray">${cardsHtml}</div>`;
     }
 
-    const oppBadge = isLive && oppDrawn
-      ? `<span class="mg-opp-status">${isAr ? "🔒 خصمك سحب كارته" : "🔒 Opponent holds a card"}</span>`
+    const privacyToggleBtn = !isLive && !isUsed
+      ? `<button type="button" class="mg-privacy-btn" data-mg-hide="1">${isAr ? "👁 اخفي" : "👁 Hide"}</button>`
+      : "";
+    const unlockHintHtml = !canPlay && !isUsed && lockReason
+      ? `<span class="mg-unlock-hint">🔒 ${esc(lockReason)}</span>`
       : "";
     const playBtnLabel = isUsed
       ? (isAr ? "تم اللعب ✓" : "Played ✓")
       : (isAr ? `العب ${cardTitle}` : `Play ${cardTitle}`);
 
     bar.innerHTML =
+      `<div class="mg-owner-row">` +
+      `<span class="mg-owner-pill">${esc(ownerPillText)}</span>` +
+      `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div>` +
+      `</div>` +
       `<div class="mindgames-row">` +
       `<div class="mindgames-meta">` +
       `<span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span>` +
-      `<span class="mindgames-draw-hint">${esc(cardEffect)}</span>` +
-      oppBadge +
+      `<span class="mg-how-text">${esc(howText)}</span>` +
       `</div>` +
       `<div class="mindgames-pills">` +
       `<button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${cardDef.badge} ${esc(playBtnLabel)}</button>` +
+      unlockHintHtml +
       `</div>` +
       `</div>` +
       modeHtml;
 
     markStealTargets(activeTeamIdx);
+
+    bar.querySelector('[data-mg-hide="1"]')?.addEventListener("click", () => {
+      mgState.activeMode = null;
+      clearStealTargets();
+      mgState.hiddenForTurnKey = turnKey;
+      mgState.revealedForTurnKey = "";
+      renderMindGamesBar(ctx);
+    });
 
     bar.querySelector('[data-mg-play="1"]')?.addEventListener("click", () => {
       if (!canPlay) return;
@@ -655,6 +808,8 @@
   function executeBlock(ctx, activeTeamIdx, targetPlayer) {
     mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
     mgState.activeMode = null;
+    const displayName = getPlayerDisplay(targetPlayer);
+    mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "daght", detail: displayName };
     mgState.localBans.push({
       id: targetPlayer.id,
       name: targetPlayer.name,
@@ -663,7 +818,6 @@
       byTeamIdx: activeTeamIdx,
     });
     window.ElTashkeelaSfx?.playWhistle?.();
-    const displayName = getPlayerDisplay(targetPlayer);
     sayDraft("ahwaBlock", { name: displayName }, "mindgame");
     window.ElTashkeelaApp?.showBanner?.(tr("mgBlockedToast", { name: displayName }), "info");
     if (typeof ctx.onMutated === "function") {
@@ -677,8 +831,9 @@
     mgState.activeMode = null;
     const ok = ctx.forcePickForSlot(oppSlot, trapPlayer);
     if (!ok) return;
-    window.ElTashkeelaSfx?.playWhistle?.();
     const displayName = getPlayerDisplay(trapPlayer);
+    mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "a3sabo", detail: displayName };
+    window.ElTashkeelaSfx?.playWhistle?.();
     sayDraft("ahwaStick", { name: displayName }, "mindgame");
     window.ElTashkeelaApp?.showBanner?.(
       tr("mgStuckToast", { name: displayName, pos: oppSlot.pos }),
@@ -725,9 +880,11 @@
       const oppY = oppPlayer.y;
       ctx.matchup.teams[activeTeamIdx].players[myIdx] = { ...oppPlayer, x: myX, y: myY, isCaptain: false };
       ctx.matchup.teams[targetTeamIdx].players[targetPlayerIdx] = { ...myLatest, x: oppX, y: oppY, isCaptain: false };
+      const detail = `${getPlayerDisplay(oppPlayer)} ↔ ${getPlayerDisplay(myLatest)}`;
+      mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "hakam", detail };
       window.ElTashkeelaSfx?.playWhistle?.();
       sayDraft("ahwaSteal", { name: getPlayerDisplay(oppPlayer) }, "mindgame");
-      window.ElTashkeelaApp?.showBanner?.(`🏁 ${getPlayerDisplay(oppPlayer)} ↔ ${getPlayerDisplay(myLatest)}`, "success");
+      window.ElTashkeelaApp?.showBanner?.(`🏁 ${detail}`, "success");
       if (typeof ctx.onMutated === "function") ctx.onMutated({ clearPreview: true });
       return true;
     }
@@ -753,8 +910,9 @@
     const ok = ctx.stealOpponentPlayer(targetTeamIdx, targetPlayerIdx, activeTeamIdx);
     if (!ok) return false;
 
-    window.ElTashkeelaSfx?.playWhistle?.();
     const displayName = getPlayerDisplay(oppPlayer);
+    mgState.lastPlayedByTeam[activeTeamIdx] = { cardId: "khatf", detail: displayName };
+    window.ElTashkeelaSfx?.playWhistle?.();
     sayDraft("ahwaSteal", { name: displayName }, "mindgame");
     window.ElTashkeelaApp?.showBanner?.(tr("mgStolenToast", { name: displayName }), "success");
     return true;

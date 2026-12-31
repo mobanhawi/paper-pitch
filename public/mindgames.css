@@ -552,15 +552,21 @@
   }
 
   .mindgames-pills {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 5px;
+    display: flex;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
   }
 
   .mg-pill {
     justify-content: center;
-    padding: 4px 6px;
-    font-size: 0.72rem;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+
+  .mg-pill-trump {
+    width: 100%;
+    justify-content: center;
   }
 
   .mg-stick-tray {
@@ -588,22 +594,168 @@
   }
 }
 
-/* War of Nerves (حرب الأعصاب) — Shuffled Face-Down Card Draw */
+/* War of Nerves (حرب الأعصاب) — Shuffled Face-Down Card Draw & Clarity UX */
+.mindgames-bar.is-team-blue {
+  border-color: #1b499b;
+  border-inline-start: 6px solid #1b499b;
+  background: #f0f5ff;
+  box-shadow: 2px 2px 0 #1b499b;
+}
+
+.mindgames-bar.is-team-red {
+  border-color: #c81d25;
+  border-inline-start: 6px solid #c81d25;
+  background: #fff2f3;
+  box-shadow: 2px 2px 0 #c81d25;
+}
+
+.mg-owner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1.5px dashed rgba(18, 20, 23, 0.22);
+}
+
+.mg-owner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #121417;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #fcf9f2;
+  background: #121417;
+}
+
+.mindgames-bar.is-team-blue .mg-owner-pill {
+  background: #1b499b;
+}
+
+.mindgames-bar.is-team-red .mg-owner-pill {
+  background: #c81d25;
+}
+
+.mg-privacy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #121417;
+  background: #fcf9f2;
+  color: #121417;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mg-privacy-btn:hover {
+  background: #fef3c7;
+}
+
+.mg-privacy-mask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 2px dashed #121417;
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(18, 20, 23, 0.05) 0 8px,
+    rgba(18, 20, 23, 0.1) 8px 16px
+  );
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #121417;
+}
+
+.mg-privacy-peek-btn {
+  padding: 5px 12px;
+  background: #121417;
+  color: #eab308;
+  border: 2px solid #121417;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.mg-privacy-peek-btn:hover {
+  background: #23272f;
+}
+
+.mindgames-meta {
+  flex-wrap: wrap;
+}
+
 .mindgames-draw-hint {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 700;
   color: var(--ink-secondary, #3b4048);
+}
+
+.mg-how-text {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-primary, #121417);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(18, 20, 23, 0.18);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+.mg-unlock-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #fef3c7;
+  border: 1.5px solid #b45309;
+  color: #78350f;
+  font-size: 0.71rem;
+  font-weight: 800;
+  line-height: 1.25;
 }
 
 .mg-opp-status {
   display: inline-flex;
   align-items: center;
-  padding: 0.1rem 0.42rem;
+  gap: 4px;
+  padding: 2px 7px;
   border-radius: 4px;
   background: #e8e0ce;
-  border: 1px solid #121417;
-  font-size: 0.66rem;
+  border: 1.5px solid #121417;
+  font-size: 0.67rem;
   font-weight: 800;
+  color: #121417;
+}
+
+.mg-opp-status.is-none {
+  background: var(--bg-card, #fcf9f2);
+  color: var(--ink-muted, #666c75);
+  border-color: var(--border-rule, #cfc5b0);
+}
+
+.mg-opp-status.is-ready {
+  background: #fef3c7;
+  border-color: #92400e;
+  color: #78350f;
+}
+
+.mg-opp-status.is-used {
+  background: #e5e7eb;
+  border-color: #121417;
   color: #121417;
 }
 
@@ -678,4 +830,3 @@ html[dir="rtl"] .mg-mystery-lbl {
   color: #666c75;
   box-shadow: none;
 }
-

@@ -709,6 +709,97 @@ class RoomLogicTests(unittest.TestCase):
         self.assertEqual(room["series"]["redWins"], 0)
         self.assertEqual(room["series"]["blueWins"], 0)
 
+    def test_tactics_secret_until_kickoff_reveal_and_rematch_reset(self) -> None:
+        from room_logic import VALID_TACTICS, _ensure_room_defaults
+
+        self.assertEqual(
+            set(VALID_TACTICS),
+            {"auto", "balanced", "park_the_bus", "counter_attack", "high_press", "all_out_attack"},
+        )
+
+        # Default tactic on create_room_state
+        room = create_room_state("TAC123", now_ms=10_000)
+        self.assertEqual(room["teams"][0]["tactic"], "auto")
+        self.assertEqual(room["teams"][1]["tactic"], "auto")
+
+        # _ensure_room_defaults backfills missing/invalid tactic cleanly
+        del room["teams"][0]["tactic"]
+        room["teams"][1]["tactic"] = "bogus"
+        _ensure_room_defaults(room)
+        self.assertEqual(room["teams"][0]["tactic"], "auto")
+        self.assertEqual(room["teams"][1]["tactic"], "auto")
+
+        assign_seat(room, "red_tok", "Red FC", now_ms=10_100)
+        assign_seat(room, "blue_tok", "Blue FC", now_ms=10_200)
+
+        # Invalid tactic and spectator rejected
+        self.assertEqual(
+            apply_action(room, "red", {"type": "set_tactic", "tactic": "ultra_mega"})["kind"],
+            "error",
+        )
+        self.assertEqual(
+            apply_action(room, "spectator", {"type": "set_tactic", "tactic": "high_press"})["kind"],
+            "error",
+        )
+
+        # Allowed during banning / drafting / captain / ready; Red sets counter_attack, Blue stays auto
+        res_red = apply_action(room, "red", {"type": "set_tactic", "tactic": "counter_attack"}, now_ms=10_300)
+        self.assertEqual(res_red["kind"], "broadcast")
+        self.assertEqual(room["teams"][1]["tactic"], "counter_attack")
+
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 1}
+        red_snap = build_snapshot(room, "red", pres)
+        blue_snap = build_snapshot(room, "blue", pres)
+        spec_snap = build_snapshot(room, "spectator", pres)
+
+        # Red sees own real tactic; opponent auto stays auto
+        self.assertEqual(red_snap["teams"][1]["tactic"], "counter_attack")
+        self.assertEqual(red_snap["teams"][0]["tactic"], "auto")
+        # Blue & spectator see Red's non-auto tactic masked as "secret"
+        self.assertEqual(blue_snap["teams"][1]["tactic"], "secret")
+        self.assertEqual(blue_snap["teams"][0]["tactic"], "auto")
+        self.assertEqual(spec_snap["teams"][1]["tactic"], "secret")
+        # Underlying room state must NOT be mutated by build_snapshot
+        self.assertEqual(room["teams"][1]["tactic"], "counter_attack")
+
+        _complete_ban_round(room, now_ms=10_400)
+        # Blue sets high_press during drafting
+        res_blue = apply_action(room, "blue", {"type": "set_tactic", "tactic": "high_press"}, now_ms=10_500)
+        self.assertEqual(res_blue["kind"], "broadcast")
+
+        red_snap2 = build_snapshot(room, "red", pres)
+        blue_snap2 = build_snapshot(room, "blue", pres)
+        self.assertEqual(red_snap2["teams"][1]["tactic"], "counter_attack")
+        self.assertEqual(red_snap2["teams"][0]["tactic"], "secret")
+        self.assertEqual(blue_snap2["teams"][0]["tactic"], "high_press")
+        self.assertEqual(blue_snap2["teams"][1]["tactic"], "secret")
+
+        # Draft 1 player per side & kick off -> phase == "finished" reveals both real tactics!
+        apply_action(room, "red", {"type": "draft_pick", "player": {"name": "Salah", "pos": "GK", "ovr": 91}})
+        apply_action(room, "blue", {"type": "draft_pick", "player": {"name": "Messi", "pos": "GK", "ovr": 90}})
+        apply_action(room, "red", {"type": "set_ready", "ready": True})
+        apply_action(room, "blue", {"type": "set_ready", "ready": True})
+        apply_action(room, "red", {"type": "kickoff"})
+        self.assertEqual(room["phase"], "finished")
+
+        # Tactics cannot be changed once finished
+        self.assertEqual(
+            apply_action(room, "red", {"type": "set_tactic", "tactic": "park_the_bus"})["kind"],
+            "error",
+        )
+
+        # Both seats and spectators see real tactics after kickoff
+        for role in ("red", "blue", "spectator"):
+            snap = build_snapshot(room, role, pres)
+            self.assertEqual(snap["teams"][0]["tactic"], "high_press")
+            self.assertEqual(snap["teams"][1]["tactic"], "counter_attack")
+
+        # Rematch resets both tactics back to auto
+        rematch = apply_action(room, "blue", {"type": "rematch"}, now_ms=20_000)
+        self.assertEqual(rematch["kind"], "broadcast")
+        self.assertEqual(room["teams"][0]["tactic"], "auto")
+        self.assertEqual(room["teams"][1]["tactic"], "auto")
+
 
 if __name__ == "__main__":
     unittest.main()

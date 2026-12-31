@@ -756,6 +756,28 @@
         </aside>
       </div>
 
+      <!-- COACHING TACTICS PICKER PANEL -->
+      <div id="tacticPickerPanel" class="tactic-picker-panel" aria-label="Coaching Tactics">
+        <div class="tactic-picker-head">
+          <div class="tactic-picker-title-group">
+            <span class="tactic-picker-kicker" data-i18n="tacticPickerKicker">COACHING TACTICS</span>
+            <h3 class="tactic-picker-title" data-i18n="tacticPickerTitle">Choose Your Match Stance</h3>
+          </div>
+          <div id="tacticMatchupBadge" class="tactic-matchup-badge" aria-live="polite"></div>
+        </div>
+        <div id="tacticTeamTabs" class="tactic-team-tabs" role="tablist" aria-label="Select team to coach">
+          <button type="button" class="tactic-team-tab is-active" data-tactic-team="0" role="tab" aria-selected="true">
+            <span aria-hidden="true">🔵</span>
+            <span data-i18n="tacticBlueCoach">Blue Coach</span>
+          </button>
+          <button type="button" class="tactic-team-tab" data-tactic-team="1" role="tab" aria-selected="false">
+            <span aria-hidden="true">🔴</span>
+            <span data-i18n="tacticRedCoach">Red Coach</span>
+          </button>
+        </div>
+        <div id="tacticCardGrid" class="tactic-card-grid" role="group" aria-label="Tactical stances"></div>
+      </div>
+
       <!-- STEP 3: SERIES KICKOFF BAR -->
       <div class="sim-controls">
         <div class="sim-controls-left">
@@ -895,6 +917,7 @@
 
     <!-- STEP 4: TOURNAMENT RESULTS -->
     <section id="resultsSection" class="results-section hidden">
+      <div id="sharedReportBanner" class="shared-report-banner hidden" role="status" aria-live="polite"></div>
       <div class="champion-banner">
         <div class="champion-left">
           <img src="/assets/badge-champion.png" alt="Champion Trophy" class="champion-trophy-img" width="84" height="84" />
@@ -910,6 +933,10 @@
           <span id="simTimingBadge" class="timing-note"></span>
           <button id="btnSkipReveal" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnSkipReveal">Skip Reveal</button>
           <button id="btnLiveRematch" class="btn btn-primary hidden" type="button" data-i18n="btnRematch">Rematch (Swap First Pick)</button>
+          <button id="btnShareReportLink" class="btn btn-outline" type="button">
+            <span aria-hidden="true">🔗</span>
+            <span data-i18n="btnShareReportLink">Share Report Link</span>
+          </button>
           <button id="btnExportCard" class="btn btn-sun" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5M3.5 14.5v1.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -1210,6 +1237,32 @@
       </div>
       <video id="videoModalPlayer" class="video-modal-player" controls playsinline loop preload="none"></video>
       <p id="videoModalDesc" class="video-modal-desc"></p>
+    </div>
+  </div>
+
+  <div id="resultOutcomeModal" class="result-outcome-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultOutcomeTeam">
+    <div id="resultOutcomeCard" class="result-outcome-card">
+      <div class="result-outcome-art-wrap">
+        <img id="resultOutcomeImg" class="result-outcome-img" src="" alt="" width="520" height="390" />
+        <span id="resultOutcomeStamp" class="result-outcome-stamp"></span>
+        <button id="btnCloseOutcomeX" class="result-outcome-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="result-outcome-body">
+        <h3 id="resultOutcomeTeam" class="result-outcome-team"></h3>
+        <div id="resultOutcomeScore" class="result-outcome-score"></div>
+        <div id="resultOutcomeTitleBadge" class="result-outcome-title-badge hidden"></div>
+        <p id="resultOutcomeVerdict" class="result-outcome-verdict"></p>
+        <div class="result-outcome-actions">
+          <button id="btnToggleOutcomeSide" class="btn btn-outline hidden" type="button"></button>
+          <div class="result-outcome-actions-row">
+            <button id="btnOutcomeShareReport" class="btn btn-sun" type="button">
+              <span aria-hidden="true">🔗</span>
+              <span data-i18n="btnShareReportLink">Share Report Link</span>
+            </button>
+            <button id="btnCloseOutcomeModal" class="btn btn-primary" type="button" data-i18n="outcomeViewReport">View Full Report</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

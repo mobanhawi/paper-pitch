@@ -78,6 +78,7 @@ const state = {
     lastDraftStep: 0,
     token: getOrCreateClientToken(),
   },
+  soloMode: "solo",
   heatmapMode: "both",
   simAnimRaf: null,
   simAnimFinish: null,
@@ -91,15 +92,18 @@ function trackTelemetry(event, meta = {}) {
         ? "ghost"
         : state.live.active
           ? "1v1"
-          : "solo";
+          : state.soloMode || "solo";
+    const matchNumber = meta.matchNumber ?? meta.seasonNumber;
     const payload = JSON.stringify({
       event,
       mode: meta.mode || inferredMode,
       lang: i18n()?.getLang() || "en",
       ...(meta.numGames ? { numGames: meta.numGames } : {}),
-      ...(meta.matchNumber ? { matchNumber: meta.matchNumber } : {}),
+      ...(matchNumber ? { matchNumber } : {}),
       ...(typeof meta.streak === "number" ? { streak: meta.streak } : {}),
       ...(meta.date ? { date: meta.date } : {}),
+      ...(meta.format ? { format: meta.format } : {}),
+      ...(meta.shareChannel ? { shareChannel: meta.shareChannel } : {}),
     });
     if (navigator.sendBeacon) {
       const blob = new Blob([payload], { type: "application/json" });
@@ -1038,6 +1042,8 @@ function startDraftMode() {
   state.ghost.active = false;
   state.daily = { active: false, dateKey: "", seed: null, numGames: 1, onComplete: null };
   window.ElTashkeelaDaily?.setDailyActive?.(false);
+  state.soloMode = "solo";
+  trackTelemetry("draft_started", { mode: "solo" });
   hideBanner();
 
   const resolved = JSON.parse(
@@ -2606,7 +2612,11 @@ async function shareSoloMatchupLink() {
       window.location.hash = `m=${encoded}`;
       showBanner("Squad link updated in your address bar — copy and share it!", "success");
     }
-    trackTelemetry("sim_shared", { mode: "solo", numGames: Number($("numGamesInput")?.value) || 100 });
+    trackTelemetry("sim_shared", {
+      mode: state.soloMode || "solo",
+      numGames: Number($("numGamesInput")?.value) || 100,
+      shareChannel: "link",
+    });
   } catch (err) {
     showBanner(`Could not create share link: ${err.message}`, "error");
   }
@@ -3620,6 +3630,13 @@ function runTournament(overrideCfg = null) {
     res._onComplete = overrideCfg.onComplete;
   }
   state.lastResult = res;
+  if (!state.live.active) {
+    trackTelemetry("sim_run", {
+      mode: state.ghost.active ? "ghost" : (state.soloMode || "solo"),
+      numGames,
+      matchNumber: cfg.matchNumber,
+    });
+  }
   if (state.live.active && state.live.room?.phase === "finished" && state.live.room?.seed) {
     const winnerRole = res.winnerIndex === 1 ? "red" : res.winnerIndex === 0 ? "blue" : "draw";
     state.live.lastWinner = winnerRole;
@@ -4201,6 +4218,7 @@ function wireEvents() {
   // Language Toggle (EN <-> Arabic RTL)
   $("btnLangToggle")?.addEventListener("click", () => {
     i18n()?.toggleLang();
+    trackTelemetry("lang_switched", { mode: state.live.active ? "1v1" : (state.soloMode || "solo") });
   });
 
   window.addEventListener("eltashkeela:langchange", () => {
@@ -4241,14 +4259,14 @@ function wireEvents() {
       setTimeout(() => {
         btn.textContent = prev;
       }, 1800);
-      trackTelemetry("sim_shared", { mode: "1v1", matchNumber: state.live.room?.matchNumber });
+      trackTelemetry("sim_shared", { mode: "1v1", matchNumber: state.live.room?.matchNumber, shareChannel: "link" });
     } catch {
       showBanner(`Invite link: ${url}`, "info");
     }
   });
 
   $("btnShareWhatsApp")?.addEventListener("click", () => {
-    trackTelemetry("sim_shared", { mode: "1v1", matchNumber: state.live.room?.matchNumber });
+    trackTelemetry("sim_shared", { mode: "1v1", matchNumber: state.live.room?.matchNumber, shareChannel: "whatsapp" });
   });
 
   $("btnSkipBan")?.addEventListener("click", () => {

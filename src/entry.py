@@ -23,7 +23,8 @@ import time
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
-from js import WebSocketPair
+from js import Object, WebSocketPair
+from pyodide.ffi import to_js as _to_js
 from workers import DurableObject, Response, WorkerEntrypoint
 
 from league_logic import (
@@ -38,12 +39,15 @@ from room_logic import (
     apply_action,
     apply_timeout,
     assign_seat,
+    build_analytics_datapoint,
     build_public_info,
     build_snapshot,
     create_room_state,
     generate_room_code,
     get_canonical_redirect_url,
+    normalize_referrer_source,
     normalize_room_code,
+    normalize_telemetry_path,
     render_squad_og_svg,
     sanitize_telemetry_event,
 )
@@ -51,6 +55,14 @@ from room_logic import (
 ROOM_TTL_MS = 24 * 60 * 60 * 1000
 ROOM_PATH_RE = re.compile(r"^/api/rooms/([^/]+)(/ws)?$")
 LEAGUE_PATH_RE = re.compile(r"^/api/leagues/([^/]+)(/ws)?$")
+PAGE_VIEW_MODES = {
+    "/": "home",
+    "/about": "about",
+    "/faq": "faq",
+    "/privacy": "privacy",
+    "/room": "1v1",
+    "/league": "league",
+}
 
 
 def _json_response(body: dict[str, Any], status: int = 200) -> Response:
@@ -64,10 +76,54 @@ def _json_response(body: dict[str, Any], status: int = 200) -> Response:
     )
 
 
-def _log_telemetry(event: str, *, mode: str = "1v1", lang: str = "en", **extra: Any) -> None:
+def _extract_country(request: Any) -> str:
+    try:
+        hdr = request.headers.get("cf-ipcountry")
+        if hdr:
+            return str(hdr)
+    except Exception:
+        pass
+    try:
+        cf_obj = getattr(request, "cf", None)
+        country = getattr(cf_obj, "country", "") if cf_obj is not None else ""
+        return str(country or "")
+    except Exception:
+        return ""
+
+
+def _write_analytics_point(
+    env: Any,
+    record: dict[str, Any],
+    *,
+    country: str = "",
+    path: str = "",
+    detail: str = "",
+) -> None:
+    analytics = getattr(env, "ANALYTICS", None) if env is not None else None
+    if analytics is None:
+        return
+    try:
+        dp = build_analytics_datapoint(record, country=country, path=path, detail=detail)
+        analytics.writeDataPoint(_to_js(dp, dict_converter=Object.fromEntries))
+    except Exception as exc:
+        print(f"analytics_engine_write_error: {exc}")
+
+
+def _log_telemetry(
+    event: str,
+    *,
+    env: Any = None,
+    mode: str = "1v1",
+    lang: str = "en",
+    country: str = "",
+    path: str = "",
+    **extra: Any,
+) -> None:
     record = sanitize_telemetry_event({"event": event, "mode": mode, "lang": lang, **extra})
-    if record:
-        print(json.dumps(record, separators=(",", ":")))
+    if not record:
+        return
+    print(json.dumps(record, separators=(",", ":")))
+    _write_analytics_point(env, record, country=country, path=path)
 
 
 def _get_websockets(ctx: Any) -> list[Any]:
@@ -239,6 +295,7 @@ class MatchRoom(DurableObject):
         token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
         team_name = (qs.get("team", [""])[0] or "").strip() or None
         lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
+        country = _extract_country(request)
 
         had_blue = room["seats"]["blue"] is not None
         had_red = room["seats"]["red"] is not None
@@ -246,11 +303,19 @@ class MatchRoom(DurableObject):
         apply_timeout(room)
 
         if (role == "red" and not had_red) or (role == "blue" and not had_blue):
-            _log_telemetry("room_joined", mode="1v1", lang=lang, matchNumber=room.get("matchNumber", 1))
+            _log_telemetry(
+                "room_joined",
+                env=self.env,
+                mode="1v1",
+                lang=lang,
+                country=country,
+                path="/room",
+                matchNumber=room.get("matchNumber", 1),
+            )
 
         client, server = WebSocketPair.new().object_values()
         self.ctx.acceptWebSocket(server)
-        server.serializeAttachment(json.dumps({"token": token, "role": role}))
+        server.serializeAttachment(json.dumps({"token": token, "role": role, "lang": lang, "country": country}))
 
         self._save_state(room)
         self._broadcast_state(room)
@@ -283,6 +348,8 @@ class MatchRoom(DurableObject):
 
         att = _read_attachment(ws)
         role = str(att.get("role") or "spectator")
+        att_lang = str(att.get("lang") or "en")
+        att_country = str(att.get("country") or "")
         prev_phase = room.get("phase")
         outcome = apply_action(room, role, payload)
         kind = outcome.get("kind")
@@ -300,8 +367,33 @@ class MatchRoom(DurableObject):
             if prev_phase == "drafting" and room.get("phase") in {"captain", "ready", "finished"}:
                 _log_telemetry(
                     "draft_completed",
+                    env=self.env,
                     mode="1v1",
+                    lang=att_lang,
+                    country=att_country,
+                    path="/room",
                     numGames=room.get("numGames", 100),
+                    matchNumber=room.get("matchNumber", 1),
+                )
+            if prev_phase != "finished" and room.get("phase") == "finished":
+                _log_telemetry(
+                    "sim_run",
+                    env=self.env,
+                    mode="1v1",
+                    lang=att_lang,
+                    country=att_country,
+                    path="/room",
+                    numGames=room.get("numGames", 100),
+                    matchNumber=room.get("matchNumber", 1),
+                )
+            if payload.get("type") == "rematch":
+                _log_telemetry(
+                    "rematch_clicked",
+                    env=self.env,
+                    mode="1v1",
+                    lang=att_lang,
+                    country=att_country,
+                    path="/room",
                     matchNumber=room.get("matchNumber", 1),
                 )
             self._save_state(room)
@@ -344,7 +436,18 @@ class MatchRoom(DurableObject):
             if prev_phase == "drafting" and room.get("phase") in {"captain", "ready", "finished"}:
                 _log_telemetry(
                     "draft_completed",
+                    env=self.env,
                     mode="1v1",
+                    path="/room",
+                    numGames=room.get("numGames", 100),
+                    matchNumber=room.get("matchNumber", 1),
+                )
+            if prev_phase != "finished" and room.get("phase") == "finished":
+                _log_telemetry(
+                    "sim_run",
+                    env=self.env,
+                    mode="1v1",
+                    path="/room",
                     numGames=room.get("numGames", 100),
                     matchNumber=room.get("matchNumber", 1),
                 )
@@ -494,17 +597,27 @@ class LeagueRoom(DurableObject):
         token = raw_token if 8 <= len(raw_token) <= 64 else secrets.token_hex(16)
         team_name = (qs.get("team", [""])[0] or qs.get("teamName", [""])[0] or "").strip() or None
         lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
+        country = _extract_country(request)
 
         before_claimed = sum(1 for s in league["seats"] if s is not None)
         seat_idx = assign_league_seat(league, token, requested_team_name=team_name)
         apply_league_timeout(league)
         after_claimed = sum(1 for s in league["seats"] if s is not None)
         if after_claimed > before_claimed:
-            _log_telemetry("room_joined", mode="league", lang=lang)
+            _log_telemetry(
+                "room_joined",
+                env=self.env,
+                mode="league",
+                lang=lang,
+                format=league.get("format"),
+                country=country,
+                path="/league",
+                matchNumber=league.get("seasonNumber", 1),
+            )
 
         client, server = WebSocketPair.new().object_values()
         self.ctx.acceptWebSocket(server)
-        server.serializeAttachment(json.dumps({"token": token, "seatIdx": seat_idx}))
+        server.serializeAttachment(json.dumps({"token": token, "seatIdx": seat_idx, "lang": lang, "country": country}))
 
         self._save_state(league)
         self._broadcast_state(league)
@@ -536,6 +649,8 @@ class LeagueRoom(DurableObject):
         att = _read_attachment(ws)
         seat = att.get("seatIdx")
         seat_idx = seat if isinstance(seat, int) else None
+        att_lang = str(att.get("lang") or "en")
+        att_country = str(att.get("country") or "")
         prev_phase = league.get("phase")
         outcome = apply_league_action(league, seat_idx, payload)
         kind = outcome.get("kind")
@@ -543,7 +658,38 @@ class LeagueRoom(DurableObject):
             self._send_error(ws, str(outcome.get("message") or "Action rejected"))
         elif kind == "broadcast":
             if prev_phase == "drafting" and league.get("phase") == "finished":
-                _log_telemetry("draft_completed", mode="league", matchNumber=league.get("seasonNumber", 1))
+                _log_telemetry(
+                    "draft_completed",
+                    env=self.env,
+                    mode="league",
+                    lang=att_lang,
+                    country=att_country,
+                    format=league.get("format"),
+                    path="/league",
+                    matchNumber=league.get("seasonNumber", 1),
+                )
+            if prev_phase != "finished" and league.get("phase") == "finished":
+                _log_telemetry(
+                    "sim_run",
+                    env=self.env,
+                    mode="league",
+                    lang=att_lang,
+                    country=att_country,
+                    format=league.get("format"),
+                    path="/league",
+                    matchNumber=league.get("seasonNumber", 1),
+                )
+            if payload.get("type") == "run_it_back":
+                _log_telemetry(
+                    "rematch_clicked",
+                    env=self.env,
+                    mode="league",
+                    lang=att_lang,
+                    country=att_country,
+                    format=league.get("format"),
+                    path="/league",
+                    matchNumber=league.get("seasonNumber", 1),
+                )
             self._save_state(league)
             self._broadcast_state(league)
 
@@ -579,7 +725,23 @@ class LeagueRoom(DurableObject):
         prev_phase = league.get("phase")
         if apply_league_timeout(league, now_ms=now_ms):
             if prev_phase == "drafting" and league.get("phase") == "finished":
-                _log_telemetry("draft_completed", mode="league", matchNumber=league.get("seasonNumber", 1))
+                _log_telemetry(
+                    "draft_completed",
+                    env=self.env,
+                    mode="league",
+                    format=league.get("format"),
+                    path="/league",
+                    matchNumber=league.get("seasonNumber", 1),
+                )
+            if prev_phase != "finished" and league.get("phase") == "finished":
+                _log_telemetry(
+                    "sim_run",
+                    env=self.env,
+                    mode="league",
+                    format=league.get("format"),
+                    path="/league",
+                    matchNumber=league.get("seasonNumber", 1),
+                )
             self._save_state(league, touch_updated=False)
             self._broadcast_state(league)
         else:
@@ -674,6 +836,24 @@ class Default(WorkerEntrypoint):
         if path.startswith("/api/"):
             return _json_response({"error": "Not found"}, status=404)
 
+        if method == "GET":
+            bucket = normalize_telemetry_path(path)
+            if bucket in PAGE_VIEW_MODES:
+                accept = str(request.headers.get("accept") or "").lower()
+                if "text/html" in accept:
+                    req_lang = (
+                        "ar"
+                        if str(request.headers.get("accept-language") or "").strip().lower().startswith("ar")
+                        else "en"
+                    )
+                    _write_analytics_point(
+                        self.env,
+                        {"event": "page_view", "mode": PAGE_VIEW_MODES[bucket], "lang": req_lang},
+                        country=_extract_country(request),
+                        path=bucket,
+                        detail=normalize_referrer_source(request.headers.get("referer") or ""),
+                    )
+
         return await self.env.ASSETS.fetch(request)
 
     async def _handle_telemetry(self, request: Any) -> Response:
@@ -688,6 +868,13 @@ class Default(WorkerEntrypoint):
             return _json_response({"error": "Unsupported telemetry event"}, status=400)
 
         print(json.dumps(record, separators=(",", ":")))
+        ref_path = urlparse(str(request.headers.get("referer") or "")).path
+        _write_analytics_point(
+            self.env,
+            record,
+            country=_extract_country(request),
+            path=ref_path,
+        )
         return Response(None, status=204, headers={"Cache-Control": "no-store"})
 
     async def _create_room(self, request: Any) -> Response:
@@ -702,6 +889,7 @@ class Default(WorkerEntrypoint):
             return _json_response({"error": "Invalid JSON body"}, status=400)
 
         lang = str(body.get("lang") or "en").strip().lower()
+        country = _extract_country(request)
         for _ in range(5):
             code = generate_room_code()
             stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(code))
@@ -719,7 +907,15 @@ class Default(WorkerEntrypoint):
             )
             if init_resp.status == 201:
                 info = json.loads(await init_resp.text())
-                _log_telemetry("room_created", mode="1v1", lang=lang, numGames=body.get("numGames", 100))
+                _log_telemetry(
+                    "room_created",
+                    env=self.env,
+                    mode="1v1",
+                    lang=lang,
+                    country=country,
+                    path="/room",
+                    numGames=body.get("numGames", 100),
+                )
                 return _json_response(
                     {
                         "code": code,
@@ -745,6 +941,7 @@ class Default(WorkerEntrypoint):
             return _json_response({"error": "Invalid JSON body"}, status=400)
 
         lang = str(body.get("lang") or "en").strip().lower()
+        country = _extract_country(request)
         fmt = "11v11" if str(body.get("format") or "5v5").lower() == "11v11" else "5v5"
         for _ in range(5):
             code = generate_room_code()
@@ -763,7 +960,15 @@ class Default(WorkerEntrypoint):
             )
             if init_resp.status == 201:
                 info = json.loads(await init_resp.text())
-                _log_telemetry("room_created", mode="league", lang=lang)
+                _log_telemetry(
+                    "room_created",
+                    env=self.env,
+                    mode="league",
+                    lang=lang,
+                    format=fmt,
+                    country=country,
+                    path="/league",
+                )
                 return _json_response(
                     {
                         "code": code,

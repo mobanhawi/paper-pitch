@@ -4235,7 +4235,7 @@ function generateVerdictRoast(res) {
     return { en: "Razor-Close Classic — Run It Back!", ar: "ماتش أعصاب — لازم ماتش تاني!" };
   }
   if (chaosRate >= 62) {
-    return { en: "Pure Cairo Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
+    return { en: "Pure Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
   }
   if (winner && loser && (winner.chemistry || 0) >= (loser.chemistry || 0) + 12) {
     return { en: "Chemistry Beats Superstars", ar: "التناغم كسب الأسماء!" };
@@ -4721,6 +4721,30 @@ function wireEvents() {
   $("btnDraftTeams")?.addEventListener("click", startDraftMode);
   $("btnStartDraft")?.addEventListener("click", startDraftMode);
   $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
+
+  // 4-Mode Hub quick shortcuts to Live 1v1 & 5-Player League card
+  function focusLiveModeCard(mode) {
+    const isLeague = mode === "league";
+    const tabId = isLeague ? "tabModeLeague" : "tabMode1v1";
+    const inputId = isLeague ? "leagueTeamNameInput" : "hostTeamNameInput";
+    $(tabId)?.click();
+    const card = document.querySelector(".live-room-card");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const input = $(inputId);
+    if (input) {
+      setTimeout(() => {
+        try {
+          input.focus({ preventScroll: true });
+        } catch {
+          input.focus();
+        }
+      }, 220);
+    }
+  }
+  $("btnMode1v1Quick")?.addEventListener("click", () => focusLiveModeCard("1v1"));
+  $("btnModeLeagueQuick")?.addEventListener("click", () => focusLiveModeCard("league"));
 
   // Draft controls
   document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {

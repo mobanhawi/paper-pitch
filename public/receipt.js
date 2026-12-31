@@ -308,7 +308,7 @@
     ctx.textAlign = "right";
     ctx.fillStyle = MUTED;
     ctx.font = `700 19px ${FONT_MONO}`;
-    ctx.fillText(isAr ? "طبعة القاهرة" : "CAIRO MATCHDAY", mhX + mhW - 20, mhY + mhH + 31);
+    ctx.fillText(isAr ? "طبعة التشكيلة" : "MATCHDAY EDITION", mhX + mhW - 20, mhY + mhH + 31);
 
     // --- VERDICT FRONT-PAGE HEADLINE ---
     const heroY = 278;

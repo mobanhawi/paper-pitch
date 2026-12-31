@@ -6,9 +6,10 @@
 
   const DAILY_EN = {
     dailyTriggerLabel: "Daily Tashkeela",
+    dailyTriggerSub: "Daily XI · 120M cap · Streak",
     dailyKicker: "DAILY",
     dailyTitle: "Daily Tashkeela",
-    dailySubtitle: "Same opponent XI & same 5-card trays worldwide today. Beat it to build your streak!",
+    dailySubtitle: "Same opponent XI & same draft picks worldwide today. Beat it to build your streak!",
     dailyStreakLabel: "Streak",
     dailyBestLabel: "Best",
     dailyPlayedLabel: "Played",
@@ -32,7 +33,7 @@
     passPlayActiveBtn: "Pass & Play ✓",
     passHandoffKicker: "AHWA PASS & PLAY",
     passHandoffTitle: "Hand phone to {team}",
-    passHandoffSub: "Keep the next 5-card tray hidden until the next manager is ready!",
+    passHandoffSub: "Keep the next draft picks hidden until the next manager is ready!",
     passHandoffReady: "I'm Ready",
     dailyOppBadge: "Today's Opponent XI",
     dailyAttDef: "ATT {att} · DEF {def}",
@@ -41,9 +42,10 @@
 
   const DAILY_AR = {
     dailyTriggerLabel: "تشكيلة اليوم",
+    dailyTriggerSub: "تحدي يومي · ميزانية ١٢٠م · سلسلة",
     dailyKicker: "يومي",
     dailyTitle: "تشكيلة اليوم",
-    dailySubtitle: "نفس تشكيلة الخصم ونفس الـ ٥ كروت لكل اللاعبين النهارده في العالم. اكسبها وحافظ على سلسلتك!",
+    dailySubtitle: "نفس تشكيلة الخصم ونفس الاختيارات لكل اللاعبين النهارده في العالم. اكسبها وحافظ على سلسلتك!",
     dailyStreakLabel: "السلسلة",
     dailyBestLabel: "أفضل سلسلة",
     dailyPlayedLabel: "مرات اللعب",
@@ -67,7 +69,7 @@
     passPlayActiveBtn: "باصي الموبايل ✓",
     passHandoffKicker: "وضع القهوة · باصي الموبايل",
     passHandoffTitle: "باصي الموبايل لفريق {team}",
-    passHandoffSub: "سيب الكروت الـ ٥ مخبية لحد ما صاحبك يكون جاهز يختار!",
+    passHandoffSub: "سيب الاختيارات الجاية مخبية لحد ما صاحبك يكون جاهز يختار!",
     passHandoffReady: "جاهز",
     dailyOppBadge: "تشكيلة خصم النهارده",
     dailyAttDef: "هجوم {att} · دفاع {def}",
@@ -138,7 +140,7 @@
 
   const DAILY_THEMES = [
     { en: "Nile Legends XI", ar: "أساطير النيل" },
-    { en: "Cairo Derby Classics", ar: "كلاسيكو القاهرة" },
+    { en: "Derby Classics XI", ar: "كلاسيكو الكبار" },
     { en: "World Cup Icons XI", ar: "أيقونات المونديال" },
     { en: "Golden Generation XI", ar: "الجيل الذهبي" },
     { en: "Ahwa Night All-Stars", ar: "نجوم القهوة" },
@@ -592,9 +594,12 @@
     const streak = store.streak || 0;
     const badgeText = doneToday ? `✓ 🔥${streak}` : streak > 0 ? `🔥${streak}` : dateKey.slice(5);
     btn.innerHTML =
-      `<span class="daily-trigger-kicker">${esc(tr("dailyKicker"))}</span>` +
-      `<span>${esc(tr("dailyTriggerLabel"))}</span>` +
-      `<span class="daily-trigger-streak ${doneToday ? "is-done" : ""}">${esc(badgeText)}</span>`;
+      `<span class="mode-card-top">` +
+      `<span class="daily-trigger-kicker mode-card-kicker">${esc(tr("dailyKicker"))}</span>` +
+      `<span class="daily-trigger-streak mode-card-badge ${doneToday ? "is-done" : ""}">${esc(badgeText)}</span>` +
+      `</span>` +
+      `<span class="mode-card-title">${esc(tr("dailyTriggerLabel"))}</span>` +
+      `<span class="mode-card-sub">${esc(tr("dailyTriggerSub"))}</span>`;
   }
 
   function renderClubBadgeBar() {

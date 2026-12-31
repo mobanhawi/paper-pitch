@@ -7,7 +7,7 @@
   --kraft: #c8955b;
   --tape: rgba(244, 228, 174, 0.84);
 
-  --navy: #0b2a6b;
+  --navy: var(--team-a, #1b499b);
   --ink: #112240;
   --ink-2: #3d4f6a;
   --ink-muted: #525861;
@@ -18,7 +18,7 @@
   --turf-hover: #107a35;
   --turf-deep: #0e632c;
 
-  --sun: #ffd41a;
+  --sun: var(--gold-trophy, #eab308);
   --sun-hover: #f2c300;
   --tangerine: #ee9313;
 
@@ -3198,7 +3198,7 @@ h3 {
 
 /* Live 1v1 Room Status Bar */
 .live-room-bar {
-  background: linear-gradient(135deg, #0b2a6b 0%, #103a8c 100%);
+  background: linear-gradient(135deg, var(--team-a, #1b499b) 0%, #103a8c 100%);
   color: #ffffff;
   border: 2px solid var(--navy);
   border-radius: var(--radius);
@@ -3617,7 +3617,7 @@ html[dir="rtl"] .entry-actions .icon {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.74rem;
   font-weight: 700;
-  background: #0b2a6b;
+  background: var(--team-a, #1b499b);
   color: #ffffff;
 }
 
@@ -3789,7 +3789,7 @@ html[dir="rtl"] .entry-actions .icon {
   margin: 0.35rem 0 0.6rem;
   padding: 0.42rem 0.85rem;
   border-radius: 999px;
-  background: #0b2a6b;
+  background: var(--team-a, #1b499b);
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -3849,7 +3849,7 @@ html[dir="rtl"] .entry-actions .icon {
 }
 
 .candidate-card.is-selected {
-  border-color: #0b2a6b;
+  border-color: var(--team-a, #1b499b);
   box-shadow: 0 0 0 2.5px rgba(11, 42, 107, 0.22);
   background: #eff6ff;
 }
@@ -3923,7 +3923,7 @@ html[dir="rtl"] .entry-actions .icon {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #0b2a6b;
+  color: var(--team-a, #1b499b);
 }
 
 .cand-chem-delta {
@@ -3967,8 +3967,8 @@ html[dir="rtl"] .entry-actions .icon {
   transform: translateX(-50%);
   padding: 0.2rem 0.52rem;
   border-radius: 999px;
-  background: #0b2a6b;
-  color: #ffd41a;
+  background: var(--team-a, #1b499b);
+  color: var(--gold-trophy, #eab308);
   font-size: 0.68rem;
   font-weight: 800;
   white-space: nowrap;
@@ -4119,16 +4119,16 @@ html[dir="rtl"] .entry-actions .icon {
   margin-bottom: 0.85rem;
   padding: 0.85rem 1.05rem;
   border-radius: 16px;
-  background: linear-gradient(135deg, #0b2a6b 0%, #14532d 100%);
+  background: linear-gradient(135deg, var(--team-a, #1b499b) 0%, #14532d 100%);
   color: #ffffff;
-  border: 2px solid #ffd41a;
+  border: 2px solid var(--gold-trophy, #eab308);
   box-shadow: 0 10px 24px rgba(11, 42, 107, 0.22);
 }
 
 .ghost-challenge-card h3 {
   margin: 0.3rem 0 0.15rem;
   font-size: 1.15rem;
-  color: #ffd41a;
+  color: var(--gold-trophy, #eab308);
 }
 
 .ghost-challenge-meta {
@@ -4144,7 +4144,7 @@ html[dir="rtl"] .entry-actions .icon {
   border-radius: 14px;
   background: #0f172a;
   color: #ffffff;
-  border: 1.5px solid #ffd41a;
+  border: 1.5px solid var(--gold-trophy, #eab308);
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
   animation: fadeInScale 0.22s ease-out;
 }
@@ -4165,7 +4165,7 @@ html[dir="rtl"] .entry-actions .icon {
 }
 
 .odds-title {
-  color: #ffd41a;
+  color: var(--gold-trophy, #eab308);
   letter-spacing: 0.06em;
   font-size: 0.72rem;
 }
@@ -4195,7 +4195,7 @@ html[dir="rtl"] .entry-actions .icon {
   padding: 0.28rem 0.78rem;
   border-radius: 999px;
   background: rgba(255, 212, 26, 0.2);
-  border: 1.5px solid #ffd41a;
+  border: 1.5px solid var(--gold-trophy, #eab308);
   color: #fef08a;
   font-size: 0.84rem;
   font-weight: 800;
@@ -4242,7 +4242,7 @@ html[dir="rtl"] .entry-actions .icon {
 .series-highlights-card h3 {
   margin: 0 0 0.55rem;
   font-size: 0.98rem;
-  color: #0b2a6b;
+  color: var(--team-a, #1b499b);
 }
 
 .recap-bullets {
@@ -4281,7 +4281,7 @@ html[dir="rtl"] .entry-actions .icon {
 
 .sim-hl-val {
   font-size: 0.82rem;
-  color: #0b2a6b;
+  color: var(--team-a, #1b499b);
   font-weight: 800;
   line-height: 1.25;
 }
@@ -4561,7 +4561,7 @@ html[dir="rtl"] .entry-actions .icon {
 }
 
 .league-ticker-card {
-  background: linear-gradient(135deg, #0b2a6b 0%, #104926 100%);
+  background: linear-gradient(135deg, var(--team-a, #1b499b) 0%, #104926 100%);
   color: #ffffff;
   border-radius: 18px;
   padding: 1rem 1.1rem;

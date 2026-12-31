@@ -47,7 +47,7 @@ const state = {
     budgetEnabled: false,
     budgetCap: 120,
     trumpNudgeDismissed: false,
-    ahwaOpponentMode: "pass_play",
+    ahwaOpponentMode: "ai",
     ahwaPersona: "el_mo3allem",
     ahwaAiTimerId: null,
     ahwaAiTrumpPlayed: false,
@@ -695,6 +695,17 @@ function renderLockerRoomCard() {
       });
     });
   }
+  if (team && Array.isArray(team.players) && team.players.length > 0 && !isTeamCaptainConfirmed(teamIdx)) {
+    const best = team.players.reduce((a, b) => (Number(b.ovr) || 0) > (Number(a.ovr) || 0) ? b : a, team.players[0]);
+    if (best && best.id) {
+      team.captainId = best.id;
+      team.captainConfirmed = true;
+      team.players.forEach((p) => {
+        p.isCaptain = p.id === best.id;
+      });
+      renderCaptainChoicePrompt();
+    }
+  }
   const capConfirmed = isTeamCaptainConfirmed(teamIdx);
   const capObj = capConfirmed ? getActiveCaptainForTeam(team) : null;
   const effTac = getEffectiveTacticForTeam(team);
@@ -882,7 +893,7 @@ function renderPreKickoffSummaryBar() {
   const bansHtml = ((_s = mgStatus.bans) == null ? void 0 : _s.length) ? mgStatus.bans.map((b) => `<span class="pk-ban-chip">🚫 ${escapeHtml(b.name)}</span>`).join("") : `<span class="pk-none">${escapeHtml(t("pkNone"))}</span>`;
   bar.innerHTML = `<div class="pk-head"><span class="pk-kicker">📋 ${escapeHtml(t("pkKicker"))}</span><span class="pk-title">${escapeHtml(t("pkTitle"))}</span></div><div class="pk-grid"><div class="pk-item" data-pk-section="formation"><div class="pk-item-lbl">📐 ${escapeHtml(t("pkFormation"))}</div><div class="pk-line"><span class="pk-dot is-blue"></span><b>${escapeHtml(blueLbl)}:</b> ${isAiBlueHidden || isBlueSecretPass ? `<span class="pk-secret">🔒 ???</span>` : `<span class="mono">${escapeHtml(teamA.formation || "0-0-0")}</span>`}</div><div class="pk-line"><span class="pk-dot is-red"></span><b>${escapeHtml(redLbl)}:</b> <span class="mono">${escapeHtml(teamB.formation || "0-0-0")}</span></div></div><div class="pk-item" data-pk-section="tactic"><div class="pk-item-lbl">🧠 ${escapeHtml(t("pkStyle"))}</div>` + renderStyleLine(teamA, 0) + renderStyleLine(teamB, 1) + `</div><div class="pk-item" data-pk-section="captain"><div class="pk-item-lbl">👑 ${escapeHtml(t("pkCaptain"))}</div>` + renderCaptainReadonlyLine(teamA, 0) + renderCaptainReadonlyLine(teamB, 1) + `</div><div class="pk-item" data-pk-section="trumps"><div class="pk-item-lbl">🃏 ${escapeHtml(t("pkTrumps"))}</div><div class="pk-line"><span class="pk-dot is-blue"></span><b>${escapeHtml(blueLbl)}:</b> ${escapeHtml(formatTrumpStatusLabel(mgStatus.trumps[0]))}</div><div class="pk-line"><span class="pk-dot is-red"></span><b>${escapeHtml(redLbl)}:</b> ${escapeHtml(formatTrumpStatusLabel(mgStatus.trumps[1]))}</div></div><div class="pk-item" data-pk-section="bans"><div class="pk-item-lbl">🚫 ${escapeHtml(t("pkBlocked"))}</div><div class="pk-bans-wrap">${bansHtml}</div></div></div>`;
   const fmtBar = $("ahwaSeriesFormatBar");
-  const curNumGames = Number((_t = $("numGamesInput")) == null ? void 0 : _t.value) || 100;
+  const curNumGames = Number((_t = $("numGamesInput")) == null ? void 0 : _t.value) || 1;
   if (fmtBar) {
     const showFmtBar = !isLive && !isDaily && !isGhost;
     fmtBar.classList.toggle("hidden", !showFmtBar);
@@ -2683,13 +2694,13 @@ function renderAhwaSetupCard() {
   );
   card.classList.toggle("hidden", !isLocalSetup);
   if (!isLocalSetup) return;
-  const oppMode = state.draft.ahwaOpponentMode || "pass_play";
+  const oppMode = state.draft.ahwaOpponentMode || "ai";
   const persona = state.draft.ahwaPersona || "el_mo3allem";
   const personaDef = getAhwaPersonaDef(persona);
   const activePool = state.draft.theme || "all";
   const budgetCap = state.draft.budgetEnabled ? Number(state.draft.budgetCap) || DRAFT_BUDGET_CAP : 0;
   const timerSec = Number(state.draft.timerSeconds) || 0;
-  const numGames = Number((_c = $("numGamesInput")) == null ? void 0 : _c.value) || 100;
+  const numGames = Number((_c = $("numGamesInput")) == null ? void 0 : _c.value) || 1;
   const curForm = state.draft.initialFormation || "4-3-3";
   const isAr = (((_d = i18n()) == null ? void 0 : _d.getLang()) || "en") === "ar";
   card.querySelectorAll("[data-ahwa-mode]").forEach((b) => {
@@ -3022,7 +3033,7 @@ function startDraftMode(opts = {}) {
   }
   resetModeSwitchState();
   const isAiPractice = Boolean(opts.practiceAi);
-  const nextOppMode = isAiPractice || opts.ahwaMode === "ai" ? "ai" : state.draft.ahwaOpponentMode || "pass_play";
+  const nextOppMode = isAiPractice || opts.ahwaMode === "ai" ? "ai" : opts.ahwaMode === "pass_play" ? "pass_play" : state.draft.ahwaOpponentMode || "ai";
   const nextPersona = opts.persona || state.draft.ahwaPersona || "el_mo3allem";
   const personaDef = getAhwaPersonaDef(nextPersona);
   const skipSetup = Boolean(opts.skipSetup || isAiPractice);
@@ -3998,6 +4009,31 @@ function setGuidedHintsEnabled(enabled) {
   }
   updateMatchFlowStepper();
 }
+function handleFlowStepperClick(stepKey, chip) {
+  var _a2, _b2;
+  if (chip && chip.disabled) return;
+  (_b2 = (_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playClick) == null ? void 0 : _b2.call(_a2);
+  if (stepKey === "ban") {
+    const el = $("draftBanPanel") && !$("draftBanPanel").classList.contains("hidden") ? $("draftBanPanel") : $("draftBar");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (stepKey === "draft") {
+    const el = $("draftBar") && !$("draftBar").classList.contains("hidden") ? $("draftBar") : document.querySelector(".board-workspace");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (stepKey === "locker") {
+    if (!state.live.active && isUnifiedLockerActive()) {
+      state.draft.ahwaPhase = "locker";
+      renderDraftBar();
+      renderLockerRoomCard();
+    }
+    const el = $("lockerRoomCard") && !$("lockerRoomCard").classList.contains("hidden") ? $("lockerRoomCard") : $("tacticPickerPanel");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (stepKey === "kickoff") {
+    const resEl = $("resultsSection");
+    const thEl = $("simTheater");
+    const target = resEl && !resEl.classList.contains("hidden") ? resEl : thEl && !thEl.classList.contains("hidden") ? thEl : $("btnLockerKickoff") || $("btnSimulate");
+    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
 function renderStageGuideBanner() {
   var _a, _b, _c, _d, _e, _f, _g;
   const banner = $("stageGuideBanner");
@@ -4017,111 +4053,159 @@ function renderStageGuideBanner() {
     banner.classList.add("hidden");
     return;
   }
-  let badge = "";
-  let title = "";
-  let desc = "";
-  let tone = "stage-default";
+  const shell = window.ElTashkeelaModeShell;
+  let opts = {
+    modeKey: "ahwa",
+    stepNum: 1,
+    totalSteps: 4,
+    titleEn: "",
+    titleAr: "",
+    descEn: "",
+    descAr: "",
+    tone: "stage-default",
+    customBadge: ""
+  };
   if (isLive && room) {
-    const modeTag = isAr ? "١ ضد ١ ع الهوا" : "ONLINE 1v1";
+    opts.modeKey = "online1v1";
     if (room.phase === "lobby") {
-      badge = `${modeTag} · ${isAr ? "خطوة ١ من ٤" : "STEP 1 OF 4"}`;
-      title = isAr ? "اعزم صاحبك وظبّط القوانين" : "Invite Your Friend & Set Rules";
-      desc = isAr ? "انسخ رابط الغرفة وابعته لصاحبك. ظبّط الدوري والميزانية والوقت تحت، وأول ما يدخل الاختيار هيبدأ لوحده!" : "Copy the invite link and send it to a friend. Adjust League, Budget & Timer below. The draft starts the moment they join!";
-      tone = "stage-setup";
+      opts.stepNum = 1;
+      opts.titleEn = "Invite Your Friend & Set Rules";
+      opts.titleAr = "اعزم صاحبك وظبّط القوانين";
+      opts.descEn = "Copy the invite link and send it to a friend. Adjust League, Budget & Timer below. The draft starts the moment they join!";
+      opts.descAr = "انسخ رابط الغرفة وابعته لصاحبك. ظبّط الدوري والميزانية والوقت تحت، وأول ما يدخل الاختيار هيبدأ لوحده!";
+      opts.tone = "stage-setup";
     } else if (room.phase === "banning") {
-      badge = `${modeTag} · ${isAr ? "خطوة ٢ من ٤" : "STEP 2 OF 4"}`;
-      title = isAr ? "احظر نجم سري" : "Secretly Ban 1 Star";
-      desc = isAr ? "اختار نجم واحد تحظره في السر (أو اضغط تخطّي). الحظرين هيتكشفوا مع بعض قبل أول اختيار!" : "Tap 1 star to secretly ban from this match (or tap Skip Ban). Both bans reveal together before Pick #1!";
-      tone = "stage-ban";
+      opts.stepNum = 2;
+      opts.titleEn = "Secretly Ban 1 Star";
+      opts.titleAr = "احظر نجم سري";
+      opts.descEn = "Tap 1 star to secretly ban from this match (or tap Skip Ban). Both bans reveal together before Pick #1!";
+      opts.descAr = "اختار نجم واحد تحظره في السر (أو اضغط تخطّي). الحظرين هيتكشفوا مع بعض قبل أول اختيار!";
+      opts.tone = "stage-ban";
     } else if (room.phase === "drafting") {
       const slot = room.currentSlot;
       const myTurn = isMyLiveTurn();
       const posTxt = slot ? posLabelLocalized(slot.pos, slot.label) : "";
-      badge = `${modeTag} · ${isAr ? "خطوة ٣ من ٤" : "STEP 3 OF 4"}`;
-      title = myTurn ? isAr ? `دورك دلوقتي! اختار ${posTxt}` : `Your Turn! Pick ${posTxt}` : isAr ? "دور خصمك في الاختيار…" : "Opponent's Turn to Pick…";
-      desc = myTurn ? isAr ? "اضغط على لاعب تحت عشان تعاينه وبعدها اضغط تأكيد قبل ما الوقت يخلص. تقدر تلعب كارتك السري في أي وقت!" : "Tap a player below to preview chemistry, then tap Confirm before the timer runs out. You can play your Secret Trump Card anytime!" : isAr ? "استنى خصمك يخلص اختياره، وتقدر تجهّز الكارت السري بتاعك أو تراقب الملعب." : "Watch your opponent make their pick. You can inspect the pitch or prep your Secret Trump Card while waiting.";
-      tone = "stage-draft";
+      opts.stepNum = 3;
+      opts.titleEn = myTurn ? `Your Turn! Pick ${posTxt}` : "Opponent's Turn to Pick…";
+      opts.titleAr = myTurn ? `دورك دلوقتي! اختار ${posTxt}` : "دور خصمك في الاختيار…";
+      opts.descEn = myTurn ? "Tap a player below to preview chemistry, then tap Confirm before the timer runs out. You can play your Secret Trump Card anytime!" : "Watch your opponent make their pick. You can inspect the pitch or prep your Secret Trump Card while waiting.";
+      opts.descAr = myTurn ? "اضغط على لاعب تحت عشان تعاينه وبعدها اضغط تأكيد قبل ما الوقت يخلص. تقدر تلعب كارتك السري في أي وقت!" : "استنى خصمك يخلص اختياره، وتقدر تجهّز الكارت السري بتاعك أو تراقب الملعب.";
+      opts.tone = "stage-draft";
     } else if (room.phase === "captain" || room.phase === "ready") {
-      badge = `${modeTag} · ${isAr ? "خطوة ٤ من ٤" : "STEP 4 OF 4"}`;
-      title = isAr ? "أوضة اللبس وضربة البداية" : "Secret Setup & Kick Off";
-      desc = isAr ? "اختار الكابتن (C) وأسلوب اللعب والمدرب والملعب في السر، وبعدها اضغط ضربة البداية!" : "Secretly pick your Captain (C), Tactics, Coach & Stadium below, then tap Kick Off!";
-      tone = "stage-locker";
+      opts.stepNum = 4;
+      opts.titleEn = "Secret Setup & Kick Off";
+      opts.titleAr = "أوضة اللبس وضربة البداية";
+      opts.descEn = "Secretly pick your Captain (C), Tactics, Coach & Stadium below, then tap Kick Off!";
+      opts.descAr = "اختار الكابتن (C) وأسلوب اللعب والمدرب والملعب في السر، وبعدها اضغط ضربة البداية!";
+      opts.tone = "stage-locker";
     } else {
-      badge = `${modeTag} · ${isAr ? "الماتش" : "MATCHDAY"}`;
-      title = isAr ? "الماتش والنتيجة" : "Match Live & Results";
-      desc = isAr ? "اتفرج على أحداث الماتش وشارك كارت النتيجة مع صحابك!" : "Watch the match unfold and share your result card when full-time blows!";
-      tone = "stage-kickoff";
+      opts.customBadge = isAr ? "١ ضد ١ ع الهوا · الماتش" : "ONLINE 1v1 · MATCHDAY";
+      opts.titleEn = "Match Live & Results";
+      opts.titleAr = "الماتش والنتيجة";
+      opts.descEn = "Watch the match unfold and share your result card when full-time blows!";
+      opts.descAr = "اتفرج على أحداث الماتش وشارك كارت النتيجة مع صحابك!";
+      opts.tone = "stage-kickoff";
     }
   } else if (isDaily) {
-    const modeTag = isAr ? "تشكيلة اليوم" : "DAILY CHALLENGE";
+    opts.modeKey = "daily";
+    opts.totalSteps = 3;
     if (theaterOpen || resultsOpen) {
-      badge = `${modeTag} · ${isAr ? "خطوة ٣ من ٣" : "STEP 3 OF 3"}`;
-      title = isAr ? "نهائي اليوم وكارت النتيجة" : "Daily Final & Score Card";
-      desc = isAr ? "عدّل خطتك في الاستراحة (٤٥')، اكسب نهائي النهارده، وشارك نتيجتك في الترتيب!" : "Make your 45' Halftime tweak, win today's final, and share your Daily Score card!";
-      tone = "stage-kickoff";
+      opts.stepNum = 3;
+      opts.titleEn = "Daily Final & Score Card";
+      opts.titleAr = "نهائي اليوم وكارت النتيجة";
+      opts.descEn = "Make your 45' Halftime tweak, win today's final, and share your Daily Score card!";
+      opts.descAr = "عدّل خطتك في الاستراحة (٤٥')، اكسب نهائي النهارده، وشارك نتيجتك في الترتيب!";
+      opts.tone = "stage-kickoff";
     } else if (getCurrentDraftSlot()) {
-      badge = `${modeTag} · ${isAr ? "خطوة ٢ من ٣" : "STEP 2 OF 3"}`;
-      title = isAr ? "ابني تشكيلتك في حدود الميزانية" : "Draft Your 11 Within Budget";
-      desc = isAr ? "اختار ١١ لاعب في حدود ميزانية النهارده عشان تكسب تشكيلة التحدي اليومي." : "Pick 11 starters within today's budget cap to beat today's featured Daily XI.";
-      tone = "stage-draft";
+      opts.stepNum = 1;
+      opts.titleEn = "Draft Your 11 Within Budget";
+      opts.titleAr = "ابني تشكيلتك في حدود الميزانية";
+      opts.descEn = "Pick 11 starters within today's budget cap to beat today's featured Daily XI.";
+      opts.descAr = "اختار ١١ لاعب في حدود ميزانية النهارده عشان تكسب تشكيلة التحدي اليومي.";
+      opts.tone = "stage-draft";
     } else {
-      badge = `${modeTag} · ${isAr ? "خطوة ٣ من ٣" : "STEP 3 OF 3"}`;
-      title = isAr ? "أوضة اللبس: الكابتن والخطة" : "Locker Room: Captain & Tactics";
-      desc = isAr ? "اختار الكابتن (C) والخطة والمدرب والملعب تحت، وبعدها اضغط معاينة وضربة البداية!" : "Pick your Captain (C), Formation, Tactics, Coach & Stadium below, then tap Preview & Kick Off!";
-      tone = "stage-locker";
+      opts.stepNum = 2;
+      opts.titleEn = "Locker Room: Captain & Tactics";
+      opts.titleAr = "أوضة اللبس: الكابتن والخطة";
+      opts.descEn = "Pick your Captain (C), Formation, Tactics, Coach & Stadium below, then tap Preview & Kick Off!";
+      opts.descAr = "اختار الكابتن (C) والخطة والمدرب والملعب تحت، وبعدها اضغط معاينة وضربة البداية!";
+      opts.tone = "stage-locker";
     }
   } else if (isGhost) {
-    const modeTag = isAr ? "تحدي الشبح" : "GHOST CHALLENGE";
+    opts.modeKey = "daily";
+    opts.totalSteps = 3;
+    const gTag = isAr ? "تحدي الشبح" : "GHOST CHALLENGE";
     if (theaterOpen || resultsOpen) {
-      badge = `${modeTag} · ${isAr ? "الماتش" : "MATCH"}`;
-      title = isAr ? "النتيجة النهائية" : "Final Verdict";
-      desc = isAr ? "شوف كسبت تشكيلة صاحبك ولا لأ وانسخ رابط الرد!" : "See if you beat your friend's XI and share your counter-challenge link!";
-      tone = "stage-kickoff";
+      opts.customBadge = `${gTag} · ${isAr ? "خطوة ٣ من ٣" : "STEP 3 OF 3"}`;
+      opts.titleEn = "Final Verdict";
+      opts.titleAr = "النتيجة النهائية";
+      opts.descEn = "See if you beat your friend's XI and share your counter-challenge link!";
+      opts.descAr = "شوف كسبت تشكيلة صاحبك ولا لأ وانسخ رابط الرد!";
+      opts.tone = "stage-kickoff";
     } else if (getCurrentDraftSlot()) {
-      badge = `${modeTag} · ${isAr ? "اختيار ١١" : "PICK XI"}`;
-      title = isAr ? "ابني تشكيلة تهزم صاحبك" : "Build an XI to Beat Your Friend";
-      desc = isAr ? "اختار ١١ لاعب يكسروا تشكيلة صاحبك." : "Pick 11 starters built to counter your friend's shared squad.";
-      tone = "stage-draft";
+      opts.customBadge = `${gTag} · ${isAr ? "خطوة ١ من ٣" : "STEP 1 OF 3"}`;
+      opts.titleEn = "Build an XI to Beat Your Friend";
+      opts.titleAr = "ابني تشكيلة تهزم صاحبك";
+      opts.descEn = "Pick 11 starters built to counter your friend's shared squad.";
+      opts.descAr = "اختار ١١ لاعب يكسروا تشكيلة صاحبك.";
+      opts.tone = "stage-draft";
     } else {
-      badge = `${modeTag} · ${isAr ? "أوضة اللبس" : "LOCKER ROOM"}`;
-      title = isAr ? "جهّز الكابتن والخطة" : "Set Captain & Tactics";
-      desc = isAr ? "اختار الكابتن (C) وأسلوب اللعب واضغط معاينة وضربة البداية!" : "Pick your Captain (C) and match stance, then tap Preview & Kick Off!";
-      tone = "stage-locker";
+      opts.customBadge = `${gTag} · ${isAr ? "خطوة ٢ من ٣" : "STEP 2 OF 3"}`;
+      opts.titleEn = "Set Captain & Tactics";
+      opts.titleAr = "جهّز الكابتن والخطة";
+      opts.descEn = "Pick your Captain (C) and match stance, then tap Preview & Kick Off!";
+      opts.descAr = "اختار الكابتن (C) وأسلوب اللعب واضغط معاينة وضربة البداية!";
+      opts.tone = "stage-locker";
     }
   } else {
-    const modeTag = state.draft.ahwaOpponentMode === "ai" ? isAr ? "مود القهوة · ضد AI" : "AHWA MODE · VS AI" : isAr ? "مود القهوة · اتنين" : "AHWA MODE · 2P";
+    const isAi = state.draft.ahwaOpponentMode === "ai";
+    const modeTag = isAi ? isAr ? "مود القهوة · ضد AI" : "AHWA MODE · VS AI" : isAr ? "مود القهوة · اتنين" : "AHWA MODE · 2P";
     const phase = theaterOpen || resultsOpen ? "kickoff" : state.draft.ahwaPhase || "draft";
     if (phase === "setup") {
-      badge = `${modeTag} · ${isAr ? "خطوة ٠" : "STEP 0"}`;
-      title = isAr ? "تجهيز الماتش وأسماء التشكيلات" : "Set Up Match & Team Names";
-      desc = isAr ? "اختار هتلعب ضد صاحبك ولا ضد الـ AI، اكتب أسماء التشكيلات، واختار الدوري واضغط ابدأ الاختيار." : "Pick 2P or AI, enter your team names, pick a League & format below, then tap Start Draft.";
-      tone = "stage-setup";
+      opts.customBadge = `${modeTag} · ${isAr ? "خطوة ٠" : "STEP 0"}`;
+      opts.titleEn = "Set Up Match & Team Names";
+      opts.titleAr = "تجهيز الماتش وأسماء التشكيلات";
+      opts.descEn = "Pick 2P or AI, enter your team names, pick a League & format below, then tap Start Draft.";
+      opts.descAr = "اختار هتلعب ضد صاحبك ولا ضد الـ AI، اكتب أسماء التشكيلات، واختار الدوري واضغط ابدأ الاختيار.";
+      opts.tone = "stage-setup";
     } else if (phase === "ban") {
-      badge = `${modeTag} · ${isAr ? "خطوة ١ من ٤" : "STEP 1 OF 4"}`;
-      title = isAr ? "حظر نجم سري" : "Ban 1 Star";
-      desc = isAr ? "اضغط على أي نجم تحت عشان تمنعه من الماتش ده في السر، أو اضغط تخطّي وابدأ الاختيار على طول." : "Tap 1 star below to secretly ban them from this match, or tap Skip Ban to jump straight into picking.";
-      tone = "stage-ban";
+      opts.customBadge = `${modeTag} · ${isAr ? "خطوة ١ من ٤" : "STEP 1 OF 4"}`;
+      opts.titleEn = "Ban 1 Star";
+      opts.titleAr = "حظر نجم سري";
+      opts.descEn = isAi ? "Tap 1 star below to secretly ban them from this match, or tap Skip Bans & Pick XI to jump straight into picking." : "Tap 1 star below to secretly ban them from this match, or tap Skip Bans & Pick XI to jump straight into picking.";
+      opts.descAr = "اضغط على أي نجم تحت عشان تمنعه من الماتش ده في السر، أو اضغط تخطّي الحظر وابدأ الاختيار على طول.";
+      opts.tone = "stage-ban";
     } else if (phase === "draft") {
-      badge = `${modeTag} · ${isAr ? "خطوة ٢ من ٤" : "STEP 2 OF 4"}`;
-      title = isAr ? "اختار تشكيلتك (١١ لاعب)" : "Pick Your Starting XI";
-      desc = isAr ? "اضغط على لاعب تحت للمعاينة وبعدها تأكيد. واضغط على شريط الكارت الدهبي في أي وقت عشان تسحب وتلعب كارتك السري!" : "Tap a player below to preview chemistry, then tap Confirm. Tap the gold Trump Card pill anytime to draw & play your 1 secret card!";
-      tone = "stage-draft";
+      opts.customBadge = `${modeTag} · ${isAr ? "خطوة ٢ من ٤" : "STEP 2 OF 4"}`;
+      opts.titleEn = "Pick Your Starting XI";
+      opts.titleAr = "اختار تشكيلتك (١١ لاعب)";
+      opts.descEn = "Tap a player below to preview chemistry, then tap Confirm. Tap the gold Trump Card pill anytime to draw & play your 1 secret card!";
+      opts.descAr = "اضغط على لاعب تحت للمعاينة وبعدها تأكيد. واضغط على شريط الكارت الدهبي في أي وقت عشان تسحب وتلعب كارتك السري!";
+      opts.tone = "stage-draft";
     } else if (phase === "locker") {
-      badge = `${modeTag} · ${isAr ? "خطوة ٣ من ٤" : "STEP 3 OF 4"}`;
-      title = isAr ? "أوضة اللبس (٤ خطوات سريعة)" : "Locker Room (Quick 4-Step Setup)";
-      desc = isAr ? "امشي مع الخطوات بالترتيب: ١) الكابتن ← ٢) الخطة والأسلوب ← ٣) المدرب والملعب ← ٤) الكارت السري، وبعدها اضغط الزرار الأخضر تحت!" : "Follow the numbered cards in order: 1) Captain -> 2) Formation & Tactics -> 3) Coach & Stadium -> 4) Secret Trump Card, then tap the green button below!";
-      tone = "stage-locker";
+      opts.customBadge = `${modeTag} · ${isAr ? "خطوة ٣ من ٤" : "STEP 3 OF 4"}`;
+      opts.titleEn = "Locker Room (Quick 4-Step Setup)";
+      opts.titleAr = "أوضة اللبس (٤ خطوات سريعة)";
+      opts.descEn = "Follow the numbered cards in order: 1) Captain -> 2) Formation & Tactics -> 3) Coach & Stadium -> 4) Secret Trump Card, then tap the green button below!";
+      opts.descAr = "امشي مع الخطوات بالترتيب: ١) الكابتن ← ٢) الخطة والأسلوب ← ٣) المدرب والملعب ← ٤) الكارت السري، وبعدها اضغط الزرار الأخضر تحت!";
+      opts.tone = "stage-locker";
     } else {
-      badge = `${modeTag} · ${isAr ? "خطوة ٤ من ٤" : "STEP 4 OF 4"}`;
-      title = isAr ? "الماتش والنتيجة" : "Match Live & Results";
-      desc = isAr ? "اتفرج على الماتش، وبعد الصفارة استخدم الأزرار تحت عشان ماتش تاني أو اختيار جديد أو تغيير المود." : "Watch the match play out. When full-time blows, use Rematch, New Draft, or Change Mode right below!";
-      tone = "stage-kickoff";
+      opts.customBadge = `${modeTag} · ${isAr ? "خطوة ٤ من ٤" : "STEP 4 OF 4"}`;
+      opts.titleEn = "Match Live & Results";
+      opts.titleAr = "الماتش والنتيجة";
+      opts.descEn = "Watch the match play out. When full-time blows, use Rematch, New Draft, or Change Mode right below!";
+      opts.descAr = "اتفرج على الماتش، وبعد الصفارة استخدم الأزرار تحت عشان ماتش تاني أو اختيار جديد أو تغيير المود.";
+      opts.tone = "stage-kickoff";
     }
   }
-  badgeEl.textContent = badge;
-  titleEl.textContent = title;
-  descEl.textContent = desc;
-  banner.className = `stage-guide-card ${tone}`;
+  if (shell && shell.renderStageGuide) {
+    shell.renderStageGuide({ card: banner, badge: badgeEl, title: titleEl, desc: descEl }, opts);
+  } else {
+    badgeEl.textContent = opts.customBadge || `${opts.modeKey} · STEP ${opts.stepNum} OF ${opts.totalSteps}`;
+    titleEl.textContent = isAr ? opts.titleAr : opts.titleEn;
+    descEl.textContent = isAr ? opts.descAr : opts.descEn;
+    banner.className = `stage-guide-card ${opts.tone}`;
+  }
 }
 function updateMatchFlowStepper() {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
@@ -4132,6 +4216,8 @@ function updateMatchFlowStepper() {
   if (!stepper || !hintBar) return;
   const isLive = Boolean(state.live.active && state.live.room);
   const room = isLive ? state.live.room : null;
+  const isDaily = Boolean((_a = state.daily) == null ? void 0 : _a.active);
+  const isSingle = Boolean(isDaily || state.ghost.active);
   const theaterOpen = Boolean((_k = $("simTheater")) == null ? void 0 : !_k.classList.contains("hidden"));
   const resultsOpen = Boolean((_l = $("resultsSection")) == null ? void 0 : !_l.classList.contains("hidden"));
   const activeDraft = isLive ? Boolean(room && room.phase !== "lobby") : Boolean(state.draft.active);
@@ -4141,61 +4227,65 @@ function updateMatchFlowStepper() {
     hintBar.classList.add("hidden");
     return;
   }
-  let stepIdx = 1;
+  const modeKey = isLive ? "online1v1" : isSingle ? "daily" : "ahwa";
+  let activeStepKey = "draft";
   let hintKey = "hintDraft";
+  let isSetupStep = false;
   if (theaterOpen || resultsOpen) {
-    stepIdx = 3;
+    activeStepKey = "kickoff";
     hintKey = "hintKickoff";
   } else if (isLive) {
     if (room.phase === "banning") {
-      stepIdx = 0;
+      activeStepKey = "ban";
       hintKey = "hintBan";
     } else if (room.phase === "drafting") {
-      stepIdx = 1;
+      activeStepKey = "draft";
       hintKey = "hintDraft";
     } else if (room.phase === "captain") {
-      stepIdx = 2;
+      activeStepKey = "locker";
       hintKey = "hintLocker";
     } else {
-      stepIdx = 3;
+      activeStepKey = "kickoff";
       hintKey = "hintKickoff";
     }
   } else {
-    const isSingle = Boolean(((_a = state.daily) == null ? void 0 : _a.active) || state.ghost.active);
     if (!isSingle && state.draft.ahwaPhase === "setup") {
-      stepIdx = -1;
+      isSetupStep = true;
+      activeStepKey = "ban";
       hintKey = "hintSetup";
     } else if (!isSingle && (state.draft.localBanTurn === 0 || state.draft.localBanTurn === 1)) {
-      stepIdx = 0;
+      activeStepKey = "ban";
       hintKey = "hintBan";
     } else if (getCurrentDraftSlot()) {
-      stepIdx = 1;
+      activeStepKey = "draft";
       hintKey = "hintDraft";
     } else if (state.draft.ahwaPhase === "kickoff") {
-      stepIdx = 3;
+      activeStepKey = "kickoff";
       hintKey = "hintKickoff";
     } else {
       const capDone = isSingle ? Boolean((_d = (_c = (_b = state.matchup) == null ? void 0 : _b.teams) == null ? void 0 : _c[1]) == null ? void 0 : _d.captainId) : Boolean(((_g = (_f = (_e = state.matchup) == null ? void 0 : _e.teams) == null ? void 0 : _f[0]) == null ? void 0 : _g.captainId) && ((_j = (_i = (_h = state.matchup) == null ? void 0 : _h.teams) == null ? void 0 : _i[1]) == null ? void 0 : _j.captainId));
       const locked = Array.isArray(state.draft.lockerSetupLocked) && (isSingle ? state.draft.lockerSetupLocked[1] : state.draft.lockerSetupLocked[0] && state.draft.lockerSetupLocked[1]);
       if (capDone && locked) {
-        stepIdx = 3;
+        activeStepKey = "kickoff";
         hintKey = "hintKickoff";
       } else {
-        stepIdx = 2;
+        activeStepKey = "locker";
         hintKey = "hintLocker";
       }
     }
   }
   stepper.classList.remove("hidden");
-  const keys = ["ban", "draft", "locker", "kickoff"];
+  const shell = window.ElTashkeelaModeShell;
+  if (shell && shell.renderStepper) {
+    shell.renderStepper(stepper, modeKey, isSetupStep ? "__setup__" : activeStepKey, { onStepClick: handleFlowStepperClick });
+  }
   stepper.querySelectorAll(".flow-step-chip").forEach((chip) => {
-    const idx = keys.indexOf(chip.dataset.flowStep);
-    const isAct = idx === stepIdx;
-    const isDone = idx >= 0 && idx < stepIdx;
-    chip.classList.toggle("is-active", isAct);
-    chip.classList.toggle("is-done", isDone);
+    const isAct = !isSetupStep && chip.classList.contains("is-active");
+    const isDone = !isSetupStep && chip.classList.contains("is-done");
+    if (isSetupStep) {
+      chip.classList.remove("is-active", "is-done");
+    }
     chip.disabled = !(isAct || isDone);
-    chip.setAttribute("aria-current", isAct ? "step" : "false");
   });
   const hintsOn = isGuidedHintsEnabled();
   hintBar.classList.remove("hidden");
@@ -4361,7 +4451,9 @@ function renderDraftBarInner() {
   (_A = $("draftBanPanel")) == null ? void 0 : _A.classList.add("hidden");
   (_B = $("draftCaptainPanel")) == null ? void 0 : _B.classList.add("hidden");
   const isLocalAhwa = !state.ghost.active && !((_G = state.daily) == null ? void 0 : _G.active);
-  const hideLockedAhwaPool = Boolean(isLocalAhwa && state.draft.active && state.draft.localBanTurn >= 2);
+  const hideLockedAhwaPool = Boolean(
+    isLocalAhwa && state.draft.active && state.draft.localBanTurn >= 2 || ((_G = state.daily) == null ? void 0 : _G.active)
+  );
   (_C = $("draftThemeRow")) == null ? void 0 : _C.classList.toggle("hidden", hideLockedAhwaPool);
   (_D = $("btnLiveReadyEarly")) == null ? void 0 : _D.classList.add("hidden");
   (_E = $("draftWaitingOpponent")) == null ? void 0 : _E.classList.add("hidden");
@@ -4497,6 +4589,10 @@ function renderDraftBarInner() {
     $("draftTurnTitle").textContent = t("draftCompleteTitle");
     $("draftPickerBody").classList.add("hidden");
     $("draftCompleteBanner").classList.remove("hidden");
+    const completeMsgEl = document.querySelector("#draftCompleteBanner > span");
+    if (completeMsgEl) {
+      completeMsgEl.textContent = total <= 11 ? t("draftCompleteMsg11") : t("draftCompleteMsg");
+    }
     $("btnDraftAutoFill").classList.add("hidden");
     updateDraftBudgetUI(null);
     const kickBtn = $("btnDraftKickoff");
@@ -7203,7 +7299,9 @@ function renderResultOutcomeModal() {
       const m = res.sampleMatches[0];
       scoreEl.textContent = `${tA.name} ${m.scoreA} – ${m.scoreB} ${tB.name}`;
     } else {
-      scoreEl.textContent = `${tA.name} ${winsA} – ${draws}D – ${winsB} ${tB.name}`;
+      const sideW = sideTeamIdx === 0 ? winsA : winsB;
+      const sideL = sideTeamIdx === 0 ? winsB : winsA;
+      scoreEl.textContent = `${sideW}W · ${draws}D · ${sideL}L (${tA.name} vs ${tB.name})`;
     }
   }
   const titleEl = $("resultOutcomeTitleBadge");
@@ -7746,7 +7844,7 @@ function runTournament(overrideCfg = null) {
     renderPitchAndRosters();
   }
   const inputGames = Number((_a = $("numGamesInput")) == null ? void 0 : _a.value);
-  const defaultGames = ((_b = state.daily) == null ? void 0 : _b.active) ? state.daily.numGames || 1 : Number.isFinite(inputGames) && inputGames >= 1 ? inputGames : 100;
+  const defaultGames = ((_b = state.daily) == null ? void 0 : _b.active) ? state.daily.numGames || 1 : Number.isFinite(inputGames) && inputGames >= 1 ? inputGames : state.live.active ? 100 : 1;
   const numGames = Math.max(
     1,
     Math.min(1e4, Number((_c = overrideCfg == null ? void 0 : overrideCfg.numGames) != null ? _c : defaultGames) || defaultGames)
@@ -8145,7 +8243,7 @@ function renderResults(res) {
         <div class="h2h-card team-${i}">
           <h3 class="${i === 0 ? "blue-text" : "red-text"}">${escapeHtml(t2.name)}</h3>
           <div class="h2h-stats">
-            <div class="stat-col"><div class="stat-val">${t2.wins}-${t2.draws}-${t2.losses}</div><div class="stat-lbl">W-D-L</div></div>
+            <div class="stat-col"><div class="stat-val">${t2.wins}W · ${t2.draws}D · ${t2.losses}L</div><div class="stat-lbl">Record</div></div>
             <div class="stat-col"><div class="stat-val">${t2.winRate}%</div><div class="stat-lbl">Win Rate</div></div>
             <div class="stat-col"><div class="stat-val">${t2.goalsFor} (${gdSign})</div><div class="stat-lbl">Goals (GD)</div></div>
             <div class="stat-col"><div class="stat-val">${t2.endElo}</div><div class="stat-lbl">Rating (${eloSign})</div></div>
@@ -9205,7 +9303,7 @@ function wireEvents() {
       guidedHintsOff: "Hints: Off",
       guidedHintsOffMsg: "Hints paused",
       hintSetup: "Pick opponent, league pool, budget, series format & formation, then tap Start Draft.",
-      hintBan: "Ban 1 danger star before Pick #1, or tap Skip Ban to jump right in.",
+      hintBan: "Ban 1 danger star before Pick #1, or tap Skip Bans & Pick XI to jump right in.",
       hintDraft: "Pick cards that boost your Club & Country links (+3 each, +7 both) and watch your budget.",
       hintLocker: "Pick your Captain (C), Playstyle, Coach, and Home Stadium before kickoff.",
       hintKickoff: "Both squads are locked! Check Pre-Match Studio or review your match report.",

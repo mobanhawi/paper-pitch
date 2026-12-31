@@ -366,6 +366,28 @@ def check_data_and_config(errors: list[str]) -> None:
         errors.append(f"[Data] Invalid public/players.min.json: {exc}")
 
 
+def check_css_cairo_print_hygiene(errors: list[str]) -> None:
+    """Enforce Cairo Matchday Print rule: never pair black backgrounds with yellow text."""
+    dark_bg_re = re.compile(
+        r"background[^:;]*:\s*[^;]*(#121417|#111\b|#0f172a|#0a0a0a|rgba\(18,\s*20,\s*23|var\(--ink-primary\)|var\(--ink\))",
+        re.IGNORECASE,
+    )
+    yellow_txt_re = re.compile(
+        r"(?<![-\w])color\s*:\s*[^;]*(#eab308|#ffd41a|#facc15|#fbbf24|#fde047|var\(--gold-trophy\)|var\(--sun\))",
+        re.IGNORECASE,
+    )
+    for path in sorted(PUBLIC_DIR.glob("*.css")):
+        raw = path.read_text(encoding="utf-8")
+        for sel, body in re.findall(r"([^{}]+)\{([^{}]+)\}", raw):
+            if dark_bg_re.search(body) and yellow_txt_re.search(body):
+                clean_sel = " ".join(sel.split())[:100]
+                errors.append(
+                    f"[CSS Print Hygiene] Black background + yellow text clash in {path.name} ({clean_sel}). "
+                    "Use var(--turf-primary) + var(--bg-card) for active states, var(--bg-inset) + var(--ink-muted) for hidden states, "
+                    "or var(--ink-primary) + var(--bg-card) for headers/clocks."
+                )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="El Tashkeela automated frontend & i18n quality gates")
     parser.add_argument("--lower-js", action="store_true", help="Lower all public/*.js to ES2018 via esbuild")
@@ -383,6 +405,7 @@ def main() -> int:
     check_js_syntax_and_safari12(errors, check_esbuild=args.check_esbuild)
     check_html_compat_and_assets(errors)
     check_i18n_and_copy(errors)
+    check_css_cairo_print_hygiene(errors)
     check_data_and_config(errors)
 
     if errors:
@@ -391,7 +414,7 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print("All frontend quality gates PASSED (ES2018/Safari12, i18n EN/AR parity, HTML/JS keys, copy hygiene, assets, cache-busting, JSON data).")
+    print("All frontend quality gates PASSED (ES2018/Safari12, i18n EN/AR parity, HTML/JS keys, CSS print hygiene, copy hygiene, assets, cache-busting, JSON data).")
     return 0
 
 

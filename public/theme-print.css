@@ -531,8 +531,8 @@ h3,
 }
 
 .live-mode-tab.active {
-  background: var(--ink-primary);
-  color: var(--gold-trophy);
+  background: var(--turf-primary);
+  color: var(--bg-card);
   border-color: var(--border-ink);
 }
 
@@ -547,8 +547,10 @@ h3,
 }
 
 .live-card-title {
-  font-size: 1.2rem;
+  font-size: 1.18rem;
   font-weight: 800;
+  line-height: 1.32;
+  margin: 0.25rem 0 0.4rem;
   color: var(--ink-primary);
 }
 
@@ -628,8 +630,8 @@ h3,
 }
 
 .league-format-toggle .btn-chip.active {
-  background: var(--ink-primary);
-  color: var(--gold-trophy);
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 /* ------------------------------------------------------------------ */
@@ -965,7 +967,7 @@ h3,
 
 .draft-timer-pill {
   background: var(--ink-primary);
-  color: var(--gold-trophy);
+  color: var(--bg-card);
   border-radius: var(--radius-xs);
   border: 1.5px solid var(--border-ink);
 }
@@ -1029,8 +1031,8 @@ h3,
 }
 
 .theme-pill.active {
-  background: var(--ink-primary);
-  color: var(--gold-trophy);
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 .draft-pool-count {
@@ -1373,8 +1375,8 @@ html[dir="rtl"] .btn-chip:last-child {
 }
 
 .btn-chip.active {
-  background: var(--ink-primary);
-  color: var(--gold-trophy);
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 .sim-theater {
@@ -1404,7 +1406,7 @@ html[dir="rtl"] .btn-chip:last-child {
 
 .theater-clock {
   background: var(--ink-primary);
-  color: var(--gold-trophy);
+  color: var(--bg-card);
   border-radius: var(--radius-xs);
 }
 
@@ -1488,8 +1490,8 @@ html[dir="rtl"] .btn-chip:last-child {
 }
 
 .hm-tab.active {
-  background: var(--ink-primary);
-  color: var(--gold-trophy);
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 .goal-type-tag {
@@ -1577,9 +1579,9 @@ html[dir="rtl"] .btn-chip:last-child {
 
 .opponent-pick-toast {
   background: var(--ink-primary);
-  color: var(--gold-trophy);
-  border: 2px solid var(--gold-trophy);
-  border-radius: var(--radius-xs);
+  color: var(--bg-card);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-ink-sm);
 }
 
@@ -2359,9 +2361,9 @@ html[dir="rtl"] .live-code-input {
 }
 
 .budget-toggle-pill.is-active {
-  background: var(--ink-primary);
-  color: var(--gold-trophy);
-  border-color: var(--gold-trophy);
+  background: var(--turf-primary);
+  color: var(--bg-card);
+  border-color: var(--border-ink);
 }
 
 .draft-budget-pill {
@@ -2688,10 +2690,9 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
 /* Coaching Tactics Picker Panel (#tacticPickerPanel)                  */
 /* ================================================================== */
 .tactic-pill.is-secret {
-  background: #121417;
-  color: #eab308;
-  border-color: #121417;
-  border-style: solid;
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  border: 1.5px dashed var(--border-rule);
 }
 
 .tactic-picker-panel {
@@ -2777,9 +2778,10 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
 }
 
 .tactic-matchup-badge.is-secret-lock {
-  background: #121417;
-  border-color: #121417;
-  color: #eab308;
+  background: var(--bg-inset);
+  border: 1.5px dashed var(--border-rule);
+  color: var(--ink-muted);
+  box-shadow: none;
 }
 
 .tactic-team-tabs {
@@ -4954,9 +4956,9 @@ html[dir="rtl"] .join-picker-kicker {
 
 /* Ahwa Fog-of-War masked team headers & roster items */
 .is-fog-masked-pill {
-  background: #121417 !important;
-  color: #eab308 !important;
-  border-color: #eab308 !important;
+  background: var(--bg-inset) !important;
+  color: var(--ink-muted) !important;
+  border: 1.5px dashed var(--border-rule) !important;
   font-family: var(--font-mono, "JetBrains Mono", monospace);
   min-width: 56px;
   text-align: center;
@@ -4979,8 +4981,8 @@ html[dir="rtl"] .join-picker-kicker {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: #121417;
-  color: #eab308;
+  background: var(--ink-primary);
+  color: var(--bg-card);
   font-family: var(--font-mono, "JetBrains Mono", monospace);
   font-size: 0.75rem;
   font-weight: 700;
@@ -5064,8 +5066,8 @@ html[dir="rtl"] .join-picker-kicker {
 }
 
 .ahwa-opp-pill.active {
-  background: #121417;
-  color: #eab308;
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 .ahwa-persona-pill {
@@ -5219,7 +5221,7 @@ html[dir="rtl"] .join-picker-kicker {
   font-family: var(--font-mono, "JetBrains Mono", monospace);
   font-size: 1.25rem;
   font-weight: 700;
-  color: #eab308;
+  color: var(--bg-card);
   padding: 2px 10px;
   border-radius: 4px;
   background: rgba(252, 249, 242, 0.1);
@@ -5298,9 +5300,9 @@ html[dir="rtl"] .join-picker-kicker {
 }
 
 .halftime-tactic-btn.active {
-  background: #121417;
-  color: #eab308;
-  box-shadow: 2px 2px 0 #eab308;
+  background: var(--turf-primary);
+  color: var(--bg-card);
+  box-shadow: 2px 2px 0 var(--border-ink);
 }
 
 @media (max-width: 640px) {
@@ -5365,8 +5367,8 @@ html[dir="rtl"] .join-picker-kicker {
 }
 
 .flow-step-chip.is-active {
-  background: #121417;
-  color: #eab308;
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 .flow-step-chip.is-done {
@@ -5405,8 +5407,8 @@ html[dir="rtl"] .join-picker-kicker {
 }
 
 .guided-hint-toggle.is-on {
-  background: #121417;
-  color: #eab308;
+  background: var(--turf-primary);
+  color: var(--bg-card);
 }
 
 /* Tappable ? Rating Help Popover */
@@ -5444,7 +5446,7 @@ html[dir="rtl"] .join-picker-kicker {
 }
 
 .rating-help-popover strong {
-  color: #eab308;
+  color: var(--bg-card);
 }
 
 /* High-contrast Captain badge & Khomasy Amber contrast */
@@ -5592,9 +5594,9 @@ html[dir="rtl"] .join-picker-kicker {
 }
 
 .mobile-pitch-view-btn.is-active {
-  background: #121417;
-  color: #eab308;
-  border-color: #121417;
+  background: var(--turf-primary);
+  color: var(--bg-card);
+  border-color: var(--border-ink);
 }
 
 .ahwa-series-format-bar {
@@ -6819,8 +6821,409 @@ body.live-phase-ban #pitchSection > .sim-controls {
   white-space: nowrap;
 }
 
+/* ========================================================================== */
+/* Cairo Matchday Print System Tightening & Khomasy 5v5 Unified Gameplay      */
+/* ========================================================================== */
 
+/* Collapse locked Draft Pool row cleanly (zero empty ~8px bordered strip) */
+#draftThemeRow.hidden,
+.draft-theme-row.hidden {
+  display: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
 
+/* Token Hygiene: warm newsprint cards instead of stark #ffffff, clean 3-level hierarchy */
+.panel,
+.league-table-panel,
+.league-fixtures-details,
+.league-squad-card,
+.league-recap-chip,
+.coach-hint-card,
+.draft-card,
+.quick-pick-chip {
+  background: var(--bg-card);
+}
 
+/* Level 2 nested sub-cards: 1.5px editorial rule, flat warm card (no box-in-box hard shadow) */
+.locker-step-card,
+.league-recap-chip,
+.league-fixtures-details,
+.coach-hint-card,
+.ea-duel-card {
+  border: 1.5px solid var(--border-rule);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+}
 
+/* Level 3 metadata tags & pills: subtle rule + inset, 2px ink only when selected */
+.theme-pill,
+.btn-chip,
+.hm-tab,
+.flow-step-chip,
+.league-ban-chip {
+  border-radius: var(--radius-sm);
+}
+
+/* Warnings / Relegation use distinct amber-orange (--ev-injury) so they never blur with Red Squad */
+.banter-spoon,
+.league-badge-spoon,
+.row-spoon td:first-child {
+  border-color: var(--ev-injury, #ea580c);
+}
+
+.league-badge-spoon {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid var(--ev-injury, #ea580c);
+}
+
+/* Restrict monospace strictly to numeric stats; never apply monospace to Arabic labels */
+html[dir="rtl"] .live-card-badge,
+html[dir="rtl"] .tactic-picker-kicker,
+html[dir="rtl"] .stage-guide-badge,
+html[dir="rtl"] .draft-step-pill,
+html[dir="rtl"] .budget-toggle-pill,
+html[dir="rtl"] .draft-pos-label {
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif) !important;
+  letter-spacing: 0 !important;
+}
+
+/* Khomasy 5v5 Unified Power Row (Block 1 Star + Secret Wild Card) */
+.league-power-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0.5rem;
+}
+
+.league-power-pill {
+  min-height: 40px;
+  padding: 0.42rem 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 800;
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-ink-sm);
+}
+
+.league-power-pill.is-open {
+  background: var(--turf-primary);
+  color: var(--bg-card);
+}
+
+.league-power-pill.is-used {
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  border: 1.5px dashed var(--border-rule);
+  box-shadow: none;
+  opacity: 0.78;
+}
+
+.league-power-drawer {
+  margin: 0.4rem 0 0.65rem;
+  padding: 0.75rem 0.85rem;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-rule);
+  border-radius: var(--radius-md);
+}
+
+.league-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+  font-size: 0.86rem;
+  color: var(--ink-primary);
+}
+
+.league-ban-search {
+  width: 100%;
+  margin-bottom: 0.55rem;
+}
+
+.league-ban-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.4rem;
+}
+
+.league-ban-chip {
+  min-height: 40px;
+  padding: 0.4rem 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-rule);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.league-ban-chip:hover {
+  border-color: var(--border-ink);
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+}
+
+/* Khomasy 5v5 Ahwa Mic + Broadcast Drama Spotlight Card */
+.league-ahwa-mic {
+  margin: 0.5rem 0 0.65rem;
+}
+
+.league-live-highlight {
+  margin-top: 0.75rem;
+}
+
+.league-live-highlight.is-pop {
+  animation: leagueCardPop 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes leagueCardPop {
+  0% { transform: scale(0.95) translateY(6px); opacity: 0.2; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.league-drama-stage {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.72rem;
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-ink);
+}
+
+.league-drama-stage.tone-hype {
+  border-inline-start: 6px solid var(--turf-primary);
+}
+
+.league-drama-stage.tone-warn {
+  border-inline-start: 6px solid var(--ev-injury, #ea580c);
+}
+
+.league-drama-stage.tone-mindgame {
+  border-inline-start: 6px solid var(--gold-trophy);
+}
+
+.league-drama-media {
+  position: relative;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 2px solid var(--border-ink);
+  padding: 4px;
+  background: var(--bg-card);
+}
+
+.league-drama-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+  border-radius: var(--radius-xs);
+}
+
+.league-drama-md {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  padding: 0.1rem 0.42rem;
+  border-radius: var(--radius-xs);
+  background: var(--ink-primary);
+  color: var(--bg-card);
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.league-drama-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.league-drama-kicker {
+  align-self: flex-start;
+  padding: 0.14rem 0.48rem;
+  border-radius: var(--radius-xs);
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-ink);
+  font-size: 0.66rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.league-drama-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+  line-height: 1.28;
+}
+
+.league-drama-detail {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  line-height: 1.42;
+}
+
+@media (max-width: 640px) {
+  .league-drama-stage {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  .league-ban-search {
+    font-size: 16px !important;
+  }
+  .live-card-title {
+    font-size: 1.12rem;
+    line-height: 1.38;
+    margin-bottom: 0.45rem;
+  }
+}
+
+/* ========================================================================== */
+/* Casual-Player Friction Reduction: One-Screen Step 0, Sticky CTAs & Landing */
+/* ========================================================================== */
+
+.ahwa-customize-details {
+  border: 1.5px solid var(--border-rule);
+  border-radius: var(--radius-md);
+  background: var(--bg-newsprint);
+  overflow: hidden;
+}
+
+.ahwa-customize-summary {
+  padding: 0.62rem 0.85rem;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+}
+
+.ahwa-customize-summary::-webkit-details-marker {
+  display: none;
+}
+
+.ahwa-customize-summary::after {
+  content: "▾";
+  font-size: 0.85rem;
+  color: var(--ink-muted);
+}
+
+.ahwa-customize-details[open] .ahwa-customize-summary::after {
+  content: "▴";
+}
+
+.ahwa-customize-body {
+  padding: 0.65rem 0.85rem 0.85rem;
+  border-top: 1px solid var(--border-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.locker-step-title-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.locker-req-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 0.64rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.locker-req-pill.is-req {
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-ink);
+}
+
+.locker-req-pill.is-opt {
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  border: 1px solid var(--border-rule);
+}
+
+@media (max-width: 640px) {
+  /* Cleaner mobile landing: keep 4 Game Mode cards cleanly above the fold */
+  .hero-poster-frame {
+    max-height: 118px;
+    margin-bottom: 0.45rem;
+  }
+  .hero-poster-img {
+    height: 118px;
+    object-fit: cover;
+  }
+  .hero-hub-heading {
+    font-size: 1.12rem;
+    margin: 0.2rem 0 0.5rem;
+  }
+  .mode-hub-grid {
+    gap: 0.5rem;
+  }
+  .mode-card {
+    padding: 0.62rem 0.72rem;
+  }
+
+  /* Sticky bottom primary forward CTAs on mobile so players never hunt below accordions */
+  .ahwa-setup-foot,
+  .locker-room-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    margin-inline: -0.75rem;
+    margin-bottom: -0.75rem;
+    padding: 0.65rem 0.75rem calc(0.65rem + env(safe-area-inset-bottom, 0px));
+    background: var(--bg-card);
+    border-top: 2px solid var(--border-ink);
+  }
+
+  /* Concise mobile scoreboard: primary Rating + Chem prominent, secondary metrics on a neat sub-row */
+  .scoreboard-strip .elo-readout {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+  .scoreboard-strip .fit-pill {
+    order: 5;
+    font-size: 0.64rem;
+    padding: 0.1rem 0.36rem;
+    opacity: 0.88;
+  }
+  .scoreboard-strip .team-meta,
+  .scoreboard-strip .chem-breakdown {
+    font-size: 0.66rem;
+    line-height: 1.25;
+    color: var(--ink-muted);
+  }
+}
 

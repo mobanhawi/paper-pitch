@@ -136,8 +136,8 @@
   width: 30px;
   height: 30px;
   border-radius: 999px;
-  background: #121417;
-  color: #eab308;
+  background: var(--ink-primary, #121417);
+  color: var(--bg-card, #fcf9f2);
   font-family: var(--font-mono, "JetBrains Mono", monospace);
   font-size: 0.85rem;
   font-weight: 700;
@@ -225,9 +225,11 @@
   width: 112px;
   aspect-ratio: 3 / 4;
   object-fit: cover;
-  border-radius: 8px;
-  border: 2px solid #121417;
-  background: #121417;
+  border-radius: var(--radius-sm, 6px);
+  border: 2px solid var(--border-ink, #121417);
+  padding: 4px;
+  background: var(--bg-card, #fcf9f2);
+  box-sizing: border-box;
 }
 
 .guide-trump-body h4 {
@@ -292,8 +294,8 @@
 }
 
 .guide-rps-table th {
-  background: #121417;
-  color: #eab308;
+  background: var(--ink-primary, #121417);
+  color: var(--bg-card, #fcf9f2);
   font-family: var(--font-display, "Alexandria", sans-serif);
   font-weight: 800;
 }

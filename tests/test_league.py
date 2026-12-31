@@ -262,6 +262,133 @@ class LeagueLogicTests(unittest.TestCase):
         self.assertEqual(league["teams"][3]["tactic"], "high_press")
         self.assertEqual(league["teams"][3]["captainId"], "p_cap")
 
+    def test_khomasy_bans_and_wild_cards(self) -> None:
+        now = 1_700_000_020_000
+        league = create_league_state("TRUMP5", now_ms=now)
+        for i in range(5):
+            assign_league_seat(league, f"tok-{i}", f"Squad {i + 1}", now_ms=now + i)
+        self.assertEqual(league["phase"], "drafting")
+
+        # 1. Ban 1 Star (including era-variant enforcement!)
+        ban_res = apply_league_action(
+            league,
+            0,
+            {"type": "ban_player", "player": {"name": "Lionel Messi", "pos": "RW", "ovr": 93, "wiki": "Lionel_Messi"}},
+            now_ms=now + 10,
+        )
+        self.assertEqual(ban_res["kind"], "broadcast")
+        self.assertEqual(len(league["bans"]), 1)
+        # Second ban by same seat is rejected
+        ban_again = apply_league_action(
+            league,
+            0,
+            {"type": "ban_player", "player": {"name": "Mohamed Salah", "pos": "RW", "ovr": 91}},
+            now_ms=now + 11,
+        )
+        self.assertEqual(ban_again["kind"], "error")
+        # Drafting banned player or era variant is rejected
+        bad_pick = apply_league_action(
+            league,
+            0,
+            {"type": "draft_pick", "player": {"name": "Lionel Messi (Barcelona '12)", "pos": "RW", "ovr": 94}},
+            now_ms=now + 12,
+        )
+        self.assertEqual(bad_pick["kind"], "error")
+        self.assertIn("banned", bad_pick["message"].lower())
+
+        # Draft 1 player for Seat 0 and Seat 1 so Hijack / Swap / Stick have valid targets
+        p0 = apply_league_action(
+            league,
+            0,
+            {"type": "draft_pick", "player": {"id": "gk0", "name": "Alisson Becker", "pos": "GK", "ovr": 90}},
+            now_ms=now + 13,
+        )
+        self.assertEqual(p0["kind"], "broadcast")
+        p1 = apply_league_action(
+            league,
+            1,
+            {"type": "draft_pick", "player": {"id": "gk1", "name": "Thibaut Courtois", "pos": "GK", "ovr": 91}},
+            now_ms=now + 14,
+        )
+        self.assertEqual(p1["kind"], "broadcast")
+
+        # 2. Draw Wild Cards privately (other managers do not see yourCardId)
+        draw0 = apply_league_action(league, 0, {"type": "draw_trump_card", "slot": 0}, now_ms=now + 15)
+        self.assertEqual(draw0["kind"], "broadcast")
+        snap0 = build_league_snapshot(league, 0, {0, 1}, now_ms=now + 16)
+        snap1 = build_league_snapshot(league, 1, {0, 1}, now_ms=now + 16)
+        self.assertIsNotNone(snap0["trumpState"]["yourCardId"])
+        self.assertIsNone(snap1["trumpState"]["yourCardId"])
+        self.assertTrue(snap1["trumpState"]["seats"][0]["drawn"])
+
+        # 3. Exercise all 4 Khomasy Wild Cards cleanly while preserving roster counts
+        # Force deterministic card assignments to verify each card type
+        league["trumps"]["drawn"][0] = "daght"
+        r_daght = apply_league_action(
+            league,
+            0,
+            {"type": "play_trump_card", "player": {"name": "Kylian Mbappe", "pos": "ST", "ovr": 92}},
+            now_ms=now + 17,
+        )
+        self.assertEqual(r_daght["kind"], "broadcast")
+        self.assertEqual(len(league["bans"]), 2)
+
+        league["trumps"]["drawn"][1] = "hakam"
+        r_hakam = apply_league_action(
+            league,
+            1,
+            {
+                "type": "play_trump_card",
+                "targetSeat": 0,
+                "givePlayerId": league["teams"][1]["players"][0]["id"],
+                "targetPlayerId": league["teams"][0]["players"][0]["id"],
+            },
+            now_ms=now + 18,
+        )
+        self.assertEqual(r_hakam["kind"], "broadcast")
+        self.assertEqual(league["teams"][1]["players"][0]["name"], "Alisson Becker")
+        self.assertEqual(league["teams"][0]["players"][0]["name"], "Thibaut Courtois")
+
+        league["trumps"]["drawn"][2] = "a3sabo"
+        r_a3sabo = apply_league_action(
+            league,
+            2,
+            {
+                "type": "play_trump_card",
+                "targetSeat": 0,
+                "targetPlayerId": league["teams"][0]["players"][0]["id"],
+            },
+            now_ms=now + 19,
+        )
+        self.assertEqual(r_a3sabo["kind"], "broadcast")
+        self.assertEqual(len(league["teams"][0]["players"]), 1)
+        self.assertNotEqual(league["teams"][0]["players"][0]["name"], "Thibaut Courtois")
+
+        # Give seat 3 a player so seat 3 can Hijack (khatf) seat 1
+        league["teams"][3]["players"].append({"id": "gk3", "name": "Ederson", "pos": "GK", "assignedPos": "GK", "role": "GK", "x": 50, "y": 10, "ovr": 88})
+        league["trumps"]["drawn"][3] = "khatf"
+        r_khatf = apply_league_action(
+            league,
+            3,
+            {
+                "type": "play_trump_card",
+                "targetSeat": 1,
+                "targetPlayerId": league["teams"][1]["players"][0]["id"],
+            },
+            now_ms=now + 20,
+        )
+        self.assertEqual(r_khatf["kind"], "broadcast")
+        self.assertEqual(league["teams"][3]["players"][0]["name"], "Alisson Becker")
+        self.assertEqual(len(league["teams"][1]["players"]), 1)
+
+        # 4. Run It Back resets bans, seatBanUsed, and trumps cleanly for Season 2
+        league["phase"] = "finished"
+        s2 = apply_league_action(league, 0, {"type": "run_it_back", "standingsOrder": [0, 1, 2, 3, 4]}, now_ms=now + 30)
+        self.assertEqual(s2["kind"], "broadcast")
+        self.assertEqual(league["bans"], [])
+        self.assertEqual(league["seatBanUsed"], [False] * 5)
+        self.assertEqual(league["trumps"]["used"], [False] * 5)
+
 
 if __name__ == "__main__":
     unittest.main()

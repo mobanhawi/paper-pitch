@@ -245,18 +245,20 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             self.assertFalse(page.locator("#draftBar").is_visible())
             self.assertFalse(page.locator("#lockerRoomCard").is_visible())
             self.assertFalse(page.locator("#preKickoffSummaryBar").is_visible())
+            # Step 0 defaults to solo 1P vs Ahwa AI + 1-Match Final with Customize Rules collapsed for 1-screen mobile fit
+            self.assertTrue(page.locator('#ahwaOpponentBar [data-ahwa-mode="ai"]').evaluate("el => el.classList.contains('active')"))
+            self.assertFalse(page.locator("#ahwaCustomizeDetails").evaluate("el => el.open"))
+            page.click("#ahwaCustomizeDetails summary")
             self.assertGreaterEqual(
                 page.locator("#setupTimerSelect").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
                 16.0,
             )
-            # Pick vs Ahwa AI (1P) + Custom Team Name + 1-Match Final right in Step 0, then Start Draft
             self.assertGreaterEqual(
                 page.locator("#ahwaTeamBInput").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
                 16.0,
             )
-            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            self.assertTrue(page.locator('#ahwaSetupCard [data-setup-series="1"]').evaluate("el => el.classList.contains('active')"))
             page.fill("#ahwaTeamBInput", "Yoyo Tashkeela")
-            page.click('#ahwaSetupCard [data-setup-series="1"]')
             page.click("#btnAhwaStartDraft")
 
             # Phase 1 (Ban): 1P mystery ban subtitle + Ban search input >= 16px
@@ -329,12 +331,12 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             chem_legend = page.locator("#pitchChemLegend").inner_text()
             self.assertIn("+7", chem_legend, f"Expected +7 in chemistry legend, got: {chem_legend!r}")
 
-            # Clicking Preview & Kick Off without Captain shows inline toast
-            page.click("#btnLockerKickoff")
-            page.wait_for_selector("#lockerInlineToast:not(.hidden)", timeout=5_000)
-            self.assertIn("Captain", page.locator("#lockerInlineToast").inner_text())
+            # Highest-OVR starter is auto-pre-selected as Captain (Required badge) and Steps 2-4 carry Optional badges
+            self.assertTrue(page.locator('#lockerRoomCard [data-locker-step="1"]').evaluate("el => el.classList.contains('is-done')"))
+            self.assertGreaterEqual(page.locator("#lockerRoomCard .locker-req-pill.is-req").count(), 1)
+            self.assertGreaterEqual(page.locator("#lockerRoomCard .locker-req-pill.is-opt").count(), 2)
 
-            # Pick Red Captain -> opens Sub-step 2 automatically -> Next button opens Sub-step 3 -> Kick Off
+            # Tapping Red Captain confirms/changes armband -> opens Sub-step 2 automatically -> Next opens Sub-step 3 -> Kick Off
             page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=8_000)
             page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
             page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)

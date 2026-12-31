@@ -2996,6 +2996,9 @@ function addNewPlayer(teamIdx) {
 
 // --- Live Simulation Progress Theater ---
 function cancelSimAnimation() {
+  if (window.ElTashkeelaTheater?.cancelSimAnimation) {
+    window.ElTashkeelaTheater.cancelSimAnimation();
+  }
   if (state.simAnimRaf) {
     cancelAnimationFrame(state.simAnimRaf);
     state.simAnimRaf = null;
@@ -3094,137 +3097,184 @@ function renderPitchHeatmapSvg(res, mode, progress = 1, pulsePhase = 0) {
   `;
 }
 
-function renderLiveSparklineSvg(res, progress) {
-  const pts = res.eloHistory || [];
+function renderLiveSparklineSvg(res, progress, eventCards = []) {
   const w = 260;
   const h = 190;
-  const pad = { top: 16, right: 12, bottom: 24, left: 12 };
-  if (pts.length < 2) {
-    return `<svg viewBox="0 0 ${w} ${h}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="12" fill="#5e6b85" font-weight="700">Live Match Pace</text></svg>`;
-  }
-  const count = Math.max(2, Math.ceil(pts.length * progress));
-  const slice = pts.slice(0, count);
-  const allVals = pts.flatMap((p) => [p.eloA, p.eloB]);
-  const minV = Math.min(...allVals) - 12;
-  const maxV = Math.max(...allVals) + 12;
-  const span = Math.max(30, maxV - minV);
-  const maxGame = Math.max(1, pts[pts.length - 1].game);
+  const pad = { top: 18, right: 14, bottom: 24, left: 14 };
+  const eventColor = (kind) => {
+    if (kind === "red_card" || kind === "chaos_thriller") return "#dc2626";
+    if (kind === "injury" || kind === "penalty_missed") return "#ea580c";
+    if (kind === "gk_masterclass" || kind === "penalty_saved") return "#0284c7";
+    if (kind === "hat_trick" || kind === "late_winner" || kind === "penalty_goal" || kind === "chem_clash") return "#eab308";
+    return "#7c3aed";
+  };
+  const lang = i18n()?.getLang?.() || "en";
 
+  // Single-match mode: plot real minute-by-minute goal difference (0' → 90'+)
+  if (res.numGames === 1) {
+    const match = res.sampleMatches?.[0];
+    const goals = [...(match?.goals || [])].sort((a, b) => a.minute - b.minute);
+    const maxMin = Math.max(90, ...goals.map((g) => g.minute || 0), ...(eventCards || []).map((c) => c.minute || 0));
+    const curMin = Math.max(1, Math.round(maxMin * Math.min(1, progress)));
+    const pts = [{ min: 0, diff: 0 }];
+    let diff = 0;
+    for (const g of goals) {
+      if (g.minute <= curMin) {
+        pts.push({ min: Math.max(0, g.minute - 0.1), diff });
+        diff += g.teamIndex === 0 ? 1 : -1;
+        pts.push({ min: g.minute, diff });
+      }
+    }
+    pts.push({ min: curMin, diff });
+    const absMax = Math.max(2, ...goals.map((_, idx) => idx + 1));
+    const sx = (m) => pad.left + (m / maxMin) * (w - pad.left - pad.right);
+    const sy = (d) => pad.top + ((absMax - d) / (absMax * 2)) * (h - pad.top - pad.bottom);
+    const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.min).toFixed(1)},${sy(p.diff).toFixed(1)}`).join(" ");
+    const diffAtMin = (m) => {
+      let d = 0;
+      for (const g of goals) {
+        if (g.minute <= m) d += g.teamIndex === 0 ? 1 : -1;
+      }
+      return d;
+    };
+    const dots = (eventCards || [])
+      .filter((c) => c.severity >= 2 && (c.minute || 0) <= curMin)
+      .map((c) => {
+        const cm = Math.max(0, Math.min(maxMin, c.minute || 0));
+        return `<circle cx="${sx(cm).toFixed(1)}" cy="${sy(diffAtMin(cm)).toFixed(1)}" r="${c.severity >= 3 ? "4.6" : "3.4"}" fill="${eventColor(c.kind)}" stroke="#121417" stroke-width="1.3" />`;
+      })
+      .join("");
+    const last = pts[pts.length - 1];
+    return `
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live match flow graph">
+        <line x1="${pad.left}" y1="${sy(0).toFixed(1)}" x2="${w - pad.right}" y2="${sy(0).toFixed(1)}" stroke="#cfc5b0" stroke-dasharray="4 4" />
+        <path d="${pathD}" fill="none" stroke="${diff > 0 ? "#1b499b" : diff < 0 ? "#c81d25" : "#0e6334"}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        <circle cx="${sx(last.min).toFixed(1)}" cy="${sy(last.diff).toFixed(1)}" r="4.2" fill="${diff > 0 ? "#1b499b" : diff < 0 ? "#c81d25" : "#0e6334"}" stroke="#fcf9f2" stroke-width="1.5" />
+        <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? "البداية" : "0'"}</text>
+        <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#666c75" font-weight="700">${curMin}'</text>
+      </svg>
+    `;
+  }
+
+  // Multi-game series: prefer real checkpoints; fall back to eloHistory.
+  const cps = Array.isArray(res.checkpoints) && res.checkpoints.length >= 2 ? res.checkpoints : null;
+  const rawPts = cps
+    ? [
+        { game: 0, eloA: res.teams[0].startElo || 1000, eloB: res.teams[1].startElo || 1000, lead: 0 },
+        ...cps.map((cp) => ({ game: cp.game, eloA: cp.eloA, eloB: cp.eloB, lead: cp.winsA - cp.winsB })),
+      ]
+    : (res.eloHistory || []).map((p) => ({ game: p.game, eloA: p.eloA, eloB: p.eloB, lead: 0 }));
+
+  if (rawPts.length < 2) {
+    return `<svg viewBox="0 0 ${w} ${h}"><text x="${w / 2}" y="${h / 2}" text-anchor="middle" font-size="12" fill="#666c75" font-weight="700">${lang === "ar" ? "إيقاع السلسلة" : "Series Pace"}</text></svg>`;
+  }
+
+  const allElos = rawPts.flatMap((p) => [p.eloA, p.eloB]);
+  const eloSpanRaw = Math.max(...allElos) - Math.min(...allElos);
+  const useLeadMode = cps && eloSpanRaw < 2;
+
+  const count = Math.max(2, Math.ceil(rawPts.length * Math.min(1, progress)));
+  const slice = rawPts.slice(0, count);
+  const maxGame = Math.max(1, rawPts[rawPts.length - 1].game);
   const sx = (game) => pad.left + (game / maxGame) * (w - pad.left - pad.right);
+
+  if (useLeadMode) {
+    const absMax = Math.max(2, ...rawPts.map((p) => Math.abs(p.lead)));
+    const sy = (lead) => pad.top + ((absMax - lead) / (absMax * 2)) * (h - pad.top - pad.bottom);
+    const leadAtGame = (g) => {
+      let best = rawPts[0];
+      for (const p of rawPts) {
+        if (p.game <= g) best = p;
+        else break;
+      }
+      return best.lead;
+    };
+    const pathD = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.lead).toFixed(1)}`).join(" ");
+    const last = slice[slice.length - 1];
+    const dots = (eventCards || [])
+      .filter((c) => c.severity >= 2 && c.gameNumber <= last.game)
+      .map((c) => {
+        const y = sy(leadAtGame(c.gameNumber));
+        return `<circle cx="${sx(c.gameNumber).toFixed(1)}" cy="${y.toFixed(1)}" r="${c.severity >= 3 ? "4.2" : "3.1"}" fill="${eventColor(c.kind)}" stroke="#121417" stroke-width="1.2" />`;
+      })
+      .join("");
+    const lineCol = last.lead > 0 ? "#1b499b" : last.lead < 0 ? "#c81d25" : "#0e6334";
+    return `
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live series win-lead graph">
+        <line x1="${pad.left}" y1="${sy(0).toFixed(1)}" x2="${w - pad.right}" y2="${sy(0).toFixed(1)}" stroke="#cfc5b0" stroke-dasharray="4 4" />
+        <path d="${pathD}" fill="none" stroke="${lineCol}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.lead).toFixed(1)}" r="4.2" fill="${lineCol}" stroke="#fcf9f2" stroke-width="1.5" />
+        <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? "البداية" : "Kickoff"}</text>
+        <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? `ماتش ${last.game}` : `Game ${last.game}`}</text>
+      </svg>
+    `;
+  }
+
+  const minV = Math.min(...allElos) - 12;
+  const maxV = Math.max(...allElos) + 12;
+  const span = Math.max(30, maxV - minV);
   const sy = (val) => h - pad.bottom - ((val - minV) / span) * (h - pad.top - pad.bottom);
 
   const lineA = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloA).toFixed(1)}`).join(" ");
   const lineB = slice.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.game).toFixed(1)},${sy(p.eloB).toFixed(1)}`).join(" ");
   const last = slice[slice.length - 1];
+  const pointAtGame = (g) => {
+    let best = rawPts[0];
+    for (const p of rawPts) {
+      if (p.game <= g) best = p;
+      else break;
+    }
+    return best;
+  };
+  const dots = (eventCards || [])
+    .filter((c) => c.severity >= 2 && c.gameNumber <= last.game)
+    .map((c) => {
+      const pt = pointAtGame(c.gameNumber);
+      const val = c.teamIndex === 1 ? pt.eloB : c.teamIndex === 0 ? pt.eloA : (pt.eloA + pt.eloB) / 2;
+      return `<circle cx="${sx(c.gameNumber).toFixed(1)}" cy="${sy(val).toFixed(1)}" r="${c.severity >= 3 ? "4.1" : "3.0"}" fill="${eventColor(c.kind)}" stroke="#121417" stroke-width="1.2" />`;
+    })
+    .join("");
 
   return `
     <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Live momentum progress graph">
-      <line x1="${pad.left}" y1="${h / 2}" x2="${w - pad.right}" y2="${h / 2}" stroke="#dfd6c3" stroke-dasharray="4 4" />
-      <path d="${lineA}" fill="none" stroke="#1246a0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="${lineB}" fill="none" stroke="#d43232" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloA).toFixed(1)}" r="4.2" fill="#1246a0" stroke="#ffffff" stroke-width="1.5" />
-      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloB).toFixed(1)}" r="4.2" fill="#d43232" stroke="#ffffff" stroke-width="1.5" />
-      <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#5e6b85" font-weight="700">Kickoff</text>
-      <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#5e6b85" font-weight="700">Game ${last.game}</text>
+      <line x1="${pad.left}" y1="${h / 2}" x2="${w - pad.right}" y2="${h / 2}" stroke="#cfc5b0" stroke-dasharray="4 4" />
+      <path d="${lineA}" fill="none" stroke="#1b499b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="${lineB}" fill="none" stroke="#c81d25" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      ${dots}
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloA).toFixed(1)}" r="4.0" fill="#1b499b" stroke="#fcf9f2" stroke-width="1.4" />
+      <circle cx="${sx(last.game).toFixed(1)}" cy="${sy(last.eloB).toFixed(1)}" r="4.0" fill="#c81d25" stroke="#fcf9f2" stroke-width="1.4" />
+      <text x="${pad.left}" y="${h - 6}" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? "البداية" : "Kickoff"}</text>
+      <text x="${w - pad.right}" y="${h - 6}" text-anchor="end" font-size="10" fill="#666c75" font-weight="700">${lang === "ar" ? `ماتش ${last.game}` : `Game ${last.game}`}</text>
     </svg>
   `;
 }
 
 function playSimulationTheater(res) {
   cancelSimAnimation();
-  const [tA, tB] = res.teams;
   const theater = $("simTheater");
   const results = $("resultsSection");
-
-  // Build real play-by-play ticker lines from simulated sample matches
-  const tickerEvents = [];
-  (res.sampleMatches || []).forEach((m) => {
-    (m.goals || []).forEach((g) => {
-      const teamLabel = g.teamIndex === 0 ? tA.name : tB.name;
-      const tag = g.goalType ? ` (${g.goalType})` : "";
-      tickerEvents.push(`Match #${m.gameNumber} · ${g.minute}' ${g.scorerName} scores for ${teamLabel}${tag}!`);
-    });
-    if (!m.goals || !m.goals.length) {
-      tickerEvents.push(`Match #${m.gameNumber} · Goalless thriller — keepers on fire!`);
-    }
-  });
-  if (!tickerEvents.length) {
-    tickerEvents.push(`Tight midfield battle between ${tA.name} and ${tB.name}!`);
-  }
-
-  $("theaterNameA").textContent = tA.name;
-  $("theaterNameB").textContent = tB.name;
-  $("theaterStamLabelA").textContent = tA.name;
-  $("theaterStamLabelB").textContent = tB.name;
-
-  results.classList.add("hidden");
-  theater.classList.remove("hidden");
-  theater.scrollIntoView({ behavior: "smooth", block: "start" });
-
-  const durationMs = res.numGames === 1 ? 2100 : res.numGames <= 10 ? 2500 : 3000;
-  const startTs = performance.now();
-  const totalGoals = (tA.goalsFor || 0) + (tB.goalsFor || 0);
-  const endStamA = Math.round(tA.avgEndStamina || 68);
-  const endStamB = Math.round(tB.avgEndStamina || 68);
-
   const finish = () => {
     cancelSimAnimation();
-    theater.classList.add("hidden");
+    theater?.classList.add("hidden");
     renderResults(res);
-    results.classList.remove("hidden");
-    results.scrollIntoView({ behavior: "smooth", block: "start" });
+    results?.classList.remove("hidden");
+    results?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   state.simAnimFinish = finish;
 
-  let lastSparkDraw = 0;
-  const step = (now) => {
-    const raw = Math.min(1, (now - startTs) / durationMs);
-    // Smooth ease-out curve so final matches feel dramatic
-    const eased = 1 - Math.pow(1 - raw, 2.2);
-    const pct = Math.round(eased * 100);
-    const curGame = Math.max(1, Math.round(eased * res.numGames));
-    const curMin = Math.min(90, Math.max(1, Math.round((raw * 90 * (res.numGames === 1 ? 1 : 3)) % 91) || 90));
+  if (window.ElTashkeelaTheater?.playSimulationTheater) {
+    window.ElTashkeelaTheater.playSimulationTheater(res, {
+      onFinish: finish,
+      renderHeatmap: renderPitchHeatmapSvg,
+      renderSparkline: renderLiveSparklineSvg,
+    });
+    return;
+  }
 
-    $("theaterTitle").textContent =
-      res.numGames === 1
-        ? `Playing Match — Minute ${Math.min(90, Math.round(eased * 90))}'`
-        : `Simulating Match ${curGame.toLocaleString()} of ${res.numGames.toLocaleString()}...`;
-    $("theaterProgressFill").style.width = `${pct}%`;
-    $("theaterProgressPct").textContent = `${pct}%`;
-    $("theaterMatchCounter").textContent = `Match ${curGame.toLocaleString()} / ${res.numGames.toLocaleString()}`;
-    $("theaterClockBadge").textContent = `${res.numGames === 1 ? Math.min(90, Math.round(eased * 90)) : curMin}'`;
-
-    $("theaterWinsA").textContent = String(Math.round(tA.wins * eased));
-    $("theaterWinsB").textContent = String(Math.round(tB.wins * eased));
-    $("theaterDraws").textContent = String(Math.round(tA.draws * eased));
-    $("theaterGoalsBadge").textContent = `${Math.round(totalGoals * eased)} Goals`;
-
-    const curStamA = Math.round(100 - (100 - endStamA) * eased);
-    const curStamB = Math.round(100 - (100 - endStamB) * eased);
-    $("theaterStamBarA").style.width = `${curStamA}%`;
-    $("theaterStamBarB").style.width = `${curStamB}%`;
-    $("theaterStamValA").textContent = `${curStamA}%`;
-    $("theaterStamValB").textContent = `${curStamB}%`;
-
-    const tickIdx = Math.min(tickerEvents.length - 1, Math.floor(eased * tickerEvents.length));
-    $("theaterTicker").textContent = tickerEvents[tickIdx];
-
-    if (now - lastSparkDraw > 95 || raw >= 1) {
-      lastSparkDraw = now;
-      $("simLiveHeatmap").innerHTML = renderPitchHeatmapSvg(res, "both", Math.max(0.15, eased), now / 1000);
-      $("simLiveSparkline").innerHTML = renderLiveSparklineSvg(res, Math.max(0.08, eased));
-    }
-
-    if (raw < 1) {
-      state.simAnimRaf = requestAnimationFrame(step);
-    } else {
-      setTimeout(() => {
-        if (state.simAnimFinish === finish) finish();
-      }, 260);
-    }
-  };
-
-  state.simAnimRaf = requestAnimationFrame(step);
+  // Fallback if theater.js failed to load
+  finish();
 }
 
 // --- Run Tournament ---
@@ -3596,6 +3646,9 @@ function renderResults(res) {
       .join("");
   }
 
+  // Filterable Broadcast Event Card Deck
+  window.ElTashkeelaTheater?.renderSeriesEventDeck?.(res, $("seriesEventDeckContainer"));
+
   startStagedReveal();
 
   $("h2hGrid").innerHTML = res.teams
@@ -3721,6 +3774,9 @@ function renderResults(res) {
         typeof m.possessionA === "number"
           ? `<div class="match-stats-line">${m.possessionA}%–${m.possessionB}% poss &middot; ${m.shotsA}–${m.shotsB} shots (${m.shotsOnTargetA}–${m.shotsOnTargetB} on target)</div>`
           : "";
+      const eventBadgesHtml = window.ElTashkeelaTheater?.renderMatchEventsBadges
+        ? window.ElTashkeelaTheater.renderMatchEventsBadges(m.events, lang)
+        : "";
       return `
         <div class="match-item">
           <div class="match-scoreline">
@@ -3729,6 +3785,7 @@ function renderResults(res) {
           </div>
           ${statsHtml}
           <div class="match-goals">${goalsHtml}</div>
+          ${eventBadgesHtml}
           <div class="match-motm">Player of the Match: <strong>${escapeHtml(m.mvpName)}</strong> (${formatRating(m.mvpRating)})</div>
         </div>
       `;
@@ -4374,7 +4431,7 @@ function wireEvents() {
 
   $("btnSimulate")?.addEventListener("click", () => runTournament());
   $("btnSkipSim")?.addEventListener("click", () => {
-    if (typeof state.simAnimFinish === "function") {
+    if (!window.ElTashkeelaTheater && typeof state.simAnimFinish === "function") {
       state.simAnimFinish();
     }
   });

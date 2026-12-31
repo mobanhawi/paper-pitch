@@ -1277,7 +1277,36 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	attChemEdgeA := clampFloat(float64(profA.attChem-profB.defChem)*0.11, -5.5, 5.5)
 	attChemEdgeB := clampFloat(float64(profB.attChem-profA.defChem)*0.11, -5.5, 5.5)
 
+	// Deterministic checkpoint, streak, and broadcast event card trackers (ZERO extra RNG calls)
+	cpStep := 1
+	if n > 100 {
+		cpStep = (n + 96) / 97
+	}
+	checkpoints := make([]SeriesCheckpoint, 0, 100)
+	eventCandidates := make([]SeriesEventCard, 0, 64)
+	eloTrackA := make([]float64, n+1)
+	eloTrackA[0] = liveEloA
+	winStreakTeam, winStreakCount := -1, 0
+	csStreakA, csStreakB := 0, 0
+	seriesLeadTeam := -1
+	lastNonTiedLead := -1
+	lastEloSwingGame := -100
+	gkNameA, gkNameB := "Keeper", "Keeper"
+	if profA.gkIdx >= 0 {
+		gkNameA = teamA.Players[profA.gkIdx].Name
+	}
+	if profB.gkIdx >= 0 {
+		gkNameB = teamB.Players[profB.gkIdx].Name
+	}
+	type midDramaCand struct {
+		score int
+		tie   uint64
+		match MatchResult
+	}
+	midDrama := make([]midDramaCand, 0, 4)
+
 	for g := 1; g <= n; g++ {
+		eloABefore, eloBBefore := liveEloA, liveEloB
 		formA := clampFloat((liveEloA-teamA.Ratings.Overall)/22.0, -3.5, 3.5)
 		formB := clampFloat((liveEloB-teamB.Ratings.Overall)/22.0, -3.5, 3.5)
 
@@ -1291,11 +1320,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		hadChaosThisMatch := false
 
 		// Fixed Entropy Event 1: GK Form Swing (~8% of matches)
+		gkSwingTeam := -1
+		gkSwingHotHand := false
 		if rngEvents.Float64() < probGKSwingPerMatch {
 			totalGKSwings++
 			hadChaosThisMatch = true
 			swingTeam := rngEvents.IntN(2)
 			hotHand := rngEvents.Float64() < 0.55
+			gkSwingTeam = swingTeam
+			gkSwingHotHand = hotHand
 			swingVal := 12.5
 			if !hotHand {
 				swingVal = -11.5
@@ -1413,6 +1446,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			bigSavesA, bigSavesB int
 			lateGoalScored       bool
 			lateSurgeRecorded    bool
+			penIncidentIdx       = -1
 		)
 
 		matchGoals := make([]GoalEvent, 0, 8)
@@ -1612,6 +1646,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				shooterIdx = pickWeightedIndex(rngMatch, attProf.penaltyTakerW)
 				if shooterIdx >= 0 {
 					taker := attTeam.Players[shooterIdx]
+					penIncidentIdx = len(matchIncidents)
 					matchIncidents = append(matchIncidents, MatchIncident{
 						Minute:     minute,
 						TeamIndex:  attTeamIdx,
@@ -1802,6 +1837,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 			onTarget := rngMatch.Float64() <= onTargetProb
 			if !onTarget {
+				if isPenalty && penIncidentIdx >= 0 {
+					matchIncidents[penIncidentIdx].Outcome = "missed"
+				}
 				if collectShotsThisGame && len(shotMap) < 72 && rngMatch.Float64() < 0.45 {
 					shotMap = append(shotMap, ShotPoint{
 						X: math.Round(shotX*10) / 10, Y: math.Round(shotY*10) / 10,
@@ -1835,6 +1873,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 
 			if !scored {
+				if isPenalty && penIncidentIdx >= 0 {
+					matchIncidents[penIncidentIdx].Outcome = "saved"
+				}
 				if defProf.gkIdx >= 0 {
 					gk := defTeam.Players[defProf.gkIdx]
 					statsMap[gk.ID].stat.Saves++
@@ -1858,6 +1899,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				continue
 			}
 
+			if isPenalty && penIncidentIdx >= 0 {
+				matchIncidents[penIncidentIdx].Outcome = "scored"
+			}
 			// GOAL SCORED!
 			recordHeat(attTeamIdx, shotX, shotY, 2.2)
 			if minute >= 75 {
@@ -2014,8 +2058,6 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		applyResultAndCleanSheet(teamA.Players, profA.gkIdx, goalsA > goalsB, goalsA == goalsB, goalsB)
 		applyResultAndCleanSheet(teamB.Players, profB.gkIdx, goalsB > goalsA, goalsA == goalsB, goalsA)
 
-		_ = savesA + savesB + bigSavesA + bigSavesB
-
 		margin := goalsA - goalsB
 		if margin < 0 {
 			margin = -margin
@@ -2075,8 +2117,143 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			})
 		}
 
+		// Update streak, clean-sheet streak, lead-team & Elo swing trackers (pure deterministic inspection)
+		prevNonTiedLead := lastNonTiedLead
+		prevStreakTeam, prevStreakCount := winStreakTeam, winStreakCount
+		if goalsA > goalsB {
+			if winStreakTeam == 0 {
+				winStreakCount++
+			} else {
+				winStreakTeam = 0
+				winStreakCount = 1
+			}
+		} else if goalsB > goalsA {
+			if winStreakTeam == 1 {
+				winStreakCount++
+			} else {
+				winStreakTeam = 1
+				winStreakCount = 1
+			}
+		} else {
+			winStreakTeam = -1
+			winStreakCount = 0
+		}
+		if goalsB == 0 {
+			csStreakA++
+		} else {
+			csStreakA = 0
+		}
+		if goalsA == 0 {
+			csStreakB++
+		} else {
+			csStreakB = 0
+		}
+		if summaryA.Wins > summaryB.Wins {
+			seriesLeadTeam = 0
+		} else if summaryB.Wins > summaryA.Wins {
+			seriesLeadTeam = 1
+		} else {
+			seriesLeadTeam = -1
+		}
+		if seriesLeadTeam != -1 {
+			lastNonTiedLead = seriesLeadTeam
+		}
+		eloTrackA[g] = liveEloA
+		lookback := g - 6
+		if lookback < 0 {
+			lookback = 0
+		}
+		eloWindowDeltaA := liveEloA - eloTrackA[lookback]
+		hasEloWindow := g >= 2
+
+		drama := analyzeMatchDrama(goalsA, goalsB, matchGoals, matchIncidents)
+		matchCards := collectMatchEventCards(matchEventContext{
+			Seed:            cfg.Seed,
+			GameNumber:      g,
+			NumGames:        n,
+			DynamicElo:      cfg.DynamicElo,
+			TeamA:           teamA,
+			TeamB:           teamB,
+			ScoreA:          goalsA,
+			ScoreB:          goalsB,
+			EloABefore:      eloABefore,
+			EloBBefore:      eloBBefore,
+			EloAAfter:       liveEloA,
+			EloBAfter:       liveEloB,
+			EloWindowDeltaA: eloWindowDeltaA,
+			HasEloWindow:    hasEloWindow,
+			SavesA:          savesA,
+			SavesB:          savesB,
+			BigSavesA:       bigSavesA,
+			BigSavesB:       bigSavesB,
+			GKNameA:         gkNameA,
+			GKNameB:         gkNameB,
+			GKSwingHotHand:  gkSwingHotHand,
+			GKSwingTeam:     gkSwingTeam,
+			PrevLeadTeam:    prevNonTiedLead,
+			NewLeadTeam:     seriesLeadTeam,
+			PrevStreakTeam:  prevStreakTeam,
+			PrevStreakCount: prevStreakCount,
+			NewStreakTeam:   winStreakTeam,
+			NewStreakCount:  winStreakCount,
+			CSStreakA:       csStreakA,
+			CSStreakB:       csStreakB,
+			Goals:           matchGoals,
+			Incidents:       matchIncidents,
+		}, drama, &lastEloSwingGame)
+		eventCandidates = append(eventCandidates, matchCards...)
+
+		if g == 1 || g%cpStep == 0 || g == n {
+			checkpoints = append(checkpoints, SeriesCheckpoint{
+				Game:        g,
+				WinsA:       summaryA.Wins,
+				WinsB:       summaryB.Wins,
+				Draws:       summaryA.Draws,
+				GoalsA:      summaryA.GoalsFor,
+				GoalsB:      summaryB.GoalsFor,
+				EloA:        math.Round(liveEloA),
+				EloB:        math.Round(liveEloB),
+				StaminaA:    math.Round(staminaA*10) / 10,
+				StaminaB:    math.Round(staminaB*10) / 10,
+				StreakTeam:  winStreakTeam,
+				StreakCount: winStreakCount,
+				LeadTeam:    seriesLeadTeam,
+			})
+		}
+
 		keepSample := n <= 25 || g <= 10 || g > n-15
-		if keepSample || g == 1 {
+		inMidRange := n > 25 && g > 10 && g <= n-15
+		midScore := dramaScore + drama.MajorIncidentCnt*2
+		if drama.HasComeback {
+			midScore += 10
+		}
+		if drama.HasHatTrick {
+			midScore += 8
+		}
+		if drama.HasLateDecisive {
+			midScore += 8
+		}
+		midTie := splitMix64(uint64(cfg.Seed) ^ uint64(g))
+		qualifiesMid := false
+		if inMidRange {
+			if len(midDrama) < 4 {
+				qualifiesMid = true
+			} else {
+				worstIdx := 0
+				for i := 1; i < len(midDrama); i++ {
+					if midDrama[i].score < midDrama[worstIdx].score ||
+						(midDrama[i].score == midDrama[worstIdx].score && midDrama[i].tie < midDrama[worstIdx].tie) {
+						worstIdx = i
+					}
+				}
+				if midScore > midDrama[worstIdx].score ||
+					(midScore == midDrama[worstIdx].score && midTie > midDrama[worstIdx].tie) {
+					qualifiesMid = true
+				}
+			}
+		}
+
+		if keepSample || qualifiesMid || g == 1 {
 			sort.Slice(matchGoals, func(i, j int) bool {
 				return matchGoals[i].Minute < matchGoals[j].Minute
 			})
@@ -2110,8 +2287,43 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 			if keepSample {
 				sampleMatches = append(sampleMatches, mr)
+			} else if qualifiesMid {
+				if len(midDrama) < 4 {
+					midDrama = append(midDrama, midDramaCand{score: midScore, tie: midTie, match: mr})
+				} else {
+					worstIdx := 0
+					for i := 1; i < len(midDrama); i++ {
+						if midDrama[i].score < midDrama[worstIdx].score ||
+							(midDrama[i].score == midDrama[worstIdx].score && midDrama[i].tie < midDrama[worstIdx].tie) {
+							worstIdx = i
+						}
+					}
+					midDrama[worstIdx] = midDramaCand{score: midScore, tie: midTie, match: mr}
+				}
 			}
 		}
+	}
+
+	// Merge top 4 mid-series drama matches into SampleMatches, deduped and sorted by GameNumber.
+	if len(midDrama) > 0 {
+		seenGames := make(map[int]bool, len(sampleMatches)+len(midDrama))
+		merged := make([]MatchResult, 0, len(sampleMatches)+len(midDrama))
+		for _, mr := range sampleMatches {
+			if !seenGames[mr.GameNumber] {
+				seenGames[mr.GameNumber] = true
+				merged = append(merged, mr)
+			}
+		}
+		for _, cand := range midDrama {
+			if !seenGames[cand.match.GameNumber] {
+				seenGames[cand.match.GameNumber] = true
+				merged = append(merged, cand.match)
+			}
+		}
+		sort.Slice(merged, func(i, j int) bool {
+			return merged[i].GameNumber < merged[j].GameNumber
+		})
+		sampleMatches = merged
 	}
 
 	// Normalize pitch heatmaps to 0..1
@@ -2266,6 +2478,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		totalRedCards, totalPenalties, totalInjuries, totalGKSwings,
 	)
 
+	eventCards := selectSeriesEventCards(eventCandidates, n, cfg.Seed)
+
 	return TournamentResult{
 		NumGames:       n,
 		WinnerIndex:    winnerIdx,
@@ -2279,6 +2493,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		AllPlayerStats: allStats,
 		SampleMatches:  sampleMatches,
 		EloHistory:     eloHistory,
+		Checkpoints:    checkpoints,
+		EventCards:     eventCards,
 		BiggestWin:     biggestWinText,
 		Highlights:     highlights,
 		HeatmapCols:    hmCols,

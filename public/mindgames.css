@@ -1,0 +1,589 @@
+/* El Tashkeela (التشكيلة) — Draft Mind-Games, Egyptian Ahwa Commentator & Daily Leaderboard
+ * Aesthetic: Cairo Matchday Print (warm newsprint, hard ink shadows, turf green & trophy gold)
+ */
+
+/* ==========================================================================
+   1. COMPETITIVE DRAFT MIND-GAMES BAR (inside #draftBar)
+   ========================================================================== */
+.mindgames-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 6px;
+  padding: 8px 10px;
+  background: var(--bg-newsprint, #f3ede0);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
+}
+
+.mindgames-bar.hidden {
+  display: none !important;
+}
+
+.mindgames-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mindgames-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--ink-primary, #121417);
+  letter-spacing: 0.02em;
+}
+
+.mindgames-kicker {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  background: var(--border-ink, #121417);
+  color: var(--gold-trophy, #eab308);
+  border-radius: var(--radius-xs, 3px);
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mindgames-token-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink, #121417);
+  background: var(--gold-soft, #fef3c7);
+  color: var(--ink-primary, #121417);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+
+.mindgames-token-pill.is-spent {
+  background: var(--bg-inset, #e8e0ce);
+  color: var(--ink-muted, #666c75);
+  border-color: var(--border-rule, #cfc5b0);
+}
+
+.mindgames-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  background: var(--bg-card, #fcf9f2);
+  color: var(--ink-primary, #121417);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.12s ease;
+}
+
+.mg-pill:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--border-ink, #121417);
+}
+
+.mg-pill:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border-ink, #121417);
+}
+
+.mg-pill:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.mg-pill-block:hover:not(:disabled),
+.mg-pill-block.is-armed {
+  background: #fee2e2;
+  border-color: #b91c1c;
+  color: #7f1d1d;
+}
+
+.mg-pill-steal:hover:not(:disabled),
+.mg-pill-steal.is-armed {
+  background: #fef3c7;
+  border-color: #b45309;
+  color: #78350f;
+}
+
+.mg-pill-stick:hover:not(:disabled),
+.mg-pill-stick.is-armed {
+  background: #ede9fe;
+  border-color: #6d28d9;
+  color: #4c1d95;
+}
+
+.mg-mode-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  background: var(--gold-soft, #fef3c7);
+  border: 1.5px dashed var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-primary, #121417);
+}
+
+.mg-mode-banner.hidden {
+  display: none !important;
+}
+
+.mg-cancel-btn {
+  padding: 2px 8px;
+  background: var(--bg-card, #fcf9f2);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-xs, 3px);
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Inline Stick 'Em Trap Picker */
+.mg-stick-tray {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mg-stick-tray.hidden {
+  display: none !important;
+}
+
+.mg-trap-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 7px;
+  text-align: start;
+  background: var(--bg-card, #fcf9f2);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.12s ease;
+}
+
+.mg-trap-card:hover {
+  background: #ede9fe;
+  transform: translate(-1px, -1px);
+}
+
+.mg-trap-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+
+.mg-trap-pos {
+  padding: 1px 4px;
+  background: var(--bg-inset, #e8e0ce);
+  border: 1px solid var(--border-ink, #121417);
+  border-radius: 3px;
+}
+
+.mg-trap-ovr {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  color: #b91c1c;
+  font-weight: 800;
+}
+
+.mg-trap-name {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-primary, #121417);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mg-trap-club {
+  font-size: 0.66rem;
+  color: var(--ink-muted, #666c75);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Steal target ring on opponent pitch tokens */
+.pitch-token.is-steal-target {
+  z-index: 35 !important;
+  cursor: crosshair !important;
+  animation: mgStealPulse 0.9s ease-in-out infinite;
+}
+
+.pitch-token.is-steal-target .token-avatar {
+  box-shadow: 0 0 0 3px #eab308, 0 0 0 6px #121417 !important;
+}
+
+@keyframes mgStealPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -50%) scale(1.1); }
+}
+
+/* ==========================================================================
+   2. LIVE EGYPTIAN AHWA COMMENTATOR STRIP (#draftAhwaTicker & #theaterAhwaTicker)
+   ========================================================================== */
+.ahwa-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  padding: 6px 10px;
+  background: #121417;
+  color: #fcf9f2;
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.ahwa-ticker.hidden {
+  display: none !important;
+}
+
+.ahwa-ticker-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: var(--gold-trophy, #eab308);
+  color: #121417;
+  border-radius: 3px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ahwa-ticker-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ahwa-ticker.tone-warn {
+  background: #7f1d1d;
+  border-color: #121417;
+}
+
+.ahwa-ticker.tone-warn .ahwa-ticker-badge {
+  background: #fef08a;
+  color: #7f1d1d;
+}
+
+.ahwa-ticker.tone-hype {
+  background: #0e6334;
+  border-color: #121417;
+}
+
+.ahwa-ticker.tone-mindgame {
+  background: #4c1d95;
+  border-color: #121417;
+}
+
+.ahwa-ticker.is-pop {
+  animation: ahwaPop 0.34s ease;
+}
+
+@keyframes ahwaPop {
+  0% { transform: scale(0.985); }
+  45% { transform: scale(1.015); }
+  100% { transform: scale(1); }
+}
+
+.ahwa-ticker-theater {
+  margin: 0 0 12px;
+  box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
+}
+
+/* ==========================================================================
+   3. DAILY TASHKEELA SCORE & FRIENDS LEADERBOARD (inside #dailySection)
+   ========================================================================== */
+.daily-lb-wrap {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--bg-newsprint, #f3ede0);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
+}
+
+.daily-lb-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid var(--border-ink, #121417);
+}
+
+.daily-lb-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.daily-lb-kicker {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 6px;
+  background: var(--turf-primary, #0e6334);
+  color: #fcf9f2;
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: 3px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.daily-lb-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--ink-primary, #121417);
+}
+
+.daily-score-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--gold-soft, #fef3c7);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: var(--ink-primary, #121417);
+}
+
+.daily-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.daily-lb-row {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--bg-card, #fcf9f2);
+  border: 1.5px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.82rem;
+}
+
+.daily-lb-row.is-you {
+  background: var(--gold-soft, #fef3c7);
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--border-ink, #121417);
+}
+
+.daily-lb-row.is-friend {
+  background: var(--team-a-soft, #e6eefc);
+  border-color: var(--team-a, #1b499b);
+}
+
+.daily-lb-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-ink, #121417);
+  background: var(--bg-inset, #e8e0ce);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.74rem;
+  font-weight: 900;
+}
+
+.daily-lb-rank.rank-1 {
+  background: var(--gold-trophy, #eab308);
+  color: #121417;
+}
+
+.daily-lb-rank.rank-2 {
+  background: #e2e8f0;
+  color: #121417;
+}
+
+.daily-lb-rank.rank-3 {
+  background: #fed7aa;
+  color: #7c2d12;
+}
+
+.daily-lb-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.daily-lb-name {
+  font-weight: 800;
+  color: var(--ink-primary, #121417);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.daily-lb-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--ink-muted, #666c75);
+}
+
+.daily-lb-grid {
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.daily-lb-pts {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.86rem;
+  font-weight: 900;
+  color: var(--turf-primary, #0e6334);
+  white-space: nowrap;
+}
+
+.daily-lb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.daily-leader-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 14px;
+  background: var(--gold-trophy, #eab308);
+  color: #121417;
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.daily-leader-card-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--shadow-ink, 3px 3px 0 #121417);
+}
+
+.daily-leader-card-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--border-ink, #121417);
+}
+
+.daily-challenge-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  background: var(--bg-card, #fcf9f2);
+  color: var(--ink-primary, #121417);
+  border: 2px solid var(--border-ink, #121417);
+  border-radius: var(--radius-sm, 6px);
+  box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   4. RESPONSIVE MOBILE (390px) & RTL POLISH
+   ========================================================================== */
+@media (max-width: 520px) {
+  .mindgames-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .mindgames-pills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .mg-pill {
+    justify-content: center;
+    padding: 4px 6px;
+    font-size: 0.72rem;
+  }
+
+  .mg-stick-tray {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ahwa-ticker {
+    font-size: 0.74rem;
+    padding: 5px 8px;
+  }
+
+  .daily-lb-row {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .daily-lb-grid {
+    display: none;
+  }
+
+  .daily-lb-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

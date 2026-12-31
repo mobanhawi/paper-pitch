@@ -532,6 +532,7 @@
     dailyActive = false;
     const receipt = buildDailyReceipt(res, dateKey);
     const { store, saved } = recordDailyCompletion(dateKey, receipt);
+    window.ElTashkeelaMindGames?.recordDailyScore?.(saved, store.streak || 1);
     emitTelemetry("daily_completed", {
       mode: "daily",
       date: dateKey,
@@ -758,6 +759,13 @@
         streak: store.streak || 1,
       });
     });
+
+    window.ElTashkeelaMindGames?.renderDailyLeaderboard?.(
+      container,
+      dateKey,
+      receipt,
+      store.streak || 0
+    );
   }
 
   function openDailyChallenge() {
@@ -875,6 +883,7 @@
     getDisplayName,
     handleDailyMatchComplete,
     hashSeed,
+    getState: readDailyStore,
   };
 
   if (document.readyState === "loading") {

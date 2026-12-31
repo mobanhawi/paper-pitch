@@ -393,7 +393,10 @@ function hideBanner() {
 }
 
 function isPlayerBannedInRoom(candidateName, candidateWiki = "") {
-  if (!state.live.active || !state.live.room?.bans?.length) return null;
+  if (!state.live.active) {
+    return window.ElTashkeelaMindGames?.isLocallyBanned?.(candidateName, candidateWiki) || null;
+  }
+  if (!state.live.room?.bans?.length) return null;
   const normName = normalizeKey(candidateName);
   const normWiki = normalizeKey(candidateWiki);
   for (const b of state.live.room.bans) {
@@ -1076,6 +1079,7 @@ function startDraftMode() {
   $("simTheater")?.classList.add("hidden");
   $("resultsSection").classList.add("hidden");
   selectSquadTab(1); // Red picks first!
+  window.ElTashkeelaMindGames?.resetForNewDraft?.();
   renderPitchAndRosters();
   renderDraftBar();
   startDraftPickTimer();
@@ -1279,6 +1283,7 @@ function draftPickPlayer(pick, opts = {}) {
     return;
   }
 
+  const pickDelta = computeCandidateLinkDelta(slot.teamIdx, pick, slot);
   const team = state.matchup.teams[slot.teamIdx];
   team.players.push(fresh);
   state.draft.history.push({
@@ -1286,11 +1291,18 @@ function draftPickPlayer(pick, opts = {}) {
     playerIdx: team.players.length - 1,
     slotIdx: slot.slotIdx ?? state.draft.step,
   });
-  state.draft.step += 1;
+  state.draft.step = state.draft.history.length;
   state.draft.focusedSlotIdx = null;
 
   const nextSlot = getCurrentDraftSlot();
   recalculateAndRender();
+  window.ElTashkeelaMindGames?.onDraftPickComplete?.({
+    teamIdx: slot.teamIdx,
+    player: fresh,
+    chemDelta: pickDelta.chemDelta,
+    matchup: state.matchup,
+    isDraftActive: Boolean(nextSlot),
+  });
   renderDraftBar();
 
   if (nextSlot) {
@@ -1427,10 +1439,107 @@ function autoFillRemainingDraft() {
   });
 }
 
+function forcePickForSlot(targetSlot, pick) {
+  if (!targetSlot || !pick || !state.matchup || !state.draft.active || state.live.active) return false;
+  if (findPlayerClash(pick.name, pick.wiki) || isPlayerBannedInRoom(pick.name, pick.wiki)) return false;
+  const fresh = buildResolvedFromSelection(pick, targetSlot.teamIdx, targetSlot.pos, { x: targetSlot.x, y: targetSlot.y });
+  if (!fresh) return false;
+  const team = state.matchup.teams[targetSlot.teamIdx];
+  team.players.push(fresh);
+  state.draft.history.push({
+    teamIdx: targetSlot.teamIdx,
+    playerIdx: team.players.length - 1,
+    slotIdx: targetSlot.slotIdx,
+  });
+  state.draft.step = state.draft.history.length;
+  recalculateAndRender();
+  renderDraftBar();
+  return true;
+}
+
+function stealOpponentPlayer(oppTeamIdx, oppPlayerIdx, myTeamIdx) {
+  if (!state.matchup || !state.draft.active || state.live.active) return false;
+  const oppTeam = state.matchup.teams[oppTeamIdx];
+  const myTeam = state.matchup.teams[myTeamIdx];
+  if (!oppTeam || !myTeam) return false;
+  const stolen = oppTeam.players[oppPlayerIdx];
+  if (!stolen) return false;
+
+  const myOpenSlots = getRemainingSoloSlots().filter((s) => s.teamIdx === myTeamIdx);
+  if (!myOpenSlots.length) return false;
+  const stolenPos = stolen.assignedPos || stolen.pos;
+  const targetSlot =
+    myOpenSlots.find((s) => s.pos === stolenPos) ||
+    myOpenSlots.find((s) => s.role === stolen.role) ||
+    myOpenSlots[0];
+
+  // Remove from opponent & re-open their drafted slot in history
+  oppTeam.players.splice(oppPlayerIdx, 1);
+  const histIdx = state.draft.history.findIndex(
+    (h) => h.teamIdx === oppTeamIdx && h.playerIdx === oppPlayerIdx
+  );
+  if (histIdx !== -1) {
+    state.draft.history.splice(histIdx, 1);
+  }
+  for (const h of state.draft.history) {
+    if (h.teamIdx === oppTeamIdx && h.playerIdx > oppPlayerIdx) {
+      h.playerIdx -= 1;
+    }
+  }
+
+  // Place into active manager's matching slot
+  const moved = {
+    ...stolen,
+    assignedPos: targetSlot.pos,
+    x: targetSlot.x,
+    y: targetSlot.y,
+  };
+  myTeam.players.push(moved);
+  state.draft.history.push({
+    teamIdx: myTeamIdx,
+    playerIdx: myTeam.players.length - 1,
+    slotIdx: targetSlot.slotIdx,
+  });
+  state.draft.step = state.draft.history.length;
+  state.draft.focusedSlotIdx = null;
+  clearDraftPreview();
+
+  const nextSlot = getCurrentDraftSlot();
+  recalculateAndRender();
+  renderDraftBar();
+  if (nextSlot) {
+    selectSquadTab(nextSlot.teamIdx);
+    const shouldPassHandoff =
+      !state.live.active &&
+      !state.ghost.active &&
+      !state.daily?.active &&
+      nextSlot.teamIdx !== myTeamIdx &&
+      Boolean(window.ElTashkeelaDaily?.isPassAndPlayEnabled?.());
+    if (shouldPassHandoff) {
+      stopDraftPickTimer();
+      const pickerBody = $("draftPickerBody");
+      pickerBody?.classList.add("hidden");
+      const nextTeam = state.matchup.teams[nextSlot.teamIdx];
+      window.ElTashkeelaDaily.showPassHandoffOverlay(
+        nextTeam?.name || (nextSlot.teamIdx === 1 ? "Red Squad" : "Blue Squad"),
+        nextTeam?.color || (nextSlot.teamIdx === 1 ? "#c81d25" : "#1b499b"),
+        () => {
+          pickerBody?.classList.remove("hidden");
+          startDraftPickTimer();
+        }
+      );
+    } else {
+      startDraftPickTimer();
+    }
+  }
+  return true;
+}
+
 function closeDraftMode() {
   if (state.live.active) return;
   stopDraftPickTimer();
   clearDraftPreview();
+  window.ElTashkeelaMindGames?.clearHesitationNudge?.();
   state.draft.active = false;
   state.draft.focusedSlotIdx = null;
   document.body.classList.remove("mobile-drafting");
@@ -1813,6 +1922,7 @@ function renderDraftBar() {
   if (!state.draft.active) {
     stopDraftPickTimer();
     bar.classList.add("hidden");
+    window.ElTashkeelaMindGames?.renderMindGamesBar?.({ active: false, isLive: false });
     renderPitchGhostSlot();
     return;
   }
@@ -1851,6 +1961,7 @@ function renderDraftBar() {
     $("draftPickerBody").classList.add("hidden");
     $("draftCompleteBanner").classList.remove("hidden");
     $("btnDraftAutoFill").classList.add("hidden");
+    window.ElTashkeelaMindGames?.renderMindGamesBar?.({ active: false, isLive: false });
     const kickBtn = $("btnDraftKickoff");
     if (kickBtn) {
       kickBtn.textContent = t("btnDraftKickoff");
@@ -2033,6 +2144,7 @@ function selectPreviewCandidate(candidate, deltaInfo, slot) {
     }
     confirmBtn.onclick = () => draftPickPlayer(candidate);
   }
+  window.ElTashkeelaMindGames?.setPreviewCandidate?.(candidate);
 }
 
 function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDef = DRAFT_THEMES.all) {
@@ -2165,6 +2277,28 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
     state.draft.previewLinks = [];
     confirmBtn.classList.add("hidden");
   }
+
+  window.ElTashkeelaMindGames?.renderMindGamesBar?.({
+    active: state.draft.active || state.live.active,
+    isLive: state.live.active,
+    isGhost: state.ghost.active,
+    isDaily: Boolean(state.daily?.active),
+    step: state.draft.step,
+    slot,
+    matchup: state.matchup,
+    rankedTray: ranked,
+    previewCandidate: state.draft.previewCandidate,
+    remainingSlots: state.live.active ? [] : getRemainingSoloSlots(),
+    catalog: state.catalog,
+    findPlayerClash,
+    isPlayerBanned: isPlayerBannedInRoom,
+    forcePickForSlot,
+    stealOpponentPlayer,
+    onMutated: ({ clearPreview } = {}) => {
+      if (clearPreview) clearDraftPreview();
+      renderDraftBar();
+    },
+  });
 }
 
 // --- Live 1v1 Draft Room (Durable Object + WebSocket Client) ---
@@ -3134,6 +3268,9 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
       token.removeEventListener("pointermove", onMove);
       token.removeEventListener("pointerup", onUp);
       if (!moved) {
+        if (window.ElTashkeelaMindGames?.handlePitchTokenTap?.(teamIdx, playerIdx)) {
+          return;
+        }
         if (state.swap.active) {
           handleSwapTap(teamIdx, playerIdx, token);
         } else if (window.ElTashkeelaChem?.isChemXrayActive()) {

@@ -29,6 +29,7 @@
   <link rel="stylesheet" href="/daily.css" />
   <link rel="stylesheet" href="/titles.css" />
   <link rel="stylesheet" href="/videos.css" />
+  <link rel="stylesheet" href="/mindgames.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -490,6 +491,11 @@
         </div>
 
         <div id="draftBannedStrip" class="draft-banned-strip hidden"></div>
+        <div id="draftAhwaTicker" class="ahwa-ticker hidden" aria-live="polite">
+          <span class="ahwa-ticker-badge">☕ AHWA MIC</span>
+          <span class="ahwa-ticker-text"></span>
+        </div>
+        <div id="draftMindGamesBar" class="mindgames-bar hidden"></div>
 
         <!-- 1-Ban Round Panel (before Turn 1 in Live 1v1) -->
         <div id="draftBanPanel" class="draft-ban-panel hidden">
@@ -792,6 +798,10 @@
       </div>
 
       <div id="theaterDramaPopup" class="theater-drama-popup hidden" role="status" aria-live="assertive"></div>
+      <div id="theaterAhwaTicker" class="ahwa-ticker ahwa-ticker-theater" aria-live="polite">
+        <span class="ahwa-ticker-badge">☕ AHWA MIC</span>
+        <span class="ahwa-ticker-text"></span>
+      </div>
 
       <div class="theater-grid">
         <!-- Live Pulsing Pitch Heat Map -->
@@ -1193,6 +1203,7 @@
   <script src="/titles.js"></script>
   <script src="/videos.js"></script>
   <script src="/receipt.js"></script>
+  <script src="/mindgames.js"></script>
   <script src="/daily.js"></script>
   <script src="/app.js"></script>
   <script src="/league.js"></script>

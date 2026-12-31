@@ -1,0 +1,1242 @@
+/* El Tashkeela (التشكيلة) — Competitive Draft Mind-Games, Live Egyptian Ahwa Commentator & Daily Leaderboard
+ * Exports window.ElTashkeelaMindGames
+ * 100% vanilla JS, zero external APIs, Cairo Matchday Print aesthetic, EN + Egyptian Arabic (RTL/LTR)
+ */
+(function () {
+  "use strict";
+
+  const DAILY_LB_KEY = "eltashkeela_daily_lb_v1";
+
+  const MG_EN = {
+    mgKicker: "MIND-GAMES",
+    mgTokenLeft: "1 Token",
+    mgTokenSpent: "Used",
+    mgBlock: "Block",
+    mgBlockTitle: "Ban the #1 Best Fit star (or selected card) from this draft",
+    mgSteal: "Steal",
+    mgStealTitle: "Tap any opponent player on the pitch to steal them into your squad",
+    mgStick: "Stick 'Em",
+    mgStickTitle: "Force-drop a benchwarmer into your opponent's next open slot",
+    mgCancel: "Cancel",
+    mgStealPrompt: "Tap any glowing opponent player on the pitch to STEAL them!",
+    mgStickPrompt: "Pick a low-OVR trap player to drop into your opponent's next slot:",
+    mgBlockedToast: "BLOCKED! {name} is banned from this match!",
+    mgStolenToast: "STOLEN! {name} switched sides — opponent's slot re-opened!",
+    mgStuckToast: "STUCK 'EM! {name} forced into opponent's {pos} slot!",
+    ahwaBadge: "AHWA MIC",
+    ahwaWelcome: "Welcome to the ahwa, boss — let's see your XI!",
+    ahwaChemFire: "Fire chemistry link with {name} — the ahwa is buzzing!",
+    ahwaChemAlt: "Silky link-up! {name} just lit up the pitch!",
+    ahwaDefWarn: "Wide-open defense, boss — grab a CB link!",
+    ahwaBlock: "LOCKED OUT! {name} is banned from the table!",
+    ahwaSteal: "STOLEN right under their nose! What a heist!",
+    ahwaStick: "Stuck 'em with a benchwarmer! Pure ahwa mischief!",
+    ahwaNudge: "The tea's getting cold, boss — lock in your pick!",
+    ahwaSimKickoff: "Whistle's blown — pull up a chair, the ahwa derby is LIVE!",
+    ahwaSimGoal: "GOAL! The whole ahwa just spilled their tea!",
+    ahwaSimHatTrick: "HAT-TRICK! Absolute cinema on the Cairo pitch!",
+    ahwaSimRed: "RED CARD! Straight to the ahwa bench — chaos!",
+    ahwaSimPenalty: "PENALTY DRAMA! Hold your breath, boss!",
+    ahwaSimLate: "90+ MINUTE DRAMA! Never leave the ahwa early!",
+    ahwaSimFlip: "LEAD FLIPPED! The tables just turned!",
+    ahwaSimGk: "BRICK WALL! El Sadd El Aali in goal tonight!",
+    dailyLbKicker: "DAILY BOARD",
+    dailyLbTitle: "Today's Ahwa Leaderboard",
+    dailyLbScoreUnit: "PTS",
+    dailyLbYou: "You",
+    dailyLbFriendTag: "Friend",
+    dailyLbPlayPrompt: "Finish today's XI to lock your score on the board!",
+    dailyBtnLeaderCard: "Share Daily Leader Card",
+    dailyBtnFriendLink: "Copy Score Link",
+    dailyFriendLinkCopied: "Daily score link copied — send it to a friend!",
+    dailyFriendImported: "Imported {name}'s Daily Score ({score} pts)! Beat them on today's board!",
+    dailyLeaderCardExported: "Daily Leader Card ready!",
+  };
+
+  const MG_AR = {
+    mgKicker: "مناورات الدرافت",
+    mgTokenLeft: "١ مناورة",
+    mgTokenSpent: "استُخدمت",
+    mgBlock: "اقفل عليه",
+    mgBlockTitle: "امنع أقوى نجم في الكروت (أو اللاعب المختار) من الدرافت",
+    mgSteal: "اخطفه",
+    mgStealTitle: "اضغط على أي لاعب عند خصمك في الملعب واخطفه لتشكيلتك",
+    mgStick: "دبّسه",
+    mgStickTitle: "اختار لاعب ضعيف ودبّسه في خانة خصمك الجاية",
+    mgCancel: "إلغاء",
+    mgStealPrompt: "اضغط على أي لاعب منوّر عند خصمك في الملعب عشان تخطفه!",
+    mgStickPrompt: "اختار مقلب من دول ودبّسه في خانة خصمك الجاية:",
+    mgBlockedToast: "قفل عليه! {name} ممنوع من الماتش ده!",
+    mgStolenToast: "خطفه! {name} اتنقل لفريقك وفتحت خانة لخصمك!",
+    mgStuckToast: "دبّسه! {name} نزل غصب في خانة {pos} عند خصمك!",
+    ahwaBadge: "تعليق القهوة",
+    ahwaWelcome: "أهلاً بك في القهوة يا كابتن — ورّينا تشكيلتك!",
+    ahwaChemFire: "يا سلام! رابطة عالمية في الملعب مع {name}!",
+    ahwaChemAlt: "كيمستري نار يا كابتن! {name} ولّع القهوة!",
+    ahwaDefWarn: "دفاعك شوارع يا كابتن، محتاج قلب دفاع!",
+    ahwaBlock: "قفل عليه في السليم! {name} طار من الدرافت!",
+    ahwaSteal: "خطفه من تحت إيده! يا نهار أبيض!",
+    ahwaStick: "دبّسه في لاعب! مقلب قهوة أصلي!",
+    ahwaNudge: "الشاي هيبرد يا كابتن — اختار بسرعة!",
+    ahwaSimKickoff: "الصافرة اتضربت — اسحب كرسيك، ديربي القهوة ولّع!",
+    ahwaSimGoal: "جوووول! القهوة كلها اتقلبت يا كابتن!",
+    ahwaSimHatTrick: "هاتريك عالمي! يا نهار أبيض على اللعب!",
+    ahwaSimRed: "كارت أحمر! طرد مباشر والماتش اتجنن!",
+    ahwaSimPenalty: "ضربة جزاء! امسك أعصابك يا كابتن!",
+    ahwaSimLate: "دراما البلس ٩٠! أوعى تقوم من القهوة بدري!",
+    ahwaSimFlip: "الماتش اتقلب! ريمونتادا على أصولها!",
+    ahwaSimGk: "سد عالي في الجون! حارس من حديد!",
+    dailyLbKicker: "ترتيب اليوم",
+    dailyLbTitle: "ترتيب تشكيلة اليوم",
+    dailyLbScoreUnit: "نقطة",
+    dailyLbYou: "أنت",
+    dailyLbFriendTag: "صاحبك",
+    dailyLbPlayPrompt: "خلّص تشكيلة النهارده عشان تسجّل نقطك في الترتيب!",
+    dailyBtnLeaderCard: "شارك كارت المتصدر",
+    dailyBtnFriendLink: "نسخ رابط نتيجتك",
+    dailyFriendLinkCopied: "تم نسخ رابط نتيجتك — ابعته لصاحبك يتحدّاك!",
+    dailyFriendImported: "وصلت نتيجة {name} ({score} نقطة)! تقدر تعدّيه النهارده؟",
+    dailyLeaderCardExported: "كارت متصدر اليوم جاهز!",
+  };
+
+  if (window.ElTashkeelaI18n?.registerStrings) {
+    window.ElTashkeelaI18n.registerStrings(MG_EN, MG_AR);
+  }
+
+  function getLang() {
+    const l = window.ElTashkeelaI18n?.getLang?.() || document.documentElement.lang || "en";
+    return l === "ar" ? "ar" : "en";
+  }
+
+  function tr(key, vars, langOverride) {
+    const lang = langOverride === "ar" || langOverride === "en" ? langOverride : getLang();
+    if (!langOverride && window.ElTashkeelaI18n?.t) {
+      const candidate = window.ElTashkeelaI18n.t(key, vars);
+      if (candidate && candidate !== key) return candidate;
+    }
+    const dict = lang === "ar" ? MG_AR : MG_EN;
+    let val = dict[key] ?? MG_EN[key] ?? key;
+    if (vars && typeof vars === "object") {
+      for (const [k, v] of Object.entries(vars)) {
+        val = val.replaceAll(`{${k}}`, String(v));
+      }
+    }
+    return val;
+  }
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function normKey(str) {
+    return String(str || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+  }
+
+  function fnv1a(str) {
+    let h = 0x811c9dc5;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function getPlayerDisplay(p) {
+    if (!p) return "";
+    if (window.ElTashkeelaDaily?.getDisplayName) {
+      return window.ElTashkeelaDaily.getDisplayName(p, getLang());
+    }
+    return getLang() === "ar" && p.nameAr ? p.nameAr : String(p.name || p.rawName || "");
+  }
+
+  // ==========================================================================
+  // 2. LIVE EGYPTIAN AHWA COMMENTATOR
+  // ==========================================================================
+  const commentaryState = {
+    draft: { key: "ahwaWelcome", vars: {}, tone: "default" },
+    theater: { key: "ahwaSimKickoff", vars: {}, tone: "default" },
+    nudgeTimer: null,
+  };
+
+  function renderTickerEl(elId, entry) {
+    const el = document.getElementById(elId);
+    if (!el || !entry) return;
+    const badge = el.querySelector(".ahwa-ticker-badge");
+    const text = el.querySelector(".ahwa-ticker-text");
+    if (badge) badge.textContent = `☕ ${tr("ahwaBadge")}`;
+    if (text) text.textContent = tr(entry.key, entry.vars);
+    el.classList.remove("tone-warn", "tone-hype", "tone-mindgame", "is-pop");
+    if (entry.tone && entry.tone !== "default") {
+      el.classList.add(`tone-${entry.tone}`);
+    }
+    void el.offsetWidth;
+    el.classList.add("is-pop");
+  }
+
+  function sayDraft(key, vars = {}, tone = "default") {
+    commentaryState.draft = { key, vars, tone };
+    renderTickerEl("draftAhwaTicker", commentaryState.draft);
+  }
+
+  function sayTheater(key, vars = {}, tone = "default") {
+    commentaryState.theater = { key, vars, tone };
+    renderTickerEl("theaterAhwaTicker", commentaryState.theater);
+  }
+
+  function clearHesitationNudge() {
+    if (commentaryState.nudgeTimer) {
+      clearTimeout(commentaryState.nudgeTimer);
+      commentaryState.nudgeTimer = null;
+    }
+  }
+
+  function scheduleHesitationNudge(isActiveDraft) {
+    clearHesitationNudge();
+    if (!isActiveDraft) return;
+    commentaryState.nudgeTimer = setTimeout(() => {
+      const draftBar = document.getElementById("draftBar");
+      if (!draftBar || draftBar.classList.contains("hidden")) return;
+      sayDraft("ahwaNudge", {}, "default");
+    }, 12500);
+  }
+
+  function initTheaterCommentatorObserver() {
+    const ticker = document.getElementById("theaterTicker");
+    if (!ticker || ticker.dataset.ahwaObserved) return;
+    ticker.dataset.ahwaObserved = "1";
+    renderTickerEl("theaterAhwaTicker", commentaryState.theater);
+
+    const obs = new MutationObserver(() => {
+      const raw = (ticker.textContent || "").toLowerCase();
+      if (!raw) return;
+      if (raw.includes("hat-trick") || raw.includes("هاتريك")) {
+        sayTheater("ahwaSimHatTrick", {}, "hype");
+      } else if (raw.includes("red card") || raw.includes("طرد") || raw.includes("sent off")) {
+        sayTheater("ahwaSimRed", {}, "warn");
+      } else if (raw.includes("pen") || raw.includes("جزاء")) {
+        sayTheater("ahwaSimPenalty", {}, "mindgame");
+      } else if (raw.includes("90+") || raw.includes("late") || raw.includes("بلس ٩٠") || raw.includes("stoppage")) {
+        sayTheater("ahwaSimLate", {}, "hype");
+      } else if (raw.includes("lead") || raw.includes("صدارة") || raw.includes("flip") || raw.includes("comeback")) {
+        sayTheater("ahwaSimFlip", {}, "mindgame");
+      } else if (raw.includes("save") || raw.includes("gk") || raw.includes("حارس") || raw.includes("صد")) {
+        sayTheater("ahwaSimGk", {}, "hype");
+      } else if (raw.includes("goal") || raw.includes("هدف") || raw.includes("scores") || raw.includes("⚽")) {
+        sayTheater("ahwaSimGoal", {}, "hype");
+      } else if (raw.includes("whistle") || raw.includes("صافرة")) {
+        sayTheater("ahwaSimKickoff", {}, "default");
+      }
+    });
+    obs.observe(ticker, { childList: true, characterData: true, subtree: true });
+  }
+
+  // ==========================================================================
+  // 1. COMPETITIVE DRAFT MIND-GAMES (Block / Steal / Stick 'Em)
+  // ==========================================================================
+  const mgState = {
+    tokens: [1, 1], // [Blue (0), Red (1)] — 1 Mind-Game Token per team per draft
+    localBans: [],  // Array of { id, name, nameAr, wiki, byTeamIdx }
+    activeMode: null, // null | "steal" | "stick"
+    lastCtx: null,
+  };
+
+  function resetForNewDraft() {
+    mgState.tokens = [1, 1];
+    mgState.localBans = [];
+    mgState.activeMode = null;
+    clearStealTargets();
+    sayDraft("ahwaWelcome", {}, "default");
+    scheduleHesitationNudge(true);
+  }
+
+  function isLocallyBanned(candidateName, candidateWiki = "") {
+    if (!mgState.localBans.length) return null;
+    const nName = normKey(candidateName);
+    const nWiki = normKey(candidateWiki);
+    for (const b of mgState.localBans) {
+      if (nWiki && b.wiki && normKey(b.wiki) === nWiki) return b;
+      if (nName && b.name && normKey(b.name) === nName) return b;
+    }
+    return null;
+  }
+
+  function renderLocalBannedStrip() {
+    const strip = document.getElementById("draftBannedStrip");
+    if (!strip) return;
+    if (!mgState.localBans.length) {
+      strip.classList.add("hidden");
+      strip.innerHTML = "";
+      return;
+    }
+    strip.classList.remove("hidden");
+    const label = window.ElTashkeelaI18n?.t?.("bannedStripLabel") || "Banned:";
+    const chips = mgState.localBans
+      .map((b) => `<span class="banned-chip">🚫 ${esc(getPlayerDisplay(b))}</span>`)
+      .join("");
+    strip.innerHTML = `<span class="banned-strip-lbl">${esc(label)}</span>${chips}`;
+  }
+
+  function clearStealTargets() {
+    document.querySelectorAll("#pitchPlayersLayer .pitch-token.is-steal-target").forEach((el) => {
+      el.classList.remove("is-steal-target");
+    });
+  }
+
+  function markStealTargets(activeTeamIdx) {
+    clearStealTargets();
+    if (mgState.activeMode !== "steal") return;
+    const oppIdx = activeTeamIdx === 1 ? 0 : 1;
+    document.querySelectorAll(`#pitchPlayersLayer .pitch-token[data-team-idx="${oppIdx}"]`).forEach((el) => {
+      el.classList.add("is-steal-target");
+    });
+  }
+
+  function pickTrapCandidates(ctx, oppNextSlot) {
+    const catalog = ctx.catalog || window.ElTashkeelaApp?.getCatalog?.() || [];
+    const available = catalog.filter(
+      (p) =>
+        p &&
+        !ctx.findPlayerClash(p.name, p.wiki) &&
+        !ctx.isPlayerBanned(p.name, p.wiki)
+    );
+    if (!available.length) return [];
+
+    // Sort by lowest OVR first, preferring off-position or low-rated players for authentic "Stick 'Em" mischief
+    const scored = available.map((p) => {
+      const samePos = oppNextSlot && p.pos === oppNextSlot.pos ? 6 : 0;
+      const sameRole = oppNextSlot && p.role === oppNextSlot.role ? 3 : 0;
+      const trapRank = (p.ovr || 75) + samePos + sameRole;
+      return { p, trapRank };
+    });
+    scored.sort((a, b) => a.trapRank - b.trapRank || String(a.p.id).localeCompare(String(b.p.id)));
+
+    // Take 4 varied low-OVR players from bottom 24 so each turn feels fresh
+    const pool = scored.slice(0, Math.min(24, scored.length)).map((x) => x.p);
+    const seed = fnv1a(`stick:${ctx.step || 0}:${oppNextSlot?.pos || "ANY"}:${mgState.localBans.length}`);
+    const rng = mulberry32(seed);
+    const chosen = [];
+    const seen = new Set();
+    for (let i = 0; i < pool.length && chosen.length < 4; i++) {
+      const idx = Math.floor(rng() * pool.length);
+      const cand = pool[idx];
+      if (cand && !seen.has(cand.id)) {
+        seen.add(cand.id);
+        chosen.push(cand);
+      }
+    }
+    for (const cand of pool) {
+      if (chosen.length >= 4) break;
+      if (!seen.has(cand.id)) {
+        seen.add(cand.id);
+        chosen.push(cand);
+      }
+    }
+    return chosen;
+  }
+
+  function renderMindGamesBar(ctx) {
+    mgState.lastCtx = ctx;
+    const bar = document.getElementById("draftMindGamesBar");
+    const ticker = document.getElementById("draftAhwaTicker");
+
+    const showTicker = Boolean(ctx && ctx.active && ctx.slot);
+    if (ticker) {
+      ticker.classList.toggle("hidden", !showTicker);
+      if (showTicker) renderTickerEl("draftAhwaTicker", commentaryState.draft);
+    }
+
+    const canUseMindGames = Boolean(
+      ctx && ctx.active && !ctx.isLive && !ctx.isGhost && !ctx.isDaily && ctx.slot
+    );
+
+    if (!bar) return;
+    if (!canUseMindGames) {
+      mgState.activeMode = null;
+      clearStealTargets();
+      bar.classList.add("hidden");
+      if (!ctx?.isLive) {
+        renderLocalBannedStrip();
+      }
+      return;
+    }
+
+    renderLocalBannedStrip();
+    bar.classList.remove("hidden");
+
+    const activeTeamIdx = ctx.slot.teamIdx;
+    const oppTeamIdx = activeTeamIdx === 1 ? 0 : 1;
+    const tokensLeft = mgState.tokens[activeTeamIdx] || 0;
+    const oppPlayers = ctx.matchup?.teams?.[oppTeamIdx]?.players || [];
+    const oppOpenSlots = (ctx.remainingSlots || []).filter((s) => s.teamIdx === oppTeamIdx);
+
+    const blockTarget = ctx.previewCandidate || (ctx.rankedTray && ctx.rankedTray[0]?.player) || null;
+    const canBlock = tokensLeft > 0 && Boolean(blockTarget);
+    const canSteal = tokensLeft > 0 && oppPlayers.length > 0;
+    const canStick = tokensLeft > 0 && oppOpenSlots.length > 0;
+
+    if (tokensLeft <= 0) {
+      mgState.activeMode = null;
+    }
+
+    const tokenLabel = tokensLeft > 0 ? tr("mgTokenLeft") : tr("mgTokenSpent");
+
+    let modeHtml = "";
+    if (mgState.activeMode === "steal" && canSteal) {
+      modeHtml =
+        `<div class="mg-mode-banner">` +
+        `<span>⚡ ${esc(tr("mgStealPrompt"))}</span>` +
+        `<button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button>` +
+        `</div>`;
+    } else if (mgState.activeMode === "stick" && canStick) {
+      const oppNextSlot = oppOpenSlots[0];
+      const traps = pickTrapCandidates(ctx, oppNextSlot);
+      const cardsHtml = traps
+        .map(
+          (p) =>
+            `<button type="button" class="mg-trap-card" data-mg-trap-id="${esc(p.id)}">` +
+            `<div class="mg-trap-top"><span class="mg-trap-pos">${esc(p.pos)}</span><span class="mg-trap-ovr">${p.ovr}</span></div>` +
+            `<div class="mg-trap-name">${esc(getPlayerDisplay(p))}</div>` +
+            `<div class="mg-trap-club">${esc(p.club || "")}</div>` +
+            `</button>`
+        )
+        .join("");
+      modeHtml =
+        `<div class="mg-mode-banner">` +
+        `<span>🃏 ${esc(tr("mgStickPrompt"))} <strong>(${esc(oppNextSlot.pos)})</strong></span>` +
+        `<button type="button" class="mg-cancel-btn" data-mg-cancel="1">${esc(tr("mgCancel"))}</button>` +
+        `</div>` +
+        `<div class="mg-stick-tray">${cardsHtml}</div>`;
+    }
+
+    bar.innerHTML =
+      `<div class="mindgames-row">` +
+      `<div class="mindgames-meta">` +
+      `<span class="mindgames-kicker">${esc(tr("mgKicker"))}</span>` +
+      `<span class="mindgames-token-pill ${tokensLeft > 0 ? "" : "is-spent"}">⚡ ${esc(tokenLabel)}</span>` +
+      `</div>` +
+      `<div class="mindgames-pills" role="group" aria-label="${esc(tr("mgKicker"))}">` +
+      `<button type="button" class="mg-pill mg-pill-block" data-mg-action="block" ${canBlock ? "" : "disabled"} title="${esc(tr("mgBlockTitle"))}">🚫 ${esc(tr("mgBlock"))}</button>` +
+      `<button type="button" class="mg-pill mg-pill-steal ${mgState.activeMode === "steal" ? "is-armed" : ""}" data-mg-action="steal" ${canSteal ? "" : "disabled"} title="${esc(tr("mgStealTitle"))}">⚡ ${esc(tr("mgSteal"))}</button>` +
+      `<button type="button" class="mg-pill mg-pill-stick ${mgState.activeMode === "stick" ? "is-armed" : ""}" data-mg-action="stick" ${canStick ? "" : "disabled"} title="${esc(tr("mgStickTitle"))}">🃏 ${esc(tr("mgStick"))}</button>` +
+      `</div>` +
+      `</div>` +
+      modeHtml;
+
+    markStealTargets(activeTeamIdx);
+
+    bar.querySelector('[data-mg-action="block"]')?.addEventListener("click", () => {
+      if (!canBlock || !blockTarget) return;
+      executeBlock(ctx, activeTeamIdx, blockTarget);
+    });
+
+    bar.querySelector('[data-mg-action="steal"]')?.addEventListener("click", () => {
+      if (!canSteal) return;
+      mgState.activeMode = mgState.activeMode === "steal" ? null : "steal";
+      renderMindGamesBar(ctx);
+      if (mgState.activeMode === "steal") {
+        window.ElTashkeelaSfx?.playPop?.();
+      }
+    });
+
+    bar.querySelector('[data-mg-action="stick"]')?.addEventListener("click", () => {
+      if (!canStick) return;
+      mgState.activeMode = mgState.activeMode === "stick" ? null : "stick";
+      renderMindGamesBar(ctx);
+      if (mgState.activeMode === "stick") {
+        window.ElTashkeelaSfx?.playPop?.();
+      }
+    });
+
+    bar.querySelector('[data-mg-cancel="1"]')?.addEventListener("click", () => {
+      mgState.activeMode = null;
+      renderMindGamesBar(ctx);
+    });
+
+    bar.querySelectorAll("[data-mg-trap-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pid = btn.dataset.mgTrapId;
+        const catalog = ctx.catalog || window.ElTashkeelaApp?.getCatalog?.() || [];
+        const trapPlayer = catalog.find((p) => String(p.id) === String(pid));
+        if (trapPlayer && oppOpenSlots.length > 0) {
+          executeStickEm(ctx, activeTeamIdx, oppOpenSlots[0], trapPlayer);
+        }
+      });
+    });
+  }
+
+  function executeBlock(ctx, activeTeamIdx, targetPlayer) {
+    mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
+    mgState.activeMode = null;
+    mgState.localBans.push({
+      id: targetPlayer.id,
+      name: targetPlayer.name,
+      nameAr: targetPlayer.nameAr || "",
+      wiki: targetPlayer.wiki || "",
+      byTeamIdx: activeTeamIdx,
+    });
+    window.ElTashkeelaSfx?.playWhistle?.();
+    const displayName = getPlayerDisplay(targetPlayer);
+    sayDraft("ahwaBlock", { name: displayName }, "mindgame");
+    window.ElTashkeelaApp?.showBanner?.(tr("mgBlockedToast", { name: displayName }), "info");
+    if (typeof ctx.onMutated === "function") {
+      ctx.onMutated({ clearPreview: true });
+    }
+  }
+
+  function executeStickEm(ctx, activeTeamIdx, oppSlot, trapPlayer) {
+    if (typeof ctx.forcePickForSlot !== "function") return;
+    mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
+    mgState.activeMode = null;
+    const ok = ctx.forcePickForSlot(oppSlot, trapPlayer);
+    if (!ok) return;
+    window.ElTashkeelaSfx?.playWhistle?.();
+    const displayName = getPlayerDisplay(trapPlayer);
+    sayDraft("ahwaStick", { name: displayName }, "mindgame");
+    window.ElTashkeelaApp?.showBanner?.(
+      tr("mgStuckToast", { name: displayName, pos: oppSlot.pos }),
+      "info"
+    );
+  }
+
+  function handlePitchTokenTap(targetTeamIdx, targetPlayerIdx) {
+    if (mgState.activeMode !== "steal" || !mgState.lastCtx) return false;
+    const ctx = mgState.lastCtx;
+    const activeTeamIdx = ctx.slot?.teamIdx;
+    if (activeTeamIdx === undefined || targetTeamIdx === activeTeamIdx) return false;
+    if ((mgState.tokens[activeTeamIdx] || 0) <= 0) return false;
+    if (typeof ctx.stealOpponentPlayer !== "function") return false;
+
+    const oppPlayer = ctx.matchup?.teams?.[targetTeamIdx]?.players?.[targetPlayerIdx];
+    if (!oppPlayer) return false;
+
+    mgState.tokens[activeTeamIdx] = Math.max(0, (mgState.tokens[activeTeamIdx] || 0) - 1);
+    mgState.activeMode = null;
+    clearStealTargets();
+
+    const ok = ctx.stealOpponentPlayer(targetTeamIdx, targetPlayerIdx, activeTeamIdx);
+    if (!ok) return false;
+
+    window.ElTashkeelaSfx?.playWhistle?.();
+    const displayName = getPlayerDisplay(oppPlayer);
+    sayDraft("ahwaSteal", { name: displayName }, "mindgame");
+    window.ElTashkeelaApp?.showBanner?.(tr("mgStolenToast", { name: displayName }), "success");
+    return true;
+  }
+
+  function onDraftPickComplete({ teamIdx, player, chemDelta, matchup, isDraftActive } = {}) {
+    mgState.activeMode = null;
+    clearStealTargets();
+    scheduleHesitationNudge(Boolean(isDraftActive));
+
+    const team = matchup?.teams?.[teamIdx];
+    const displayName = getPlayerDisplay(player);
+    const defChem = Number(team?.ratings?.defChem ?? team?.ratings?.chemistry ?? 70);
+    const playerCount = team?.players?.length || 0;
+
+    if ((chemDelta || 0) >= 4) {
+      const key = (playerCount % 2 === 0) ? "ahwaChemFire" : "ahwaChemAlt";
+      sayDraft(key, { name: displayName }, "hype");
+    } else if (playerCount >= 3 && defChem < 52) {
+      sayDraft("ahwaDefWarn", {}, "warn");
+    } else if (playerCount === 1) {
+      sayDraft("ahwaWelcome", {}, "default");
+    }
+  }
+
+  // ==========================================================================
+  // 3. DAILY TASHKEELA SCORE (0–1000) & FRIENDS LEADERBOARD
+  // ==========================================================================
+  const AHWA_RIVALS = [
+    { id: "r_trika", nameAr: "أبو تريكة فان", nameEn: "Aboutrika Fan", rankEn: "El3ameed", rankAr: "العميد", badge: "🛡️" },
+    { id: "r_hazem", nameAr: "الكابتن حازم", nameEn: "Captain Hazem", rankEn: "El Moallem", rankAr: "المعلم", badge: "🎩" },
+    { id: "r_emad", nameAr: "عماد الحريف", nameEn: "Emad El-Hareef", rankEn: "El Joker", rankAr: "الجوكر", badge: "🃏" },
+    { id: "r_chico", nameAr: "الواد شيكو", nameEn: "Chico El-Ahwa", rankEn: "Club Regular", rankAr: "ابن النادي", badge: "🏟️" },
+    { id: "r_mido", nameAr: "ميدو المعلم", nameEn: "Mido El-Moallem", rankEn: "El3alamy", rankAr: "العالمي", badge: "👑" },
+  ];
+
+  function computeDailyScore(receipt, streak = 1) {
+    if (!receipt) return 0;
+    const base = receipt.outcome === "W" ? 460 : receipt.outcome === "D" ? 260 : 120;
+    let marginBonus = 0;
+    if ((receipt.numGames || 1) === 1) {
+      const diff = (Number(receipt.scoreUsr) || 0) - (Number(receipt.scoreOpp) || 0);
+      marginBonus = Math.max(-70, Math.min(200, diff * 55));
+    } else {
+      const total = Math.max(1, Number(receipt.numGames) || 1);
+      const net = (Number(receipt.wins) || 0) - (Number(receipt.losses) || 0);
+      marginBonus = Math.max(-70, Math.min(200, Math.round((net / total) * 200)));
+    }
+    const avgChem = ((Number(receipt.attChem) || 0) + (Number(receipt.defChem) || 0)) / 2;
+    const chemBonus = Math.max(0, Math.min(220, Math.round(avgChem * 2.2)));
+    const streakBonus = Math.max(0, Math.min(120, Math.max(1, Number(streak) || 1) * 20));
+    return Math.max(0, Math.min(1000, Math.round(base + marginBonus + chemBonus + streakBonus)));
+  }
+
+  function buildSeededRivals(dateKey) {
+    const rng = mulberry32(fnv1a(`eltashkeela-daily-lb:${dateKey}`));
+    const grids = ["🟩🟩🟨🟩🟩", "🟩🟨🟩🟩🟨", "🟩🟩🟩🟨🟩", "🟨🟩🟨🟩⬛", "🟩🟨🟨⬛🟩"];
+    return AHWA_RIVALS.map((r, idx) => {
+      const score = Math.round(480 + rng() * 390);
+      const streak = 1 + Math.floor(rng() * 14);
+      return {
+        id: r.id,
+        nameEn: r.nameEn,
+        nameAr: r.nameAr,
+        score,
+        streak,
+        gridLine: grids[(idx + Math.floor(rng() * grids.length)) % grids.length],
+        rankEn: r.rankEn,
+        rankAr: r.rankAr,
+        rankBadge: r.badge,
+        isRival: true,
+      };
+    });
+  }
+
+  function readLbStore() {
+    try {
+      const raw = localStorage.getItem(DAILY_LB_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return {};
+  }
+
+  function writeLbStore(store) {
+    try {
+      localStorage.setItem(DAILY_LB_KEY, JSON.stringify(store));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function getOrInitDayBoard(dateKey) {
+    const store = readLbStore();
+    if (!Array.isArray(store[dateKey]) || !store[dateKey].length) {
+      store[dateKey] = buildSeededRivals(dateKey);
+      writeLbStore(store);
+    }
+    return { store, entries: store[dateKey] };
+  }
+
+  function getUserRankMeta() {
+    const info = window.ElTashkeelaTitles?.getCareerRank?.();
+    if (info?.rank) {
+      return {
+        rankId: info.rank.id || "street",
+        rankEn: info.rank.en || "Street Kickabout",
+        rankAr: info.rank.ar || "مبتدئ الحجز",
+        rankBadge: info.rank.badge || "⚽",
+      };
+    }
+    return {
+      rankId: "street",
+      rankEn: "Street Kickabout",
+      rankAr: "مبتدئ الحجز",
+      rankBadge: "⚽",
+    };
+  }
+
+  function recordDailyScore(receipt, streak = 1) {
+    if (!receipt || !receipt.dateKey) return null;
+    const dateKey = receipt.dateKey;
+    const score = computeDailyScore(receipt, streak);
+    const { store, entries } = getOrInitDayBoard(dateKey);
+    const rankMeta = getUserRankMeta();
+    const club = window.ElTashkeelaDaily?.getClubBadge?.();
+
+    const userEntry = {
+      id: "you",
+      isYou: true,
+      nameEn: club ? `You (${club.labelEn})` : "You",
+      nameAr: club ? `أنت (${club.labelAr})` : "أنت",
+      score,
+      streak: Math.max(1, Number(streak) || 1),
+      gridLine: receipt.gridLine || "🟨🟨🟨🟨🟨",
+      rankEn: rankMeta.rankEn,
+      rankAr: rankMeta.rankAr,
+      rankBadge: rankMeta.rankBadge,
+      outcome: receipt.outcome,
+    };
+
+    const filtered = entries.filter((e) => !e.isYou);
+    filtered.push(userEntry);
+    filtered.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
+    store[dateKey] = filtered;
+    writeLbStore(store);
+
+    const userRank = filtered.findIndex((e) => e.isYou) + 1;
+    return {
+      score,
+      entries: filtered,
+      userRank,
+      leader: filtered[0] || userEntry,
+    };
+  }
+
+  function getDayStandings(dateKey, receipt = null, streak = 1) {
+    if (receipt) {
+      return recordDailyScore(receipt, streak);
+    }
+    const { entries } = getOrInitDayBoard(dateKey);
+    const sorted = entries
+      .slice()
+      .sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
+    const you = sorted.find((e) => e.isYou);
+    return {
+      score: you ? you.score : null,
+      entries: sorted,
+      userRank: you ? sorted.findIndex((e) => e.isYou) + 1 : null,
+      leader: sorted[0] || null,
+    };
+  }
+
+  function encodeBase64Url(obj) {
+    const json = JSON.stringify(obj);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+
+  function decodeBase64Url(token) {
+    const padded = String(token || "").replace(/-/g, "+").replace(/_/g, "/");
+    const pad = padded.length % 4 ? "=".repeat(4 - (padded.length % 4)) : "";
+    const bin = atob(padded + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function buildFriendChallengeUrl(dateKey, score, streak, gridLine) {
+    const rankMeta = getUserRankMeta();
+    const club = window.ElTashkeelaDaily?.getClubBadge?.();
+    const payload = {
+      d: dateKey,
+      n: club ? (getLang() === "ar" ? club.labelAr : club.labelEn) : (getLang() === "ar" ? "صاحبك" : "Ahwa Friend"),
+      s: Math.max(0, Math.min(1000, Number(score) || 0)),
+      k: Math.max(1, Number(streak) || 1),
+      g: String(gridLine || "🟨🟨🟨🟨🟨").slice(0, 16),
+      rb: rankMeta.rankBadge,
+      re: rankMeta.rankEn,
+      ra: rankMeta.rankAr,
+    };
+    const token = encodeBase64Url(payload);
+    return `${window.location.origin}/#d=${token}`;
+  }
+
+  function tryImportDailyScoreFromUrl() {
+    let token = "";
+    const hash = window.location.hash || "";
+    const hashMatch = hash.match(/[#&]d=([A-Za-z0-9_-]{8,600})/);
+    if (hashMatch) {
+      token = hashMatch[1];
+    } else {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        token = params.get("daily") || "";
+      } catch {
+        token = "";
+      }
+    }
+    if (!token) return false;
+
+    try {
+      const data = decodeBase64Url(token);
+      if (!data || typeof data !== "object") return false;
+      const dateKey = String(data.d || "").trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
+      const score = Math.max(0, Math.min(1000, Math.round(Number(data.s) || 0)));
+      const streak = Math.max(1, Math.min(999, Math.round(Number(data.k) || 1)));
+      const friendName = String(data.n || "Friend").trim().slice(0, 24) || "Friend";
+
+      const { store, entries } = getOrInitDayBoard(dateKey);
+      const friendId = `friend_${fnv1a(`${friendName}:${score}:${streak}`)}`;
+      const filtered = entries.filter((e) => e.id !== friendId);
+      filtered.push({
+        id: friendId,
+        isFriend: true,
+        nameEn: friendName,
+        nameAr: friendName,
+        score,
+        streak,
+        gridLine: String(data.g || "🟨🟨🟨🟨🟨").slice(0, 16),
+        rankBadge: String(data.rb || "⚽").slice(0, 4),
+        rankEn: String(data.re || "Ahwa Rival").slice(0, 24),
+        rankAr: String(data.ra || "منافس القهوة").slice(0, 24),
+      });
+      filtered.sort((a, b) => (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0));
+      store[dateKey] = filtered;
+      writeLbStore(store);
+
+      // Clean hash so reload doesn't re-toast
+      try {
+        if (window.history?.replaceState && hashMatch) {
+          window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+      } catch {
+        // Ignore
+      }
+
+      if (window.ElTashkeelaDaily?.openDailyChallenge) {
+        window.ElTashkeelaDaily.openDailyChallenge();
+      }
+      window.ElTashkeelaApp?.showBanner?.(
+        tr("dailyFriendImported", { name: friendName, score }),
+        "success"
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // ==========================================================================
+  // 4. 1080×1350 (4:5 INSTAGRAM PORTRAIT) CAIRO MATCHDAY PRINT DAILY LEADER CARD
+  // ==========================================================================
+  function drawPrintBox(ctx, x, y, w, h, fill, shadowOffset = 6, strokeW = 3.5) {
+    if (shadowOffset > 0) {
+      ctx.fillStyle = "#121417";
+      ctx.fillRect(x + shadowOffset, y + shadowOffset, w, h);
+    }
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = "#121417";
+    ctx.lineWidth = strokeW;
+    ctx.strokeRect(x, y, w, h);
+  }
+
+  function drawHalftone(ctx, x, y, w, h, color) {
+    ctx.save();
+    ctx.fillStyle = color;
+    const spacing = 14;
+    for (let row = 0; row * spacing < h; row++) {
+      const cy = y + row * spacing + 7;
+      const off = row % 2 === 0 ? 0 : 7;
+      for (let col = 0; col * spacing < w; col++) {
+        const cx = x + col * spacing + off;
+        if (cx > x + w - 4) continue;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBarcode(ctx, x, y, w, h) {
+    ctx.save();
+    ctx.fillStyle = "#121417";
+    const widths = [3, 2, 5, 2, 3, 4, 2, 2, 6, 3, 2, 4, 2, 3, 5, 2, 3, 4];
+    let cx = x;
+    let i = 0;
+    while (cx < x + w - 4) {
+      const bw = widths[i % widths.length];
+      if (i % 2 === 0) ctx.fillRect(cx, y, Math.min(bw, x + w - cx), h);
+      cx += bw + 2.5;
+      i++;
+    }
+    ctx.restore();
+  }
+
+  async function exportDailyLeaderCardPng(dateKey, receipt, streak = 1) {
+    if (document.fonts && document.fonts.ready) {
+      try {
+        await document.fonts.ready;
+      } catch {
+        // Proceed with fallback fonts
+      }
+    }
+
+    const standings = getDayStandings(dateKey, receipt, streak);
+    const entries = standings.entries.slice(0, 5);
+    const leader = standings.leader || entries[0];
+    const you = standings.entries.find((e) => e.isYou);
+    const rankMeta = getUserRankMeta();
+    const lang = getLang();
+
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    const FONT_DISPLAY = "'Alexandria', 'IBM Plex Sans Arabic', 'Segoe UI', system-ui, sans-serif";
+    const FONT_SANS = "'IBM Plex Sans Arabic', 'Alexandria', 'Segoe UI', system-ui, sans-serif";
+    const FONT_MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace";
+
+    // Outer ink frame + warm Cairo newsprint sheet
+    ctx.fillStyle = "#121417";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#f3ede0";
+    ctx.fillRect(28, 28, W - 56, H - 56);
+    ctx.strokeStyle = "#121417";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+
+    // Top turf masthead band with halftone
+    ctx.fillStyle = "#0e6334";
+    ctx.fillRect(31, 31, W - 62, 178);
+    drawHalftone(ctx, 31, 31, W - 62, 178, "rgba(255,255,255,0.12)");
+    ctx.fillStyle = "#121417";
+    ctx.fillRect(31, 209, W - 62, 6);
+
+    // Masthead typography
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#eab308";
+    ctx.font = `900 22px ${FONT_MONO}`;
+    ctx.fillText(`DAILY TASHKEELA · ${dateKey} · ترتيب تشكيلة اليوم`, W / 2, 78);
+
+    ctx.fillStyle = "#fcf9f2";
+    ctx.font = `900 58px ${FONT_DISPLAY}`;
+    ctx.fillText("EL TASHKEELA  ·  التشكيلة", W / 2, 150);
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.font = `700 22px ${FONT_SANS}`;
+    ctx.fillText("CAIRO MATCHDAY PRINT · DAILY LEADERBOARD", W / 2, 190);
+
+    // Daily Leader Spotlight Box
+    drawPrintBox(ctx, 68, 244, W - 136, 176, "#fef3c7", 8, 4);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#0e6334";
+    ctx.font = `900 22px ${FONT_MONO}`;
+    ctx.fillText("👑 TODAY'S #1 DAILY LEADER · متصدر النهارده", 98, 288);
+
+    const leaderName = leader ? (lang === "ar" ? leader.nameAr : leader.nameEn) : "—";
+    ctx.fillStyle = "#121417";
+    ctx.font = `900 44px ${FONT_DISPLAY}`;
+    ctx.fillText(leaderName, 98, 352);
+
+    ctx.fillStyle = "#3b4048";
+    ctx.font = `700 22px ${FONT_SANS}`;
+    const leaderSub = leader
+      ? `${leader.rankBadge || "👑"} ${lang === "ar" ? leader.rankAr : leader.rankEn} · 🔥 ${leader.streak || 1}`
+      : "";
+    ctx.fillText(leaderSub, 98, 394);
+
+    // Leader Score Stamp on right
+    drawPrintBox(ctx, W - 310, 272, 214, 118, "#121417", 0, 3);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#eab308";
+    ctx.font = `900 54px ${FONT_MONO}`;
+    ctx.fillText(String(leader ? leader.score : 0), W - 203, 344);
+    ctx.fillStyle = "#fcf9f2";
+    ctx.font = `800 18px ${FONT_MONO}`;
+    ctx.fillText("OUT OF 1000 PTS", W - 203, 374);
+
+    // Your Stats Strip (Score + Streak + El3alamy Rank)
+    const boxY = 450;
+    const boxW = (W - 136 - 32) / 3;
+    const statCards = [
+      {
+        label: "YOUR SCORE",
+        val: you ? `${you.score} PTS` : "—",
+        sub: standings.userRank ? `RANK #${standings.userRank}` : "PLAY TODAY",
+        fill: "#fcf9f2",
+      },
+      {
+        label: "STREAK",
+        val: `🔥 ${Math.max(0, Number(streak) || 0)}`,
+        sub: lang === "ar" ? "السلسلة اليومية" : "DAILY STREAK",
+        fill: "#fcf9f2",
+      },
+      {
+        label: "EL3ALAMY RANK",
+        val: `${rankMeta.rankBadge} ${rankMeta.rankEn}`,
+        sub: rankMeta.rankAr,
+        fill: "#e6eefc",
+      },
+    ];
+    statCards.forEach((sc, i) => {
+      const bx = 68 + i * (boxW + 16);
+      drawPrintBox(ctx, bx, boxY, boxW, 128, sc.fill, 6, 3.5);
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#525866";
+      ctx.font = `800 17px ${FONT_MONO}`;
+      ctx.fillText(sc.label, bx + boxW / 2, boxY + 34);
+      ctx.fillStyle = "#121417";
+      ctx.font = `900 28px ${FONT_DISPLAY}`;
+      ctx.fillText(sc.val, bx + boxW / 2, boxY + 78);
+      ctx.fillStyle = "#0e6334";
+      ctx.font = `700 18px ${FONT_SANS}`;
+      ctx.fillText(sc.sub, bx + boxW / 2, boxY + 108);
+    });
+
+    // Wordle 5-Tile Grid Box
+    const gridY = 608;
+    drawPrintBox(ctx, 68, gridY, W - 136, 152, "#fcf9f2", 6, 3.5);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#121417";
+    ctx.font = `900 20px ${FONT_MONO}`;
+    ctx.fillText("MATCHDAY COMPARISON GRID (ATT · MID · DEF · GK · CHM)", W / 2, gridY + 36);
+
+    const cells = receipt?.cells || [
+      { key: "ATT", emoji: "🟨", diff: "0" },
+      { key: "MID", emoji: "🟨", diff: "0" },
+      { key: "DEF", emoji: "🟨", diff: "0" },
+      { key: "GK", emoji: "🟨", diff: "0" },
+      { key: "CHM", emoji: "🟨", diff: "0" },
+    ];
+    const tileW = 148;
+    const tileGap = 24;
+    const startX = (W - (cells.length * tileW + (cells.length - 1) * tileGap)) / 2;
+    cells.forEach((c, idx) => {
+      const tx = startX + idx * (tileW + tileGap);
+      const fill = c.emoji === "🟩" ? "#0e6334" : c.emoji === "⬛" ? "#1f242c" : "#eab308";
+      const fg = c.emoji === "🟨" ? "#121417" : "#fcf9f2";
+      drawPrintBox(ctx, tx, gridY + 54, tileW, 78, fill, 4, 3);
+      ctx.fillStyle = fg;
+      ctx.font = `900 26px ${FONT_MONO}`;
+      ctx.fillText(c.key, tx + tileW / 2, gridY + 89);
+      ctx.font = `800 20px ${FONT_MONO}`;
+      ctx.fillText(String(c.diff ?? ""), tx + tileW / 2, gridY + 118);
+    });
+
+    // Top 5 Ahwa Leaderboard Table
+    const lbY = 792;
+    drawPrintBox(ctx, 68, lbY, W - 136, 366, "#fcf9f2", 6, 3.5);
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#121417";
+    ctx.font = `900 22px ${FONT_MONO}`;
+    ctx.fillText("TOP AHWA STANDINGS · ترتيب القهوة", 96, lbY + 40);
+
+    entries.forEach((e, idx) => {
+      const ry = lbY + 58 + idx * 58;
+      if (e.isYou) {
+        ctx.fillStyle = "#fef3c7";
+        ctx.fillRect(88, ry, W - 176, 50);
+        ctx.strokeStyle = "#121417";
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(88, ry, W - 176, 50);
+      } else if (idx > 0) {
+        ctx.strokeStyle = "#cfc5b0";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(96, ry);
+        ctx.lineTo(W - 96, ry);
+        ctx.stroke();
+      }
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = idx === 0 ? "#b45309" : "#121417";
+      ctx.font = `900 24px ${FONT_MONO}`;
+      ctx.fillText(`#${idx + 1}`, 106, ry + 34);
+
+      const displayName = lang === "ar" ? e.nameAr : e.nameEn;
+      ctx.fillStyle = "#121417";
+      ctx.font = `800 24px ${FONT_SANS}`;
+      ctx.fillText(`${e.rankBadge || "⚽"} ${displayName}`, 172, ry + 34);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0e6334";
+      ctx.font = `900 26px ${FONT_MONO}`;
+      ctx.fillText(`${e.score} PTS`, W - 106, ry + 34);
+    });
+
+    // Ticket Perforation & Footer
+    const footY = 1194;
+    ctx.save();
+    ctx.strokeStyle = "#121417";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(68, footY);
+    ctx.lineTo(W - 68, footY);
+    ctx.stroke();
+    ctx.restore();
+
+    drawBarcode(ctx, 74, 1226, 240, 54);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#121417";
+    ctx.font = `900 24px ${FONT_DISPLAY}`;
+    ctx.fillText("CAN YOU BEAT TODAY'S XI?", W / 2 + 40, 1248);
+    ctx.fillStyle = "#0e6334";
+    ctx.font = `800 22px ${FONT_SANS}`;
+    ctx.fillText("تقدر تعدّي النتيجة دي النهارده؟", W / 2 + 40, 1280);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#121417";
+    ctx.font = `800 24px ${FONT_MONO}`;
+    ctx.fillText("eltashkeela.com", W - 74, 1264);
+
+    // Export via Web Share API or PNG download fallback
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    const filename = `eltashkeela-daily-leader-${dateKey}.png`;
+    let shared = false;
+    if (blob && navigator.share && navigator.canShare) {
+      try {
+        const file = new File([blob], filename, { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: `El Tashkeela Daily Leaderboard — ${dateKey}`,
+            text: `Today's Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} — https://eltashkeela.com/`,
+          });
+          shared = true;
+        }
+      } catch {
+        // Fallback to download
+      }
+    }
+    if (!shared) {
+      const a = document.createElement("a");
+      a.download = filename;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+    }
+    window.ElTashkeelaApp?.showBanner?.(tr("dailyLeaderCardExported"), "success");
+  }
+
+  function renderDailyLeaderboard(container, dateKey, receipt = null, streak = 0) {
+    if (!container || !dateKey) return;
+    const panel = container.querySelector(".daily-panel") || container;
+    const existing = panel.querySelector("#dailyLeaderboard");
+    if (existing) existing.remove();
+
+    const standings = getDayStandings(dateKey, receipt, streak);
+    const lang = getLang();
+    const rowsHtml = standings.entries
+      .slice(0, 8)
+      .map((entry, idx) => {
+        const rankNum = idx + 1;
+        const rankCls = rankNum <= 3 ? `rank-${rankNum}` : "";
+        const rowCls = entry.isYou ? "is-you" : entry.isFriend ? "is-friend" : "";
+        const name = lang === "ar" ? entry.nameAr : entry.nameEn;
+        const rankTitle = lang === "ar" ? entry.rankAr : entry.rankEn;
+        const friendTag = entry.isFriend ? ` · ${tr("dailyLbFriendTag")}` : "";
+        return (
+          `<div class="daily-lb-row ${rowCls}">` +
+          `<span class="daily-lb-rank ${rankCls}">#${rankNum}</span>` +
+          `<div class="daily-lb-who">` +
+          `<span class="daily-lb-name">${esc(name)}</span>` +
+          `<span class="daily-lb-sub">${esc(entry.rankBadge || "⚽")} ${esc(rankTitle)} · 🔥 ${entry.streak || 1}${esc(friendTag)}</span>` +
+          `</div>` +
+          `<span class="daily-lb-grid" aria-hidden="true">${esc(entry.gridLine || "")}</span>` +
+          `<span class="daily-lb-pts">${entry.score} <small>${esc(tr("dailyLbScoreUnit"))}</small></span>` +
+          `</div>`
+        );
+      })
+      .join("");
+
+    const you = standings.entries.find((e) => e.isYou);
+    const scorePillHtml = you
+      ? `<span class="daily-score-badge">🏆 ${you.score} / 1000</span>`
+      : `<span class="daily-score-badge">🎯 ${esc(tr("dailyLbPlayPrompt"))}</span>`;
+
+    const wrap = document.createElement("div");
+    wrap.id = "dailyLeaderboard";
+    wrap.className = "daily-lb-wrap";
+    wrap.innerHTML =
+      `<div class="daily-lb-head">` +
+      `<div class="daily-lb-title-group">` +
+      `<span class="daily-lb-kicker">${esc(tr("dailyLbKicker"))}</span>` +
+      `<h4 class="daily-lb-title">${esc(tr("dailyLbTitle"))}</h4>` +
+      `</div>` +
+      scorePillHtml +
+      `</div>` +
+      `<div class="daily-lb-list">${rowsHtml}</div>` +
+      `<div class="daily-lb-actions">` +
+      `<button type="button" id="btnDailyLeaderCard" class="daily-leader-card-btn">🏆 ${esc(tr("dailyBtnLeaderCard"))}</button>` +
+      (you
+        ? `<button type="button" id="btnDailyChallengeLink" class="daily-challenge-link-btn">🔗 ${esc(tr("dailyBtnFriendLink"))}</button>`
+        : "") +
+      `</div>`;
+
+    panel.appendChild(wrap);
+
+    wrap.querySelector("#btnDailyLeaderCard")?.addEventListener("click", () => {
+      exportDailyLeaderCardPng(dateKey, receipt, Math.max(1, Number(streak) || 1));
+    });
+
+    const linkBtn = wrap.querySelector("#btnDailyChallengeLink");
+    linkBtn?.addEventListener("click", async () => {
+      if (!you) return;
+      const url = buildFriendChallengeUrl(dateKey, you.score, you.streak, you.gridLine);
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+        }
+        const prev = linkBtn.textContent;
+        linkBtn.textContent = `✓ ${tr("dailyFriendLinkCopied")}`;
+        setTimeout(() => {
+          linkBtn.textContent = prev;
+        }, 2400);
+      } catch {
+        window.ElTashkeelaApp?.showBanner?.(url, "info");
+      }
+    });
+  }
+
+  // --- Lifecycle & Language Sync ---
+  function init() {
+    initTheaterCommentatorObserver();
+    window.addEventListener("eltashkeela:langchange", () => {
+      renderTickerEl("draftAhwaTicker", commentaryState.draft);
+      renderTickerEl("theaterAhwaTicker", commentaryState.theater);
+      if (mgState.lastCtx) {
+        renderMindGamesBar(mgState.lastCtx);
+      }
+    });
+    window.addEventListener("eltashkeela:ready", () => {
+      tryImportDailyScoreFromUrl();
+    });
+    window.addEventListener("hashchange", () => {
+      tryImportDailyScoreFromUrl();
+    });
+  }
+
+  function setPreviewCandidate(candidate) {
+    if (mgState.lastCtx) {
+      mgState.lastCtx.previewCandidate = candidate || null;
+      renderMindGamesBar(mgState.lastCtx);
+    }
+  }
+
+  window.ElTashkeelaMindGames = {
+    resetForNewDraft,
+    isLocallyBanned,
+    renderLocalBannedStrip,
+    renderMindGamesBar,
+    setPreviewCandidate,
+    handlePitchTokenTap,
+    onDraftPickComplete,
+    sayDraft,
+    sayTheater,
+    clearHesitationNudge,
+    computeDailyScore,
+    recordDailyScore,
+    renderDailyLeaderboard,
+    exportDailyLeaderCardPng,
+    tryImportDailyScoreFromUrl,
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();

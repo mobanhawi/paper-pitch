@@ -40,10 +40,65 @@ COMP_TIER_WEIGHTS: dict[str, float] = {
 }
 
 
+CANONICAL_NAME_ALIASES: dict[str, str] = {
+    "trezeguet": "mahmoud trezeguet",
+    "rami rabia": "ramy rabia",
+    "magdy abdelghani": "magdi abdelghani",
+    "magdy abdel ghani": "magdi abdelghani",
+    "magdi abdel ghani": "magdi abdelghani",
+    "mahmoud el khatib": "mahmoud el khatib",
+    "el shahat": "hussein el shahat",
+    "abdallah el said": "abdallah el said",
+    "flavio": "flavio amado",
+    "ahmed el mohamady": "ahmed elmohamady",
+    "ahmed el mohammadi": "ahmed elmohamady",
+    "ahmed hossam mido": "mido",
+    "moustafa abdou": "mostafa abdou",
+    "nasser mansi": "nasser mansy",
+}
+
+CANONICAL_ID_OVERRIDES: dict[str, str] = {
+    "ramirabia": "rabia",
+    "magdy_abdelghani": "magdiabdelghani",
+    "khatib": "el_khatib",
+    "shehata": "hassanshehata",
+    "saleh_selim": "salehselim",
+    "farouk_gaafar": "faroukgaafar",
+    "hadary": "el_hadary",
+    "zidan_m": "zidan",
+    "meteb": "moteab",
+    "hosny_abdrabo": "hosnyabdrabo",
+    "fathy_a": "ahmed_fathy",
+    "shawky": "mohamedshawky",
+    "moawad": "sayed_moawad",
+    "tarek_hamed": "tarekhamed",
+    "walid_soliman": "walidsoliman",
+    "shenawy": "el_shenawy",
+    "hany": "mohamedhany",
+    "yasser": "yasseribrahim",
+    "attia": "marwanattia",
+    "emam": "emam_ashour",
+    "shahat": "el_shahat",
+    "abdallah_said": "abdallahelsaid",
+    "a_shenawy": "ahmedelshenawy",
+    "hamdy_m": "mohamedhamdy",
+}
+
+
 def normalize_key(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", str(text or ""))
     stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
     return re.sub(r"[^a-z0-9\u0600-\u06ff]+", " ", stripped.lower()).strip()
+
+
+def canonical_name_key(text: str) -> str:
+    key = normalize_key(text)
+    return CANONICAL_NAME_ALIASES.get(key, key)
+
+
+def canonical_id(pid: str) -> str:
+    cleaned = str(pid or "").strip()
+    return CANONICAL_ID_OVERRIDES.get(cleaned, cleaned)
 
 
 def role_for_pos(pos: str) -> str:
@@ -157,17 +212,17 @@ def calibrate_epl_csv_row(row: dict[str, str]) -> dict[str, Any] | None:
     cs_rate = clean_sheets / float(apps)
     reliability = min(1.0, minutes / 2100.0)
 
-    # Calibrate OVR with competition-tier weighting
+    # Calibrate OVR with competition-tier weighting (domestic ceiling 85 so legends/PL stars stay above)
     if role == "GK":
-        raw_ovr = 75.0 + cs_rate * 11.5 + reliability * 2.5
+        raw_ovr = 72.5 + cs_rate * 10.5 + reliability * 2.5
     elif role == "DEF":
-        raw_ovr = 74.5 + cs_rate * 8.0 + (g90 + a90) * 10.0 + reliability * 2.5
+        raw_ovr = 72.5 + cs_rate * 6.0 + (g90 + a90) * 8.5 + reliability * 2.5
     elif role == "MID":
-        raw_ovr = 75.0 + (g90 * 14.0 + a90 * 16.0) + cs_rate * 3.0 + reliability * 2.5
+        raw_ovr = 72.5 + (g90 * 11.0 + a90 * 12.5) + cs_rate * 2.2 + reliability * 2.5
     else:
-        raw_ovr = 75.0 + (g90 * 14.5 + a90 * 11.0) + reliability * 2.5
+        raw_ovr = 72.5 + (g90 * 11.5 + a90 * 8.5) + reliability * 2.5
 
-    ovr = clamp_int(raw_ovr * tier_weight, 71, 87)
+    ovr = clamp_int(raw_ovr * tier_weight, 71, 85)
 
     # Attribute profile derived from role + production
     if role == "GK":
@@ -258,17 +313,24 @@ def build_players(
     ordered_keys: list[str] = []
 
     def upsert(player: dict[str, Any], *, prefer_incoming_ratings: bool = False) -> None:
-        key = normalize_key(player["name"])
+        key = canonical_name_key(player["name"])
         if not key:
             return
+        pid = canonical_id(player["id"])
         if key not in by_norm_name:
             entry = dict(player)
+            entry["id"] = pid
             by_norm_name[key] = entry
             ordered_keys.append(key)
             return
 
         cur = by_norm_name[key]
-        cur["aliases"] = merge_aliases(cur.get("aliases", []), player.get("aliases", []), player.get("nameAr", ""))
+        cur["id"] = canonical_id(cur["id"])
+        prev_name = str(cur.get("name") or "").strip()
+        extra_aliases = list(player.get("aliases", []))
+        if prev_name and prev_name != str(player.get("name") or "").strip():
+            extra_aliases.append(prev_name)
+        cur["aliases"] = merge_aliases(cur.get("aliases", []), extra_aliases, player.get("nameAr", ""))
         if player.get("nameAr"):
             cur["nameAr"] = player["nameAr"]
         if player.get("era"):
@@ -280,6 +342,8 @@ def build_players(
         if player.get("wiki") and not cur.get("wiki"):
             cur["wiki"] = player["wiki"]
         if prefer_incoming_ratings:
+            if player.get("name"):
+                cur["name"] = player["name"]
             for fld in ("club", "nation", "pos", "role", "ovr", "att", "pac", "sho", "pas", "dri", "def", "phy", "gk"):
                 if fld in player and player[fld] is not None:
                     cur[fld] = player[fld]
@@ -372,7 +436,13 @@ def build_players(
             rec["wiki"] = str(p["wiki"])
         final_list.append(rec)
 
-    final_list.sort(key=lambda x: (-x["ovr"], x["name"]))
+    seen_ids: set[str] = set()
+    for rec in final_list:
+        if rec["id"] in seen_ids:
+            raise ValueError(f"Duplicate player id detected in catalog: {rec['id']} ({rec['name']})")
+        seen_ids.add(rec["id"])
+
+    final_list.sort(key=lambda x: (-x["ovr"], x["name"], x["id"]))
     return final_list
 
 

@@ -1291,6 +1291,18 @@ function trackTelemetry(event, meta = {}) {
       ...(meta.date ? { date: meta.date } : {}),
       ...(meta.format ? { format: meta.format } : {}),
       ...(meta.shareChannel ? { shareChannel: meta.shareChannel } : {}),
+      ...(meta.pool ? { pool: meta.pool } : {}),
+      ...(meta.trumpCard ? { trumpCard: meta.trumpCard } : {}),
+      ...(typeof meta.budgetCap === "number" ? { budgetCap: meta.budgetCap } : {}),
+      ...(meta.source ? { source: meta.source } : {}),
+      ...(meta.role ? { role: meta.role } : {}),
+      ...(meta.phase ? { phase: meta.phase } : {}),
+      ...(typeof meta.turnDurationSec === "number" ? { turnDurationSec: meta.turnDurationSec } : {}),
+      ...(meta.warOfNerves !== undefined ? { warOfNerves: meta.warOfNerves ? 1 : 0 } : {}),
+      ...(meta.tactic ? { tactic: meta.tactic } : {}),
+      ...(typeof meta.activeDurationSec === "number" && meta.activeDurationSec > 0
+        ? { activeDurationSec: Math.round(meta.activeDurationSec * 10) / 10 }
+        : {}),
     });
     if (navigator.sendBeacon) {
       const blob = new Blob([payload], { type: "application/json" });
@@ -6795,9 +6807,12 @@ function runTournament(overrideCfg = null) {
   state.lastResult = res;
   if (!state.live.active) {
     trackTelemetry("sim_run", {
-      mode: state.ghost.active ? "ghost" : (state.soloMode || "solo"),
+      mode: state.daily?.active ? "daily" : state.ghost.active ? "ghost" : (state.soloMode || "solo"),
       numGames,
       matchNumber: cfg.matchNumber,
+      pool: state.daily?.active ? state.daily.pool : (state.draft.theme || "all"),
+      budgetCap: state.daily?.active ? state.daily.budgetCap : (state.draft.budgetEnabled ? (state.draft.budgetCap || DRAFT_BUDGET_CAP) : 0),
+      source: state.daily?.active ? "local" : state.ghost.active ? "local" : "pass_play",
     });
   }
   if (state.live.active && state.live.room?.phase === "finished" && state.live.room?.seed) {
@@ -7874,5 +7889,41 @@ function wireEvents() {
   });
 }
 
+function initActiveTimeTracker() {
+  if (window.__eltashkeelaPingBound) return;
+  window.__eltashkeelaPingBound = true;
+  let lastTick = Date.now();
+  let accSec = 0;
+
+  const accumulate = () => {
+    const now = Date.now();
+    if (document.visibilityState === "visible") {
+      const delta = (now - lastTick) / 1000;
+      if (delta > 0 && delta < 120) accSec += delta;
+    }
+    lastTick = now;
+  };
+
+  const flush = () => {
+    accumulate();
+    if (accSec < 2) return;
+    const sendSec = Math.min(300, Math.round(accSec * 10) / 10);
+    accSec = 0;
+    trackTelemetry("session_ping", { activeDurationSec: sendSec });
+  };
+
+  setInterval(() => {
+    if (document.visibilityState === "visible") flush();
+    else lastTick = Date.now();
+  }, 30_000);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+    else lastTick = Date.now();
+  });
+  window.addEventListener("pagehide", flush);
+}
+
 wireEvents();
+initActiveTimeTracker();
 boot();

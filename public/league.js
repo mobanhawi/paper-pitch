@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — 5-Player Mini-League Client
+/* El Tashkeela (التشكيلة) · 5-Player Mini-League Client
  * Supports 5-a-Side Blitz (25 picks, 15s clock) & 11v11 Snake Drafts,
  * 1-tap Pre-Draft Queue, Host Force-Pick, WhatsApp Async Nudge,
  * Client-Side Deterministic Double Round-Robin (20 Home & Away Matches),
@@ -727,13 +727,13 @@
     } else if (league.phase === "drafting" && league.currentSlot) {
       const activeTeam = league.teams?.[league.currentSlot.seatIdx]?.name || "Manager";
       text = isAr
-        ? `⏰ يلا يا ${activeTeam}! دورك في درافت دوري التشكيلة (${league.code}) — قدامك ١٥ ثانية!\n${url}`
-        : `⏰ Hey ${activeTeam}! You're on the clock in El Tashkeela Mini-League (${league.code}) — 15s left!\n${url}`;
+        ? `⏰ يلا يا ${activeTeam}! دورك تختار في التشكيلة (${league.code}) · قدامك ١٥ ثانية!\n${url}`
+        : `⏰ Hey ${activeTeam}! You're on the clock in El Tashkeela Mini-League (${league.code}) · 15s left!\n${url}`;
     } else {
       const champ = leagueState.simResult?.championName || "";
       text = isAr
         ? `🏆 خلص موسم دوري التشكيلة (${league.code})${champ ? ` والبطل: ${champ}` : ""}! شوف الجدول والهبوط:\n${url}`
-        : `🏆 El Tashkeela Mini-League (${league.code}) Season ${league.seasonNumber} finished${champ ? ` — Champion: ${champ}` : ""}! Check the table:\n${url}`;
+        : `🏆 El Tashkeela Mini-League (${league.code}) Season ${league.seasonNumber} finished${champ ? ` · Champion: ${champ}` : ""}! Check the table:\n${url}`;
     }
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
@@ -1173,9 +1173,9 @@
             </div>
             <div class="league-squad-meta-row">
               <span>📐 ${esc(fLbl)} <b>${esc(form)}</b></span>
-              <span>👑 ${esc(cLbl)} <b>${esc(cap ? cap.name : "—")}</b></span>
+              <span>👑 ${esc(cLbl)} <b>${esc(cap ? cap.name : "-")}</b></span>
             </div>
-            <ul class="league-squad-list">${rows || '<li class="league-squad-empty">—</li>'}</ul>
+            <ul class="league-squad-list">${rows || '<li class="league-squad-empty">-</li>'}</ul>
           </div>
         `;
       })
@@ -1631,7 +1631,7 @@
     ctx.fillText("🏆 CHAMPION · بطل الدوري", 116, 372);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 50px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText((champ?.teamName || "—").slice(0, 26), 116, 434);
+    ctx.fillText((champ?.teamName || "-").slice(0, 26), 116, 434);
     ctx.fillStyle = "#dcfce7";
     ctx.font = "700 24px 'JetBrains Mono', monospace";
     ctx.fillText(
@@ -1652,7 +1652,7 @@
     ctx.fillText(isArCard ? "🥄 الملعقة الخشب · هبوط للدرجة التانية" : "🥄 WOODEN SPOON · RELEGATED", 116, 578);
     ctx.fillStyle = "#ffffff";
     ctx.font = "800 44px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText((spoon?.teamName || "—").slice(0, 26), 116, 642);
+    ctx.fillText((spoon?.teamName || "-").slice(0, 26), 116, 642);
 
     // 5-Row Standings Table Card
     drawRR(76, 718, 928, 640, 28);
@@ -1711,7 +1711,7 @@
     ctx.font = "800 42px 'Fredoka', 'Cairo', system-ui, sans-serif";
     const wildLine = wild
       ? `${wild.homeName} ${wild.homeGoals} – ${wild.awayGoals} ${wild.awayName}`
-      : "—";
+      : "-";
     ctx.fillText(wildLine.slice(0, 34), 116, 1522);
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "600 24px 'Nunito', 'Cairo', system-ui, sans-serif";

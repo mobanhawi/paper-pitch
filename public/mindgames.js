@@ -1,4 +1,4 @@
-/* El Tashkeela (التشكيلة) — Competitive Draft Mind-Games, Live Egyptian Ahwa Commentator & Daily Leaderboard
+/* El Tashkeela (التشكيلة) · Competitive Draft Mind-Games, Live Egyptian Ahwa Commentator & Daily Leaderboard
  * Exports window.ElTashkeelaMindGames
  * 100% vanilla JS, zero external APIs, Cairo Matchday Print aesthetic, EN + Egyptian Arabic (RTL/LTR)
  */
@@ -21,21 +21,21 @@
     mgStealPrompt: "Tap any glowing opponent player on the pitch to STEAL them!",
     mgStickPrompt: "Pick a low-OVR trap player to drop into your opponent's next slot:",
     mgBlockedToast: "BLOCKED! {name} is banned from this match!",
-    mgStolenToast: "STOLEN! {name} switched sides — opponent's slot re-opened!",
+    mgStolenToast: "STOLEN! {name} switched sides · opponent's slot re-opened!",
     mgStuckToast: "STUCK 'EM! {name} forced into opponent's {pos} slot!",
     ahwaBadge: "AHWA MIC",
-    ahwaWelcome: "Welcome to the ahwa, boss — let's see your XI!",
-    ahwaChemFire: "Fire chemistry link with {name} — the ahwa is buzzing!",
+    ahwaWelcome: "Welcome to the ahwa, boss · let's see your XI!",
+    ahwaChemFire: "Fire chemistry link with {name} · the ahwa is buzzing!",
     ahwaChemAlt: "Silky link-up! {name} just lit up the pitch!",
-    ahwaDefWarn: "Wide-open defense, boss — grab a CB link!",
+    ahwaDefWarn: "Wide-open defense, boss · grab a CB link!",
     ahwaBlock: "LOCKED OUT! {name} is banned from the table!",
     ahwaSteal: "STOLEN right under their nose! What a heist!",
     ahwaStick: "Stuck 'em with a benchwarmer! Pure ahwa mischief!",
-    ahwaNudge: "The tea's getting cold, boss — lock in your pick!",
-    ahwaSimKickoff: "Whistle's blown — pull up a chair, the ahwa derby is LIVE!",
+    ahwaNudge: "The tea's getting cold, boss · lock in your pick!",
+    ahwaSimKickoff: "Whistle's blown · pull up a chair, the ahwa derby is LIVE!",
     ahwaSimGoal: "GOAL! The whole ahwa just spilled their tea!",
     ahwaSimHatTrick: "HAT-TRICK! Absolute cinema on the pitch!",
-    ahwaSimRed: "RED CARD! Straight to the ahwa bench — chaos!",
+    ahwaSimRed: "RED CARD! Straight to the ahwa bench · chaos!",
     ahwaSimPenalty: "PENALTY DRAMA! Hold your breath, boss!",
     ahwaSimLate: "90+ MINUTE DRAMA! Never leave the ahwa early!",
     ahwaSimFlip: "LEAD FLIPPED! The tables just turned!",
@@ -48,20 +48,20 @@
     dailyLbPlayPrompt: "Finish today's XI to lock your score on the board!",
     dailyBtnLeaderCard: "Share Daily Leader Card",
     dailyBtnFriendLink: "Copy Score Link",
-    dailyFriendLinkCopied: "Daily score link copied — send it to a friend!",
+    dailyFriendLinkCopied: "Daily score link copied · send it to a friend!",
     dailyFriendImported: "Imported {name}'s Daily Score ({score} pts)! Beat them on today's board!",
     dailyLeaderCardExported: "Daily Leader Card ready!",
-    dailyLbEmpty: "No scores on today's board yet — finish today's XI to claim #1 and challenge your friends!",
+    dailyLbEmpty: "No scores on today's board yet · finish today's XI to claim #1 and challenge your friends!",
     dailyLbInviteNudge: "You're #1 so far! Copy your Score Link and challenge your ahwa crew.",
     dailyLbNoLeader: "No scores yet",
   };
 
   const MG_AR = {
-    mgKicker: "مناورات الدرافت",
+    mgKicker: "مناورات التشكيلة",
     mgTokenLeft: "١ مناورة",
     mgTokenSpent: "اتلعبت",
     mgBlock: "اقفل عليه",
-    mgBlockTitle: "امنع أقوى نجم في الكروت (أو اللاعب المختار) من الدرافت",
+    mgBlockTitle: "امنع أقوى نجم في الكروت (أو اللاعب المختار) من التشكيلة",
     mgSteal: "اخطفه",
     mgStealTitle: "اضغط على أي لاعب عند خصمك في الملعب واخطفه لتشكيلتك",
     mgStick: "دبّسه",
@@ -73,15 +73,15 @@
     mgStolenToast: "خطفه! {name} اتنقل لفريقك وفتحت خانة لخصمك!",
     mgStuckToast: "دبّسه! {name} نزل غصب في خانة {pos} عند خصمك!",
     ahwaBadge: "تعليق القهوة",
-    ahwaWelcome: "أهلاً بك في القهوة يا كابتن — ورّينا تشكيلتك!",
+    ahwaWelcome: "أهلاً بك في القهوة يا كابتن · ورّينا تشكيلتك!",
     ahwaChemFire: "يا سلام! رابطة عالمية في الملعب مع {name}!",
     ahwaChemAlt: "كيمستري نار يا كابتن! {name} ولّع القهوة!",
     ahwaDefWarn: "دفاعك شوارع يا كابتن، محتاج قلب دفاع!",
-    ahwaBlock: "قفل عليه في السليم! {name} طار من الدرافت!",
+    ahwaBlock: "قفل عليه في السليم! {name} طار من الاختيارات!",
     ahwaSteal: "خطفه من تحت إيده! يا نهار أبيض!",
     ahwaStick: "دبّسه في لاعب! مقلب قهوة أصلي!",
-    ahwaNudge: "الشاي هيبرد يا كابتن — اختار بسرعة!",
-    ahwaSimKickoff: "الصافرة اتضربت — اسحب كرسيك، ديربي القهوة ولّع!",
+    ahwaNudge: "الشاي هيبرد يا كابتن · اختار بسرعة!",
+    ahwaSimKickoff: "الصافرة اتضربت، قعّدتك ولّعت وديربي القهوة بدأ!",
     ahwaSimGoal: "جوووول! القهوة كلها اتقلبت يا كابتن!",
     ahwaSimHatTrick: "هاتريك عالمي! يا نهار أبيض على اللعب!",
     ahwaSimRed: "كارت أحمر! طرد مباشر والماتش اتجنن!",
@@ -97,10 +97,10 @@
     dailyLbPlayPrompt: "خلّص تشكيلة النهارده عشان تسجّل نقطك في الترتيب!",
     dailyBtnLeaderCard: "شارك كارت المتصدر",
     dailyBtnFriendLink: "نسخ رابط نتيجتك",
-    dailyFriendLinkCopied: "رابط نتيجتك اتنسخ — ابعته لصاحبك يتحدّاك!",
+    dailyFriendLinkCopied: "رابط نتيجتك اتنسخ · ابعته لصاحبك يتحدّاك!",
     dailyFriendImported: "وصلت نتيجة {name} ({score} نقطة)! تقدر تعدّيه النهارده؟",
     dailyLeaderCardExported: "كارت متصدر اليوم جاهز!",
-    dailyLbEmpty: "مفيش نتايج النهارده لسه — خلّص تشكيلة اليوم، خد المركز الأول، وابعت اللينك لصحابك يتحدّوك!",
+    dailyLbEmpty: "مفيش نتايج النهارده لسه. خلّص تشكيلة اليوم، خد المركز الأول، وابعت الرابط لصحابك يتحدّوك!",
     dailyLbInviteNudge: "إنت الأول لحد دلوقتي! انسخ رابط نتيجتك وابعته للشلة يتحدّوك.",
     dailyLbNoLeader: "مفيش نتايج لسه",
   };
@@ -257,7 +257,7 @@
   }
 
   // ==========================================================================
-  // 1. WAR OF NERVES (حرب الأعصاب) — 8-CARD SHUFFLED TRUMP DECK (Ahwa + 1v1 Live)
+  // 1. WAR OF NERVES (حرب الأعصاب) · 8-CARD SHUFFLED TRUMP DECK (Ahwa + 1v1 Live)
   // ==========================================================================
   const COUNTER_STYLE_TIPS = {
     park_the_bus: { en: "Counter with High Press or All-Out Attack", ar: "رد عليه بضغط عالي أو هجوم كاسح" },
@@ -366,7 +366,7 @@
       nameEn: "Stripped Armband",
       nameAr: "سحب الشارة",
       shortEn: "Strip their (C)",
-      shortAr: "اسحب شارة الكابتن",
+      shortAr: "خُد شارة الكابتن",
       stampEn: "STRIPPED!",
       stampAr: "الشارة اتسحبت!",
       effectEn: "Demote opponent captain",
@@ -1799,7 +1799,7 @@
     ctx.font = `900 22px ${FONT_MONO}`;
     ctx.fillText("👑 TODAY'S #1 DAILY LEADER · متصدر النهارده", 98, 288);
 
-    const leaderName = leader ? (lang === "ar" ? leader.nameAr : leader.nameEn) : "—";
+    const leaderName = leader ? (lang === "ar" ? leader.nameAr : leader.nameEn) : "-";
     ctx.fillStyle = "#121417";
     ctx.font = `900 44px ${FONT_DISPLAY}`;
     ctx.fillText(leaderName, 98, 352);
@@ -1827,7 +1827,7 @@
     const statCards = [
       {
         label: "YOUR SCORE",
-        val: you ? `${you.score} PTS` : "—",
+        val: you ? `${you.score} PTS` : "-",
         sub: standings.userRank ? `RANK #${standings.userRank}` : "PLAY TODAY",
         fill: "#fcf9f2",
       },
@@ -1966,8 +1966,8 @@
         if (navigator.canShare({ files: [file] })) {
           await navigator.share({
             files: [file],
-            title: `El Tashkeela Daily Leaderboard — ${dateKey}`,
-            text: `Today's Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} — https://eltashkeela.com/`,
+            title: `El Tashkeela Daily Leaderboard · ${dateKey}`,
+            text: `Today's Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} · https://eltashkeela.com/`,
           });
           shared = true;
         }

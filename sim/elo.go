@@ -392,7 +392,7 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 	}
 
-	// 1. Overall Position / Country / Club breakdown (0..100) — Club and Nationality strictly symmetric
+	// 1. Overall Position / Country / Club breakdown (0..100) · Club and Nationality strictly symmetric
 	avgFit := fitSum / float64(n)
 	posFloat := clampFloat(((avgFit-0.50)/0.50)*44.0, 0, 44)
 
@@ -3442,11 +3442,11 @@ func buildSimHighlights(
 		unitEn = fmt.Sprintf("%s Attack Chem (%d) exploited %s Defense Chem (%d)", teamB.Name, teamB.Ratings.AttChem, teamA.Name, teamA.Ratings.DefChem)
 		unitAr = fmt.Sprintf("تناغم هجوم %s (%d) تفوّق على دفاع %s (%d)", teamB.Name, teamB.Ratings.AttChem, teamA.Name, teamA.Ratings.DefChem)
 	} else if teamA.Ratings.Overall >= teamB.Ratings.Overall {
-		unitEn = fmt.Sprintf("Tight tactical duel — %s edged midfield control (ATT %d / DEF %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
-		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة — %s حسم السيطرة (هجوم %d / دفاع %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
+		unitEn = fmt.Sprintf("Tight tactical duel · %s edged midfield control (ATT %d / DEF %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
+		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة · %s حسم السيطرة (هجوم %d / دفاع %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
 	} else {
-		unitEn = fmt.Sprintf("Tight tactical duel — %s edged midfield control (ATT %d / DEF %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
-		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة — %s حسم السيطرة (هجوم %d / دفاع %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
+		unitEn = fmt.Sprintf("Tight tactical duel · %s edged midfield control (ATT %d / DEF %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
+		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة · %s حسم السيطرة (هجوم %d / دفاع %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
 	}
 
 	// Beat 2: Sharpest Turning Point
@@ -3473,8 +3473,8 @@ func buildSimHighlights(
 		verdictEn = fmt.Sprintf("%s take the crown (%.1f%% win rate · %d–%d goals)", sumB.Name, sumB.WinRate, sumB.GoalsFor, sumA.GoalsFor)
 		verdictAr = fmt.Sprintf("%s يحسم اللقب (نسبة فوز %.1f%% · أهداف %d–%d)", sumB.Name, sumB.WinRate, sumB.GoalsFor, sumA.GoalsFor)
 	} else {
-		verdictEn = fmt.Sprintf("%s — nothing could separate these two XIs!", winnerName)
-		verdictAr = fmt.Sprintf("تعادل تام — مفيش حاجة قدرت تفرق بين التشكيلتين!")
+		verdictEn = fmt.Sprintf("%s · nothing could separate these two XIs!", winnerName)
+		verdictAr = fmt.Sprintf("تعادل تام · مفيش حاجة قدرت تفرق بين التشكيلتين!")
 	}
 
 	// Chemistry edge summary

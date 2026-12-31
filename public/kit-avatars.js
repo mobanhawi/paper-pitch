@@ -1,4 +1,4 @@
-/* El Tashkeela — Inline SVG Club & National Kit Avatars (zero external APIs) */
+/* El Tashkeela · Inline SVG Club & National Kit Avatars (zero external APIs) */
 
 (function () {
   const TEAM_FALLBACKS = [

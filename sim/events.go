@@ -397,8 +397,8 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			"win_streak", "momentum", sev, ctx.NewStreakTeam, 0,
 			fmt.Sprintf("%d Straight Wins! %s", ctx.NewStreakCount, name),
 			fmt.Sprintf("%d انتصارات متتالية! %s", ctx.NewStreakCount, name),
-			fmt.Sprintf("%s are flying — %d wins in a row capped by a %s result", name, ctx.NewStreakCount, scoreStr),
-			fmt.Sprintf("%s مولّع نار — %d فوز ورا بعض آخرهم بنتيجة %s", name, ctx.NewStreakCount, scoreStr),
+			fmt.Sprintf("%s are flying · %d wins in a row capped by a %s result", name, ctx.NewStreakCount, scoreStr),
+			fmt.Sprintf("%s مولّع نار · %d فوز ورا بعض آخرهم بنتيجة %s", name, ctx.NewStreakCount, scoreStr),
 			"STREAK", "سلسلة",
 		)
 	}
@@ -468,17 +468,17 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			var detailEn, detailAr string
 			switch {
 			case won:
-				detailEn = fmt.Sprintf("%s sent off at %d' — %s pulled off a 10-man victory (%s)!", inc.PlayerName, inc.Minute, tName, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — بطولة خارقة! %s صمد بـ ١٠ لاعبين وكسب (%s)!", inc.PlayerName, inc.Minute, tName, sc)
+				detailEn = fmt.Sprintf("%s sent off at %d' · %s pulled off a 10-man victory (%s)!", inc.PlayerName, inc.Minute, tName, sc)
+				detailAr = fmt.Sprintf("طرد %s د%d · بطولة خارقة! %s صمد بـ ١٠ لاعبين وكسب (%s)!", inc.PlayerName, inc.Minute, tName, sc)
 			case drew:
-				detailEn = fmt.Sprintf("%s sent off at %d' — 10-man %s held on for a gritty draw (%s)", inc.PlayerName, inc.Minute, tName, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — %s خرج بتعادل بطولي بـ ١٠ لاعبين (%s)", inc.PlayerName, inc.Minute, tName, sc)
+				detailEn = fmt.Sprintf("%s sent off at %d' · 10-man %s held on for a gritty draw (%s)", inc.PlayerName, inc.Minute, tName, sc)
+				detailAr = fmt.Sprintf("طرد %s د%d · %s خرج بتعادل بطولي بـ ١٠ لاعبين (%s)", inc.PlayerName, inc.Minute, tName, sc)
 			case concededAfter >= 2:
-				detailEn = fmt.Sprintf("%s sent off at %d' — collapse after the red (%d conceded, %s FT)", inc.PlayerName, inc.Minute, concededAfter, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — انهيار بعد الطرد (استقبلوا %d أهداف بعده، %s)", inc.PlayerName, inc.Minute, concededAfter, sc)
+				detailEn = fmt.Sprintf("%s sent off at %d' · collapse after the red (%d conceded, %s FT)", inc.PlayerName, inc.Minute, concededAfter, sc)
+				detailAr = fmt.Sprintf("طرد %s د%d · انهيار بعد الطرد (استقبلوا %d أهداف بعده، %s)", inc.PlayerName, inc.Minute, concededAfter, sc)
 			default:
-				detailEn = fmt.Sprintf("%s sent off at %d' — down to 10, %s fell %s", inc.PlayerName, inc.Minute, tName, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — النقص العددي أنهك %s وخسروا (%s)", inc.PlayerName, inc.Minute, tName, sc)
+				detailEn = fmt.Sprintf("%s sent off at %d' · down to 10, %s fell %s", inc.PlayerName, inc.Minute, tName, sc)
+				detailAr = fmt.Sprintf("طرد %s د%d · النقص العددي أنهك %s وخسروا (%s)", inc.PlayerName, inc.Minute, tName, sc)
 			}
 			add(
 				"red_card", "chaos", 3, inc.TeamIndex, inc.Minute,
@@ -694,7 +694,7 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			fmt.Sprintf("%d Straight Clean Sheets! %s", ctx.CSStreakA, tA.Name),
 			fmt.Sprintf("%d كلين شيت متتالي! %s", ctx.CSStreakA, tA.Name),
 			fmt.Sprintf("%s kept the back door shut for %d consecutive games", tA.Name, ctx.CSStreakA),
-			fmt.Sprintf("دفاع %s قافل الباب بالضبّة — %d ماتشات بدون أهداف في مرماهم", tA.Name, ctx.CSStreakA),
+			fmt.Sprintf("دفاع %s قافل الباب بالضبّة · %d ماتشات بدون أهداف في مرماهم", tA.Name, ctx.CSStreakA),
 			"SHUTOUT", "كلين شيت",
 		)
 	}
@@ -704,7 +704,7 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			fmt.Sprintf("%d Straight Clean Sheets! %s", ctx.CSStreakB, tB.Name),
 			fmt.Sprintf("%d كلين شيت متتالي! %s", ctx.CSStreakB, tB.Name),
 			fmt.Sprintf("%s kept the back door shut for %d consecutive games", tB.Name, ctx.CSStreakB),
-			fmt.Sprintf("دفاع %s قافل الباب بالضبّة — %d ماتشات بدون أهداف في مرماهم", tB.Name, ctx.CSStreakB),
+			fmt.Sprintf("دفاع %s قافل الباب بالضبّة · %d ماتشات بدون أهداف في مرماهم", tB.Name, ctx.CSStreakB),
 			"SHUTOUT", "كلين شيت",
 		)
 	}

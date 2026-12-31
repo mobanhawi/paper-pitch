@@ -993,7 +993,7 @@
     results?.classList.add("hidden");
     theater.classList.remove("hidden", "is-beat-hold", "is-paused");
     theater.scrollIntoView({ behavior: "smooth", block: "start" });
-    window.ElTashkeelaSfx?.playWhistle?.();
+    window.ElTashkeelaSfx?.playKickoffWhistle?.();
 
     let lastFrameTs = performance.now();
     let elapsedRunMs = 0;

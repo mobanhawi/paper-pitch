@@ -14,21 +14,21 @@ type LeagueConfig struct {
 
 // LeagueFixture holds the result of one Home & Away match in the mini-league.
 type LeagueFixture struct {
-	Matchday       int         `json:"matchday"`
-	MatchIndex     int         `json:"matchIndex"`
-	HomeIdx        int         `json:"homeIdx"`
-	AwayIdx        int         `json:"awayIdx"`
-	HomeName       string      `json:"homeName"`
-	AwayName       string      `json:"awayName"`
-	HomeColor      string      `json:"homeColor"`
-	AwayColor      string      `json:"awayColor"`
-	HomeGoals      int         `json:"homeGoals"`
-	AwayGoals      int         `json:"awayGoals"`
-	IsUpset        bool        `json:"isUpset"`
-	IsTitleDecider bool        `json:"isTitleDecider"`
-	DramaScore     float64     `json:"dramaScore"`
-	SummaryEn      string      `json:"summaryEn"`
-	SummaryAr      string      `json:"summaryAr"`
+	Matchday       int               `json:"matchday"`
+	MatchIndex     int               `json:"matchIndex"`
+	HomeIdx        int               `json:"homeIdx"`
+	AwayIdx        int               `json:"awayIdx"`
+	HomeName       string            `json:"homeName"`
+	AwayName       string            `json:"awayName"`
+	HomeColor      string            `json:"homeColor"`
+	AwayColor      string            `json:"awayColor"`
+	HomeGoals      int               `json:"homeGoals"`
+	AwayGoals      int               `json:"awayGoals"`
+	IsUpset        bool              `json:"isUpset"`
+	IsTitleDecider bool              `json:"isTitleDecider"`
+	DramaScore     float64           `json:"dramaScore"`
+	SummaryEn      string            `json:"summaryEn"`
+	SummaryAr      string            `json:"summaryAr"`
 	Goals          []GoalEvent       `json:"goals,omitempty"`
 	EventCards     []SeriesEventCard `json:"eventCards,omitempty"`
 }

@@ -1036,8 +1036,6 @@ func TestExpertAnalysisOptaPreview(t *testing.T) {
 	}
 }
 
-
-
 func TestKhomasy5v5ExpertAnalysisAndLeagueEventCards(t *testing.T) {
 	make5 := func(name, color string, base int) ResolvedTeam {
 		players := []ResolvedPlayer{
@@ -1306,5 +1304,3 @@ func TestParsePlayerCatalogV2AndV1(t *testing.T) {
 		t.Fatalf("expected MatchPlayer(Lamine Yamal) hit in expanded v2 catalog, got %+v (score=%.2f)", gotYamal, yScore)
 	}
 }
-
-

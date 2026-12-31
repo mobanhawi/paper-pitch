@@ -226,6 +226,42 @@ class LeagueLogicTests(unittest.TestCase):
         )
         self.assertEqual(league["standingsOrder"], [4, 3, 2, 1, 0])
 
+    def test_5v5_team_picker_viewer_mode_and_team_setup(self) -> None:
+        from league_logic import build_league_public_info
+
+        now = 1_700_000_010_000
+        league = create_league_state("VIEW55", now_ms=now)
+
+        # Explicitly claim seat 3
+        s3 = assign_league_seat(league, "tok-3", "Maadi Kings", preferred_seat=3, now_ms=now)
+        self.assertEqual(s3, 3)
+        info = build_league_public_info(league, {3}, spectator_count=2, viewer_token="tok-3")
+        self.assertEqual(info["yourSeatIdx"], 3)
+        self.assertEqual(info["spectatorCount"], 2)
+        self.assertTrue(info["canPickTeam"])
+        self.assertEqual(len(info["seats"]), 5)
+        self.assertTrue(info["seats"][3]["claimed"])
+        self.assertFalse(info["seats"][0]["claimed"])
+
+        # Explicit viewer never takes a seat
+        spec = assign_league_seat(league, "tok-spec", "Spec FC", as_spectator=True, now_ms=now + 1)
+        self.assertIsNone(spec)
+        self.assertIsNone(league["seats"][0])
+
+        # Once drafting starts, newcomers automatically become viewers; existing seat reconnects!
+        league["phase"] = "drafting"
+        late = assign_league_seat(league, "tok-late", "Late FC", preferred_seat=0, now_ms=now + 2)
+        self.assertIsNone(late)
+        reconn = assign_league_seat(league, "tok-3", now_ms=now + 3)
+        self.assertEqual(reconn, 3)
+
+        # set_team_setup updates tactic & captainId cleanly
+        league["teams"][3]["players"].append({"id": "p_cap", "name": "Mohamed Salah", "ovr": 91})
+        res = apply_league_action(league, 3, {"type": "set_team_setup", "tactic": "high_press", "captainId": "p_cap"})
+        self.assertEqual(res["kind"], "broadcast")
+        self.assertEqual(league["teams"][3]["tactic"], "high_press")
+        self.assertEqual(league["teams"][3]["captainId"], "p_cap")
+
 
 if __name__ == "__main__":
     unittest.main()

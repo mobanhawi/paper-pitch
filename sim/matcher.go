@@ -954,4 +954,3 @@ func ParsePlayerCatalogJSON(data []byte) ([]CatalogPlayer, error) {
 	}
 	return out, nil
 }
-

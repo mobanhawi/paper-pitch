@@ -281,6 +281,7 @@
             <span id="leaguePoolBadge" class="series-label-pill">Pool: All Stars</span>
             <span id="leagueBudgetBadge" class="series-record-pill hidden">Budget: 70M</span>
             <span id="leagueYouBadge" class="series-record-pill">Seat 1</span>
+            <span id="leagueSpectatorBadge" class="spectator-pill hidden">👁 0</span>
           </div>
           <div class="live-bar-actions">
             <button id="btnCopyLeagueLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyLink">Copy Invite Link</button>
@@ -1398,6 +1399,32 @@
           Tip links aren't switched on yet — just playing and sharing matches is huge support! (Owner: set data-tip-url to enable.)
         </p>
         <button id="btnCloseTipJarModal" class="btn btn-primary tipjar-close-btn" type="button" data-i18n="tipJarClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARED 1V1 & 5V5 JOIN ROOM TEAM PICKER + LIVE VIEWER MODAL -->
+  <div id="roomJoinPickerModal" class="join-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinPickerTitle">
+    <div class="join-picker-dialog">
+      <div class="join-picker-head">
+        <div class="join-picker-head-meta">
+          <span id="joinPickerKicker" class="join-picker-kicker">1V1 LIVE</span>
+          <strong id="joinPickerCode" class="join-picker-code mono">------</strong>
+        </div>
+        <button id="btnCloseJoinPicker" class="join-picker-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="join-picker-body">
+        <h3 id="joinPickerTitle" class="join-picker-title">Pick Your Tashkeela</h3>
+        <p id="joinPickerSub" class="join-picker-sub">Choose an open team or join live as a viewer.</p>
+        <div id="joinPickerSeats" class="join-picker-seats"></div>
+        <div id="joinPickerNameWrap" class="join-picker-name-wrap">
+          <label id="joinPickerNameLabel" for="joinPickerTeamName">Your Tashkeela name (optional)</label>
+          <input id="joinPickerTeamName" type="text" maxlength="24" placeholder="El Tashkeela" />
+        </div>
+        <div id="joinPickerActions" class="join-picker-actions">
+          <button id="btnJoinPickerClaim" class="btn btn-primary join-picker-cta" type="button">Join Tashkeela</button>
+          <button id="btnJoinPickerViewer" class="btn btn-outline join-picker-viewer-btn" type="button">👁 Join as Viewer</button>
+        </div>
       </div>
     </div>
   </div>

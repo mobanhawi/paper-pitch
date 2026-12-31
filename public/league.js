@@ -289,6 +289,7 @@
       return;
     }
     leaveLeague({ keepUrl: true });
+    appBridge()?.resetModeSwitchState?.();
     const humans = Math.max(1, Math.min(5, parseInt($("khomasyHumansSelect")?.value || "5", 10) || 5));
     const draftPool = String($("khomasyPoolSelect")?.value || "all");
     const budgetCap = parseInt($("khomasyBudgetSelect")?.value || "70", 10) || 0;
@@ -398,6 +399,7 @@
   }
 
   async function createLeague() {
+    appBridge()?.resetModeSwitchState?.();
     const teamName = ($("leagueTeamNameInput")?.value || "").trim();
     try {
       const resp = await fetch("/api/leagues", {
@@ -416,23 +418,77 @@
         appBridge()?.showBanner?.(data.error || "Could not create mini-league.", "error");
         return;
       }
-      joinLeague(data.code, teamName);
+      joinLeague(data.code, teamName, { preferredSeat: 0, skipPicker: true });
     } catch {
       appBridge()?.showBanner?.("Network error creating mini-league.", "error");
     }
   }
 
-  function joinLeague(rawCode, requestedTeamName = "") {
+  async function joinLeague(rawCode, requestedTeamName = "", opts = {}) {
+    appBridge()?.resetModeSwitchState?.();
     const code = normalizeCode(rawCode);
     if (code.length < 4 || code.length > 10) {
       appBridge()?.showBanner?.("Enter a valid 6-character league code.", "error");
       return;
     }
 
+    const token = getLeagueToken(code);
+    const paramsUrl = new URLSearchParams(window.location.search || "");
+    const forceWatch = Boolean(opts.asSpectator || paramsUrl.get("watch") === "1");
+    let chosenSeat = opts.preferredSeat !== undefined && opts.preferredSeat !== null ? String(opts.preferredSeat) : "";
+    let chosenName = requestedTeamName || "";
+    let asSpectator = forceWatch;
+
+    if (!opts.skipPicker && !forceWatch) {
+      try {
+        const checkResp = await fetch(`/api/leagues/${encodeURIComponent(code)}?token=${encodeURIComponent(token)}`);
+        if (!checkResp.ok) {
+          const errData = await checkResp.json().catch(() => ({}));
+          appBridge()?.showBanner?.(errData.error || `League ${code} was not found or has expired.`, "error");
+          return;
+        }
+        const info = await checkResp.json();
+        // Returning seated manager bypasses picker and reconnects seamlessly!
+        if (info.yourSeatIdx === null || info.yourSeatIdx === undefined) {
+          const openPicker = appBridge()?.openRoomJoinPicker;
+          if (typeof openPicker === "function") {
+            const seats = Array.isArray(info.seats)
+              ? info.seats.map((s) => ({
+                  id: String(s.seatIdx),
+                  label: s.teamName || `Team ${s.seatIdx + 1}`,
+                  color: s.color || KHOMASY_COLORS[s.seatIdx % KHOMASY_COLORS.length],
+                  taken: Boolean(s.claimed),
+                  isBot: Boolean(s.isBot),
+                }))
+              : [];
+            const choice = await openPicker({
+              mode: "5v5",
+              code,
+              phase: info.phase || "lobby",
+              seats,
+              defaultTeamName: chosenName,
+              spectatorCount: Number(info.spectatorCount || 0),
+            });
+            if (!choice) return; // User dismissed modal
+            if (choice.asSpectator) {
+              asSpectator = true;
+              chosenSeat = "spectator";
+            } else {
+              chosenSeat = choice.seat;
+              chosenName = choice.teamName || chosenName;
+            }
+          }
+        }
+      } catch {
+        appBridge()?.showBanner?.(`Could not check league ${code}.`, "error");
+        return;
+      }
+    }
+
     leaveLeague({ keepUrl: true });
     leagueState.active = true;
     leagueState.code = code;
-    leagueState.token = getLeagueToken(code);
+    leagueState.token = token;
     leagueState.reconnectAttempts = 0;
     leagueState.simKey = null;
     leagueState.simResult = null;
@@ -448,10 +504,10 @@
     }
 
     showLeagueSection(true);
-    connectLeagueWS(code, requestedTeamName);
+    connectLeagueWS(code, chosenName, { preferredSeat: chosenSeat, asSpectator });
   }
 
-  function connectLeagueWS(code, requestedTeamName = "") {
+  function connectLeagueWS(code, requestedTeamName = "", opts = {}) {
     if (!leagueState.active || leagueState.code !== code) return;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const params = new URLSearchParams({
@@ -459,6 +515,12 @@
       lang: window.ElTashkeelaI18n?.getLang() || "en",
     });
     if (requestedTeamName) params.set("team", requestedTeamName);
+    if (opts.asSpectator) {
+      params.set("role", "spectator");
+      params.set("seat", "spectator");
+    } else if (opts.preferredSeat !== undefined && opts.preferredSeat !== "" && opts.preferredSeat !== null) {
+      params.set("seat", String(opts.preferredSeat));
+    }
     const url = `${proto}//${window.location.host}/api/leagues/${code}/ws?${params.toString()}`;
 
     const ws = new WebSocket(url);
@@ -487,7 +549,7 @@
       leagueState.reconnectAttempts += 1;
       const delay = Math.min(8000, 600 * Math.pow(1.6, leagueState.reconnectAttempts));
       clearTimeout(leagueState.reconnectTimer);
-      leagueState.reconnectTimer = setTimeout(() => connectLeagueWS(code), delay);
+      leagueState.reconnectTimer = setTimeout(() => connectLeagueWS(code, "", opts), delay);
     });
   }
 
@@ -591,11 +653,26 @@
     $("leagueFormatBadge").textContent = league.format === "11v11" ? t("leagueFormat11v11") : t("leagueFormat5v5");
 
     const you = league.you || {};
-    if (you.isSpectator || you.seatIdx == null) {
-      $("leagueYouBadge").textContent = "Spectator";
-    } else {
-      const teamName = league.teams?.[you.seatIdx]?.name || `Seat ${you.seatIdx + 1}`;
-      $("leagueYouBadge").textContent = `${you.isHost ? "★ " : ""}${teamName}`;
+    const youBadge = $("leagueYouBadge");
+    if (youBadge) {
+      if (you.isSpectator || you.seatIdx == null) {
+        const isAr = i18n()?.getLang?.() === "ar";
+        youBadge.textContent = isAr ? "👁 متفرج ع الهوا" : "👁 LIVE VIEWER";
+        youBadge.classList.add("is-viewer");
+      } else {
+        const teamName = league.teams?.[you.seatIdx]?.name || `Seat ${you.seatIdx + 1}`;
+        youBadge.textContent = `${you.isHost ? "★ " : ""}${teamName}`;
+        youBadge.classList.remove("is-viewer");
+      }
+    }
+    const specBadge = $("leagueSpectatorBadge");
+    if (specBadge) {
+      const cnt = Number(league.spectatorCount || 0);
+      specBadge.classList.toggle("hidden", cnt <= 0);
+      if (cnt > 0) {
+        const isAr = i18n()?.getLang?.() === "ar";
+        specBadge.textContent = isAr ? `👁 ${cnt} بيتفرجوا ع الهوا` : `👁 ${cnt} watching`;
+      }
     }
 
     const poolBadge = $("leaguePoolBadge");
@@ -839,7 +916,7 @@
               <span class="draft-card-pos">${esc(p.pos)}</span>
             </div>
             <div class="draft-card-name">${esc(p.name)}</div>
-            <div class="draft-card-meta">${esc(p.club || p.nation || "")}</div>
+            <div class="draft-card-meta">${esc(p.club || "")}${p.club && p.nation ? " · " : ""}${esc(p.nation || "")}</div>
             <button type="button" class="btn ${isMyTurn ? "btn-kickoff" : isQueued ? "btn-sun" : "btn-outline"} btn-xs league-card-btn">
               ${esc(ctaLabel)}
             </button>
@@ -905,6 +982,18 @@
         const form = inferLeagueSquadFormation(players);
         const cap = findLeagueSquadCaptain(team);
         const picksTxt = players.map((p) => `${p.name} (${p.assignedPos || p.pos})`).join(", ");
+        const canEdit = !league.you?.isSpectator && (league.localMode || league.you?.seatIdx === players.teamIdx || league.teams.indexOf(team) === league.you?.seatIdx);
+        const tac = team.tactic || "auto";
+        const setupHtml = canEdit && players.length
+          ? `<div class="league-quick-setup" data-setup-seat="${league.teams.indexOf(team)}">` +
+            `<select class="league-setup-sel" data-setup-cap="1" aria-label="Captain">` +
+            players.map((p) => `<option value="${esc(p.id)}" ${cap && p.id === cap.id ? "selected" : ""}>© ${esc(p.name)}</option>`).join("") +
+            `</select>` +
+            `<select class="league-setup-sel" data-setup-tac="1" aria-label="Playstyle">` +
+            [["auto","Auto"],["balanced","Balanced"],["high_press","High Press"],["counter_attack","Counter"],["all_out_attack","All-Out"],["park_the_bus","Park Bus"]]
+              .map(([k, lbl]) => `<option value="${k}" ${tac === k ? "selected" : ""}>${lbl}</option>`).join("") +
+            `</select></div>`
+          : "";
         return `
           <div class="league-recap-chip">
             <div class="league-recap-head">
@@ -913,13 +1002,35 @@
             </div>
             <div class="league-recap-meta">
               <span>📐 ${esc(fLbl)}: <b>${esc(form)}</b></span>
-              <span>👑 ${esc(cLbl)}: <b>${esc(cap ? `${cap.name} (C)` : "—")}</b></span>
+              <span>👑 ${esc(cLbl)}: <b>${esc(cap ? `${cap.name} (C)` : "Auto")}</b></span>
             </div>
-            <div class="league-recap-picks" title="${esc(picksTxt)}">${esc(dLbl)} (${players.length}): ${esc(picksTxt || "—")}</div>
+            ${setupHtml}
+            <div class="league-recap-picks" title="${esc(picksTxt)}">${esc(dLbl)} (${players.length}): ${esc(picksTxt || "Auto")}</div>
           </div>
         `;
       })
       .join("");
+    strip.querySelectorAll("[data-setup-seat]").forEach((wrap) => {
+      const sIdx = Number(wrap.getAttribute("data-setup-seat"));
+      wrap.querySelector("[data-setup-cap]")?.addEventListener("change", (ev) => {
+        const cid = ev.target.value;
+        if (league.localMode && leagueState.localData?.teams?.[sIdx]) {
+          const tm = leagueState.localData.teams[sIdx];
+          tm.captainId = cid;
+          tm.players.forEach((p) => { p.isCaptain = p.id === cid; });
+        } else {
+          sendAction({ type: "set_team_setup", captainId: cid });
+        }
+      });
+      wrap.querySelector("[data-setup-tac]")?.addEventListener("change", (ev) => {
+        const tac = ev.target.value;
+        if (league.localMode && leagueState.localData?.teams?.[sIdx]) {
+          leagueState.localData.teams[sIdx].tactic = tac;
+        } else {
+          sendAction({ type: "set_team_setup", tactic: tac });
+        }
+      });
+    });
   }
 
   function renderLeagueSquads(league) {
@@ -992,16 +1103,26 @@
       teams: (league.teams || []).map((tm) => ({
         name: tm.name,
         color: tm.color,
+        tactic: tm.tactic || "auto",
+        captainId: tm.captainId || "",
         players: (tm.players || []).map((p) => ({
+          id: p.id,
           rawName: p.name,
           pos: p.assignedPos || p.pos,
           x: Number(p.x) || 50,
           y: Number(p.y) || 50,
+          isCaptain: Boolean(p.isCaptain || (tm.captainId && tm.captainId === p.id)),
         })),
       })),
     };
     const resolved = JSON.parse(window.PaperSoccerSim.resolveTeams(JSON.stringify(scanPayload)));
     if (resolved.error || !Array.isArray(resolved.teams)) return;
+    resolved.teams.forEach((rt, idx) => {
+      const src = league.teams?.[idx];
+      if (!src) return;
+      rt.tactic = src.tactic || "auto";
+      rt.captainId = src.captainId || rt.captainId || "";
+    });
 
     const simRes = JSON.parse(
       window.PaperSoccerSim.simulateLeague(

@@ -171,6 +171,7 @@ type MatchIncident struct {
 	Minute     int    `json:"minute"`
 	TeamIndex  int    `json:"teamIndex"`
 	Kind       string `json:"kind"` // "red_card", "penalty", "injury", "gk_swing", "late_surge"
+	Outcome    string `json:"outcome,omitempty"` // For penalties: "scored" | "saved" | "missed"
 	PlayerName string `json:"playerName,omitempty"`
 	DetailEn   string `json:"detailEn"`
 	DetailAr   string `json:"detailAr"`
@@ -310,6 +311,43 @@ type SimHighlights struct {
 	GKSwings         int             `json:"gkSwings"`
 }
 
+// SeriesCheckpoint stores cumulative match state at sampled games (≤100 entries)
+// so the live simulation theater drives a real seesaw scoreboard and sparkline.
+type SeriesCheckpoint struct {
+	Game        int     `json:"game"`
+	WinsA       int     `json:"winsA"`
+	WinsB       int     `json:"winsB"`
+	Draws       int     `json:"draws"`
+	GoalsA      int     `json:"goalsA"`
+	GoalsB      int     `json:"goalsB"`
+	EloA        float64 `json:"eloA"`
+	EloB        float64 `json:"eloB"`
+	StaminaA    float64 `json:"staminaA"`
+	StaminaB    float64 `json:"staminaB"`
+	StreakTeam  int     `json:"streakTeam"`  // -1 = none, 0 = Team A, 1 = Team B
+	StreakCount int     `json:"streakCount"` // consecutive wins by StreakTeam
+	LeadTeam    int     `json:"leadTeam"`    // -1 = tied, 0 = Team A, 1 = Team B
+}
+
+// SeriesEventCard represents a deterministic bilingual broadcast highlight card.
+type SeriesEventCard struct {
+	ID         string `json:"id"`
+	GameNumber int    `json:"gameNumber"`
+	Minute     int    `json:"minute,omitempty"` // 0 when series-wide
+	Kind       string `json:"kind"`             // e.g. "momentum_switch", "hat_trick", "red_card", ...
+	Category   string `json:"category"`         // "chaos" | "goals" | "momentum"
+	Severity   int    `json:"severity"`         // 2 = notable, 3 = blockbuster
+	TeamIndex  int    `json:"teamIndex"`        // 0 = Team A, 1 = Team B, -1 = neutral/both
+	ScoreA     int    `json:"scoreA"`
+	ScoreB     int    `json:"scoreB"`
+	TitleEn    string `json:"titleEn"`
+	TitleAr    string `json:"titleAr"`
+	DetailEn   string `json:"detailEn"`
+	DetailAr   string `json:"detailAr"`
+	TagEn      string `json:"tagEn"`
+	TagAr      string `json:"tagAr"`
+}
+
 // TournamentResult is the complete output rendered by the Tournament Dashboard.
 type TournamentResult struct {
 	NumGames       int                     `json:"numGames"`
@@ -324,6 +362,8 @@ type TournamentResult struct {
 	AllPlayerStats []PlayerTournamentStats `json:"allPlayerStats"`
 	SampleMatches  []MatchResult           `json:"sampleMatches"`
 	EloHistory     []EloPoint              `json:"eloHistory"`
+	Checkpoints    []SeriesCheckpoint      `json:"checkpoints,omitempty"`
+	EventCards     []SeriesEventCard       `json:"eventCards,omitempty"`
 	BiggestWin     string                  `json:"biggestWin"`
 	Highlights     SimHighlights           `json:"highlights"`
 	HeatmapCols    int                     `json:"heatmapCols"`

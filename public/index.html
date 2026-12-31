@@ -24,6 +24,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800&family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;600&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
   <link rel="stylesheet" href="/chemistry.css" />
+  <link rel="stylesheet" href="/theater.css" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
 <body>
@@ -761,11 +762,22 @@
     <section id="simTheater" class="sim-theater hidden" aria-live="polite">
       <div class="theater-head">
         <div class="theater-title-wrap">
-          <span class="live-pill"><i class="live-dot" aria-hidden="true"></i>LIVE MATCHDAY</span>
+          <div class="theater-kicker-row">
+            <span class="live-pill"><i class="live-dot" aria-hidden="true"></i><span id="theaterLiveBadge">LIVE MATCHDAY</span></span>
+            <span id="theaterHoldBadge" class="theater-hold-badge" aria-hidden="true">SLOW-MO</span>
+          </div>
           <h2 id="theaterTitle">Playing Matches...</h2>
-          <p id="theaterSub" class="theater-sub">Tracking possession, shots, stamina, and big moments</p>
+          <p id="theaterSub" class="theater-sub">Real checkpoint scoreboard, momentum swings &amp; broadcast flashpoints</p>
         </div>
-        <button id="btnSkipSim" class="btn btn-outline btn-xs" type="button">Skip to Results</button>
+        <div class="theater-controls">
+          <div class="theater-speed-group" role="group" aria-label="Playback speed">
+            <button type="button" class="theater-speed-btn" data-theater-speed="0.5" aria-pressed="false">0.5×</button>
+            <button type="button" class="theater-speed-btn active" data-theater-speed="1" aria-pressed="true">1×</button>
+            <button type="button" class="theater-speed-btn" data-theater-speed="2" aria-pressed="false">2×</button>
+          </div>
+          <button id="btnTheaterPause" class="theater-ctrl-btn" type="button" aria-pressed="false">Pause</button>
+          <button id="btnSkipSim" class="theater-ctrl-btn" type="button">Skip to Results</button>
+        </div>
       </div>
 
       <div class="theater-progress-wrap">
@@ -779,34 +791,36 @@
         <!-- Live Pulsing Pitch Heat Map -->
         <div class="theater-card">
           <div class="theater-card-head">
-            <span>Live Action Heat Map</span>
+            <span id="theaterHeatTitle">Live Action Heat Map</span>
             <span id="theaterClockBadge" class="theater-clock">0'</span>
           </div>
           <div id="simLiveHeatmap" class="live-heatmap-box"></div>
         </div>
 
-        <!-- Live Scoreboard, Stamina & Play-by-Play Ticker -->
+        <!-- Live Scoreboard, Streak Pill, Stamina & Play-by-Play Ticker -->
         <div class="theater-card theater-center-card">
           <div class="theater-card-head">
-            <span>Series Scoreboard</span>
+            <span id="theaterScoreTitle">Series Scoreboard</span>
             <span id="theaterMatchCounter" class="mono">Match 0 / 0</span>
           </div>
           <div class="theater-tally">
             <div class="tally-side tally-a">
               <span id="theaterNameA" class="tally-name blue-text">Blue Squad</span>
               <span id="theaterWinsA" class="tally-num blue-text">0</span>
-              <span class="tally-lbl">Wins</span>
+              <span id="theaterLblA" class="tally-lbl">Wins</span>
             </div>
             <div class="tally-mid">
               <span id="theaterDraws" class="tally-draw-num">0</span>
-              <span class="tally-lbl">Draws</span>
+              <span id="theaterLblMid" class="tally-lbl">Draws</span>
             </div>
             <div class="tally-side tally-b">
               <span id="theaterNameB" class="tally-name red-text">Red Squad</span>
               <span id="theaterWinsB" class="tally-num red-text">0</span>
-              <span class="tally-lbl">Wins</span>
+              <span id="theaterLblB" class="tally-lbl">Wins</span>
             </div>
           </div>
+
+          <div id="theaterStreakPill" class="theater-streak-pill">All Square</div>
 
           <div class="theater-stamina-wrap">
             <div class="stamina-row">
@@ -822,7 +836,7 @@
           </div>
 
           <div class="theater-ticker-wrap">
-            <span class="theater-ticker-kicker">Latest Moment</span>
+            <span id="theaterTickerKicker" class="theater-ticker-kicker">Latest Moment</span>
             <div id="theaterTicker" class="theater-ticker">Blowing the opening whistle...</div>
           </div>
         </div>
@@ -830,11 +844,20 @@
         <!-- Live Momentum Sparkline -->
         <div class="theater-card">
           <div class="theater-card-head">
-            <span>Live Momentum Graph</span>
+            <span id="theaterSparkTitle">Live Momentum Graph</span>
             <span id="theaterGoalsBadge" class="mono">0 Goals</span>
           </div>
           <div id="simLiveSparkline" class="live-sparkline-box"></div>
         </div>
+      </div>
+
+      <!-- Live Stacked Broadcast Event Card Deck -->
+      <div class="theater-deck-panel">
+        <div class="theater-deck-head">
+          <span id="theaterDeckTitle">Live Broadcast Event Feed</span>
+          <span id="theaterDeckCount" class="mono">0 / 0 Moments</span>
+        </div>
+        <div id="theaterEventDeck" class="theater-event-deck" aria-live="polite"></div>
       </div>
     </section>
 
@@ -877,6 +900,11 @@
             <div id="seriesHighlightsGrid" class="series-highlights-grid"></div>
           </div>
         </div>
+      </div>
+
+      <!-- Post-Sim Filterable Broadcast Event Card Deck -->
+      <div id="seriesEventDeckSection" class="series-event-deck-section hidden">
+        <div id="seriesEventDeckContainer"></div>
       </div>
 
       <!-- Head-to-Head Summary -->
@@ -1125,6 +1153,7 @@
   </dialog>
 
   <script src="/i18n.js"></script>
+  <script src="/theater.js"></script>
   <script src="/wasm_exec.js"></script>
   <script src="/chemistry.js"></script>
   <script src="/app.js"></script>

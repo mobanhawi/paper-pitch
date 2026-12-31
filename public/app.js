@@ -934,6 +934,26 @@ function renderTeamTacticPills() {
     btn.disabled = isTacticTeamLocked(idx);
   });
 }
+function getOpponentTakenManagerId(teamIdx) {
+  var _a, _b, _c, _d;
+  if (state.live.active && Array.isArray((_a = state.live.room) == null ? void 0 : _a.takenManagers)) {
+    return String(state.live.room.takenManagers[0] || "").trim().toLowerCase();
+  }
+  const opp = (_c = (_b = state.matchup) == null ? void 0 : _b.teams) == null ? void 0 : _c[1 - teamIdx];
+  const oppMgr = String((_d = opp == null ? void 0 : opp.manager) != null ? _d : "").trim().toLowerCase();
+  if (!oppMgr || oppMgr === "secret") return "";
+  return oppMgr;
+}
+function getOpponentTakenStadiumId(teamIdx) {
+  var _a, _b, _c, _d;
+  if (state.live.active && Array.isArray((_a = state.live.room) == null ? void 0 : _a.takenStadiums)) {
+    return String(state.live.room.takenStadiums[0] || "").trim().toLowerCase();
+  }
+  const opp = (_c = (_b = state.matchup) == null ? void 0 : _b.teams) == null ? void 0 : _c[1 - teamIdx];
+  const oppStd = String((_d = opp == null ? void 0 : opp.stadium) != null ? _d : "").trim().toLowerCase();
+  if (!oppStd || oppStd === "secret") return "";
+  return oppStd;
+}
 function renderManagerPicker(team, panelLocked, ownerCls) {
   var _a, _b, _c, _d, _e;
   const wrap = $("managerPickerWrap");
@@ -946,11 +966,13 @@ function renderManagerPicker(team, panelLocked, ownerCls) {
   const lang = ((_b = (_a = i18n()) == null ? void 0 : _a.getLang) == null ? void 0 : _b.call(_a)) || "en";
   const isAr = lang === "ar";
   const curMgrId = String(team.manager || "").toLowerCase();
+  const oppTakenMgrId = getOpponentTakenManagerId(activeTacticTeamIdx);
   const activeCat = PICKER_CATEGORIES.includes(state.managerFilterCat) ? state.managerFilterCat : "best";
   const q = String(state.managerSearch || "").trim().toLowerCase();
   let scored = managers.map((m) => ({
     m,
-    chem: estimateManagerChemBoost(team, m)
+    chem: estimateManagerChemBoost(team, m),
+    taken: Boolean(oppTakenMgrId && m.id === oppTakenMgrId && curMgrId !== m.id)
   }));
   if (activeCat !== "best") {
     scored = scored.filter(({ m }) => m.category === activeCat);
@@ -961,7 +983,7 @@ function renderManagerPicker(team, panelLocked, ownerCls) {
       return hay.includes(q);
     });
   }
-  scored.sort((a, b) => b.chem - a.chem || String(a.m.name || "").localeCompare(String(b.m.name || "")));
+  scored.sort((a, b) => Number(a.taken) - Number(b.taken) || b.chem - a.chem || String(a.m.name || "").localeCompare(String(b.m.name || "")));
   const totalCount = scored.length;
   const shouldCap = !q && activeCat === "best" && !state.showAllManagers && scored.length > 5;
   let visibleList = shouldCap ? scored.slice(0, 5) : scored;
@@ -973,13 +995,15 @@ function renderManagerPicker(team, panelLocked, ownerCls) {
     const active = cat === activeCat;
     return `<button type="button" class="picker-cat-chip ${active ? "is-active" : ""}" data-manager-cat="${cat}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(t(`mgrCat_${cat}`))}</button>`;
   }).join("");
-  const cardsHtml = visibleList.map(({ m, chem }) => {
+  const cardsHtml = visibleList.map(({ m, chem, taken }) => {
     const sel = curMgrId === m.id;
     const name = isAr ? m.nameAr || m.name : m.name || m.nameAr;
     const subText = Array.isArray(m.tags) && m.tags.length ? m.tags.join(" · ") : m.category;
     const stylePill = getPreferredStylePillHtml(m.signatureStyle, "picker-style-pill");
     const chemTag = chem > 0 ? `<span class="picker-chem-badge is-boost">${escapeHtml(t("mgrChemTag", { chem }))}</span>` : "";
-    return `<button type="button" class="mgr-card ${sel ? `is-selected ${ownerCls}` : ""}" data-manager-id="${escapeHtml(m.id)}" aria-pressed="${sel ? "true" : "false"}" ${panelLocked ? "disabled" : ""}><div class="picker-card-top"><span class="picker-card-name">🎩 ${escapeHtml(name)}</span>${sel ? `<span class="tactic-card-check">✓</span>` : ""}</div><div class="picker-card-sub">${escapeHtml(subText)}</div><div class="picker-card-foot">${stylePill}${chemTag}</div></button>`;
+    const statusBadge = sel ? `<span class="tactic-card-check">✓</span>` : taken ? `<span class="picker-taken-badge">🔒 ${escapeHtml(t("pickerTakenBadge"))}</span>` : "";
+    const isDisabled = panelLocked || taken;
+    return `<button type="button" class="mgr-card ${sel ? `is-selected ${ownerCls}` : ""} ${taken ? "is-taken" : ""}" data-manager-id="${escapeHtml(m.id)}" aria-pressed="${sel ? "true" : "false"}" ${taken ? 'aria-disabled="true"' : ""} ${isDisabled ? "disabled" : ""}><div class="picker-card-top"><span class="picker-card-name">🎩 ${escapeHtml(name)}</span>${statusBadge}</div><div class="picker-card-sub">${escapeHtml(subText)}</div><div class="picker-card-foot">${stylePill}${chemTag}</div></button>`;
   }).join("");
   const curMgrObj = getManagerById(curMgrId);
   const clearBtnHtml = curMgrObj && !panelLocked ? `<button type="button" class="picker-clear-btn" data-clear-manager="1">${escapeHtml(t("mgrClear"))}</button>` : "";
@@ -1013,6 +1037,7 @@ function renderManagerPicker(team, panelLocked, ownerCls) {
   });
   wrap.querySelectorAll("[data-manager-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (btn.disabled) return;
       const id = btn.dataset.managerId || "";
       setTeamManager(activeTacticTeamIdx, curMgrId === id ? "" : id);
     });
@@ -1030,11 +1055,13 @@ function renderStadiumPicker(team, panelLocked, ownerCls) {
   const lang = ((_b = (_a = i18n()) == null ? void 0 : _a.getLang) == null ? void 0 : _b.call(_a)) || "en";
   const isAr = lang === "ar";
   const curStdId = String(team.stadium || "").toLowerCase();
+  const oppTakenStdId = getOpponentTakenStadiumId(activeTacticTeamIdx);
   const activeCat = PICKER_CATEGORIES.includes(state.stadiumFilterCat) ? state.stadiumFilterCat : "best";
   const q = String(state.stadiumSearch || "").trim().toLowerCase();
   let scored = stadiums.map((s) => ({
     s,
-    chem: estimateStadiumChemBoost(team, s)
+    chem: estimateStadiumChemBoost(team, s),
+    taken: Boolean(oppTakenStdId && s.id === oppTakenStdId && curStdId !== s.id)
   }));
   if (activeCat !== "best") {
     scored = scored.filter(({ s }) => s.category === activeCat);
@@ -1045,7 +1072,7 @@ function renderStadiumPicker(team, panelLocked, ownerCls) {
       return hay.includes(q);
     });
   }
-  scored.sort((a, b) => b.chem - a.chem || String(a.s.name || "").localeCompare(String(b.s.name || "")));
+  scored.sort((a, b) => Number(a.taken) - Number(b.taken) || b.chem - a.chem || String(a.s.name || "").localeCompare(String(b.s.name || "")));
   const totalCount = scored.length;
   const shouldCap = !q && activeCat === "best" && !state.showAllStadiums && scored.length > 5;
   let visibleList = shouldCap ? scored.slice(0, 5) : scored;
@@ -1057,13 +1084,15 @@ function renderStadiumPicker(team, panelLocked, ownerCls) {
     const active = cat === activeCat;
     return `<button type="button" class="picker-cat-chip ${active ? "is-active" : ""}" data-stadium-cat="${cat}" aria-pressed="${active ? "true" : "false"}">${escapeHtml(t(`mgrCat_${cat}`))}</button>`;
   }).join("");
-  const cardsHtml = visibleList.map(({ s, chem }) => {
+  const cardsHtml = visibleList.map(({ s, chem, taken }) => {
     const sel = curStdId === s.id;
     const name = isAr ? s.nameAr || s.name : s.name || s.nameAr;
     const subParts = [...(s.clubs || []).slice(0, 1), ...(s.nations || []).slice(0, 1)].filter(Boolean);
     const subText = subParts.length ? subParts.join(" · ") : s.category;
     const chemTag = chem > 0 ? `<span class="picker-chem-badge is-boost">${escapeHtml(t("stdChemTag", { chem }))}</span>` : "";
-    return `<button type="button" class="std-card ${sel ? `is-selected ${ownerCls}` : ""}" data-stadium-id="${escapeHtml(s.id)}" aria-pressed="${sel ? "true" : "false"}" ${panelLocked ? "disabled" : ""}><div class="picker-card-top"><span class="picker-card-name">🏟️ ${escapeHtml(name)}</span>${sel ? `<span class="tactic-card-check">✓</span>` : ""}</div><div class="picker-card-sub">${escapeHtml(subText)}</div><div class="picker-card-foot">${chemTag}</div></button>`;
+    const statusBadge = sel ? `<span class="tactic-card-check">✓</span>` : taken ? `<span class="picker-taken-badge">🔒 ${escapeHtml(t("pickerTakenBadge"))}</span>` : "";
+    const isDisabled = panelLocked || taken;
+    return `<button type="button" class="std-card ${sel ? `is-selected ${ownerCls}` : ""} ${taken ? "is-taken" : ""}" data-stadium-id="${escapeHtml(s.id)}" aria-pressed="${sel ? "true" : "false"}" ${taken ? 'aria-disabled="true"' : ""} ${isDisabled ? "disabled" : ""}><div class="picker-card-top"><span class="picker-card-name">🏟️ ${escapeHtml(name)}</span>${statusBadge}</div><div class="picker-card-sub">${escapeHtml(subText)}</div><div class="picker-card-foot">${chemTag}</div></button>`;
   }).join("");
   const curStdObj = getStadiumById(curStdId);
   const clearBtnHtml = curStdObj && !panelLocked ? `<button type="button" class="picker-clear-btn" data-clear-stadium="1">${escapeHtml(t("stdClear"))}</button>` : "";
@@ -1097,6 +1126,7 @@ function renderStadiumPicker(team, panelLocked, ownerCls) {
   });
   wrap.querySelectorAll("[data-stadium-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (btn.disabled) return;
       const id = btn.dataset.stadiumId || "";
       setTeamStadium(activeTacticTeamIdx, curStdId === id ? "" : id);
     });
@@ -1219,6 +1249,11 @@ function setTeamManager(teamIdx, managerId) {
   if (!((_b = (_a = state.matchup) == null ? void 0 : _a.teams) == null ? void 0 : _b[teamIdx]) || isTacticTeamLocked(teamIdx)) return;
   const team = state.matchup.teams[teamIdx];
   const mgr = getManagerById(managerId);
+  const takenMgr = getOpponentTakenManagerId(teamIdx);
+  if (mgr && takenMgr && mgr.id === takenMgr) {
+    showBanner(t("mgrTakenErr"), "error");
+    return;
+  }
   team.manager = mgr ? mgr.id : "";
   if (mgr && mgr.signatureStyle && TACTIC_SET.has(mgr.signatureStyle)) {
     team.tactic = mgr.signatureStyle;
@@ -1241,6 +1276,11 @@ function setTeamStadium(teamIdx, stadiumId) {
   if (!((_b = (_a = state.matchup) == null ? void 0 : _a.teams) == null ? void 0 : _b[teamIdx]) || isTacticTeamLocked(teamIdx)) return;
   const team = state.matchup.teams[teamIdx];
   const std = getStadiumById(stadiumId);
+  const takenStd = getOpponentTakenStadiumId(teamIdx);
+  if (std && takenStd && std.id === takenStd) {
+    showBanner(t("stdTakenErr"), "error");
+    return;
+  }
   team.stadium = std ? std.id : "";
   (_d = (_c = window.ElTashkeelaSfx) == null ? void 0 : _c.playClick) == null ? void 0 : _d.call(_c);
   if (state.live.active) {
@@ -1633,6 +1673,9 @@ function hideBanner() {
   var _a;
   (_a = $("statusBanner")) == null ? void 0 : _a.classList.add("hidden");
 }
+function normalizePlayerBaseKey(name) {
+  return normalizeKey(String(name || "").replace(/\s*\([^)]*\)\s*$/, ""));
+}
 function isPlayerBannedInRoom(candidateName, candidateWiki = "") {
   var _a, _b, _c, _d;
   if (!state.live.active) {
@@ -1641,9 +1684,11 @@ function isPlayerBannedInRoom(candidateName, candidateWiki = "") {
   if (!((_d = (_c = state.live.room) == null ? void 0 : _c.bans) == null ? void 0 : _d.length)) return null;
   const normName = normalizeKey(candidateName);
   const normWiki = normalizeKey(candidateWiki);
+  const baseKey = normalizePlayerBaseKey(candidateName);
   for (const b of state.live.room.bans) {
     if (normWiki && b.wiki && normalizeKey(b.wiki) === normWiki) return b;
     if (normName && b.name && normalizeKey(b.name) === normName) return b;
+    if (baseKey.length >= 4 && b.name && normalizePlayerBaseKey(b.name) === baseKey) return b;
   }
   return null;
 }
@@ -1665,6 +1710,7 @@ function findPlayerClash(candidateName, candidateWiki = "", excludeRef = null) {
   if (!state.matchup) return null;
   const normName = normalizeKey(candidateName);
   const normWiki = normalizeKey(candidateWiki);
+  const baseKey = normalizePlayerBaseKey(candidateName);
   if (!normName) return null;
   for (let tIdx = 0; tIdx < state.matchup.teams.length; tIdx++) {
     const team = state.matchup.teams[tIdx];
@@ -1677,6 +1723,9 @@ function findPlayerClash(candidateName, candidateWiki = "", excludeRef = null) {
         return { teamIdx: tIdx, teamName: team.name, player: p, playerIdx: pIdx };
       }
       if (normWiki && p.wiki && normalizeKey(p.wiki) === normWiki) {
+        return { teamIdx: tIdx, teamName: team.name, player: p, playerIdx: pIdx };
+      }
+      if (baseKey.length >= 4 && normalizePlayerBaseKey(p.name) === baseKey) {
         return { teamIdx: tIdx, teamName: team.name, player: p, playerIdx: pIdx };
       }
     }
@@ -2864,16 +2913,19 @@ function pickRolePacedCandidate(teamIdx, slot, candidates, personaOverride = nul
   return best;
 }
 function finalizeAhwaAiSetup() {
-  var _a, _b, _c, _d, _e, _f;
+  var _a, _b, _c, _d, _e, _f, _g;
   if (!((_b = (_a = state.matchup) == null ? void 0 : _a.teams) == null ? void 0 : _b[0])) return;
   const aiTeam = state.matchup.teams[0];
+  const oppTeam = state.matchup.teams[1] || {};
+  const oppMgr = String(oppTeam.manager || "").toLowerCase();
+  const oppStd = String(oppTeam.stadium || "").toLowerCase();
   const persona = getAhwaPersonaDef();
   aiTeam.tactic = persona.tactic;
   const mgrCatalog = state.managers || ((_c = window.ElTashkeelaCatalogs) == null ? void 0 : _c.MANAGERS) || [];
-  const chosenMgr = persona.managers.find((id) => mgrCatalog.some((m) => m.id === id)) || (((_d = mgrCatalog[0]) == null ? void 0 : _d.id) || "");
+  const chosenMgr = persona.managers.find((id) => id !== oppMgr && mgrCatalog.some((m) => m.id === id)) || (((_d = mgrCatalog.find((m) => m.id !== oppMgr)) == null ? void 0 : _d.id) || "");
   if (!aiTeam.managerLocked && chosenMgr) aiTeam.manager = chosenMgr;
   const stdCatalog = state.stadiums || ((_e = window.ElTashkeelaCatalogs) == null ? void 0 : _e.STADIUMS) || [];
-  const chosenStd = persona.stadiums.find((id) => stdCatalog.some((s) => s.id === id)) || (((_f = stdCatalog[0]) == null ? void 0 : _f.id) || "");
+  const chosenStd = persona.stadiums.find((id) => id !== oppStd && stdCatalog.some((s) => s.id === id)) || (((_f = stdCatalog.find((s) => s.id !== oppStd)) == null ? void 0 : _f.id) || "");
   if (!aiTeam.stadiumLocked && chosenStd) aiTeam.stadium = chosenStd;
   if (!aiTeam.captainLocked && aiTeam.players.length) {
     const star = aiTeam.players.reduce((a, b) => (Number(b.ovr) || 0) > (Number(a.ovr) || 0) ? b : a, aiTeam.players[0]);
@@ -3742,6 +3794,8 @@ function isSameBanPlayer(a, b) {
   if (!a || !b) return false;
   if (a.wiki && b.wiki && normalizeKey(a.wiki) === normalizeKey(b.wiki)) return true;
   if (a.name && b.name && normalizeKey(a.name) === normalizeKey(b.name)) return true;
+  const baseA = normalizePlayerBaseKey(a.name);
+  if (baseA.length >= 4 && b.name && normalizePlayerBaseKey(b.name) === baseA) return true;
   return false;
 }
 function scrollToMobilePickSearch() {

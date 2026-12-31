@@ -153,16 +153,33 @@
     const r = KHOMASY_ROUNDS[roundIdx];
     return { step, round: roundIdx + 1, seatIdx, pos: r.pos, role: r.role, x: r.x, y: r.y, label: r.label };
   }
+  function normalizeLeagueBaseName(name) {
+    return String(name || "").replace(/\s*\([^)]*\)\s*$/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim();
+  }
   function playerKey(p) {
-    return String((p == null ? void 0 : p.wiki) || (p == null ? void 0 : p.id) || (p == null ? void 0 : p.name) || "").trim().toLowerCase();
+    return String((p == null ? void 0 : p.wiki) || (p == null ? void 0 : p.id) || normalizeLeagueBaseName(p == null ? void 0 : p.name) || "").trim().toLowerCase();
   }
   function localDraftedKeys(data) {
     const set = /* @__PURE__ */ new Set();
     (data.teams || []).forEach((tm) => (tm.players || []).forEach((p) => {
-      if (p.wiki) set.add(String(p.wiki).toLowerCase().trim());
-      if (p.name) set.add(String(p.name).toLowerCase().trim());
+      if (p.wiki) set.add(`w:${String(p.wiki).toLowerCase().trim()}`);
+      if (p.name) {
+        set.add(`n:${String(p.name).toLowerCase().trim()}`);
+        const base = normalizeLeagueBaseName(p.name);
+        if (base.length >= 4) set.add(`b:${base}`);
+      }
     }));
     return set;
+  }
+  function isLeaguePlayerDrafted(drafted, p) {
+    if (!p) return false;
+    if (p.wiki && drafted.has(`w:${String(p.wiki).toLowerCase().trim()}`)) return true;
+    if (p.name) {
+      if (drafted.has(`n:${String(p.name).toLowerCase().trim()}`)) return true;
+      const base = normalizeLeagueBaseName(p.name);
+      if (base.length >= 4 && drafted.has(`b:${base}`)) return true;
+    }
+    return false;
   }
   const ROLE_BUDGET_SHARES_5V5 = { FWD: 0.44, MID: 0.22, DEF: 0.2, GK: 0.14 };
   function clearLocalBotTimer() {
@@ -198,13 +215,12 @@
     const countForRole = slot.role === "FWD" ? 2 : 1;
     const targetPrice = cap > 0 ? cap * share / countForRole : 999;
     const eligible = catalog.filter((p) => {
-      if (drafted.has(String(p.name || "").toLowerCase().trim())) return false;
-      if (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) return false;
+      if (isLeaguePlayerDrafted(drafted, p)) return false;
       if (!matchesPool(p, data.draftPool)) return false;
       if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
       return true;
     });
-    const fallbackPool = eligible.length ? eligible : catalog.filter((p) => !drafted.has(String(p.name || "").toLowerCase().trim()) && matchesPool(p, data.draftPool));
+    const fallbackPool = eligible.length ? eligible : catalog.filter((p) => !isLeaguePlayerDrafted(drafted, p) && matchesPool(p, data.draftPool));
     const exact = fallbackPool.filter((p) => p.pos === slot.pos);
     const sameRole = fallbackPool.filter((p) => p.role === slot.role);
     const list = (exact.length ? exact : sameRole.length ? sameRole : fallbackPool).slice();
@@ -401,7 +417,7 @@
       if ((_a2 = data.seats[slot.seatIdx]) == null ? void 0 : _a2.isBot) return;
       const p = payload.player;
       const drafted = localDraftedKeys(data);
-      if (drafted.has(String(p.name || "").toLowerCase().trim()) || p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) {
+      if (isLeaguePlayerDrafted(drafted, p)) {
         (_c = (_b2 = appBridge()) == null ? void 0 : _b2.showBanner) == null ? void 0 : _c.call(_b2, `${p.name} is already drafted!`, "error");
         return;
       }
@@ -921,8 +937,7 @@ ${url}`;
     const maxSpend = slot ? maxSpendableForSeat(league, slot.seatIdx) : null;
     const ok = (p) => {
       if (!p) return false;
-      if (drafted.has(String(p.name || "").toLowerCase().trim())) return false;
-      if (p.wiki && drafted.has(String(p.wiki).toLowerCase().trim())) return false;
+      if (isLeaguePlayerDrafted(drafted, p)) return false;
       if (!matchesPool(p, activePool)) return false;
       if (maxSpend !== null && budgetPrice(p.ovr) > maxSpend) return false;
       return true;

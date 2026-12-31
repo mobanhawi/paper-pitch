@@ -668,6 +668,15 @@ def normalize_key(text: str) -> str:
     return cleaned.strip()
 
 
+_ERA_SUFFIX_RE = re.compile(r"\s*\([^)]*\)\s*$")
+
+
+def normalize_player_base_key(text: str) -> str:
+    """Normalize a player's name with trailing era/club parentheticals stripped."""
+    stripped = _ERA_SUFFIX_RE.sub("", str(text or "")).strip()
+    return normalize_key(stripped)
+
+
 def clamp_float(value: Any, lo: float, hi: float, default: float) -> float:
     if isinstance(value, bool):
         return default
@@ -1182,10 +1191,13 @@ def assign_seat(
 def is_player_banned(room: dict[str, Any], name: str, wiki: str = "") -> dict[str, Any] | None:
     norm_name = normalize_key(name)
     norm_wiki = normalize_key(wiki)
+    base_key = normalize_player_base_key(name)
     for b in room.get("bans") or []:
         if norm_wiki and b.get("wiki") and normalize_key(b["wiki"]) == norm_wiki:
             return b
         if norm_name and normalize_key(b.get("name", "")) == norm_name:
+            return b
+        if len(base_key) >= 4 and normalize_player_base_key(b.get("name", "")) == base_key:
             return b
     return None
 
@@ -1198,6 +1210,7 @@ def find_clash_team(
 ) -> str | None:
     norm_name = normalize_key(name)
     norm_wiki = normalize_key(wiki)
+    base_key = normalize_player_base_key(name)
     for t_idx, team in enumerate(room["teams"]):
         for p_idx, p in enumerate(team["players"]):
             if exclude is not None and exclude == (t_idx, p_idx):
@@ -1205,6 +1218,8 @@ def find_clash_team(
             if norm_wiki and p.get("wiki") and normalize_key(p["wiki"]) == norm_wiki:
                 return team["name"]
             if norm_name and normalize_key(p.get("name", "")) == norm_name:
+                return team["name"]
+            if len(base_key) >= 4 and normalize_player_base_key(p.get("name", "")) == base_key:
                 return team["name"]
     return None
 
@@ -1524,6 +1539,17 @@ def build_snapshot(
     ):
         vis_last_event = {**raw_last_event, "detail": "Confidential intel used"}
 
+    taken_managers: list[str] = []
+    taken_stadiums: list[str] = []
+    if viewer_role in {"red", "blue"}:
+        opp_idx = 0 if viewer_role == "red" else 1
+        opp_mgr = str(room["teams"][opp_idx].get("manager") or "").strip().lower()
+        opp_std = str(room["teams"][opp_idx].get("stadium") or "").strip().lower()
+        if opp_mgr:
+            taken_managers.append(opp_mgr)
+        if opp_std:
+            taken_stadiums.append(opp_std)
+
     series = room["series"]
     return {
         "code": room["code"],
@@ -1537,6 +1563,8 @@ def build_snapshot(
         "budgetCap": int(room.get("budgetCap", 0)),
         "warOfNerves": bool(room.get("warOfNerves", True)),
         "forceNeutralVenue": bool(room.get("forceNeutralVenue", False)),
+        "takenManagers": taken_managers,
+        "takenStadiums": taken_stadiums,
         "poolLocked": bool(room["draftStep"] > 0),
         "totalPicks": TOTAL_DRAFT_PICKS,
         "numGames": room["numGames"],
@@ -1708,6 +1736,9 @@ def apply_action(
             mgr = str(payload.get("manager") or "").strip().lower()
             if not _SLUG_RE.match(mgr):
                 return {"kind": "error", "message": "Invalid manager choice."}
+            opp_mgr = str(room["teams"][1 - my_team_idx].get("manager") or "").strip().lower()
+            if mgr and opp_mgr and mgr == opp_mgr:
+                return {"kind": "error", "message": "That coach is already taken by the other team! Pick another coach."}
             room["teams"][my_team_idx]["manager"] = mgr
         if "stadium" in payload:
             if room["teams"][my_team_idx].get("stadiumLocked"):
@@ -1715,6 +1746,9 @@ def apply_action(
             std = str(payload.get("stadium") or "").strip().lower()
             if not _SLUG_RE.match(std):
                 return {"kind": "error", "message": "Invalid stadium choice."}
+            opp_std = str(room["teams"][1 - my_team_idx].get("stadium") or "").strip().lower()
+            if std and opp_std and std == opp_std:
+                return {"kind": "error", "message": "That stadium is already taken by the other team! Pick another stadium."}
             room["teams"][my_team_idx]["stadium"] = std
         if "tactic" not in payload and "manager" not in payload and "stadium" not in payload:
             return {"kind": "error", "message": "Invalid tactic choice."}

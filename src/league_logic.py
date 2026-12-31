@@ -26,6 +26,7 @@ from room_logic import (
     VALID_POSITIONS,
     clamp_int,
     normalize_key,
+    normalize_player_base_key,
     normalize_room_code,
     player_matches_pool,
     random_seed,
@@ -216,11 +217,14 @@ def create_league_state(
 def _find_league_clash(league: dict[str, Any], name: str, wiki: str = "") -> str | None:
     norm_name = normalize_key(name)
     norm_wiki = normalize_key(wiki)
+    base_key = normalize_player_base_key(name)
     for team in league["teams"]:
         for p in team["players"]:
             if norm_wiki and p.get("wiki") and normalize_key(p["wiki"]) == norm_wiki:
                 return team["name"]
             if norm_name and normalize_key(p.get("name", "")) == norm_name:
+                return team["name"]
+            if len(base_key) >= 4 and normalize_player_base_key(p.get("name", "")) == base_key:
                 return team["name"]
     return None
 

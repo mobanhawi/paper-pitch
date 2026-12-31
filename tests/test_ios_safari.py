@@ -340,6 +340,21 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
             page.click('#lockerRoomCard [data-locker-next="3"]')
             page.wait_for_selector('#lockerRoomCard [data-locker-step="3"].is-open', timeout=5_000)
+            # Expand all coaches & stadiums and verify AI's chosen coach & stadium are disabled/taken
+            if page.locator("#btnToggleAllManagers").is_visible():
+                page.click("#btnToggleAllManagers")
+            if page.locator("#btnToggleAllStadiums").is_visible():
+                page.click("#btnToggleAllStadiums")
+            self.assertGreaterEqual(
+                page.locator("#managerPickerStrip .mgr-card.is-taken[disabled]").count(),
+                1,
+                "AI's chosen coach must be disabled & marked Taken for the other team",
+            )
+            self.assertGreaterEqual(
+                page.locator("#stadiumPickerStrip .std-card.is-taken[disabled]").count(),
+                1,
+                "AI's chosen stadium must be disabled & marked Taken for the other team",
+            )
             page.click("#btnLockerKickoff")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             # Unused War of Nerves card appears as inline banner inside Pre-Match Studio (no extra modal)

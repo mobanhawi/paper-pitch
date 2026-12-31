@@ -476,9 +476,11 @@
     if (!mgState.localBans.length) return null;
     const nName = normKey(candidateName);
     const nWiki = normKey(candidateWiki);
+    const nBase = normKey(String(candidateName || "").replace(/\s*\([^)]*\)\s*$/, ""));
     for (const b of mgState.localBans) {
       if (nWiki && b.wiki && normKey(b.wiki) === nWiki) return b;
       if (nName && b.name && normKey(b.name) === nName) return b;
+      if (nBase.length >= 4 && b.name && normKey(String(b.name).replace(/\s*\([^)]*\)\s*$/, "")) === nBase) return b;
     }
     return null;
   }
@@ -1170,7 +1172,7 @@
       const myMgr = ((_f = (_e = (_d = ctx.matchup) == null ? void 0 : _d.teams) == null ? void 0 : _e[activeTeamIdx]) == null ? void 0 : _f.manager) || "";
       const oppTac = opp.tactic || "auto";
       const clashing = managers.filter((m) => m.id !== opp.manager && m.id !== myMgr && m.signatureStyle !== oppTac);
-      const pool = clashing.length ? clashing : managers.filter((m) => m.id !== opp.manager);
+      const pool = clashing.length ? clashing : managers.filter((m) => m.id !== opp.manager && m.id !== myMgr);
       if (pool.length) {
         const picked = pool[Math.floor(Math.random() * pool.length)];
         opp.manager = picked.id;

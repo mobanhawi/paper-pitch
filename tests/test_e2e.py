@@ -179,21 +179,36 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Start Ahwa Pass & Play draft -> opens 2-turn 1-Star Ban Round
+            # 1. Start Ahwa Pass & Play -> Step 0 Match Setup (phase-isolated) -> Start Draft -> 2-turn Ban Round
             page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            self.assertEqual(page.locator("#ahwaSetupPoolGrid [data-setup-pool]").count(), 8)
+            self.assertFalse(page.locator("#draftBar").is_visible())
+            self.assertFalse(page.locator("#lockerRoomCard").is_visible())
+            self.assertFalse(page.locator("#preKickoffSummaryBar").is_visible())
+            page.click("#btnAhwaStartDraft")
+
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
             first_ban_chip = page.locator("#draftBanPanel .ban-pick-chip").first
             banned_label = first_ban_chip.inner_text().replace("🚫", "").strip()
             banned_name = banned_label.split("\n")[0].strip()
             first_ban_chip.click()
-            # Turn 2 (Red): Skip ban to reveal simultaneously and open Pick #1
+            # 2P privacy curtain between Blue Ban (1/2) and Red Ban (2/2)
+            page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
+            page.click("#btnPassHandoffReady")
+            # Turn 2 (Red): Blue's already-banned star must be excluded from Red's ban choices
+            red_ban_chips = page.locator("#draftBanPanel .ban-pick-chip").all_inner_texts()
+            self.assertFalse(any(banned_name in txt for txt in red_ban_chips), f"Blue's banned star {banned_name!r} should be excluded from Red's ban chips")
             page.wait_for_selector("#btnLocalSkipAllBans", timeout=5_000)
             page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftBannedStrip:not(.hidden)", timeout=5_000)
             self.assertIn(banned_name, page.locator("#draftBannedStrip").inner_text())
 
-            # 2. War of Nerves (حرب الأعصاب) shuffled 4-card draw + ownership/opp status/privacy toggle
+            # 2. War of Nerves (حرب الأعصاب) starts collapsed behind compact pill during drafting -> open drawer -> draw & Hide/Peek
+            page.wait_for_selector("#btnToggleMindGamesDrawer", state="visible", timeout=8_000)
+            self.assertFalse(page.locator("#draftMindGamesBar").is_visible())
+            page.click("#btnToggleMindGamesDrawer")
             page.wait_for_selector("#draftMindGamesBar:not(.hidden) [data-mg-draw]", timeout=8_000)
             self.assertTrue(page.locator("#draftMindGamesBar .mg-owner-pill").is_visible())
             self.assertTrue(page.locator("#draftMindGamesBar .mg-opp-status").is_visible())
@@ -217,52 +232,61 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             # 3. Quick Fill rest of the 22 picks (and verify banned star was NEVER drafted!)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            self.assertIn("Open Locker Room", page.locator("#btnDraftKickoff").inner_text())
             roster_text = page.locator("#rosterListA").inner_text() + " " + page.locator("#rosterListB").inner_text()
             self.assertNotIn(banned_name, roster_text, f"Banned player {banned_name!r} must be excluded from Quick Fill")
 
-            # 3b. Coaching Tactics, 38-Coach & 21-Stadium pickers (identical filters) + zero Custom buttons
+            # 3b. Unified Guided 4-Step Locker Room (Blue isolated first -> Lock & Hand to Red -> Red isolated -> Kick Off)
             self.assertEqual(page.locator("#btnAddTeamA, #btnAddTeamB").count(), 0, "Custom player buttons must be removed")
-            page.wait_for_selector("#tacticPickerPanel:not(.hidden)", timeout=5_000)
+            page.wait_for_selector("#lockerRoomCard:not(.hidden)", timeout=5_000)
+            # Duplicate captain dropdowns must NOT exist in checklist
+            self.assertEqual(page.locator("#captainSelectA, #captainSelectB").count(), 0)
+            # Clicking Lock Blue before picking Blue Captain MUST show inline toast and block handoff
+            page.click("#btnLockBlueHandToRed")
+            page.wait_for_selector("#lockerInlineToast:not(.hidden)", timeout=5_000)
+            self.assertIn("Captain", page.locator("#lockerInlineToast").inner_text())
+
+            # Sub-step 1: Blue Captain only (Red chips hidden in 2P privacy) -> picking auto-opens Sub-step 2
+            self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').count(), 0)
+            page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
+
+            # Sub-step 2: Formation & Tactics
+            self.assertTrue(page.locator("#lockerFormationSwitcher").is_visible())
             self.assertEqual(page.locator("#tacticCardGrid .tactic-drain-badge").count(), 6)
             self.assertEqual(page.locator("#tacticCardGrid .tactic-fit-badge").count(), 6)
-            self.assertEqual(page.locator("#managerPickerWrap [data-manager-cat]").count(), 6)
-            self.assertEqual(page.locator("#stadiumPickerWrap [data-stadium-cat]").count(), 6)
-            self.assertGreaterEqual(page.locator("#managerPickerStrip [data-manager-id]").count(), 35)
-            self.assertGreaterEqual(page.locator("#stadiumPickerStrip [data-stadium-id]").count(), 20)
-            self.assertTrue(page.locator("#teamAFitPill").is_visible())
-            self.assertTrue(page.locator("#teamBFitPill").is_visible())
             page.locator('#tacticCardGrid [data-tactic-value="counter_attack"]').click()
             page.wait_for_selector('#tacticCardGrid [data-tactic-value="counter_attack"].is-selected', timeout=5_000)
-            self.assertIn("Counter", page.locator("#teamATacticBtn").inner_text())
 
-            # Pick a coach & stadium for Blue and confirm both apply cleanly
+            # Sub-step 3: Coach & Stadium default to Top 5 Best-Fit + expandable to all 38/21
+            page.click('#lockerRoomCard [data-locker-toggle="3"]')
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="3"].is-open', timeout=5_000)
+            self.assertEqual(page.locator("#managerPickerWrap [data-manager-cat]").count(), 6)
+            self.assertEqual(page.locator("#stadiumPickerWrap [data-stadium-cat]").count(), 6)
+            self.assertLessEqual(page.locator("#managerPickerStrip [data-manager-id]").count(), 5)
+            self.assertLessEqual(page.locator("#stadiumPickerStrip [data-stadium-id]").count(), 5)
+            page.click("#btnToggleAllManagers")
+            page.click("#btnToggleAllStadiums")
+            self.assertGreaterEqual(page.locator("#managerPickerStrip [data-manager-id]").count(), 35)
+            self.assertGreaterEqual(page.locator("#stadiumPickerStrip [data-stadium-id]").count(), 20)
             page.locator('#managerPickerStrip [data-manager-id="hassan_shehata"]').click()
             page.locator('#stadiumPickerStrip [data-stadium-id="borg_el_arab"]').click()
 
-            # 3c. Unified Pre-Kickoff Matchday Checklist renders all 5 sections + Forced Captain gate blocks kickoff first
-            page.wait_for_selector("#preKickoffSummaryBar", timeout=5_000)
-            self.assertTrue(page.locator("#preKickoffSummaryBar").is_visible())
-            for sec in ("formation", "tactic", "captain", "trumps", "bans"):
-                sec_loc = page.locator(f'#preKickoffSummaryBar [data-pk-section="{sec}"]')
-                self.assertEqual(sec_loc.count(), 1, f"Missing pre-kickoff section: {sec}")
-                self.assertTrue(len(sec_loc.inner_text().strip()) > 3, f"Empty pre-kickoff section: {sec}")
-
-            # Clicking Kick Off before picking captains MUST stay blocked on #captainChoicePrompt
-            page.wait_for_selector("#captainChoicePrompt:not(.hidden)", timeout=5_000)
-            page.click("#btnSimulate")
-            self.assertTrue("hidden" in (page.locator("#expertAnalysisModal").get_attribute("class") or ""))
-            # Pick Captain for Blue (team 0) and Red (team 1)
-            page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
+            # Lock Blue Setup -> Pass Phone curtain -> Red isolated Locker Room
+            page.click("#btnLockBlueHandToRed")
+            page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
+            page.click("#btnPassHandoffReady")
+            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=5_000)
+            self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').count(), 0)
             page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
-            page.wait_for_selector("#captainChoicePrompt.hidden", state="attached", timeout=5_000)
 
-            # 4. Hardcoded 100-game series -> War of Nerves Nudge -> Pre-Match Expert Analysis modal -> Kick Off
+            # 4. 100-game series -> Pre-Match Studio opens directly (embedded Trump callout, no #trumpNudgeModal!) -> Kick Off
             self.assertEqual(page.locator("#numGamesInput").input_value(), "100")
             self.assertEqual(page.locator("#numGamesInput").get_attribute("type"), "hidden")
-            page.click("#btnSimulate")
-            page.wait_for_selector("#trumpNudgeModal:not(.hidden)", timeout=5_000)
-            page.click("#btnTrumpNudgeSkip")
+            page.click("#btnLockerKickoff")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator("#trumpNudgeModal").evaluate("el => el.classList.contains('hidden')"))
+            self.assertTrue(page.locator("#studioTrumpCallout").is_visible(), "Expected optional War of Nerves banner inside Pre-Match Studio")
             self.assertEqual(page.locator("#expertAnalysisModal .ea-duel-card").count(), 3)
             odds_sum = page.evaluate(
                 """() => {
@@ -277,12 +301,16 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             # Click Kick Off inside Expert Analysis modal -> launches live simulation theater
             page.click("#btnExpertKickoff")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator('#matchFlowStepper [data-flow-step="kickoff"]').evaluate("el => el.classList.contains('is-active')"))
 
-            # Skip animation to settle results quickly and verify Outcome Modal + Results + El3alamy stamp
+            # Skip animation to settle results quickly and verify Outcome Modal + Results + El3alamy stamp + Post-Match CTAs
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultsSection:not(.hidden)", timeout=15_000)
             page.wait_for_selector("#resultTitleStamp:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#resultOutcomeModal:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator("#btnOutcomeRematch").is_visible())
+            self.assertTrue(page.locator("#btnOutcomeNewDraft").is_visible())
+            self.assertTrue(page.locator("#btnOutcomeChangeMode").is_visible())
 
             # Verify illustrated winner/loser card loaded with naturalWidth > 0
             page.wait_for_function(
@@ -305,9 +333,12 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertRegex(second_src, r"^/assets/cards/result-(win|lose)-(blue|red)-[12]\.webp$")
             self.assertNotEqual(first_src, second_src)
 
-            # Close outcome modal cleanly
+            # Close outcome modal cleanly & verify Full Report next-step CTAs
             page.click("#btnCloseOutcomeModal")
             page.wait_for_selector("#resultOutcomeModal.hidden", state="attached", timeout=5_000)
+            self.assertTrue(page.locator("#btnResultsRematch").is_visible())
+            self.assertTrue(page.locator("#btnResultsNewDraft").is_visible())
+            self.assertTrue(page.locator("#btnResultsChangeMode").is_visible())
 
             stamp_main = page.locator("#resultTitleStamp .rts-main").inner_text().strip()
             self.assertTrue(len(stamp_main) > 0, "Expected non-empty El3alamy title stamp in #resultTitleStamp")
@@ -410,7 +441,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').count(), 0)
             self.assertGreater(page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').count(), 0)
             page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
-            page.wait_for_selector("#captainChoicePrompt.hidden", state="attached", timeout=5_000)
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="1"].is-done', timeout=5_000)
+            self.assertEqual(page.locator('#captainChoicePrompt .cap-chip.is-selected').count(), 1)
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Daily Tashkeela: {page_errors}")
         finally:
             ctx.close()
@@ -575,15 +607,19 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             # 3. Round 1: post-match Tip Jar MUST stay hidden (not shown every round!)
             page.evaluate("() => localStorage.removeItem('eltashkeela_completed_rounds_v1')")
             page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            page.click("#btnAhwaStartDraft")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
-            page.wait_for_selector("#captainChoicePrompt:not(.hidden)", timeout=5_000)
+            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="0"]', timeout=5_000)
             page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
+            page.click("#btnLockBlueHandToRed")
+            page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
+            page.click("#btnPassHandoffReady")
+            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=5_000)
             page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
-            page.click("#btnSimulate")
-            page.wait_for_selector("#trumpNudgeModal:not(.hidden)", timeout=5_000)
-            page.click("#btnTrumpNudgeSkip")
+            page.click("#btnLockerKickoff")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             page.click("#btnExpertKickoff")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
@@ -594,9 +630,9 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.click("#btnCloseOutcomeModal")
             page.wait_for_selector("#resultOutcomeModal.hidden", state="attached", timeout=5_000)
 
-            # 4. Round 3: seed completed rounds = 2, run another match -> Tip Jar shows!
+            # 4. Round 3: seed completed rounds = 2, click Rematch -> Tip Jar shows!
             page.evaluate("() => localStorage.setItem('eltashkeela_completed_rounds_v1', '2')")
-            page.click("#btnSimulate")
+            page.click("#btnResultsRematch")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
             page.click("#btnExpertKickoff")
             page.wait_for_selector("#simTheater:not(.hidden)", timeout=8_000)
@@ -647,7 +683,12 @@ class ElTashkeelaE2ETests(unittest.TestCase):
 
             # 1. On mobile active draft, #tacticPickerPanel MUST NOT sit above #soccerPitch
             page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            page.click("#btnAhwaStartDraft")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
+            page.click("#btnLocalSkipAllBans")
+            page.wait_for_selector("#draftPickerBody:not(.hidden)", timeout=8_000)
+            self.assertTrue(page.locator("#btnChemXray").is_visible(), "Expected Chem View visible on mobile pitch bar during drafting")
             tactic_hidden_or_below = page.evaluate(
                 """() => {
                     const pitch = document.getElementById('soccerPitch');
@@ -751,11 +792,15 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             page.goto(self.base_url, wait_until="domcontentloaded")
             self._wait_for_wasm_ready(page)
 
-            # 1. Start Ahwa draft -> Ban 1 star -> verify banned strip visible
+            # 1. Start Ahwa draft -> Step 0 -> Ban 1 star (with 2P handoff) -> verify banned strip visible
             page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            page.click("#btnAhwaStartDraft")
             page.wait_for_selector("#draftBar:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#draftBanPanel:not(.hidden) .ban-pick-chip", timeout=8_000)
             page.locator("#draftBanPanel .ban-pick-chip").first.click()
+            page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
+            page.click("#btnPassHandoffReady")
             page.wait_for_selector("#btnLocalSkipAllBans", timeout=5_000)
             page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftBannedStrip:not(.hidden)", timeout=5_000)
@@ -770,11 +815,17 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             for pos in gk_positions:
                 self.assertEqual(pos, "GK", f"Budget Gem / GK slot must only suggest GK players, got {gk_positions!r}")
 
-            # 3. Quick fill -> verify High Press vs Park the Bus shows tactical edge (not Even)
+            # 3. Quick fill -> verify High Press vs Park the Bus shows tactical edge (not Even) in Locker Room
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
+            page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').first.click()
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
             page.locator('#tacticCardGrid [data-tactic-value="high_press"]').click()
-            page.click("#teamBTacticBtn")
+            page.click("#btnLockBlueHandToRed")
+            page.wait_for_selector("#passHandoffOverlay:not(.hidden)", timeout=5_000)
+            page.click("#btnPassHandoffReady")
+            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
             page.locator('#tacticCardGrid [data-tactic-value="park_the_bus"]').click()
             edge_text = page.locator("#tacticMatchupBadge").inner_text()
             self.assertNotIn("Even", edge_text, f"High Press vs Park the Bus must show directional edge, got {edge_text!r}")
@@ -797,14 +848,20 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             self._wait_for_wasm_ready(page)
 
             page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
             page.wait_for_selector("#ahwaOpponentBar:not(.hidden)", timeout=8_000)
 
-            # Switch to vs Ahwa AI (1P) and pick El Hafez persona
+            # Switch to vs Ahwa AI (1P) and pick El Hafez persona in Step 0 -> Start Draft
             page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
             page.wait_for_selector("#ahwaPersonaGroup:not(.hidden)", timeout=5_000)
             page.click('#ahwaOpponentBar [data-ahwa-persona="el_hafez"]')
+            page.click("#btnAhwaStartDraft")
 
-            # Wait for AI to finish Blue's ban turn automatically and hand ban Turn 2 to human
+            # Wait for AI to finish Blue's mystery ban and hand ban Turn 2 to human
+            page.wait_for_function(
+                "() => (document.getElementById('draftTurnTitle')?.textContent || '').includes('AI banned 1 mystery star')",
+                timeout=8_000,
+            )
             page.wait_for_selector("#draftBanQuickPicks:not(.hidden) .ban-pick-chip", timeout=5_000)
             page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftQuickPicks .candidate-card, #draftWaitingOpponent:not(.hidden)", timeout=8_000)
@@ -812,7 +869,8 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             # Quick fill remaining draft -> verify AI Team 0 captain is auto-confirmed while human picks Red captain
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=10_000)
-            self.assertTrue(page.locator("#captainChoicePrompt:not(.hidden)").count() >= 0)
+            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=5_000)
+            self.assertEqual(page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').count(), 0)
             self.assertEqual(page_errors, [], f"Uncaught JS pageerrors in Ahwa AI test: {page_errors}")
         finally:
             ctx.close()
@@ -1015,6 +1073,12 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             )
 
             page.locator("#btnDraftTeams").evaluate("el => el.click()")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            # Pick vs Ahwa AI (1P) & 1-Match Final right in Step 0, then Start Draft
+            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            page.click('#ahwaSetupCard [data-setup-series="1"]')
+            page.click("#btnAhwaStartDraft")
+
             page.wait_for_selector("#draftBanPanel:not(.hidden)", timeout=8_000)
             self.assertFalse(
                 page.locator("#btnToggleDraftBudget").is_disabled(),
@@ -1033,8 +1097,7 @@ class ElTashkeelaE2ETests(unittest.TestCase):
             if after_budget == "true":
                 page.click("#btnToggleDraftBudget")
 
-            # 2. Switch to vs Ahwa AI (1P) and verify Fog-of-War & Pass-and-Play boundaries
-            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            # 2. Verify vs Ahwa AI (1P) Fog-of-War & Pass-and-Play boundaries in Unified Locker Room
             page.wait_for_selector("#btnDraftAutoFill:not(.hidden)", timeout=5_000)
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=12_000)
@@ -1044,25 +1107,27 @@ class ElTashkeelaE2ETests(unittest.TestCase):
                 0,
                 "#btnLockPassTactic must be hidden in vs Ahwa AI mode",
             )
-            cap_a_txt = page.locator("#captainSelectA").inner_text()
-            self.assertIn("Hidden AI Captain", cap_a_txt, "Blue AI captain must stay masked before reveal")
             self.assertTrue(
-                page.locator('#tacticTeamTabs [data-tactic-team="0"]').evaluate("el => el.classList.contains('hidden')"),
-                "Blue tactic tab must be hidden in vs Ahwa AI mode",
+                page.locator("#btnLockBlueHandToRed").evaluate("el => el.classList.contains('hidden')"),
+                "#btnLockBlueHandToRed must be hidden in vs Ahwa AI mode",
+            )
+            self.assertEqual(
+                page.locator('#captainChoicePrompt [data-pick-captain-team="0"]').count(),
+                0,
+                "Blue AI captain chips must stay hidden before reveal",
             )
 
-            # 3. Ahwa 1-Match Final format selector updates numGamesInput & CTA
-            page.wait_for_selector("#ahwaSeriesFormatBar:not(.hidden)", timeout=5_000)
-            page.click('#ahwaSeriesFormatBar [data-series-n="1"]')
+            # 3. Step 0 1-Match Final format persists into numGamesInput
             self.assertEqual(page.locator("#numGamesInput").input_value(), "1")
-            self.assertIn("1-Match Final", page.locator("#btnSimulateLabel").inner_text())
 
-            # 4. Formation round-trip 4-3-3 -> 3-5-2 -> 4-3-3 preserves GK & natural forwards
+            # 4. Formation round-trip 4-3-3 -> 3-5-2 -> 4-3-3 in Locker Room Sub-step 2 preserves GK & natural forwards
+            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.wait_for_selector('#lockerRoomCard [data-locker-step="2"].is-open', timeout=5_000)
             initial_gk = page.evaluate(
-                "() => window.ElTashkeelaApp ? null : document.querySelector('#rosterListB .roster-row .roster-name')?.innerText"
+                "() => document.querySelector('#rosterListB .roster-row .roster-name')?.innerText"
             )
-            page.click('#preKickoffSummaryBar [data-pk-form="3-5-2"]')
-            page.click('#preKickoffSummaryBar [data-pk-form="4-3-3"]')
+            page.click('#lockerFormationSwitcher [data-locker-form="3-5-2"]')
+            page.click('#lockerFormationSwitcher [data-locker-form="4-3-3"]')
             after_gk = page.evaluate(
                 "() => document.querySelector('#rosterListB .roster-row .roster-name')?.innerText"
             )

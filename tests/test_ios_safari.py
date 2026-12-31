@@ -227,21 +227,44 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             self.assertGreaterEqual(metrics["hostInputFs"], 16.0, "Inputs must be >=16px to prevent iOS Safari zoom")
             self.assertLessEqual(metrics["overflow"], 2, f"iPhone horizontal overflow: {metrics}")
 
-            # 2. Ahwa Mode Entry UX on iPhone
+            # 2. Ahwa Mode Step 0 Setup & Phase Isolation on iPhone
             page.click("#btnDraftTeams")
+            page.wait_for_selector("#ahwaSetupCard:not(.hidden)", timeout=8_000)
+            # All 8 league pools are visible in Step 0 before locking; future phases stay hidden
+            self.assertEqual(page.locator("#ahwaSetupPoolGrid [data-setup-pool]").count(), 8)
+            self.assertFalse(page.locator("#draftBar").is_visible())
+            self.assertFalse(page.locator("#lockerRoomCard").is_visible())
+            self.assertFalse(page.locator("#preKickoffSummaryBar").is_visible())
+            self.assertGreaterEqual(
+                page.locator("#setupTimerSelect").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
+                16.0,
+            )
+            # Pick vs Ahwa AI (1P) + 1-Match Final right in Step 0, then Start Draft
+            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            page.click('#ahwaSetupCard [data-setup-series="1"]')
+            page.click("#btnAhwaStartDraft")
+
+            # Phase 1 (Ban): 1P mystery ban subtitle + Ban search input >= 16px
             page.wait_for_selector("#draftBanPanel:not(.hidden)", timeout=8_000)
-            # Empty Locker Room & Checklist stay hidden while squads have 0 players
-            self.assertTrue(page.locator("#tacticPickerPanel").evaluate("el => el.classList.contains('hidden')"))
-            self.assertTrue(page.locator("#preKickoffSummaryBar").evaluate("el => el.classList.contains('hidden')"))
-            # Ban search input is visible AND >= 16px
+            page.wait_for_function(
+                "() => (document.getElementById('draftTurnTitle')?.textContent || '').includes('AI banned 1 mystery star')",
+                timeout=8_000,
+            )
             self.assertTrue(page.locator("#draftBanSearchInput").is_visible())
             self.assertGreaterEqual(
                 page.locator("#draftBanSearchInput").evaluate("el => parseFloat(getComputedStyle(el).fontSize)"),
                 16.0,
             )
+            self.assertFalse(page.locator("#lockerRoomCard").is_visible())
+
             # 1-tap Skip Bans jumps straight into Pick #1 with #draftBar ABOVE #soccerPitch
             page.click("#btnLocalSkipAllBans")
             page.wait_for_selector("#draftPickerBody:not(.hidden)", timeout=8_000)
+            # War of Nerves starts collapsed behind compact drawer pill during drafting
+            page.wait_for_selector("#btnToggleMindGamesDrawer", state="visible", timeout=5_000)
+            self.assertFalse(page.locator("#draftMindGamesBar").is_visible())
+            # Chem View button stays visible on mobile pitch toolbar
+            self.assertTrue(page.locator("#btnChemXray").is_visible())
             order_check = page.evaluate(
                 """() => {
                     const bar = document.getElementById('draftBar').getBoundingClientRect();
@@ -255,33 +278,42 @@ class IOSSafariWebKitE2ETests(unittest.TestCase):
             self.assertGreaterEqual(order_check["searchFs"], 16.0)
             self.assertGreaterEqual(order_check["timerFs"], 16.0)
 
-            # 3. Switch to vs Ahwa AI, Quick Fill, verify +7 chemistry legend & 1-Match Final runs 1 game + 45' Halftime!
-            page.click('#ahwaOpponentBar [data-ahwa-mode="ai"]')
+            # 3. Quick Fill -> Guided Locker Room -> 1-Match Final runs 1 game + 45' Halftime!
             page.click("#btnDraftAutoFill")
             page.wait_for_selector("#draftCompleteBanner:not(.hidden)", timeout=12_000)
-            page.wait_for_selector("#ahwaSeriesFormatBar:not(.hidden)", timeout=5_000)
+            self.assertIn("Open Locker Room", page.locator("#btnDraftKickoff").inner_text())
+            page.wait_for_selector("#lockerRoomCard:not(.hidden)", timeout=8_000)
 
             chem_legend = page.locator("#pitchChemLegend").inner_text()
             self.assertIn("+7", chem_legend, f"Expected +7 in chemistry legend, got: {chem_legend!r}")
 
-            # Pick captain, select 1-Match Final, kick off -> must open 45' Halftime modal!
-            page.wait_for_selector("#captainChoicePrompt .cap-chip", timeout=8_000)
-            page.locator("#captainChoicePrompt .cap-chip").first.click()
-            page.click('#ahwaSeriesFormatBar [data-series-n="1"]')
-            page.click("#btnSimulate")
-            # Dismiss trump nudge if shown
-            try:
-                page.wait_for_selector("#trumpNudgeModal:not(.hidden)", timeout=2_000)
-                page.click("#btnTrumpNudgeSkip")
-            except Exception:
-                pass
+            # Clicking Preview & Kick Off without Captain shows inline toast
+            page.click("#btnLockerKickoff")
+            page.wait_for_selector("#lockerInlineToast:not(.hidden)", timeout=5_000)
+            self.assertIn("Captain", page.locator("#lockerInlineToast").inner_text())
+
+            # Pick Red Captain -> opens Sub-step 2 automatically -> Kick Off straight to Pre-Match Studio
+            page.wait_for_selector('#captainChoicePrompt [data-pick-captain-team="1"]', timeout=8_000)
+            page.locator('#captainChoicePrompt [data-pick-captain-team="1"]').first.click()
+            page.click("#btnLockerKickoff")
             page.wait_for_selector("#expertAnalysisModal:not(.hidden)", timeout=8_000)
+            # Unused War of Nerves card appears as inline banner inside Pre-Match Studio (no extra modal)
+            self.assertTrue(page.locator("#trumpNudgeModal").evaluate("el => el.classList.contains('hidden')"))
             page.click("#btnExpertKickoff")
             page.wait_for_selector("#halftimeAdjustModal:not(.hidden)", timeout=20_000)
             page.click("#btnHalftimeResume")
             page.wait_for_selector("#halftimeAdjustModal", state="hidden", timeout=5_000)
             page.click("#btnSkipSim")
             page.wait_for_selector("#resultsSection:not(.hidden)", timeout=10_000)
+            # Stepper remains visible and highlights Step 4 (Kick Off)
+            self.assertTrue(page.locator('#matchFlowStepper [data-flow-step="kickoff"]').evaluate("el => el.classList.contains('is-active')"))
+            # Close outcome modal if shown and verify post-match next-step CTAs
+            if page.locator("#btnCloseOutcomeModal").is_visible():
+                self.assertTrue(page.locator("#btnOutcomeRematch").is_visible())
+                page.click("#btnCloseOutcomeModal")
+            self.assertTrue(page.locator("#btnResultsRematch").is_visible())
+            self.assertTrue(page.locator("#btnResultsNewDraft").is_visible())
+            self.assertTrue(page.locator("#btnResultsChangeMode").is_visible())
             total_played = page.evaluate("() => window.ElTashkeelaApp ? document.querySelector('#numGamesInput')?.value : ''")
             self.assertEqual(total_played, "1", "1-Match Final must simulate exactly 1 match, not 100")
 

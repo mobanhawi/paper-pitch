@@ -1369,3 +1369,35 @@ html[dir="rtl"] .result-outcome-stamp {
     grid-template-columns: 1fr;
   }
 }
+
+/* Live stamina gassed state (<55%) */
+.stamina-fill.is-gassed {
+  background: linear-gradient(90deg, #b91c1c, #ef4444, #f97316) !important;
+  animation: stamGassedPulse 0.9s ease-in-out infinite;
+}
+
+.stamina-row.is-gassed .stamina-val {
+  color: #b91c1c;
+  font-weight: 900;
+}
+
+.stamina-gassed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.1rem 0.38rem;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1.5px solid #991b1b;
+  font-size: 0.62rem;
+  font-weight: 900;
+  white-space: nowrap;
+  flex-shrink: 0;
+  animation: stamGassedPulse 0.95s ease-in-out infinite;
+}
+
+@keyframes stamGassedPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.72; transform: scale(0.98); }
+}

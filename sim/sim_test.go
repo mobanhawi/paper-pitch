@@ -895,3 +895,143 @@ func TestCaptainBoostAndBuryImpact(t *testing.T) {
 	}
 }
 
+func TestStaminaAdvantagePunishesGassedSquadLate(t *testing.T) {
+	// 1. Style-of-play drain comparison on identical XIs:
+	//    high_press MUST finish significantly more drained than park_the_bus.
+	pressXI := makeUniformXI("PressXI", 85, 82, 82, 82, 82, 82, 82, 85)
+	busXI := makeUniformXI("BusXI", 85, 82, 82, 82, 82, 82, 82, 85)
+	pressXI.Tactic = TacticHighPress
+	busXI.Tactic = TacticParkTheBus
+	styleRes := SimulateTournament(SimConfig{
+		Teams:      []ResolvedTeam{pressXI, busXI},
+		NumGames:   600,
+		DynamicElo: false,
+		Seed:       40404,
+	})
+	t.Logf("Style Stamina Duel (600 games): HighPress %.1f%% vs ParkTheBus %.1f%% (W:%d D:%d L:%d)",
+		styleRes.Teams[0].AvgEndStamina, styleRes.Teams[1].AvgEndStamina,
+		styleRes.Teams[0].Wins, styleRes.Teams[0].Draws, styleRes.Teams[0].Losses)
+	if styleRes.Teams[0].AvgEndStamina >= styleRes.Teams[1].AvgEndStamina-12.0 {
+		t.Errorf("expected high_press (%.1f%%) to finish at least 12%% lower than park_the_bus (%.1f%%)",
+			styleRes.Teams[0].AvgEndStamina, styleRes.Teams[1].AvgEndStamina)
+	}
+
+	// 2. PHY + Style compounding: Fresh 92-PHY balanced XI vs 58-PHY High Press XI
+	//    must punish the gassed squad late and emit legs_gone / iron_lungs cards.
+	freshXI := makeUniformXI("IronLungs", 85, 82, 82, 82, 82, 82, 92, 85)
+	gassedXI := makeUniformXI("GassedPress", 85, 82, 82, 82, 82, 82, 58, 85)
+	freshXI.Tactic = TacticBalanced
+	gassedXI.Tactic = TacticHighPress
+	res := SimulateTournament(SimConfig{
+		Teams:      []ResolvedTeam{freshXI, gassedXI},
+		NumGames:   600,
+		DynamicElo: false,
+		Seed:       50505,
+	})
+	lateFresh := res.GoalsByPeriod[4].GoalsA + res.GoalsByPeriod[5].GoalsA
+	lateGassed := res.GoalsByPeriod[4].GoalsB + res.GoalsByPeriod[5].GoalsB
+	t.Logf("Fresh vs Gassed (600 games): endStam %.1f%% vs %.1f%% | late 61-90+ goals %d vs %d | W %d vs %d",
+		res.Teams[0].AvgEndStamina, res.Teams[1].AvgEndStamina,
+		lateFresh, lateGassed, res.Teams[0].Wins, res.Teams[1].Wins)
+
+	if res.Teams[0].AvgEndStamina <= res.Teams[1].AvgEndStamina+20.0 {
+		t.Errorf("expected fresh 92-PHY balanced XI (%.1f%%) to dominate end stamina vs gassed 58-PHY high_press XI (%.1f%%)",
+			res.Teams[0].AvgEndStamina, res.Teams[1].AvgEndStamina)
+	}
+	if lateFresh <= lateGassed {
+		t.Errorf("expected fresh squad to score more late goals (61-90'+): %d vs %d", lateFresh, lateGassed)
+	}
+	if res.Teams[0].Wins <= res.Teams[1].Wins {
+		t.Errorf("expected fresh squad (%dW) to outwin gassed squad (%dW)", res.Teams[0].Wins, res.Teams[1].Wins)
+	}
+
+	// Verify legs_gone & iron_lungs broadcast cards fire cleanly across single matches.
+	var sawLegsGone, sawIronLungs, sawDuelWinner bool
+	for i := 1; i <= 120; i++ {
+		one := SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{freshXI, gassedXI},
+			NumGames:   1,
+			DynamicElo: false,
+			Seed:       int64(90000 + i),
+		})
+		for _, c := range one.EventCards {
+			if c.Kind == "legs_gone" {
+				sawLegsGone = true
+				assertValidBilingualCard(t, c)
+			}
+			if c.Kind == "iron_lungs" {
+				sawIronLungs = true
+				assertValidBilingualCard(t, c)
+			}
+			if c.Kind == "duel_winner" {
+				sawDuelWinner = true
+				assertValidBilingualCard(t, c)
+			}
+		}
+		if sawLegsGone && sawIronLungs && sawDuelWinner {
+			break
+		}
+	}
+	if !sawLegsGone {
+		t.Errorf("expected at least one legs_gone card across 120 fresh-vs-gassed matches")
+	}
+	if !sawIronLungs {
+		t.Errorf("expected at least one iron_lungs card across 120 fresh-vs-gassed matches")
+	}
+	if !sawDuelWinner {
+		t.Errorf("expected at least one duel_winner card across 120 matches")
+	}
+}
+
+func TestExpertAnalysisOptaPreview(t *testing.T) {
+	teamA := makeUniformXI("Blue Eagles", 87, 86, 85, 84, 86, 84, 90, 87)
+	teamB := makeUniformXI("Red Wolves", 84, 80, 81, 80, 81, 80, 62, 83)
+	teamA.Tactic = TacticParkTheBus
+	teamB.Tactic = TacticHighPress
+	teamA.Players[10].OVR = 93
+	teamA.Players[10].IsCaptain = true
+	teamA.CaptainID = teamA.Players[10].ID
+	teamB.Players[10].OVR = 82
+	teamB.Players[10].IsCaptain = true
+	teamB.CaptainID = teamB.Players[10].ID
+
+	ea := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{teamA, teamB}})
+	t.Logf("ExpertAnalysis: %d%% / %d%% / %d%% | xG %.2f - %.2f | Proj %d-%d | FIT %d (%s) vs %d (%s) | Duels=%d",
+		ea.WinProbA, ea.DrawProb, ea.WinProbB, ea.ProjectedXGA, ea.ProjectedXGB,
+		ea.ProjectedScoreA, ea.ProjectedScoreB, ea.FitnessA, ea.StaminaDrainLabelEnA,
+		ea.FitnessB, ea.StaminaDrainLabelEnB, len(ea.KeyDuels))
+
+	if ea.WinProbA+ea.DrawProb+ea.WinProbB != 100 {
+		t.Fatalf("odds must sum to 100, got %d + %d + %d = %d",
+			ea.WinProbA, ea.DrawProb, ea.WinProbB, ea.WinProbA+ea.DrawProb+ea.WinProbB)
+	}
+	if len(ea.KeyDuels) != 3 {
+		t.Fatalf("expected exactly 3 named 1v1 duels, got %d", len(ea.KeyDuels))
+	}
+	for _, d := range ea.KeyDuels {
+		if d.PlayerA == "" || d.PlayerB == "" || d.LaneEn == "" || d.LaneAr == "" {
+			t.Errorf("incomplete duel record: %+v", d)
+		}
+	}
+	if ea.FitnessA <= ea.FitnessB+20 {
+		t.Errorf("expected ParkTheBus+90PHY FIT (%d) to greatly exceed HighPress+62PHY FIT (%d)", ea.FitnessA, ea.FitnessB)
+	}
+	if ea.CaptainA.OVR != 93 || ea.CaptainB.OVR != 82 {
+		t.Errorf("unexpected captain preview: A=%+v B=%+v", ea.CaptainA, ea.CaptainB)
+	}
+	if ea.VerdictEn == "" || !containsArabic(ea.VerdictAr) {
+		t.Errorf("missing bilingual verdict: en=%q ar=%q", ea.VerdictEn, ea.VerdictAr)
+	}
+
+	// Verify Style-of-Play alone affects Fitness on identical PHY squads.
+	eqBus := makeUniformXI("EqBus", 85, 82, 82, 82, 82, 82, 82, 85)
+	eqPress := makeUniformXI("EqPress", 85, 82, 82, 82, 82, 82, 82, 85)
+	eqBus.Tactic = TacticParkTheBus
+	eqPress.Tactic = TacticHighPress
+	eaEq := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{eqBus, eqPress}})
+	if eaEq.FitnessA != eaEq.FitnessB+24 {
+		t.Errorf("expected park_the_bus (+10) vs high_press (-14) FIT diff = +24 on equal squads, got %d vs %d", eaEq.FitnessA, eaEq.FitnessB)
+	}
+}
+
+

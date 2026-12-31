@@ -54,6 +54,7 @@
     mevRed: "Red Card",
     mevInjury: "Injury",
     mevGk: "GK Swing",
+    theaterGassed: "🥵 GASSED",
   };
 
   const THEATER_I18N_AR = {
@@ -106,6 +107,7 @@
     mevRed: "طرد",
     mevInjury: "إصابة",
     mevGk: "تألق حارس",
+    theaterGassed: "🥵 فطسان",
   };
 
   if (window.ElTashkeelaI18n?.registerStrings) {
@@ -530,6 +532,54 @@
         stampAr: "😶 اختفى (C)!",
         memeEn: "Hand over the armband before the ahwa notices!",
         memeAr: "سلّم الشارة قبل ما القهوة تاخد بالها!",
+      },
+    ],
+    legs_gone: [
+      {
+        src: "/assets/cards/card-injury.webp",
+        stampEn: "🥵 GASSED OUT!",
+        stampAr: "🥵 نَفَسهم اتقطع!",
+        memeEn: "Legs went missing after 65' — bring the oxygen tank!",
+        memeAr: "الفرقة فطست بعد الدقيقة ٦٥ — هاتولهم أوكسجين!",
+      },
+      {
+        src: "/assets/cards/card-drama.webp",
+        stampEn: "🥵 EMPTY TANK!",
+        stampAr: "🥵 البنزين خلص!",
+        memeEn: "High press bill came due in stoppage time!",
+        memeAr: "فاتورة الضغط العالي اتدفعت غالي في الآخر!",
+      },
+    ],
+    iron_lungs: [
+      {
+        src: "/assets/cards/card-streak.webp",
+        stampEn: "🔋 IRON LUNGS!",
+        stampAr: "🔋 لياقة حديد!",
+        memeEn: "Still sprinting at 88' while they're hands-on-knees!",
+        memeAr: "لسه بيجروا في الـ ٨٨ والتانيين واقفين بيتنفسوا بالعافية!",
+      },
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "🔋 FRESH LEGS!",
+        stampAr: "🔋 نَفَس طويل!",
+        memeEn: "Outran the gassed squad right to the wire!",
+        memeAr: "خلّصوا الماتش جري لآخر صفارة!",
+      },
+    ],
+    duel_winner: [
+      {
+        src: "/assets/cards/card-top-bins.webp",
+        stampEn: "🔥 1V1 MISMATCH!",
+        stampAr: "🔥 عدّى منه بالراحة!",
+        memeEn: "Sent him back to the ahwa for directions!",
+        memeAr: "دوّخه طول الماتش وفتح شارع في الجبهة!",
+      },
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "🔥 OWNED THE LANE!",
+        stampAr: "🔥 كسر الجبهة!",
+        memeEn: "Pure 1v1 dominance — no answer all 90'!",
+        memeAr: "مفيش حل ليه طول الـ ٩٠ دقيقة!",
       },
     ],
   };
@@ -1095,8 +1145,32 @@
       if ($("theaterGoalsBadge")) {
         $("theaterGoalsBadge").textContent = tr("theaterGoalsCount", { count: dispGoals.toLocaleString() });
       }
-      if ($("theaterStamBarA")) $("theaterStamBarA").style.width = `${Math.max(0, Math.min(100, stamA))}%`;
-      if ($("theaterStamBarB")) $("theaterStamBarB").style.width = `${Math.max(0, Math.min(100, stamB))}%`;
+      const barA = $("theaterStamBarA");
+      const barB = $("theaterStamBarB");
+      const rowA = $("theaterStamRowA");
+      const rowB = $("theaterStamRowB");
+      const gassedA = $("theaterStamGassedA");
+      const gassedB = $("theaterStamGassedB");
+      const isGassedA = stamA < 55;
+      const isGassedB = stamB < 55;
+      if (barA) {
+        barA.style.width = `${Math.max(0, Math.min(100, stamA))}%`;
+        barA.classList.toggle("is-gassed", isGassedA);
+      }
+      if (barB) {
+        barB.style.width = `${Math.max(0, Math.min(100, stamB))}%`;
+        barB.classList.toggle("is-gassed", isGassedB);
+      }
+      if (rowA) rowA.classList.toggle("is-gassed", isGassedA);
+      if (rowB) rowB.classList.toggle("is-gassed", isGassedB);
+      if (gassedA) {
+        gassedA.textContent = tr("theaterGassed");
+        gassedA.classList.toggle("hidden", !isGassedA);
+      }
+      if (gassedB) {
+        gassedB.textContent = tr("theaterGassed");
+        gassedB.classList.toggle("hidden", !isGassedB);
+      }
       if ($("theaterStamValA")) $("theaterStamValA").textContent = `${stamA}%`;
       if ($("theaterStamValB")) $("theaterStamValB").textContent = `${stamB}%`;
 

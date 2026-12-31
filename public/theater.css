@@ -619,9 +619,15 @@
 .ev-card.kind-hat_trick,
 .ev-card.kind-late_winner,
 .ev-card.kind-penalty_goal,
-.ev-card.kind-chem_clash {
+.ev-card.kind-chem_clash,
+.ev-card.kind-captain_inspires {
   --ev-accent: var(--gold-trophy, #eab308);
   --ev-tint: var(--gold-soft, #fef3c7);
+}
+
+.ev-card.kind-captain_buried {
+  --ev-accent: var(--ev-red, #dc2626);
+  --ev-tint: #fee2e2;
 }
 
 .ev-card-top {
@@ -1027,9 +1033,15 @@ html[dir="rtl"] .drama-popup-stamp {
 
 .drama-popup-card.kind-momentum_switch .drama-popup-stamp,
 .drama-popup-card.kind-comeback .drama-popup-stamp,
-.drama-popup-card.kind-upset .drama-popup-stamp {
+.drama-popup-card.kind-upset .drama-popup-stamp,
+.drama-popup-card.kind-captain_inspires .drama-popup-stamp {
   background: #e0a81b;
   color: #121417;
+}
+
+.drama-popup-card.kind-captain_buried .drama-popup-stamp {
+  background: #dc2626;
+  color: #ffffff;
 }
 
 .drama-popup-meta {

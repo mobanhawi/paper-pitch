@@ -430,7 +430,7 @@
         src: "/assets/cards/card-ahwa-upset.webp",
         stampEn: "STREAK SNAPPED!",
         stampAr: "السلسلة اتكسرت!",
-        memeEn: "All good runs end in Cairo!",
+        memeEn: "All good runs end sometime!",
         memeAr: "وقّف القطر في المحطة!",
       },
       {
@@ -503,7 +503,7 @@
         src: "/assets/cards/card-drama.webp",
         stampEn: "CHAOS THRILLER!",
         stampAr: "ماتش مجنون!",
-        memeEn: "El Defa3 Shaware3 — pure Cairo derby chaos!",
+        memeEn: "El Defa3 Shaware3 — pure derby chaos!",
         memeAr: "الدفاع شوارع! ماتش مجنون من الآخر!",
       },
       {
@@ -512,6 +512,24 @@
         stampAr: "مهرجان أهداف!",
         memeEn: "No defense, just pure vibes!",
         memeAr: "مفيش دفاع خالص — كورة مفتوحة على البحري!",
+      },
+    ],
+    captain_inspires: [
+      {
+        src: "/assets/cards/card-streak.webp",
+        stampEn: "👑 CAPTAIN (C)!",
+        stampAr: "👑 القائد (C)!",
+        memeEn: "True armband energy — led from the front!",
+        memeAr: "دي روح شارة القيادة — شال الفرقة على كتافه!",
+      },
+    ],
+    captain_buried: [
+      {
+        src: "/assets/cards/card-ahwa-upset.webp",
+        stampEn: "😶 GHOST (C)!",
+        stampAr: "😶 اختفى (C)!",
+        memeEn: "Hand over the armband before the ahwa notices!",
+        memeAr: "سلّم الشارة قبل ما القهوة تاخد بالها!",
       },
     ],
   };

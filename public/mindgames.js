@@ -34,7 +34,7 @@
     ahwaNudge: "The tea's getting cold, boss — lock in your pick!",
     ahwaSimKickoff: "Whistle's blown — pull up a chair, the ahwa derby is LIVE!",
     ahwaSimGoal: "GOAL! The whole ahwa just spilled their tea!",
-    ahwaSimHatTrick: "HAT-TRICK! Absolute cinema on the Cairo pitch!",
+    ahwaSimHatTrick: "HAT-TRICK! Absolute cinema on the pitch!",
     ahwaSimRed: "RED CARD! Straight to the ahwa bench — chaos!",
     ahwaSimPenalty: "PENALTY DRAMA! Hold your breath, boss!",
     ahwaSimLate: "90+ MINUTE DRAMA! Never leave the ahwa early!",
@@ -1023,15 +1023,15 @@
     if (info?.rank) {
       return {
         rankId: info.rank.id || "street",
-        rankEn: info.rank.en || "Street Kickabout",
-        rankAr: info.rank.ar || "مبتدئ الحجز",
+        rankEn: info.rank.en || "3aweel",
+        rankAr: info.rank.ar || "عويل",
         rankBadge: info.rank.badge || "⚽",
       };
     }
     return {
       rankId: "street",
-      rankEn: "Street Kickabout",
-      rankAr: "مبتدئ الحجز",
+      rankEn: "3aweel",
+      rankAr: "عويل",
       rankBadge: "⚽",
     };
   }
@@ -1293,7 +1293,7 @@
 
     ctx.fillStyle = "#fef3c7";
     ctx.font = `700 22px ${FONT_SANS}`;
-    ctx.fillText("CAIRO MATCHDAY PRINT · DAILY LEADERBOARD", W / 2, 190);
+    ctx.fillText("EL TASHKEELA · DAILY LEADERBOARD", W / 2, 190);
 
     // Daily Leader Spotlight Box
     drawPrintBox(ctx, 68, 244, W - 136, 176, "#fef3c7", 8, 4);

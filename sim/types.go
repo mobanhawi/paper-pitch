@@ -183,7 +183,7 @@ type GoalEvent struct {
 type MatchIncident struct {
 	Minute     int    `json:"minute"`
 	TeamIndex  int    `json:"teamIndex"`
-	Kind       string `json:"kind"`              // "red_card", "penalty", "injury", "gk_swing", "late_surge"
+	Kind       string `json:"kind"`              // "red_card", "penalty", "injury", "gk_swing", "late_surge", "captain_inspires", "captain_buried"
 	Outcome    string `json:"outcome,omitempty"` // For penalties: "scored" | "saved" | "missed"
 	PlayerName string `json:"playerName,omitempty"`
 	DetailEn   string `json:"detailEn"`

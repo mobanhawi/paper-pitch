@@ -3962,7 +3962,45 @@ function attachDragOrClick(token, teamIdx, playerIdx) {
   });
 }
 
-// --- Player Edit Modal ---
+// --- Captain (C) Helpers & Player Edit Modal ---
+function ensureTeamCaptains(matchup) {
+  if (!matchup?.teams) return false;
+  let changed = false;
+  for (const team of matchup.teams) {
+    const players = team?.players;
+    if (!Array.isArray(players) || players.length === 0) continue;
+    const hasExplicit =
+      players.some((p) => p.isCaptain) ||
+      Boolean(team.captainId && players.some((p) => p.id === team.captainId));
+    if (hasExplicit) continue;
+    let bestIdx = 0;
+    for (let i = 1; i < players.length; i++) {
+      if ((Number(players[i].ovr) || 0) > (Number(players[bestIdx].ovr) || 0)) {
+        bestIdx = i;
+      }
+    }
+    players.forEach((p, idx) => {
+      p.isCaptain = idx === bestIdx;
+    });
+    team.captainId = players[bestIdx].id;
+    changed = true;
+  }
+  return changed;
+}
+
+function updateModalCaptainButton(p) {
+  const btn = $("btnSetCaptainModal");
+  if (!btn) return;
+  const isCap = Boolean(p?.isCaptain);
+  const canShow =
+    !state.live.active ||
+    ["captain", "ready", "drafting"].includes(state.live.room?.phase);
+  btn.classList.toggle("hidden", !canShow);
+  btn.classList.toggle("is-active", isCap);
+  btn.setAttribute("aria-pressed", isCap ? "true" : "false");
+  btn.textContent = isCap ? t("btnCaptainActive") : t("btnSetCaptain");
+}
+
 function openEditModal(teamIdx, playerIdx) {
   if (!canEditTeam(teamIdx)) return;
   state.editing = { teamIdx, playerIdx };
@@ -3974,6 +4012,7 @@ function openEditModal(teamIdx, playerIdx) {
   $("editOvrSlider").value = String(p.ovr);
   $("editOvrValue").textContent = String(p.ovr);
   $("btnDeletePlayer")?.classList.toggle("hidden", state.live.active);
+  updateModalCaptainButton(p);
   const hint = $("editMatchHint");
   hint.className = "modal-hint";
   hint.textContent = p.isCustom
@@ -4012,6 +4051,10 @@ function saveModalEdit(e) {
     const fresh = buildResolvedFromSelection(picked, teamIdx, newPos, { x: p.x, y: p.y });
     if (fresh) {
       fresh.ovr = newOvr;
+      if (p.isCaptain) {
+        fresh.isCaptain = true;
+        state.matchup.teams[teamIdx].captainId = fresh.id;
+      }
       updatedPlayer = fresh;
       state.matchup.teams[teamIdx].players[playerIdx] = fresh;
     }
@@ -4025,6 +4068,10 @@ function saveModalEdit(e) {
     if (fresh) {
       if (fresh.isCustom && newOvr !== p.ovr) {
         fresh.ovr = newOvr;
+      }
+      if (p.isCaptain) {
+        fresh.isCaptain = true;
+        state.matchup.teams[teamIdx].captainId = fresh.id;
       }
       updatedPlayer = fresh;
       state.matchup.teams[teamIdx].players[playerIdx] = fresh;
@@ -4189,10 +4236,10 @@ function renderLiveSparklineSvg(res, progress, eventCards = []) {
   const h = 190;
   const pad = { top: 18, right: 14, bottom: 24, left: 14 };
   const eventColor = (kind) => {
-    if (kind === "red_card" || kind === "chaos_thriller") return "#dc2626";
+    if (kind === "red_card" || kind === "chaos_thriller" || kind === "captain_buried") return "#dc2626";
     if (kind === "injury" || kind === "penalty_missed") return "#ea580c";
     if (kind === "gk_masterclass" || kind === "penalty_saved") return "#0284c7";
-    if (kind === "hat_trick" || kind === "late_winner" || kind === "penalty_goal" || kind === "chem_clash") return "#eab308";
+    if (kind === "hat_trick" || kind === "late_winner" || kind === "penalty_goal" || kind === "chem_clash" || kind === "captain_inspires") return "#eab308";
     return "#7c3aed";
   };
   const lang = i18n()?.getLang?.() || "en";
@@ -4528,6 +4575,11 @@ function runTournament(overrideCfg = null) {
     return;
   }
 
+  // Auto-crown each squad's highest-OVR starter in Solo/Ahwa/Daily if no explicit captain is set
+  if (!state.live.active && ensureTeamCaptains(state.matchup)) {
+    renderPitchAndRosters();
+  }
+
   const numGames = Math.max(
     1,
     Math.min(10000, Number(overrideCfg?.numGames ?? $("numGamesInput").value) || 100)
@@ -4778,7 +4830,7 @@ function generateVerdictRoast(res) {
     return { en: "Razor-Close Classic — Run It Back!", ar: "ماتش أعصاب — لازم ماتش تاني!" };
   }
   if (chaosRate >= 62) {
-    return { en: "Pure Cairo Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
+    return { en: "Pure Derby Chaos", ar: "جنون كروي في الوقت بدل الضائع!" };
   }
   if (winner && loser && (winner.chemistry || 0) >= (loser.chemistry || 0) + 12) {
     return { en: "Chemistry Beats Superstars", ar: "التناغم كسب الأسماء!" };
@@ -5265,6 +5317,30 @@ function wireEvents() {
   $("btnStartDraft")?.addEventListener("click", startDraftMode);
   $("btnShareMatchup")?.addEventListener("click", shareSoloMatchupLink);
 
+  // 4-Mode Hub quick shortcuts to Live 1v1 & 5-Player League card
+  function focusLiveModeCard(mode) {
+    const isLeague = mode === "league";
+    const tabId = isLeague ? "tabModeLeague" : "tabMode1v1";
+    const inputId = isLeague ? "leagueTeamNameInput" : "hostTeamNameInput";
+    $(tabId)?.click();
+    const card = document.querySelector(".live-room-card");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const input = $(inputId);
+    if (input) {
+      setTimeout(() => {
+        try {
+          input.focus({ preventScroll: true });
+        } catch {
+          input.focus();
+        }
+      }, 220);
+    }
+  }
+  $("btnMode1v1Quick")?.addEventListener("click", () => focusLiveModeCard("1v1"));
+  $("btnModeLeagueQuick")?.addEventListener("click", () => focusLiveModeCard("league"));
+
   // Draft controls
   document.querySelectorAll("#draftThemePills .theme-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -5427,10 +5503,41 @@ function wireEvents() {
   $("playerEditForm")?.addEventListener("submit", saveModalEdit);
   $("btnCloseModal")?.addEventListener("click", () => $("playerModal").close());
   $("btnCancelModal")?.addEventListener("click", () => $("playerModal").close());
+  $("btnSetCaptainModal")?.addEventListener("click", () => {
+    if (!state.editing || !state.matchup) return;
+    const { teamIdx, playerIdx } = state.editing;
+    if (!canEditTeam(teamIdx)) return;
+    const team = state.matchup.teams[teamIdx];
+    const p = team?.players?.[playerIdx];
+    if (!p) return;
+
+    if (state.live.active) {
+      if (!["captain", "ready", "drafting"].includes(state.live.room?.phase)) return;
+      team.players.forEach((mate) => {
+        mate.isCaptain = mate.id === p.id;
+      });
+      team.captainId = p.id;
+      sendLiveAction({ type: "set_captain", playerId: p.id });
+      updateModalCaptainButton(p);
+      return;
+    }
+
+    team.players.forEach((mate) => {
+      mate.isCaptain = mate === p;
+    });
+    team.captainId = p.id;
+    recalculateAndRender();
+    const freshP = state.matchup.teams[teamIdx]?.players?.[playerIdx] || p;
+    updateModalCaptainButton(freshP);
+  });
   $("btnDeletePlayer")?.addEventListener("click", () => {
     if (state.live.active || !state.editing) return;
     const { teamIdx, playerIdx } = state.editing;
-    state.matchup.teams[teamIdx].players.splice(playerIdx, 1);
+    const team = state.matchup.teams[teamIdx];
+    const removed = team.players.splice(playerIdx, 1)[0];
+    if (removed && (removed.isCaptain || team.captainId === removed.id)) {
+      team.captainId = "";
+    }
     $("playerModal").close();
     recalculateAndRender();
     if (state.draft.active) renderDraftBar();

@@ -148,6 +148,12 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 					DEF:            cp.DEF,
 					PHY:            cp.PHY,
 					GK:             cp.GK,
+					STA:            cp.STA,
+					CMP:            cp.CMP,
+					SET:            cp.SET,
+					AER:            cp.AER,
+					VIS:            cp.VIS,
+					WRK:            cp.WRK,
 					PreferredStyle: normalizeStyleValue(cp.PreferredStyle),
 					BaseElo:        baseElo,
 					PositionFit:    fit,
@@ -1340,6 +1346,8 @@ type teamTacticalProfile struct {
 	pressing     float64
 	keeperStop   float64
 	avgPhy       float64
+	avgSta       float64
+	avgCmp       float64
 	staminaDrain float64
 	attChem      int
 	defChem      int
@@ -1359,6 +1367,40 @@ type teamTacticalProfile struct {
 
 func effStat(stat int, fit float64) float64 {
 	return 35.0 + (float64(stat)-35.0)*(0.35+0.65*fit)
+}
+
+// resolveExtendedStats returns (sta, cmp, set, aer, vis, wrk) for a player,
+// deriving neutral backward-compatible fallbacks from core attributes whenever
+// an extended stat is omitted (0) on legacy/synthetic players.
+func resolveExtendedStats(p ResolvedPlayer) (sta, cmp, set, aer, vis, wrk int) {
+	sta = p.STA
+	if sta <= 0 {
+		sta = p.PHY
+	}
+	cmp = p.CMP
+	if cmp <= 0 {
+		cmp = p.OVR
+		if cmp <= 0 {
+			cmp = 76
+		}
+	}
+	set = p.SET
+	if set <= 0 {
+		set = int(math.Round(0.52*float64(p.SHO) + 0.48*float64(p.PAS)))
+	}
+	aer = p.AER
+	if aer <= 0 {
+		aer = p.PHY
+	}
+	vis = p.VIS
+	if vis <= 0 {
+		vis = p.PAS
+	}
+	wrk = p.WRK
+	if wrk <= 0 {
+		wrk = int(math.Round(0.52*float64(p.DEF) + 0.48*float64(p.PHY)))
+	}
+	return sta, cmp, set, aer, vis, wrk
 }
 
 func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
@@ -1382,14 +1424,14 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 	}
 
 	var (
-		midPasSum, midDriSum, midDefSum, midPhySum, midCnt float64
-		fwdPacSum, fwdDriSum, fwdShoSum, fwdPhySum, fwdCnt float64
-		defDefSum, defPhySum, defPacSum, defPasSum, defCnt float64
-		wingSum, wingCnt                                   float64
-		allPasSum, allDriSum, allDefSum, allPacSum         float64
-		outPhySum, outPhyCnt                               float64
-		bestSetPiece                                       float64
-		gkBestScore                                        float64
+		midPasSum, midDriSum, midDefSum, midPhySum, midVisSum, midWrkSum, midCnt float64
+		fwdPacSum, fwdDriSum, fwdShoSum, fwdPhySum, fwdAerSum, fwdCnt            float64
+		defDefSum, defPhySum, defAerSum, defPacSum, defPasSum, defCnt            float64
+		wingSum, wingCnt                                                         float64
+		allPasSum, allDriSum, allDefSum, allPacSum, allCmpSum                    float64
+		outPhySum, outStaSum, outPhyCnt                                          float64
+		bestSetPiece                                                             float64
+		gkBestScore                                                              float64
 	)
 
 	for i, p := range players {
@@ -1398,29 +1440,38 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 			prof.captainName = p.Name
 		}
 
+		staRaw, cmpRaw, setRaw, aerRaw, visRaw, wrkRaw := resolveExtendedStats(p)
 		pac := effStat(p.PAC, p.PositionFit)
 		sho := effStat(p.SHO, p.PositionFit)
 		pas := effStat(p.PAS, p.PositionFit)
 		dri := effStat(p.DRI, p.PositionFit)
 		def := effStat(p.DEF, p.PositionFit)
 		phy := effStat(p.PHY, p.PositionFit)
+		sta := effStat(staRaw, p.PositionFit)
+		cmp := effStat(cmpRaw, p.PositionFit)
+		set := effStat(setRaw, p.PositionFit)
+		aer := effStat(aerRaw, p.PositionFit)
+		vis := effStat(visRaw, p.PositionFit)
+		wrk := effStat(wrkRaw, p.PositionFit)
 
 		allPasSum += pas
 		allDriSum += dri
 		allDefSum += def
 		allPacSum += pac
+		allCmpSum += cmp
 		if p.AssignedRole != RoleGK {
 			outPhySum += phy
+			outStaSum += sta
 			outPhyCnt++
 		}
 
-		spSkill := 0.52*sho + 0.48*pas
-		if p.AssignedRole != RoleGK && spSkill > bestSetPiece {
+		spSkill := 0.74*set + 0.15*sho + 0.11*pas
+		if (p.AssignedRole != RoleGK || setRaw >= 85) && spSkill > bestSetPiece {
 			bestSetPiece = spSkill
 		}
 
 		if p.AssignedPos == "LW" || p.AssignedPos == "RW" || p.AssignedPos == "LM" || p.AssignedPos == "RM" || p.AssignedPos == "LB" || p.AssignedPos == "RB" {
-			wingSum += 0.48*pac + 0.34*pas + 0.18*dri
+			wingSum += 0.44*pac + 0.26*pas + 0.14*vis + 0.16*dri
 			wingCnt++
 		}
 
@@ -1439,6 +1490,7 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 		case RoleDEF:
 			defDefSum += def
 			defPhySum += phy
+			defAerSum += aer
 			defPacSum += pac
 			defPasSum += pas
 			defCnt++
@@ -1447,12 +1499,15 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 			midDriSum += dri
 			midDefSum += def
 			midPhySum += phy
+			midVisSum += vis
+			midWrkSum += wrk
 			midCnt++
 		case RoleFWD:
 			fwdPacSum += pac
 			fwdDriSum += dri
 			fwdShoSum += sho
 			fwdPhySum += phy
+			fwdAerSum += aer
 			fwdCnt++
 		}
 
@@ -1518,18 +1573,18 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 		if p.IsCaptain {
 			capMult = 1.12
 		}
-		prof.openPlayShooterW[i] = roleShoot * math.Pow(sho/50.0, 2.2) * (0.7 + 0.3*(dri/80.0)) * fitFactor * capMult
+		prof.openPlayShooterW[i] = roleShoot * math.Pow(sho/50.0, 2.2) * (0.72 + 0.16*(dri/80.0) + 0.12*(cmp/80.0)) * fitFactor * capMult
 		prof.counterShooterW[i] = roleCounter * math.Pow((0.52*pac+0.30*sho+0.18*dri)/50.0, 2.3) * fitFactor * capMult
-		prof.headerShooterW[i] = roleHeader * math.Pow((0.55*phy+0.45*sho)/50.0, 2.0) * fitFactor * capMult
-		prof.setPieceTakerW[i] = math.Pow((0.55*sho+0.45*pas)/50.0, 4.2) * fitFactor * capMult
-		prof.penaltyTakerW[i] = math.Pow(sho/50.0, 5.0) * fitFactor * capMult
-		if p.AssignedRole == RoleGK {
+		prof.headerShooterW[i] = roleHeader * math.Pow((0.64*aer+0.18*phy+0.18*sho)/50.0, 2.2) * fitFactor * capMult
+		prof.setPieceTakerW[i] = math.Pow((0.76*set+0.14*sho+0.10*pas)/50.0, 4.6) * fitFactor * capMult
+		prof.penaltyTakerW[i] = math.Pow((0.52*sho+0.48*cmp)/50.0, 5.0) * fitFactor * capMult
+		if p.AssignedRole == RoleGK && setRaw < 85 {
 			prof.setPieceTakerW[i] = 0.001
 			prof.penaltyTakerW[i] = 0.001
 		}
-		prof.assisterW[i] = roleAssist * math.Pow((0.68*pas+0.32*dri)/50.0, 2.1) * fitFactor
-		prof.crosserW[i] = roleCross * math.Pow((0.62*pas+0.38*pac)/50.0, 2.0) * fitFactor
-		prof.defenderStopW[i] = roleDef * math.Pow((0.55*def+0.25*phy+0.20*pac)/50.0, 2.1) * fitFactor
+		prof.assisterW[i] = roleAssist * math.Pow((0.46*vis+0.34*pas+0.20*dri)/50.0, 2.2) * fitFactor
+		prof.crosserW[i] = roleCross * math.Pow((0.44*pas+0.22*vis+0.34*pac)/50.0, 2.0) * fitFactor
+		prof.defenderStopW[i] = roleDef * math.Pow((0.46*def+0.24*wrk+0.16*phy+0.14*pac)/50.0, 2.1) * fitFactor
 	}
 
 	nf := float64(n)
@@ -1538,29 +1593,34 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 	avgAllDef := allDefSum / nf
 	avgAllPac := allPacSum / nf
 	avgOutPhy := 72.0
+	avgOutSta := 72.0
 	if outPhyCnt > 0 {
 		avgOutPhy = outPhySum / outPhyCnt
+		avgOutSta = outStaSum / outPhyCnt
 	}
 
-	var midPas, midDri, midDef, midPhy float64
+	var midPas, midDri, midDef, midPhy, midVis, midWrk float64
 	if midCnt > 0 {
-		midPas, midDri, midDef, midPhy = midPasSum/midCnt, midDriSum/midCnt, midDefSum/midCnt, midPhySum/midCnt
+		midPas, midDri, midDef, midPhy, midVis, midWrk = midPasSum/midCnt, midDriSum/midCnt, midDefSum/midCnt, midPhySum/midCnt, midVisSum/midCnt, midWrkSum/midCnt
 	} else {
 		midPas, midDri, midDef, midPhy = avgAllPas-10, avgAllDri-10, avgAllDef-10, 62
+		midVis, midWrk = midPas, 62
 	}
 
-	var fwdPac, fwdDri, fwdSho, fwdPhy float64
+	var fwdPac, fwdDri, fwdSho, fwdPhy, fwdAer float64
 	if fwdCnt > 0 {
-		fwdPac, fwdDri, fwdSho, fwdPhy = fwdPacSum/fwdCnt, fwdDriSum/fwdCnt, fwdShoSum/fwdCnt, fwdPhySum/fwdCnt
+		fwdPac, fwdDri, fwdSho, fwdPhy, fwdAer = fwdPacSum/fwdCnt, fwdDriSum/fwdCnt, fwdShoSum/fwdCnt, fwdPhySum/fwdCnt, fwdAerSum/fwdCnt
 	} else {
 		fwdPac, fwdDri, fwdSho, fwdPhy = avgAllPac-8, midDri-8, midPas-12, midPhy-6
+		fwdAer = fwdPhy
 	}
 
-	var defDef, defPhy, defPac, defPas float64
+	var defDef, defPhy, defAer, defPac, defPas float64
 	if defCnt > 0 {
-		defDef, defPhy, defPac, defPas = defDefSum/defCnt, defPhySum/defCnt, defPacSum/defCnt, defPasSum/defCnt
+		defDef, defPhy, defAer, defPac, defPas = defDefSum/defCnt, defPhySum/defCnt, defAerSum/defCnt, defPacSum/defCnt, defPasSum/defCnt
 	} else {
 		defDef, defPhy, defPac, defPas = avgAllDef-16, 62, avgAllPac-10, avgAllPas-10
+		defAer = defPhy
 	}
 
 	wingQuality := avgAllPas
@@ -1601,28 +1661,31 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 	defChemBoost := clampFloat((float64(prof.defChem)-60.0)/9.0, -4.0, 4.8)
 
 	// Implicit set-piece edge boosted by defensive/aerial profile and Captain (C)
-	aerialProfileBonus := clampFloat((defPhy-74.0)*0.16, -2.0, 3.2)
+	aerialProfileBonus := clampFloat((0.65*defAer+0.35*defPhy-74.0)*0.18, -2.2, 3.6)
 	captainBonus := 0.0
 	if prof.hasCaptain {
 		captainBonus = 3.5
 	}
 	prof.setPieceEdge = aerialProfileBonus + captainBonus
 
-	prof.control = clampFloat(0.48*midPas+0.26*midDri+0.14*defPas+0.12*fwdDri+midShape+(attChemBoost+defChemBoost)*0.55, 35, 99)
-	prof.buildUp = clampFloat(0.36*midPas+0.28*fwdDri+0.24*fwdSho+0.12*midDri+fwdShape+attChemBoost*1.10, 35, 99)
+	prof.control = clampFloat(0.28*midPas+0.18*midVis+0.22*midDri+0.12*defPas+0.10*fwdDri+0.10*midWrk+midShape+(attChemBoost+defChemBoost)*0.55, 35, 99)
+	prof.buildUp = clampFloat(0.22*midPas+0.16*midVis+0.26*fwdDri+0.24*fwdSho+0.12*midDri+fwdShape+attChemBoost*1.10, 35, 99)
 	prof.paceThreat = clampFloat(0.56*fwdPac+0.30*fwdDri+0.14*fwdSho+fwdShape*0.5+attChemBoost*0.55, 35, 99)
-	prof.aerialThreat = clampFloat(0.44*fwdPhy+0.36*wingQuality+0.20*fwdSho+fwdShape*0.4+attChemBoost*0.55+aerialProfileBonus*0.5, 35, 99)
+	prof.aerialThreat = clampFloat(0.34*fwdAer+0.12*fwdPhy+0.34*wingQuality+0.20*fwdSho+fwdShape*0.4+attChemBoost*0.55+aerialProfileBonus*0.5, 35, 99)
 	if bestSetPiece < 45 {
 		bestSetPiece = 60
 	}
 	prof.setPiece = clampFloat(bestSetPiece+prof.setPieceEdge+attChemBoost*0.35, 45, 99)
-	prof.boxDefense = clampFloat(0.56*defDef+0.26*defPhy+0.18*midDef+defShape+defChemBoost*1.05, 30, 99)
-	prof.paceDefense = clampFloat(0.56*defPac+0.34*defDef+0.10*midDef+defShape*0.7+defChemBoost*0.75, 30, 99)
-	prof.pressing = clampFloat(0.42*midDef+0.26*midPhy+0.18*defDef+0.14*avgAllPac+midShape*0.4+defChemBoost*0.85, 30, 99)
+	prof.boxDefense = clampFloat(0.46*defDef+0.18*defAer+0.12*defPhy+0.14*midDef+0.10*midWrk+defShape+defChemBoost*1.05, 30, 99)
+	prof.paceDefense = clampFloat(0.50*defPac+0.30*defDef+0.10*midDef+0.10*midWrk+defShape*0.7+defChemBoost*0.75, 30, 99)
+	prof.pressing = clampFloat(0.30*midDef+0.30*midWrk+0.14*midPhy+0.14*defDef+0.12*avgAllPac+midShape*0.4+defChemBoost*0.85, 30, 99)
 	prof.avgPhy = clampFloat(avgOutPhy, 40, 99)
+	prof.avgSta = clampFloat(avgOutSta, 40, 99)
+	prof.avgCmp = clampFloat(allCmpSum/nf, 40, 99)
 
-	phyDrainFactor := clampFloat(1.38-(prof.avgPhy-50.0)*0.0155, 0.66, 1.55)
-	pressWorkload := 1.0 + clampFloat((prof.pressing-76.0)/90.0, -0.10, 0.14)
+	endurance := 0.72*prof.avgSta + 0.28*prof.avgPhy
+	phyDrainFactor := clampFloat(1.38-(endurance-50.0)*0.0155, 0.66, 1.55)
+	pressWorkload := 1.0 + clampFloat((prof.pressing-76.0)/240.0, -0.04, 0.05)
 	shortSquadFactor := 1.0 + math.Max(0, float64(11-n))*0.045
 	prof.staminaDrain = 1.04 * phyDrainFactor * pressWorkload * shortSquadFactor
 
@@ -1993,7 +2056,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				return 0, 0.0, 0.0
 			}
 			cap := team.Players[capIdx]
-			ovrShift := clampFloat(float64(cap.OVR-80)*0.0045, -0.06, 0.08)
+			_, capCmp, _, _, _, _ := resolveExtendedStats(cap)
+			capRating := 0.55*float64(cap.OVR) + 0.45*float64(capCmp)
+			ovrShift := clampFloat((capRating-80.0)*0.0045, -0.06, 0.08)
 			inspireProb := clampFloat(0.24+ovrShift, 0.14, 0.36)
 			buryProb := clampFloat(0.22-ovrShift*0.85, 0.10, 0.32)
 			u := rngEvents.Float64()
@@ -2609,6 +2674,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 			shooter := attTeam.Players[shooterIdx]
 			shooterSho := effStat(shooter.SHO, shooter.PositionFit)
+			_, sCmpRaw, sSetRaw, sAerRaw, _, _ := resolveExtendedStats(shooter)
+			shooterCmp := effStat(sCmpRaw, shooter.PositionFit)
+			shooterSet := effStat(sSetRaw, shooter.PositionFit)
+			shooterAer := effStat(sAerRaw, shooter.PositionFit)
 
 			var shotX, shotY float64
 			switch {
@@ -2668,12 +2737,21 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			if !isPenalty && (shooterStam < 50.0 || attAvgStam < 50.0) {
 				shotXGMult *= 0.92
 			}
+			// Composure weighs heavier in late clutch minutes (75'+) and 1v1 penalties
+			finishSkill := 0.70*shooterSho + 0.30*shooterCmp
+			if minute >= 75 {
+				finishSkill = 0.55*shooterSho + 0.45*shooterCmp
+			}
+			if goalType == "Header" {
+				finishSkill = 0.55*shooterAer + 0.30*shooterSho + 0.15*shooterCmp
+			}
 			var shotXG float64
 			if isPenalty {
-				shotXG = clampFloat(0.76+(shooterSho-80.0)*0.004-(defProf.keeperStop-82.0)*0.004, 0.62, 0.88)
+				penSkill := 0.50*shooterSho + 0.50*shooterCmp
+				shotXG = clampFloat(0.76+(penSkill-80.0)*0.0048-(defProf.keeperStop-82.0)*0.004, 0.60, 0.90)
 			} else if isFreeKick {
-				fkSkill := 0.55*shooterSho + 0.45*effStat(shooter.PAS, shooter.PositionFit)
-				shotXG = clampFloat(0.080*math.Pow(10.0, (fkSkill-80.0)/48.0)*(0.75+rngMatch.Float64()*0.55)*shotXGMult, 0.04, 0.26)
+				fkSkill := 0.76*shooterSet + 0.14*shooterSho + 0.10*effStat(shooter.PAS, shooter.PositionFit)
+				shotXG = clampFloat(0.080*math.Pow(10.0, (fkSkill-80.0)/46.0)*(0.75+rngMatch.Float64()*0.55)*shotXGMult, 0.04, 0.28)
 			} else {
 				baseXG := 0.095
 				if attackKind == 1 {
@@ -2681,7 +2759,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				} else if attackKind == 2 {
 					baseXG = 0.089
 				}
-				shotXG = baseXG * math.Pow(10.0, (matchEdge*0.60+(shooterSho-80.0)*0.52)/76.0)
+				shotXG = baseXG * math.Pow(10.0, (matchEdge*0.60+(finishSkill-80.0)*0.52)/76.0)
 				shotXG = clampFloat(shotXG*(0.38+rngMatch.Float64()*1.46)*shotXGMult, 0.03, 0.50)
 			}
 
@@ -2695,9 +2773,13 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 			var onTargetProb float64
 			if isPenalty {
-				onTargetProb = clampFloat(0.86+(shooterSho-80.0)*0.003, 0.76, 0.94)
+				penSkill := 0.50*shooterSho + 0.50*shooterCmp
+				onTargetProb = clampFloat(0.86+(penSkill-80.0)*0.0035, 0.74, 0.95)
+			} else if isFreeKick {
+				fkSkill := 0.76*shooterSet + 0.14*shooterSho + 0.10*effStat(shooter.PAS, shooter.PositionFit)
+				onTargetProb = clampFloat(0.36+(fkSkill-72.0)*0.0065+shotXG*0.35-attFat*0.004, 0.22, 0.72)
 			} else {
-				onTargetProb = clampFloat(0.36+(shooterSho-72.0)*0.006+shotXG*0.35-attFat*0.004, 0.22, 0.70)
+				onTargetProb = clampFloat(0.36+(finishSkill-72.0)*0.006+shotXG*0.35-attFat*0.004, 0.22, 0.70)
 			}
 			onTarget := rngMatch.Float64() <= onTargetProb
 			if !onTarget {

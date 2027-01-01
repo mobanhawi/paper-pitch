@@ -67,7 +67,7 @@ class PlayerETLTests(unittest.TestCase):
 
     def test_built_catalog_has_all_eras_abroad_and_calibrated_fields(self) -> None:
         players = build_players()
-        self.assertGreaterEqual(len(players), 2000)
+        self.assertGreaterEqual(len(players), 2620)
 
         # Low-minute prospect from CSV must be excluded
         ids = {p["id"] for p in players}
@@ -78,7 +78,7 @@ class PlayerETLTests(unittest.TestCase):
         for required_era in ("classic", "90s", "2000s", "2010s", "modern"):
             self.assertIn(required_era, eras)
 
-        # Every player carries calibrated ovr, att, def, scope, preferredStyle, stats, aliases
+        # Every player carries calibrated ovr, att, def, scope, preferredStyle, stats, aliases, and 6 extended sim stats
         valid_styles = {"high_press", "counter_attack", "all_out_attack", "park_the_bus", "balanced"}
         for p in players:
             self.assertIn("ovr", p)
@@ -89,6 +89,10 @@ class PlayerETLTests(unittest.TestCase):
             self.assertIn("stats", p)
             self.assertEqual(set(p["stats"].keys()), {"g", "a", "apps"})
             self.assertIsInstance(p["aliases"], list)
+            for ext_key in ("sta", "cmp", "set", "aer", "vis", "wrk"):
+                self.assertIn(ext_key, p, f"Player {p['name']} missing extended stat {ext_key}")
+                self.assertGreaterEqual(p[ext_key], 30, f"{p['name']} {ext_key}={p[ext_key]} < 30")
+                self.assertLessEqual(p[ext_key], 99, f"{p['name']} {ext_key}={p[ext_key]} > 99")
 
         # Built artifact on disk matches valid packed v2 JSON and is byte-for-byte idempotent
         catalog_path = ROOT / "public" / "players.min.json"
@@ -104,8 +108,20 @@ class PlayerETLTests(unittest.TestCase):
         disk_players = unpack_catalog_json(disk_raw)
         self.assertEqual(len(disk_players), len(players))
         by_name = {p["name"]: p for p in disk_players}
-        for star in ("Mohamed Salah", "Mohamed Aboutrika", "Ahmed Sayed Zizo", "Emam Ashour", "Mahmoud El-Khatib"):
+        for star in (
+            "Mohamed Salah",
+            "Mohamed Aboutrika",
+            "Ahmed Sayed Zizo",
+            "Emam Ashour",
+            "Mahmoud El-Khatib",
+            "Juninho Pernambucano",
+            "Yassine Bounou",
+            "Salem Al-Dawsari",
+            "Franco Mastantuono",
+        ):
             self.assertIn(star, by_name)
+        self.assertEqual(by_name["Juninho Pernambucano"]["set"], 99)
+        self.assertGreaterEqual(by_name["Lionel Messi"]["vis"], 98)
 
         # Foreign club icons present & nationality fixes applied
         for foreign_icon in (

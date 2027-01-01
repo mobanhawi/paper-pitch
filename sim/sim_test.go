@@ -1440,3 +1440,114 @@ func TestExpertAnalysisAll25TacticPairsMatchRPS(t *testing.T) {
 		}
 	}
 }
+
+func TestExtendedSimulationStatsImpact(t *testing.T) {
+	// 1. Verify packed catalog loads >= 2620 players with valid 6 extended stats and curated specialists
+	raw, err := os.ReadFile("../public/players.min.json")
+	if err != nil {
+		t.Fatalf("failed reading players.min.json: %v", err)
+	}
+	catalog, err := ParsePlayerCatalogJSON(raw)
+	if err != nil {
+		t.Fatalf("ParsePlayerCatalogJSON failed: %v", err)
+	}
+	if len(catalog) < 2620 {
+		t.Fatalf("expected expanded catalog >= 2620 players, got %d", len(catalog))
+	}
+	byName := make(map[string]CatalogPlayer, len(catalog))
+	for _, p := range catalog {
+		byName[p.Name] = p
+		for lbl, v := range map[string]int{"STA": p.STA, "CMP": p.CMP, "SET": p.SET, "AER": p.AER, "VIS": p.VIS, "WRK": p.WRK} {
+			if v < 30 || v > 99 {
+				t.Fatalf("player %q has out-of-range %s=%d", p.Name, lbl, v)
+			}
+		}
+	}
+	if juninho, ok := byName["Juninho Pernambucano"]; !ok || juninho.SET != 99 {
+		t.Fatalf("expected Juninho Pernambucano with SET=99, got ok=%v set=%d", ok, juninho.SET)
+	}
+	if bounou, ok := byName["Yassine Bounou"]; !ok || bounou.GK < 86 {
+		t.Fatalf("expected Yassine Bounou with GK>=86, got ok=%v gk=%d", ok, bounou.GK)
+	}
+	if _, ok := byName["Franco Mastantuono"]; !ok {
+		t.Fatalf("expected rising star Franco Mastantuono in catalog")
+	}
+
+	// Helper to build two identical base-stat squads differing ONLY in one extended stat
+	buildPair := func(apply func(a, b *ResolvedPlayer)) (ResolvedTeam, ResolvedTeam) {
+		teamA := makeBalancedXI("HighStat", "Arsenal", "England", "modern", TacticBalanced, 85)
+		teamB := makeBalancedXI("LowStat", "Arsenal", "England", "modern", TacticBalanced, 85)
+		for i := range teamA.Players {
+			teamA.Players[i].PositionFit = 1.0
+			teamB.Players[i].PositionFit = 1.0
+			teamB.Players[i].Y = 100.0 - teamB.Players[i].Y
+			teamA.Players[i].STA, teamB.Players[i].STA = 80, 80
+			teamA.Players[i].CMP, teamB.Players[i].CMP = 80, 80
+			teamA.Players[i].SET, teamB.Players[i].SET = 80, 80
+			teamA.Players[i].AER, teamB.Players[i].AER = 80, 80
+			teamA.Players[i].VIS, teamB.Players[i].VIS = 80, 80
+			teamA.Players[i].WRK, teamB.Players[i].WRK = 80, 80
+			apply(&teamA.Players[i], &teamB.Players[i])
+		}
+		return teamA, teamB
+	}
+
+	// 2. STA (Stamina): High STA preserves legs and wins more under High Press
+	staA, staB := buildPair(func(a, b *ResolvedPlayer) { a.STA, b.STA = 96, 52 })
+	staA.Tactic, staB.Tactic = TacticHighPress, TacticHighPress
+	resSta := SimulateTournament(SimConfig{Teams: []ResolvedTeam{staA, staB}, NumGames: 400, Seed: 7001})
+	endStamA := resSta.StaminaCurve[len(resSta.StaminaCurve)-1].StaminaA
+	endStamB := resSta.StaminaCurve[len(resSta.StaminaCurve)-1].StaminaB
+	t.Logf("STA duel (400g HighPress): endStam=%.1f vs %.1f | W=%d vs %d", endStamA, endStamB, resSta.Teams[0].Wins, resSta.Teams[1].Wins)
+	if endStamA <= endStamB+8.0 || resSta.Teams[0].Wins <= resSta.Teams[1].Wins {
+		t.Fatalf("expected High STA to preserve legs & win more: stam %.1f vs %.1f, W %d vs %d", endStamA, endStamB, resSta.Teams[0].Wins, resSta.Teams[1].Wins)
+	}
+
+	// 3. CMP (Composure): High CMP finishes more chances & wins more
+	cmpA, cmpB := buildPair(func(a, b *ResolvedPlayer) { a.CMP, b.CMP = 97, 52 })
+	resCmp := SimulateTournament(SimConfig{Teams: []ResolvedTeam{cmpA, cmpB}, NumGames: 400, Seed: 7002})
+	t.Logf("CMP duel (400g): Goals=%d vs %d | W=%d vs %d", resCmp.Teams[0].GoalsFor, resCmp.Teams[1].GoalsFor, resCmp.Teams[0].Wins, resCmp.Teams[1].Wins)
+	if resCmp.Teams[0].GoalsFor <= resCmp.Teams[1].GoalsFor || resCmp.Teams[0].Wins <= resCmp.Teams[1].Wins {
+		t.Fatalf("expected High CMP to score & win more: G %d vs %d, W %d vs %d", resCmp.Teams[0].GoalsFor, resCmp.Teams[1].GoalsFor, resCmp.Teams[0].Wins, resCmp.Teams[1].Wins)
+	}
+
+	// 4. SET (Set Pieces): High SET raises set-piece threat & free-kick goals
+	setA, setB := buildPair(func(a, b *ResolvedPlayer) { a.SET, b.SET = 98, 48 })
+	profSetA, profSetB := buildTeamProfile(setA), buildTeamProfile(setB)
+	resSet := SimulateTournament(SimConfig{Teams: []ResolvedTeam{setA, setB}, NumGames: 400, Seed: 7003})
+	t.Logf("SET duel (400g): setPiece=%.1f vs %.1f | FK=%d vs %d | G=%d vs %d | W=%d vs %d",
+		profSetA.setPiece, profSetB.setPiece, resSet.Teams[0].GoalStyles.FreeKick, resSet.Teams[1].GoalStyles.FreeKick,
+		resSet.Teams[0].GoalsFor, resSet.Teams[1].GoalsFor, resSet.Teams[0].Wins, resSet.Teams[1].Wins)
+	if profSetA.setPiece <= profSetB.setPiece+20.0 || resSet.Teams[0].GoalStyles.FreeKick <= resSet.Teams[1].GoalStyles.FreeKick {
+		t.Fatalf("expected High SET to boost setPiece & FK goals: %.1f vs %.1f, FK %d vs %d",
+			profSetA.setPiece, profSetB.setPiece, resSet.Teams[0].GoalStyles.FreeKick, resSet.Teams[1].GoalStyles.FreeKick)
+	}
+
+	// 5. AER (Aerial): High AER wins both boxes (headers + box defense)
+	aerA, aerB := buildPair(func(a, b *ResolvedPlayer) { a.AER, b.AER = 97, 50 })
+	resAer := SimulateTournament(SimConfig{Teams: []ResolvedTeam{aerA, aerB}, NumGames: 400, Seed: 7004})
+	t.Logf("AER duel (400g): Headers=%d vs %d | G=%d vs %d | W=%d vs %d",
+		resAer.Teams[0].GoalStyles.Header, resAer.Teams[1].GoalStyles.Header,
+		resAer.Teams[0].GoalsFor, resAer.Teams[1].GoalsFor, resAer.Teams[0].Wins, resAer.Teams[1].Wins)
+	if resAer.Teams[0].GoalStyles.Header <= resAer.Teams[1].GoalStyles.Header || resAer.Teams[0].Wins <= resAer.Teams[1].Wins {
+		t.Fatalf("expected High AER to score more headers & win more: H %d vs %d, W %d vs %d",
+			resAer.Teams[0].GoalStyles.Header, resAer.Teams[1].GoalStyles.Header, resAer.Teams[0].Wins, resAer.Teams[1].Wins)
+	}
+
+	// 6. VIS (Vision): High VIS controls possession & creates more goals
+	visA, visB := buildPair(func(a, b *ResolvedPlayer) { a.VIS, b.VIS = 98, 50 })
+	resVis := SimulateTournament(SimConfig{Teams: []ResolvedTeam{visA, visB}, NumGames: 400, Seed: 7005})
+	possA := resVis.Teams[0].AvgPossession
+	t.Logf("VIS duel (400g): possA=%.1f%% | G=%d vs %d | W=%d vs %d", possA, resVis.Teams[0].GoalsFor, resVis.Teams[1].GoalsFor, resVis.Teams[0].Wins, resVis.Teams[1].Wins)
+	if possA <= 53.0 || resVis.Teams[0].Wins <= resVis.Teams[1].Wins {
+		t.Fatalf("expected High VIS to dominate possession & win more: possA=%.1f%%, W %d vs %d", possA, resVis.Teams[0].Wins, resVis.Teams[1].Wins)
+	}
+
+	// 7. WRK (Work Rate): High WRK presses harder & concedes less
+	wrkA, wrkB := buildPair(func(a, b *ResolvedPlayer) { a.WRK, b.WRK = 98, 50 })
+	resWrk := SimulateTournament(SimConfig{Teams: []ResolvedTeam{wrkA, wrkB}, NumGames: 400, Seed: 7006})
+	t.Logf("WRK duel (400g): conceded=%d vs %d | W=%d vs %d", resWrk.Teams[0].GoalsAgainst, resWrk.Teams[1].GoalsAgainst, resWrk.Teams[0].Wins, resWrk.Teams[1].Wins)
+	if resWrk.Teams[0].GoalsAgainst >= resWrk.Teams[1].GoalsAgainst || resWrk.Teams[0].Wins <= resWrk.Teams[1].Wins {
+		t.Fatalf("expected High WRK to concede fewer & win more: GA %d vs %d, W %d vs %d", resWrk.Teams[0].GoalsAgainst, resWrk.Teams[1].GoalsAgainst, resWrk.Teams[0].Wins, resWrk.Teams[1].Wins)
+	}
+}

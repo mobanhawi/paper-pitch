@@ -48,6 +48,12 @@ type CatalogPlayer struct {
 	DEF            int                  `json:"def"`                      // Defending
 	PHY            int                  `json:"phy"`                      // Physical
 	GK             int                  `json:"gk"`                       // Goalkeeping
+	STA            int                  `json:"sta,omitempty"`            // Stamina / Engine
+	CMP            int                  `json:"cmp,omitempty"`            // Composure / Clutch
+	SET            int                  `json:"set,omitempty"`            // Set Pieces / Dead-Ball
+	AER            int                  `json:"aer,omitempty"`            // Aerial / Heading
+	VIS            int                  `json:"vis,omitempty"`            // Vision / Creativity
+	WRK            int                  `json:"wrk,omitempty"`            // Work Rate / Pressing
 	PreferredStyle string               `json:"preferredStyle,omitempty"` // "high_press", "counter_attack", "all_out_attack", "park_the_bus", "balanced"
 	Stats          *PlayerHeadlineStats `json:"stats,omitempty"`
 	WikiTitle      string               `json:"wiki,omitempty"`
@@ -101,6 +107,12 @@ type ResolvedPlayer struct {
 	DEF            int     `json:"def"`
 	PHY            int     `json:"phy"`
 	GK             int     `json:"gk"`
+	STA            int     `json:"sta,omitempty"`
+	CMP            int     `json:"cmp,omitempty"`
+	SET            int     `json:"set,omitempty"`
+	AER            int     `json:"aer,omitempty"`
+	VIS            int     `json:"vis,omitempty"`
+	WRK            int     `json:"wrk,omitempty"`
 	PreferredStyle string  `json:"preferredStyle,omitempty"`
 	BaseElo        float64 `json:"baseElo"`
 	PositionFit    float64 `json:"positionFit"`  // 0.45..1.00

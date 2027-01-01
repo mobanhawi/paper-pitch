@@ -31,6 +31,7 @@ DEFAULT_LEGENDS_PATH = ROOT / "scripts" / "data" / "egypt_legends.json"
 DEFAULT_ERA_VARIANTS_PATH = ROOT / "scripts" / "data" / "era_variants.json"
 DEFAULT_AR_NAMES_PATH = ROOT / "scripts" / "data" / "ar_names_map.json"
 DEFAULT_TM_PATH = ROOT / "scripts" / "data" / "transfermarkt_2026.json"
+DEFAULT_WORLD_ICONS_PATH = ROOT / "scripts" / "data" / "world_icons_expansion.json"
 
 MIN_MINUTES_FLOOR = 450
 
@@ -540,6 +541,206 @@ def merge_aliases(existing: list[str], added: list[str], name_ar: str = "") -> l
     return out
 
 
+EXTENDED_STAT_KEYS = ("sta", "cmp", "set", "aer", "vis", "wrk")
+
+# Hand-tuned specialist signatures for iconic stars already in the catalog.
+# Any omitted stat falls back to the position/rating-calibrated formula.
+EXTENDED_STAT_SPECIALISTS: dict[str, dict[str, int]] = {
+    "lionel messi": {"sta": 82, "cmp": 98, "set": 96, "aer": 60, "vis": 99, "wrk": 72},
+    "cristiano ronaldo": {"sta": 90, "cmp": 97, "set": 90, "aer": 96, "vis": 85, "wrk": 84},
+    "diego maradona": {"sta": 88, "cmp": 97, "set": 95, "aer": 66, "vis": 99, "wrk": 82},
+    "pele": {"sta": 91, "cmp": 97, "set": 88, "aer": 91, "vis": 95, "wrk": 86},
+    "johan cruyff": {"sta": 90, "cmp": 95, "set": 86, "aer": 76, "vis": 97, "wrk": 88},
+    "zinedine zidane": {"sta": 87, "cmp": 97, "set": 89, "aer": 85, "vis": 97, "wrk": 81},
+    "ronaldinho": {"sta": 84, "cmp": 93, "set": 93, "aer": 70, "vis": 96, "wrk": 73},
+    "ronaldo nazario": {"sta": 84, "cmp": 96, "set": 82, "aer": 82, "vis": 85, "wrk": 74},
+    "david beckham": {"sta": 93, "cmp": 91, "set": 98, "aer": 76, "vis": 94, "wrk": 91},
+    "roberto carlos": {"sta": 94, "cmp": 87, "set": 95, "aer": 75, "vis": 82, "wrk": 91},
+    "andrea pirlo": {"sta": 87, "cmp": 96, "set": 96, "aer": 66, "vis": 98, "wrk": 80},
+    "xavi": {"sta": 92, "cmp": 96, "set": 90, "aer": 64, "vis": 98, "wrk": 89},
+    "andres iniesta": {"sta": 89, "cmp": 97, "set": 83, "aer": 63, "vis": 97, "wrk": 87},
+    "kevin de bruyne": {"sta": 90, "cmp": 92, "set": 94, "aer": 75, "vis": 98, "wrk": 89},
+    "luka modric": {"sta": 93, "cmp": 96, "set": 89, "aer": 68, "vis": 96, "wrk": 92},
+    "toni kroos": {"sta": 88, "cmp": 96, "set": 94, "aer": 72, "vis": 97, "wrk": 84},
+    "n golo kante": {"sta": 98, "cmp": 88, "set": 65, "aer": 73, "vis": 82, "wrk": 99},
+    "claude makelele": {"sta": 95, "cmp": 89, "set": 64, "aer": 74, "vis": 80, "wrk": 97},
+    "patrick vieira": {"sta": 95, "cmp": 90, "set": 74, "aer": 90, "vis": 85, "wrk": 95},
+    "roy keane": {"sta": 95, "cmp": 91, "set": 72, "aer": 83, "vis": 83, "wrk": 97},
+    "steven gerrard": {"sta": 94, "cmp": 92, "set": 90, "aer": 84, "vis": 91, "wrk": 94},
+    "frank lampard": {"sta": 94, "cmp": 93, "set": 89, "aer": 81, "vis": 89, "wrk": 92},
+    "paul scholes": {"sta": 89, "cmp": 93, "set": 86, "aer": 74, "vis": 95, "wrk": 86},
+    "sergio busquets": {"sta": 88, "cmp": 96, "set": 72, "aer": 84, "vis": 92, "wrk": 85},
+    "rodri": {"sta": 93, "cmp": 95, "set": 80, "aer": 89, "vis": 91, "wrk": 92},
+    "jude bellingham": {"sta": 94, "cmp": 92, "set": 78, "aer": 86, "vis": 88, "wrk": 94},
+    "federico valverde": {"sta": 96, "cmp": 88, "set": 82, "aer": 81, "vis": 85, "wrk": 96},
+    "pedri": {"sta": 91, "cmp": 92, "set": 82, "aer": 65, "vis": 94, "wrk": 90},
+    "virgil van dijk": {"sta": 88, "cmp": 93, "set": 78, "aer": 96, "vis": 82, "wrk": 84},
+    "sergio ramos": {"sta": 89, "cmp": 94, "set": 84, "aer": 96, "vis": 79, "wrk": 89},
+    "paolo maldini": {"sta": 92, "cmp": 96, "set": 74, "aer": 90, "vis": 84, "wrk": 90},
+    "franz beckenbauer": {"sta": 91, "cmp": 97, "set": 86, "aer": 86, "vis": 94, "wrk": 88},
+    "fabio cannavaro": {"sta": 90, "cmp": 93, "set": 65, "aer": 93, "vis": 76, "wrk": 92},
+    "carles puyol": {"sta": 93, "cmp": 91, "set": 66, "aer": 92, "vis": 75, "wrk": 96},
+    "trent alexander arnold": {"sta": 88, "cmp": 87, "set": 94, "aer": 72, "vis": 95, "wrk": 82},
+    "erling haaland": {"sta": 89, "cmp": 94, "set": 76, "aer": 93, "vis": 76, "wrk": 85},
+    "kylian mbappe": {"sta": 90, "cmp": 93, "set": 82, "aer": 78, "vis": 86, "wrk": 81},
+    "robert lewandowski": {"sta": 88, "cmp": 95, "set": 87, "aer": 92, "vis": 83, "wrk": 85},
+    "harry kane": {"sta": 88, "cmp": 95, "set": 90, "aer": 90, "vis": 91, "wrk": 86},
+    "didier drogba": {"sta": 90, "cmp": 94, "set": 84, "aer": 95, "vis": 79, "wrk": 88},
+    "zlatan ibrahimovic": {"sta": 84, "cmp": 94, "set": 89, "aer": 94, "vis": 87, "wrk": 76},
+    "thierry henry": {"sta": 90, "cmp": 95, "set": 89, "aer": 81, "vis": 89, "wrk": 84},
+    "karim benzema": {"sta": 86, "cmp": 95, "set": 83, "aer": 87, "vis": 90, "wrk": 83},
+    "luis suarez": {"sta": 89, "cmp": 93, "set": 88, "aer": 84, "vis": 87, "wrk": 91},
+    "mohamed salah": {"sta": 92, "cmp": 93, "set": 85, "aer": 75, "vis": 89, "wrk": 89},
+    "mohamed aboutrika": {"sta": 86, "cmp": 96, "set": 91, "aer": 78, "vis": 95, "wrk": 84},
+    "mahmoud el khatib": {"sta": 87, "cmp": 95, "set": 87, "aer": 84, "vis": 91, "wrk": 83},
+    "shikabala": {"sta": 79, "cmp": 88, "set": 93, "aer": 65, "vis": 90, "wrk": 73},
+    "abdallah el said": {"sta": 86, "cmp": 91, "set": 89, "aer": 70, "vis": 91, "wrk": 83},
+    "ahmed sayed zizo": {"sta": 91, "cmp": 88, "set": 90, "aer": 73, "vis": 86, "wrk": 90},
+    "emam ashour": {"sta": 91, "cmp": 84, "set": 83, "aer": 78, "vis": 84, "wrk": 91},
+    "wael gomaa": {"sta": 89, "cmp": 90, "set": 62, "aer": 92, "vis": 72, "wrk": 92},
+    "essam el hadary": {"sta": 88, "cmp": 94, "set": 55, "aer": 88, "vis": 76, "wrk": 85},
+    "gianluigi buffon": {"sta": 86, "cmp": 96, "set": 54, "aer": 90, "vis": 79, "wrk": 82},
+    "manuel neuer": {"sta": 88, "cmp": 95, "set": 62, "aer": 91, "vis": 87, "wrk": 86},
+    "iker casillas": {"sta": 86, "cmp": 95, "set": 52, "aer": 87, "vis": 78, "wrk": 82},
+    "lev yashin": {"sta": 88, "cmp": 96, "set": 54, "aer": 93, "vis": 80, "wrk": 84},
+    "lamine yamal": {"sta": 87, "cmp": 89, "set": 84, "aer": 65, "vis": 92, "wrk": 84},
+    "cole palmer": {"sta": 86, "cmp": 94, "set": 90, "aer": 70, "vis": 91, "wrk": 82},
+    "bruno fernandes": {"sta": 94, "cmp": 89, "set": 91, "aer": 72, "vis": 93, "wrk": 92},
+    "declan rice": {"sta": 95, "cmp": 89, "set": 87, "aer": 86, "vis": 84, "wrk": 95},
+    "bukayo saka": {"sta": 91, "cmp": 90, "set": 88, "aer": 72, "vis": 88, "wrk": 90},
+    "martin odegaard": {"sta": 92, "cmp": 90, "set": 90, "aer": 68, "vis": 94, "wrk": 91},
+    "hakan calhanoglu": {"sta": 89, "cmp": 91, "set": 95, "aer": 70, "vis": 91, "wrk": 87},
+    "james ward prowse": {"sta": 91, "cmp": 85, "set": 97, "aer": 68, "vis": 84, "wrk": 90},
+}
+
+
+def compute_extended_stats(p: dict[str, Any]) -> dict[str, int]:
+    """Compute realistic 6-stat simulation inputs (sta, cmp, set, aer, vis, wrk) in [30, 99].
+
+    Respects any explicit values already on `p`, applies specialist signatures for iconic stars,
+    and otherwise calibrates cleanly from position, role, tactical style, and base attributes.
+    """
+    pos = str(p.get("pos") or "CM").upper()
+    role = str(p.get("role") or role_for_pos(pos)).upper()
+    style = str(p.get("preferredStyle") or "").lower()
+    ovr = int(p.get("ovr", 80))
+    pac = int(p.get("pac", ovr))
+    sho = int(p.get("sho", ovr))
+    pas = int(p.get("pas", ovr))
+    dri = int(p.get("dri", ovr))
+    dfn = int(p.get("def", ovr))
+    phy = int(p.get("phy", ovr))
+    gk = int(p.get("gk", 20))
+
+    # 1. Stamina (STA)
+    if role == "GK":
+        sta = 0.45 * phy + 0.35 * gk + 0.20 * ovr - 6
+    elif pos in ("RB", "LB", "RWB", "LWB", "CDM", "CM"):
+        sta = 0.42 * phy + 0.33 * pac + 0.25 * ovr + 4
+    elif pos in ("RW", "LW", "RM", "LM"):
+        sta = 0.34 * phy + 0.40 * pac + 0.26 * ovr + 1
+    elif pos == "CB":
+        sta = 0.48 * phy + 0.24 * pac + 0.28 * ovr - 1
+    else:
+        sta = 0.38 * phy + 0.30 * pac + 0.32 * ovr - 1
+    if style == "high_press":
+        sta += 4
+    elif style == "counter_attack":
+        sta += 1
+
+    # 2. Composure / Clutch (CMP)
+    if role == "GK":
+        cmp_val = 0.55 * gk + 0.35 * ovr + 0.10 * pas
+    elif role == "FWD":
+        cmp_val = 0.42 * sho + 0.30 * ovr + 0.18 * dri + 0.10 * pas
+    elif role == "MID":
+        cmp_val = 0.38 * pas + 0.34 * ovr + 0.18 * dri + 0.10 * sho
+    else:
+        cmp_val = 0.42 * dfn + 0.38 * ovr + 0.20 * pas
+
+    # 3. Set Pieces / Dead-Ball (SET)
+    if role == "GK":
+        set_val = 0.40 * pas + 0.30 * gk - 18
+    elif pos in ("CAM", "CM", "RW", "LW", "RM", "LM"):
+        set_val = 0.54 * pas + 0.40 * sho + 0.06 * dri
+    elif pos in ("RB", "LB", "RWB", "LWB"):
+        set_val = 0.62 * pas + 0.26 * sho + 0.12 * ovr - 3
+    elif role == "FWD":
+        set_val = 0.50 * sho + 0.42 * pas + 0.08 * ovr - 2
+    else:
+        set_val = 0.45 * pas + 0.35 * sho + 0.20 * ovr - 12
+
+    # 4. Aerial / Heading (AER)
+    if role == "GK":
+        aer = 0.60 * gk + 0.25 * phy + 0.15 * ovr - 2
+    elif pos == "CB":
+        aer = 0.52 * phy + 0.36 * dfn + 0.12 * ovr + 4
+    elif pos in ("ST", "CF"):
+        aer = 0.50 * phy + 0.30 * sho + 0.20 * ovr + 2
+    elif pos == "CDM":
+        aer = 0.52 * phy + 0.28 * dfn + 0.20 * ovr
+    elif pos in ("RB", "LB", "RWB", "LWB"):
+        aer = 0.46 * phy + 0.32 * dfn + 0.22 * ovr - 3
+    else:
+        aer = 0.48 * phy + 0.24 * ovr + 0.28 * max(sho, dfn) - 8
+
+    # 5. Vision / Creativity (VIS)
+    if role == "GK":
+        vis = 0.52 * pas + 0.28 * gk + 0.20 * ovr - 8
+    elif pos in ("CAM", "CM"):
+        vis = 0.58 * pas + 0.26 * dri + 0.16 * ovr + 3
+    elif pos in ("RW", "LW", "RM", "LM"):
+        vis = 0.50 * pas + 0.34 * dri + 0.16 * ovr + 1
+    elif pos == "CDM":
+        vis = 0.58 * pas + 0.22 * ovr + 0.20 * dri - 1
+    elif role == "FWD":
+        vis = 0.50 * pas + 0.30 * dri + 0.20 * ovr - 2
+    else:
+        vis = 0.56 * pas + 0.24 * ovr + 0.20 * dri - 6
+
+    # 6. Work Rate / Pressing (WRK)
+    if role == "GK":
+        wrk = 0.45 * gk + 0.35 * phy + 0.20 * ovr - 8
+    elif pos in ("CDM", "CM", "RB", "LB", "RWB", "LWB"):
+        wrk = 0.38 * dfn + 0.34 * phy + 0.28 * pac + 4
+    elif pos == "CB":
+        wrk = 0.44 * dfn + 0.34 * phy + 0.22 * ovr + 1
+    elif pos in ("RW", "LW", "RM", "LM"):
+        wrk = 0.30 * pac + 0.28 * phy + 0.24 * dfn + 0.18 * ovr + 4
+    else:
+        wrk = 0.34 * phy + 0.30 * pac + 0.20 * ovr + 0.16 * dfn + 2
+    if style == "high_press":
+        wrk += 5
+    elif style == "park_the_bus":
+        wrk += 2
+
+    def _clamp(v: float, lo: int, hi: int) -> int:
+        return max(lo, min(hi, int(round(v))))
+
+    computed: dict[str, int] = {
+        "sta": _clamp(sta, 35, 99),
+        "cmp": _clamp(cmp_val, 35, 99),
+        "set": _clamp(set_val, 30, 99),
+        "aer": _clamp(aer, 32, 99),
+        "vis": _clamp(vis, 35, 99),
+        "wrk": _clamp(wrk, 35, 99),
+    }
+
+    # Apply specialist table (strip era variant suffix like " (Real Madrid '17)")
+    base_name = re.sub(r"\s*\([^)]*\)\s*$", "", str(p.get("name") or "")).strip()
+    spec = EXTENDED_STAT_SPECIALISTS.get(canonical_name_key(base_name))
+    if spec:
+        for k, v in spec.items():
+            computed[k] = _clamp(int(v), 30, 99)
+
+    # Respect explicit incoming overrides on the player dict
+    for k in EXTENDED_STAT_KEYS:
+        if k in p and p[k] is not None and int(p[k]) > 0:
+            computed[k] = _clamp(int(p[k]), 30, 99)
+
+    return computed
+
+
 def unpack_catalog_json(raw: Any) -> list[dict[str, Any]]:
     """Decode either v1 JSON array or v2 dictionary-interned packed tuple JSON."""
     if isinstance(raw, list):
@@ -563,6 +764,7 @@ def unpack_catalog_json(raw: Any) -> list[dict[str, Any]]:
         name_ar = str(row[2] or "")
         wiki = str(row[22]) if len(row) > 22 and row[22] else ""
         extra_aliases = list(row[23]) if len(row) > 23 and isinstance(row[23], list) else []
+        ext_vals = list(row[24]) if len(row) > 24 and isinstance(row[24], list) and len(row[24]) >= 6 else None
         aliases = merge_aliases(extra_aliases, [], name_ar)
         rec: dict[str, Any] = {
             "id": str(row[0]),
@@ -586,6 +788,9 @@ def unpack_catalog_json(raw: Any) -> list[dict[str, Any]]:
             "preferredStyle": pick(styles, int(row[18]), "balanced"),
             "stats": {"g": int(row[19]), "a": int(row[20]), "apps": int(row[21])},
         }
+        if ext_vals is not None:
+            for idx_k, key_name in enumerate(EXTENDED_STAT_KEYS):
+                rec[key_name] = int(ext_vals[idx_k])
         if name_ar:
             rec["nameAr"] = name_ar
         if wiki:
@@ -619,6 +824,7 @@ def pack_catalog_v2(players: list[dict[str, Any]]) -> dict[str, Any]:
         ]
         wiki = str(p.get("wiki") or "")
         stats = p.get("stats") or {}
+        ext = compute_extended_stats(p)
         row: list[Any] = [
             str(p["id"]),
             str(p["name"]),
@@ -642,12 +848,10 @@ def pack_catalog_v2(players: list[dict[str, Any]]) -> dict[str, Any]:
             int(stats.get("g", 0)),
             int(stats.get("a", 0)),
             int(stats.get("apps", 0)),
+            wiki,
+            extra_aliases,
+            [ext["sta"], ext["cmp"], ext["set"], ext["aer"], ext["vis"], ext["wrk"]],
         ]
-        if extra_aliases:
-            row.append(wiki)
-            row.append(extra_aliases)
-        elif wiki:
-            row.append(wiki)
         rows.append(row)
 
     return {
@@ -670,6 +874,7 @@ def build_players(
     ar_names_path: Path = DEFAULT_AR_NAMES_PATH,
     era_variants_path: Path = DEFAULT_ERA_VARIANTS_PATH,
     tm_path: Path = DEFAULT_TM_PATH,
+    world_icons_path: Path = DEFAULT_WORLD_ICONS_PATH,
 ) -> list[dict[str, Any]]:
     raw_base = json.loads(base_path.read_text(encoding="utf-8")) if base_path.exists() else []
     base_players: list[dict[str, Any]] = unpack_catalog_json(raw_base) if raw_base else []
@@ -708,7 +913,11 @@ def build_players(
         if prefer_incoming_ratings:
             if player.get("name"):
                 cur["name"] = player["name"]
-            for fld in ("club", "nation", "pos", "role", "ovr", "att", "pac", "sho", "pas", "dri", "def", "phy", "gk"):
+            for fld in (
+                "club", "nation", "pos", "role", "ovr", "att",
+                "pac", "sho", "pas", "dri", "def", "phy", "gk",
+                "preferredStyle", *EXTENDED_STAT_KEYS,
+            ):
                 if fld in player and player[fld] is not None:
                     cur[fld] = player[fld]
 
@@ -769,7 +978,18 @@ def build_players(
             entry["stats"] = synthesize_stats_if_missing(entry)
             upsert(entry, prefer_incoming_ratings=False)
 
-    # 6. Merge curated Arabic names map (keyed by player id or normalized English name)
+    # 6. Merge curated Arab/African/World icons & rising stars expansion
+    if world_icons_path.exists():
+        world_icons: list[dict[str, Any]] = json.loads(world_icons_path.read_text(encoding="utf-8"))
+        for icon in world_icons:
+            entry = dict(icon)
+            entry["role"] = entry.get("role") or role_for_pos(entry.get("pos", "CM"))
+            att, _ = compute_att_def_split(entry)
+            entry["att"] = int(entry.get("att") or att)
+            entry["stats"] = synthesize_stats_if_missing(entry)
+            upsert(entry, prefer_incoming_ratings=True)
+
+    # 7. Merge curated Arabic names map (keyed by player id or normalized English name)
     ar_by_id: dict[str, str] = {}
     ar_by_norm_name: dict[str, str] = {}
     if ar_names_path.exists():
@@ -799,6 +1019,7 @@ def build_players(
         )
         name_ar = str(p.get("nameAr") or "").strip() or mapped_ar
         att, def_split = compute_att_def_split(p)
+        pref_style = str(p.get("preferredStyle") or "").strip() or infer_preferred_style(p)
         rec: dict[str, Any] = {
             "id": pid,
             "name": str(p["name"]),
@@ -818,9 +1039,14 @@ def build_players(
             "def": int(p.get("def", def_split)),
             "phy": int(p.get("phy", p.get("ovr", 78))),
             "gk": int(p.get("gk", 20)),
-            "preferredStyle": infer_preferred_style(p),
+            "preferredStyle": pref_style,
             "stats": synthesize_stats_if_missing(p),
         }
+        ext_in = dict(rec)
+        for k in EXTENDED_STAT_KEYS:
+            if k in p and p[k] is not None:
+                ext_in[k] = p[k]
+        rec.update(compute_extended_stats(ext_in))
         if name_ar:
             rec["nameAr"] = name_ar
         if p.get("wiki"):

@@ -2188,6 +2188,9 @@ function buildResolvedFromSelection(pick, teamIdx, assignedPos, coords) {
       fresh2.id = `${fresh2.id}-${Date.now()}-${Math.floor(Math.random() * 1e3)}`;
       if (pick.img) fresh2.img = pick.img;
       if (pick.nameAr) fresh2.nameAr = pick.nameAr;
+      for (const k of ["sta", "cmp", "set", "aer", "vis", "wrk"]) {
+        if (!fresh2[k] && pick[k]) fresh2[k] = pick[k];
+      }
       return fresh2;
     }
   }
@@ -4776,20 +4779,72 @@ function openPlayerStatDrawer(player) {
   var _a;
   const drawer = $("playerStatDrawer");
   if (!drawer || !player) return;
+  const catMatch = (!player.sta || !player.stats) && Array.isArray(state.catalog) ? state.catalog.find((c) => c.name === player.name || player.wiki && c.wiki === player.wiki) : null;
+  const src = catMatch ? { ...catMatch, ...player, stats: player.stats || catMatch.stats } : player;
   const lang = ((_a = i18n()) == null ? void 0 : _a.getLang()) || "en";
-  const arName = getPlayerDisplayName(player, "ar");
-  const displayName = lang === "ar" && arName && arName !== player.name ? `${arName} (${player.name})` : getPlayerDisplayName(player, lang);
+  const arName = getPlayerDisplayName(src, "ar");
+  const displayName = lang === "ar" && arName && arName !== src.name ? `${arName} (${src.name})` : getPlayerDisplayName(src, lang);
   $("statDrawerName").textContent = displayName;
-  $("statDrawerScope").textContent = player.scope || "2026/27 Modern";
-  const st = player.stats || { g: 0, a: 0, apps: 0 };
-  const att = player.att || Math.round((player.sho + player.dri + player.pas) / 3) || player.ovr;
-  const defVal = player.role === "GK" ? player.gk : player.def;
-  $("statDrawerLine2").textContent = lang === "ar" ? `${st.apps} مباراة · ${st.g} هدف · ${st.a} أسيست · هجوم ${att} / دفاع ${defVal} (تقييم ${player.ovr})` : `${st.apps} Apps · ${st.g}G · ${st.a}A · ATT ${att} / DEF ${defVal} (OVR ${player.ovr})`;
-  const prefStyle = player.preferredStyle && TACTIC_ICONS[player.preferredStyle] ? ` · ${TACTIC_ICONS[player.preferredStyle]} ${t(`styleShort_${player.preferredStyle}`)}` : "";
-  $("statDrawerClub").textContent = `${player.club} · ${player.nation}${player.era ? ` · ${player.era}` : ""}${prefStyle}`;
+  $("statDrawerScope").textContent = src.scope || "2026/27 Modern";
+  const st = src.stats || { g: 0, a: 0, apps: 0 };
+  const att = src.att || Math.round(((src.sho || src.ovr) + (src.dri || src.ovr) + (src.pas || src.ovr)) / 3) || src.ovr;
+  const isGk = (src.role || src.naturalRole || src.assignedRole) === "GK";
+  const defVal = isGk ? src.gk || src.ovr : src.def || src.ovr;
+  $("statDrawerLine2").textContent = lang === "ar" ? `${st.apps} مباراة · ${st.g} هدف · ${st.a} أسيست · هجوم ${att} / دفاع ${defVal} (تقييم ${src.ovr})` : `${st.apps} Apps · ${st.g}G · ${st.a}A · ATT ${att} / DEF ${defVal} (OVR ${src.ovr})`;
+  const attrsEl = $("statDrawerAttrs");
+  if (attrsEl) {
+    const num = (v, fb) => typeof v === "number" && v > 0 ? Math.round(v) : fb;
+    const ovr = num(src.ovr, 78);
+    const pac = num(src.pac, ovr);
+    const sho = num(src.sho, ovr);
+    const pas = num(src.pas, ovr);
+    const dri = num(src.dri, ovr);
+    const dfn = num(src.def, ovr);
+    const phy = num(src.phy, ovr);
+    const gk = num(src.gk, ovr);
+    const sta = num(src.sta, phy);
+    const cmp = num(src.cmp, ovr);
+    const set = num(src.set, Math.round(0.52 * sho + 0.48 * pas));
+    const aer = num(src.aer, phy);
+    const vis = num(src.vis, pas);
+    const wrk = num(src.wrk, Math.round(0.52 * dfn + 0.48 * phy));
+    const coreItems = isGk ? [
+      { k: "statAttrGk", v: gk },
+      { k: "statAttrPas", v: pas },
+      { k: "statAttrPhy", v: phy },
+      { k: "statAttrPac", v: pac },
+      { k: "statAttrDri", v: dri },
+      { k: "statAttrDef", v: dfn }
+    ] : [
+      { k: "statAttrPac", v: pac },
+      { k: "statAttrSho", v: sho },
+      { k: "statAttrPas", v: pas },
+      { k: "statAttrDri", v: dri },
+      { k: "statAttrDef", v: dfn },
+      { k: "statAttrPhy", v: phy }
+    ];
+    const extItems = [
+      { k: "statAttrSta", v: sta, ext: true },
+      { k: "statAttrCmp", v: cmp, ext: true },
+      { k: "statAttrSet", v: set, ext: true },
+      { k: "statAttrAer", v: aer, ext: true },
+      { k: "statAttrVis", v: vis, ext: true },
+      { k: "statAttrWrk", v: wrk, ext: true }
+    ];
+    attrsEl.innerHTML = [...coreItems, ...extItems].map((item) => {
+      const cls = [
+        "stat-attr-pill",
+        item.ext ? "is-sim-ext" : "",
+        item.v >= 90 ? "is-elite" : item.v >= 85 ? "is-high" : ""
+      ].filter(Boolean).join(" ");
+      return `<span class="${cls}"><span class="stat-attr-lbl">${t(item.k)}</span><span class="stat-attr-val">${item.v}</span></span>`;
+    }).join("");
+  }
+  const prefStyle = src.preferredStyle && TACTIC_ICONS[src.preferredStyle] ? ` · ${TACTIC_ICONS[src.preferredStyle]} ${t(`styleShort_${src.preferredStyle}`)}` : "";
+  $("statDrawerClub").textContent = `${src.club} · ${src.nation}${src.era ? ` · ${src.era}` : ""}${prefStyle}`;
   const link = $("statDrawerDisagreeLink");
   if (link) {
-    const title = encodeURIComponent(`Rating feedback: ${player.name} (${player.ovr})`);
+    const title = encodeURIComponent(`Rating feedback: ${src.name} (${src.ovr})`);
     link.href = `https://github.com/mobanhawi/paper-pitch/issues/new?title=${title}`;
   }
   drawer.classList.remove("hidden");
@@ -6247,6 +6302,7 @@ function unpackPlayerCatalog(raw) {
     const nameAr = row[2] || "";
     const wiki = row.length > 22 && row[22] ? row[22] : "";
     const extraAliases = row.length > 23 && Array.isArray(row[23]) ? row[23] : [];
+    const extStats = row.length > 24 && Array.isArray(row[24]) && row[24].length >= 6 ? row[24] : null;
     const aliases = extraAliases.slice();
     if (nameAr && !aliases.some((a) => String(a).toLowerCase() === nameAr.toLowerCase())) {
       aliases.push(nameAr);
@@ -6273,6 +6329,14 @@ function unpackPlayerCatalog(raw) {
       preferredStyle: styles[row[18]] || "balanced",
       stats: { g: row[19], a: row[20], apps: row[21] }
     };
+    if (extStats) {
+      rec.sta = extStats[0];
+      rec.cmp = extStats[1];
+      rec.set = extStats[2];
+      rec.aer = extStats[3];
+      rec.vis = extStats[4];
+      rec.wrk = extStats[5];
+    }
     if (nameAr) rec.nameAr = nameAr;
     if (wiki) rec.wiki = wiki;
     return rec;

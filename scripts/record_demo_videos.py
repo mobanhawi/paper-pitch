@@ -66,8 +66,18 @@ class _ThreadedServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
+REELS_OUT_DIR: Path | None = None
+REEL_FILENAMES: dict[str, str] = {
+    "demo-ahwa": "reel_01_ahwa_11v11.mp4",
+    "demo-daily": "reel_02_daily_tashkeela.mp4",
+    "demo-1v1": "reel_03_online_1v1.mp4",
+    "demo-league": "reel_04_khomasy_5v5.mp4",
+}
+
+
 def _transcode_video(raw_webm: Path, out_mp4: Path, target_sec: float = 15.0) -> None:
-    """Transcode Playwright WebM -> crisp 540x960 H.264 yuv420p 24fps +faststart MP4."""
+    """Transcode Playwright WebM -> edge-to-edge 540x960 H.264 yuv420p 24fps +faststart MP4
+    (and optional 1080x1920 30fps Full-HD Instagram Reel MP4 when REELS_OUT_DIR is set)."""
     probe = subprocess.check_output(
         [
             "ffprobe",
@@ -84,10 +94,11 @@ def _transcode_video(raw_webm: Path, out_mp4: Path, target_sec: float = 15.0) ->
     dur = float(probe) if probe and probe != "N/A" else target_sec
     speed = max(1.0, min(2.4, dur / target_sec))
     pts_factor = 1.0 / speed
+    # Exact 9:16 edge-to-edge crop+scale (zero gray Playwright border)
     vf = (
         f"setpts={pts_factor:.4f}*PTS,"
-        "scale=540:960:force_original_aspect_ratio=decrease,"
-        "pad=540:960:(ow-iw)/2:(oh-ih)/2:color=#121417,"
+        "scale=540:960:flags=lanczos:force_original_aspect_ratio=increase,"
+        "crop=540:960,"
         "fps=24"
     )
     cmd = [
@@ -109,7 +120,7 @@ def _transcode_video(raw_webm: Path, out_mp4: Path, target_sec: float = 15.0) ->
         "-pix_fmt",
         "yuv420p",
         "-crf",
-        "26",
+        "25",
         "-preset",
         "slow",
         "-movflags",
@@ -117,6 +128,56 @@ def _transcode_video(raw_webm: Path, out_mp4: Path, target_sec: float = 15.0) ->
         str(out_mp4),
     ]
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+    if REELS_OUT_DIR is not None:
+        reel_name = REEL_FILENAMES.get(out_mp4.stem, out_mp4.name)
+        reel_out = REELS_OUT_DIR / reel_name
+        REELS_OUT_DIR.mkdir(parents=True, exist_ok=True)
+        # Instagram Reels spec: 1080x1920 (9:16), 30fps, H.264 High, yuv420p, +faststart, silent AAC audio
+        # Frame the crisp 390x694 mobile screen cleanly inside IG safe zones (96px top, 180px bottom)
+        # on warm Cairo Matchday Print newsprint (#f3ede0) with bold ink frame so IG UI never covers gameplay!
+        reel_vf = (
+            f"setpts={pts_factor:.4f}*PTS,"
+            "scale=912:1624:flags=lanczos:force_original_aspect_ratio=decrease,"
+            "pad=924:1636:6:6:color=#121417,"
+            "pad=1080:1920:(ow-iw)/2:112:color=#f3ede0,"
+            "fps=30"
+        )
+        reel_cmd = [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(raw_webm),
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=channel_layout=stereo:sample_rate=44100",
+            "-vf",
+            reel_vf,
+            "-t",
+            f"{target_sec:.2f}",
+            "-shortest",
+            "-c:v",
+            "libx264",
+            "-profile:v",
+            "high",
+            "-level:v",
+            "4.2",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "20",
+            "-preset",
+            "medium",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            str(reel_out),
+        ]
+        subprocess.run(reel_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
 def _save_posters(poster_png: Path, stem: str) -> None:
@@ -164,11 +225,12 @@ def _wait_wasm(page) -> None:
 
 
 def _new_recording_ctx(browser, tmp_dir: Path):
+    # Match record_video_size 1:1 with viewport so Playwright never adds gray right/bottom padding
     return browser.new_context(
         viewport={"width": 390, "height": 694},
         device_scale_factor=2,
         record_video_dir=str(tmp_dir),
-        record_video_size={"width": 540, "height": 960},
+        record_video_size={"width": 390, "height": 694},
     )
 
 
@@ -198,10 +260,11 @@ def record_ahwa(browser, base_url: str, tmp_dir: Path) -> None:
         page.wait_for_timeout(950)
         page.click("#btnAhwaStartDraft")
 
-        # Phase 1: Secret Ban (1P mystery AI ban)
-        page.wait_for_selector("#draftBanPanel:not(.hidden)", timeout=8_000)
-        page.wait_for_timeout(1100)
-        page.click("#btnLocalSkipAllBans")
+        # Phase 1: Optional Secret Ban (skipped automatically in casual 1P mode)
+        page.wait_for_timeout(450)
+        if page.locator("#draftBanPanel").is_visible() and page.locator("#btnLocalSkipAllBans").is_visible():
+            page.wait_for_timeout(900)
+            page.click("#btnLocalSkipAllBans")
 
         # Phase 2: Pick XI + War of Nerves Card Drawer
         page.wait_for_selector("#draftPickerBody:not(.hidden)", timeout=8_000)
@@ -523,6 +586,17 @@ def record_league(browser, base_url: str, tmp_dir: Path) -> None:
 
 
 def main() -> None:
+    global REELS_OUT_DIR
+    args = sys.argv[1:]
+    requested: set[str] = set()
+    i = 0
+    while i < len(args):
+        if args[i] == "--reels-dir" and i + 1 < len(args):
+            REELS_OUT_DIR = Path(args[i + 1]).resolve()
+            i += 2
+        else:
+            requested.add(args[i])
+            i += 1
     handler = functools.partial(_DemoHandler, directory=str(PUBLIC_DIR))
     srv = _ThreadedServer(("127.0.0.1", 0), handler)
     port = srv.server_address[1]
@@ -539,7 +613,6 @@ def main() -> None:
                     ("demo-1v1", record_1v1),
                     ("demo-league", record_league),
                 ]
-                requested = set(sys.argv[1:])
                 selected = [(l, f) for l, f in all_clips if not requested or l in requested]
                 for label, fn in selected:
                     t0 = time.time()

@@ -7529,11 +7529,530 @@ html[dir="rtl"] .mode-card-badge,
 html[dir="rtl"] .expert-kicker,
 html[dir="rtl"] .daily-spec-pill,
 html[dir="rtl"] .daily-kicker,
-html[dir="rtl"] .outcome-shootout-pips {
+html[dir="rtl"] .outcome-shootout-pips,
+html[dir="rtl"] .halftime-trump-kicker,
+html[dir="rtl"] .shilla-roast-kicker,
+html[dir="rtl"] .shilla-code-pill,
+html[dir="rtl"] .shilla-week-pill,
+html[dir="rtl"] .viewer-crowd-label,
+html[dir="rtl"] .viewer-chant-btn,
+html[dir="rtl"] .league-recap-bar-label {
   font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif) !important;
   letter-spacing: 0 !important;
   text-transform: none !important;
 }
+
+/* =====================================================================
+ * IGN ROUNDTABLE PHASE 3 (P2):
+ * 1) Hide landing hero on active match shell (compact 1-row mode strip)
+ * 2) Halftime 45' Hold-or-Fire Trump Card box
+ * 3) Compact Khomasy 5-squad toggle chips above Live Ticker
+ * 4) Live Viewer Choke Picks & Burst Chants bar
+ * 5) Zero-Login 6-Char Shilla Mini-Leagues & Weekly Roast Card
+ * ===================================================================== */
+
+body.is-match-shell-active .hero-poster-frame,
+body.is-match-shell-active .hero-hub-heading,
+body.is-match-shell-active .entry-sheet-col,
+body.is-match-shell-active .how-it-works-section {
+  display: none !important;
+}
+
+body.is-match-shell-active #heroSection {
+  padding-top: 0.35rem;
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.35rem;
+}
+
+body.is-match-shell-active .entry-grid {
+  display: block;
+  gap: 0;
+}
+
+body.is-match-shell-active .mode-hub-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+body.is-match-shell-active .mode-hub-grid .mode-card {
+  flex: 1 0 auto;
+  min-width: max-content;
+  min-height: 40px;
+  padding: 0.42rem 0.72rem;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  box-shadow: 2px 2px 0 var(--border-ink);
+}
+
+body.is-match-shell-active .mode-hub-grid .mode-card-top,
+body.is-match-shell-active .mode-hub-grid .mode-card-sub {
+  display: none;
+}
+
+body.is-match-shell-active .mode-hub-grid .mode-card-title {
+  font-size: 0.8rem;
+  line-height: 1.1;
+}
+
+/* Halftime 45' Hold-or-Fire Trump Card */
+.halftime-trump-box {
+  margin: 0.7rem 0;
+  padding: 0.72rem 0.85rem;
+  background: var(--gold-soft, #fef6d8);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: 3px 3px 0 var(--border-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.halftime-trump-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.halftime-trump-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 0.14rem 0.45rem;
+  border-radius: var(--radius-xs);
+  background: var(--ink-primary);
+  color: var(--bg-card);
+}
+
+.halftime-trump-name {
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.halftime-trump-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink-primary);
+}
+
+.halftime-tactic-btn.is-spy-recommended {
+  outline: 2px solid var(--turf-primary);
+  outline-offset: 1px;
+}
+
+/* Compact Khomasy 5-squad toggle chips above Live Ticker */
+.league-preseason-recap.is-compact-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+}
+
+.league-recap-chip-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-rule);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.65rem;
+}
+
+.league-recap-bar-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.league-recap-chip-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+.league-recap-toggle-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.32rem 0.62rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-rule);
+  background: var(--bg-inset);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.league-recap-toggle-chip.is-open {
+  background: var(--turf-primary);
+  color: var(--bg-card);
+  border-color: var(--border-ink);
+  box-shadow: 2px 2px 0 var(--border-ink);
+}
+
+.league-recap-chip-cnt {
+  font-size: 0.7rem;
+  opacity: 0.85;
+}
+
+.league-recap-detail-card {
+  position: relative;
+}
+
+.league-recap-close {
+  margin-inline-start: auto;
+}
+
+/* Live Viewer Choke Picks & Burst Chants Bar */
+.viewer-crowd-bar {
+  margin-top: 0.55rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg-inset);
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+}
+
+.viewer-crowd-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.viewer-choke-group,
+.viewer-chant-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.viewer-crowd-label {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+
+.viewer-choke-btns,
+.viewer-chant-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.viewer-choke-btn.is-picked {
+  background: var(--turf-primary);
+  color: var(--bg-card);
+  border-color: var(--border-ink);
+}
+
+.viewer-chant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-height: 36px;
+  padding: 0.28rem 0.58rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-ink);
+  background: var(--bg-card);
+  color: var(--ink-primary);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--border-ink);
+}
+
+.viewer-chant-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+/* Shilla Mini-League Section & Weekly 3aweel Roast Card */
+.shilla-header-pill.has-active-shilla {
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  border-color: var(--border-ink);
+  font-weight: 900;
+}
+
+.shilla-section {
+  margin: 0.65rem 0 1.5rem;
+}
+
+.shilla-panel {
+  background: var(--bg-card);
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-ink);
+  padding: 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.shilla-panel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.shilla-title {
+  margin: 0.3rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.shilla-status-banner {
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-ink);
+  font-size: 0.84rem;
+  font-weight: 700;
+  background: var(--bg-inset);
+  color: var(--ink-primary);
+}
+
+.shilla-status-banner.is-success {
+  background: #e6f4ec;
+  border-color: var(--turf-primary);
+}
+
+.shilla-status-banner.is-error {
+  background: #fcebec;
+  border-color: var(--team-b);
+}
+
+.shilla-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.shilla-form-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.85rem;
+  background: var(--bg-newsprint);
+  border: 1.5px solid var(--border-rule);
+  border-radius: var(--radius-md);
+}
+
+.shilla-form-box h4 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.shilla-form-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  line-height: 1.38;
+}
+
+.shilla-active-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1.5px solid var(--border-rule);
+}
+
+.shilla-code-pill {
+  display: inline-block;
+  padding: 0.16rem 0.55rem;
+  border-radius: var(--radius-xs);
+  background: var(--gold-trophy);
+  color: var(--ink-primary);
+  border: 1.5px solid var(--border-ink);
+  font-size: 0.82rem;
+  font-weight: 900;
+  margin-inline-end: 0.35rem;
+}
+
+.shilla-week-pill {
+  display: inline-block;
+  padding: 0.16rem 0.5rem;
+  border-radius: var(--radius-xs);
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  border: 1px solid var(--border-rule);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.shilla-group-title {
+  margin: 0.35rem 0 0.18rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.shilla-group-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.shilla-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.shilla-roast-card {
+  padding: 0.82rem 0.9rem;
+  background: #fcebec;
+  border: 2px solid var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: 3px 3px 0 var(--border-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.shilla-roast-card.is-waiting {
+  background: var(--bg-inset);
+  box-shadow: none;
+  border-style: dashed;
+}
+
+.shilla-roast-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.shilla-roast-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 900;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-xs);
+  background: var(--team-b);
+  color: var(--bg-card);
+}
+
+.shilla-roast-name {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: var(--ink-primary);
+}
+
+.shilla-roast-copy {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-primary);
+  line-height: 1.4;
+}
+
+.shilla-table-wrap {
+  overflow-x: auto;
+  border: 1.5px solid var(--border-ink);
+  border-radius: var(--radius-sm);
+}
+
+.shilla-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  background: var(--bg-card);
+}
+
+.shilla-table th {
+  background: var(--ink-primary);
+  color: var(--bg-card);
+  padding: 0.5rem 0.55rem;
+  text-align: start;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+.shilla-table td {
+  padding: 0.5rem 0.55rem;
+  border-top: 1px solid var(--border-rule);
+  color: var(--ink-primary);
+}
+
+.shilla-table tr.is-me {
+  background: #fef6d8;
+}
+
+.shilla-table tr.is-aweel {
+  background: #fcebec;
+}
+
+.shilla-you-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.08rem 0.35rem;
+  border-radius: 999px;
+  background: var(--turf-primary);
+  color: var(--bg-card);
+}
+
+.shilla-feed h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.shilla-feed ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+@media (max-width: 768px) {
+  .shilla-setup-grid {
+    grid-template-columns: 1fr;
+  }
+  .shilla-form-box input {
+    font-size: 16px;
+  }
+  .shilla-header-pill,
+  .viewer-chant-btn,
+  .viewer-choke-btn,
+  .league-recap-toggle-chip {
+    min-height: 40px;
+  }
+}
+
 
 
 

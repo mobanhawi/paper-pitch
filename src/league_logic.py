@@ -13,6 +13,7 @@ Supports:
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 from typing import Any
 
@@ -24,6 +25,7 @@ from room_logic import (
     CUSTOM_PLAYER_OUTFIELD_STAT,
     VALID_POOL_SET,
     VALID_POSITIONS,
+    VIEWER_CHANTS,
     clamp_int,
     normalize_key,
     normalize_player_base_key,
@@ -229,6 +231,7 @@ def create_league_state(
         "bans": [],
         "seatBanUsed": [False for _ in range(LEAGUE_SIZE)],
         "trumps": _make_league_trumps(),
+        "chokeVotes": {},
         "history": [],
         "standingsOrder": None,  # [seat1st, seat2nd, ..., seat5th] reported after sim
     }
@@ -740,6 +743,27 @@ def build_league_snapshot(
             "queue": my_queue,
         },
         "spectatorCount": spectator_count,
+        "chokePoll": _build_league_choke_poll(league),
+    }
+
+
+def _build_league_choke_poll(league: dict[str, Any]) -> dict[str, Any]:
+    votes = league.get("chokeVotes") if isinstance(league.get("chokeVotes"), dict) else {}
+    counts = [0 for _ in range(LEAGUE_SIZE)]
+    for v in votes.values():
+        if isinstance(v, int) and not isinstance(v, bool) and 0 <= v < LEAGUE_SIZE:
+            counts[v] += 1
+    total = sum(counts)
+    leading: int | None = None
+    if total > 0:
+        max_v = max(counts)
+        leaders = [i for i, c in enumerate(counts) if c == max_v]
+        if len(leaders) == 1:
+            leading = leaders[0]
+    return {
+        "counts": counts,
+        "totalVotes": total,
+        "leadingSeat": leading,
     }
 
 
@@ -749,6 +773,7 @@ def apply_league_action(
     payload: dict[str, Any],
     *,
     now_ms: int | None = None,
+    voter_id: str = "",
 ) -> dict[str, Any]:
     if not isinstance(payload, dict):
         return {"kind": "error", "message": "Invalid league action payload."}
@@ -759,6 +784,49 @@ def apply_league_action(
         if apply_league_timeout(league, now_ms=ts):
             return {"kind": "broadcast"}
         return {"kind": "noop"}
+
+    if action == "viewer_chant":
+        chant_id = str(payload.get("chantId") or "").strip().lower()
+        chant = VIEWER_CHANTS.get(chant_id)
+        if not chant:
+            return {"kind": "noop"}
+        valid_seat = isinstance(seat_idx, int) and not isinstance(seat_idx, bool) and 0 <= seat_idx < LEAGUE_SIZE
+        sender_name = league["teams"][seat_idx]["name"] if valid_seat else "Ahwa Crowd"
+        return {
+            "kind": "reaction",
+            "event": {
+                "type": "viewer_chant",
+                "chantId": chant_id,
+                "emoji": chant["emoji"],
+                "textEn": chant["en"],
+                "textAr": chant["ar"],
+                "seatIdx": seat_idx if valid_seat else None,
+                "senderName": sender_name,
+                "ts": ts,
+            },
+        }
+
+    if action == "choke_pick":
+        if league.get("phase") == "finished":
+            return {"kind": "error", "message": "Choke picks lock once the season finishes!"}
+        raw_target = payload.get("targetSeat")
+        if isinstance(raw_target, bool):
+            return {"kind": "error", "message": "Pick one of the 5 squads to choke!"}
+        try:
+            t_seat = int(raw_target)
+        except (TypeError, ValueError):
+            return {"kind": "error", "message": "Pick one of the 5 squads to choke!"}
+        if not (0 <= t_seat < LEAGUE_SIZE):
+            return {"kind": "error", "message": "Pick one of the 5 squads to choke!"}
+        fallback_vid = f"seat_{seat_idx}" if isinstance(seat_idx, int) else f"spec_{ts % 100000}"
+        clean_voter = re.sub(r"[^a-zA-Z0-9_-]+", "", str(voter_id or payload.get("voterId") or fallback_vid))[:40]
+        if not clean_voter:
+            clean_voter = fallback_vid
+        votes = league.setdefault("chokeVotes", {})
+        if clean_voter not in votes and len(votes) >= 200:
+            return {"kind": "noop"}
+        votes[clean_voter] = t_seat
+        return {"kind": "broadcast"}
 
     if seat_idx is None or isinstance(seat_idx, bool) or not (0 <= seat_idx < LEAGUE_SIZE):
         return {"kind": "error", "message": "Spectators cannot modify the league."}
@@ -1165,6 +1233,7 @@ def apply_league_action(
         league["bans"] = []
         league["seatBanUsed"] = [False for _ in range(LEAGUE_SIZE)]
         league["trumps"] = _make_league_trumps()
+        league["chokeVotes"] = {}
         league["history"] = []
         for t in league["teams"]:
             t["players"] = []

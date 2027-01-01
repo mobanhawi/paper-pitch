@@ -389,6 +389,35 @@ class LeagueLogicTests(unittest.TestCase):
         self.assertEqual(league["seatBanUsed"], [False] * 5)
         self.assertEqual(league["trumps"]["used"], [False] * 5)
 
+    def test_khomasy_live_viewer_choke_picks_and_burst_chants(self) -> None:
+        now = 900_000
+        league = create_league_state("VIEW55", host_team_name="Host FC", now_ms=now)
+        for i in range(5):
+            assign_league_seat(league, f"tok_{i}", f"Team {i}", now_ms=now + i)
+
+        # Spectators (seat_idx=None) can vote for who gets Wooden Spoon and trigger burst chants
+        v1 = apply_league_action(league, None, {"type": "choke_pick", "targetSeat": 4}, now_ms=now + 10, voter_id="spec_a")
+        self.assertEqual(v1["kind"], "broadcast")
+        v2 = apply_league_action(league, None, {"type": "choke_pick", "targetSeat": 4}, now_ms=now + 11, voter_id="spec_b")
+        self.assertEqual(v2["kind"], "broadcast")
+        snap = build_league_snapshot(league, None, set(range(5)), spectator_count=2, now_ms=now + 12)
+        self.assertEqual(snap["chokePoll"]["counts"][4], 2)
+        self.assertEqual(snap["chokePoll"]["leadingSeat"], 4)
+
+        ch = apply_league_action(league, None, {"type": "viewer_chant", "chantId": "qadeya"}, now_ms=now + 13, voter_id="spec_a")
+        self.assertEqual(ch["kind"], "reaction")
+        self.assertEqual(ch["event"]["type"], "viewer_chant")
+        self.assertIn("QADEYA", ch["event"]["textEn"])
+        self.assertIn("القاضية", ch["event"]["textAr"])
+
+        # Run It Back resets chokeVotes for Season 2
+        league["phase"] = "finished"
+        s2 = apply_league_action(league, 0, {"type": "run_it_back", "standingsOrder": [0, 1, 2, 3, 4]}, now_ms=now + 20)
+        self.assertEqual(s2["kind"], "broadcast")
+        snap2 = build_league_snapshot(league, None, set(range(5)), spectator_count=2, now_ms=now + 21)
+        self.assertEqual(snap2["chokePoll"]["totalVotes"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
+

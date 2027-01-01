@@ -23,6 +23,9 @@ from urllib.parse import urlsplit, urlunsplit
 
 ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 ROOM_CODE_RE = re.compile(r"^[A-Z2-9]{4,10}$")
+SHILLA_CODE_RE = re.compile(r"^[A-Z2-9]{6}$")
+MAX_SHILLA_MEMBERS = 40
+MAX_SHILLA_FEED = 20
 REPORT_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 REPORT_CODE_RE = re.compile(r"^[a-z0-9]{6,12}$")
 REPORT_TOKEN_RE = re.compile(r"^[A-Za-z0-9\-_]+={0,2}$")
@@ -64,8 +67,13 @@ ALLOWED_TELEMETRY_EVENTS = frozenset({
     "daily_shared",
     "rematch_clicked",
     "lang_switched",
+    "shilla_created",
+    "shilla_joined",
+    "shilla_submitted",
+    "viewer_chant",
+    "choke_pick",
 })
-ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual", "home", "about", "faq", "privacy", "guide", "report"})
+ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual", "home", "about", "faq", "privacy", "guide", "report", "shilla"})
 ALLOWED_TELEMETRY_FORMATS = frozenset({"5v5", "11v11"})
 ALLOWED_SHARE_CHANNELS = frozenset({"link", "whatsapp", "png"})
 ALLOWED_TELEMETRY_SOURCES = frozenset({
@@ -83,6 +91,33 @@ ALLOWED_TELEMETRY_PHASES = frozenset({"lobby", "banning", "drafting", "captain",
 DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 ALLOWED_EMOJIS = frozenset({"⚽", "🔥", "🏆", "😱", "👏", "😂", "🇪🇬", "💪"})
+VIEWER_CHANTS: dict[str, dict[str, str]] = {
+    "ya_lahwy": {
+        "emoji": "😱",
+        "en": "YA LAHWY! The ahwa crowd just lost it!",
+        "ar": "يا لهوي! القهوة اتقلبت دلوقتي!",
+    },
+    "hato_elkora": {
+        "emoji": "⚽",
+        "en": "HATO EL KORA! Bring the ball out, we want goals!",
+        "ar": "هاتوا الكورة! عايزين جون يا رجالة!",
+    },
+    "park_bus": {
+        "emoji": "🚌",
+        "en": "PARK THE BUS! Shut the shop down!",
+        "ar": "اركن الأتوبيس! اقفلها بالضبة والمفتاح!",
+    },
+    "gassed": {
+        "emoji": "💨",
+        "en": "GASSED! Their legs are completely gone!",
+        "ar": "فطسوا! اللياقة خلصت يا كابتن!",
+    },
+    "qadeya": {
+        "emoji": "💥",
+        "en": "EL QADEYA MOMKEN! 90th-minute drama incoming!",
+        "ar": "القاضية ممكن! الكورة في الـ 90!",
+    },
+}
 VALID_POSITIONS = frozenset({
     "GK", "LB", "CB", "RB", "LWB", "RWB",
     "CDM", "CM", "CAM", "LM", "RM",
@@ -526,6 +561,8 @@ def normalize_telemetry_path(path: str) -> str:
         return "/league"
     if clean == "/r" or clean.startswith("/r/"):
         return "/r"
+    if clean == "/shilla" or clean.startswith("/shilla/"):
+        return "/shilla"
     if clean == "/api" or clean.startswith("/api/"):
         return "/api"
     return ""
@@ -998,6 +1035,8 @@ def _ensure_room_defaults(room: dict[str, Any]) -> None:
         room["budgetCap"] = 0
     if "warOfNerves" not in room:
         room["warOfNerves"] = True
+    if not isinstance(room.get("chokeVotes"), dict):
+        room["chokeVotes"] = {}
     for team in room.get("teams", []):
         if "captainId" not in team:
             team["captainId"] = None
@@ -1060,6 +1099,7 @@ def create_room_state(
         "pendingBans": {"red": None, "blue": None},
         "bans": [],
         "trumpCards": _make_trump_state(),
+        "chokeVotes": {},
         "series": {
             "redWins": 0,
             "blueWins": 0,
@@ -1619,6 +1659,21 @@ def build_snapshot(
             },
         },
         "spectatorCount": int(presence.get("spectatorCount", 0)),
+        "chokePoll": _build_room_choke_poll(room),
+    }
+
+
+def _build_room_choke_poll(room: dict[str, Any]) -> dict[str, Any]:
+    votes = room.get("chokeVotes") if isinstance(room.get("chokeVotes"), dict) else {}
+    red_votes = sum(1 for v in votes.values() if v == "red")
+    blue_votes = sum(1 for v in votes.values() if v == "blue")
+    total = red_votes + blue_votes
+    leading = "red" if red_votes > blue_votes else ("blue" if blue_votes > red_votes else None)
+    return {
+        "redVotes": red_votes,
+        "blueVotes": blue_votes,
+        "totalVotes": total,
+        "leadingChoke": leading,
     }
 
 
@@ -1648,6 +1703,7 @@ def apply_action(
     payload: dict[str, Any],
     *,
     now_ms: int | None = None,
+    voter_id: str = "",
 ) -> dict[str, Any]:
     """Apply a client WebSocket action to room state.
 
@@ -1687,6 +1743,45 @@ def apply_action(
                 "ts": ts,
             },
         }
+
+    if action == "viewer_chant":
+        chant_id = str(payload.get("chantId") or "").strip().lower()
+        chant = VIEWER_CHANTS.get(chant_id)
+        if not chant:
+            return {"kind": "noop"}
+        sender_name = (
+            room["teams"][1]["name"]
+            if role == "red"
+            else (room["teams"][0]["name"] if role == "blue" else "Ahwa Crowd")
+        )
+        return {
+            "kind": "reaction",
+            "event": {
+                "type": "viewer_chant",
+                "chantId": chant_id,
+                "emoji": chant["emoji"],
+                "textEn": chant["en"],
+                "textAr": chant["ar"],
+                "role": role,
+                "senderName": sender_name,
+                "ts": ts,
+            },
+        }
+
+    if action == "choke_pick":
+        target = str(payload.get("target") or "").strip().lower()
+        if target not in {"red", "blue"}:
+            return {"kind": "error", "message": "Pick either Red or Blue to choke!"}
+        if room.get("phase") == "finished":
+            return {"kind": "error", "message": "Pre-match choke picks close once the final whistle blows!"}
+        clean_voter = re.sub(r"[^a-zA-Z0-9_-]+", "", str(voter_id or payload.get("voterId") or role))[:40]
+        if not clean_voter:
+            clean_voter = f"{role}_{ts % 100000}"
+        votes = room.setdefault("chokeVotes", {})
+        if clean_voter not in votes and len(votes) >= 200:
+            return {"kind": "noop"}
+        votes[clean_voter] = target
+        return {"kind": "broadcast"}
 
     if role not in {"red", "blue"}:
         return {
@@ -2358,6 +2453,7 @@ def apply_action(
         room["teams"][1]["stadiumLocked"] = False
         room["history"] = []
         room["trumpCards"] = _make_trump_state()
+        room["chokeVotes"] = {}
         if room["seats"]["red"]:
             room["seats"]["red"]["ready"] = False
         if room["seats"]["blue"]:
@@ -2483,4 +2579,298 @@ def inject_report_og_meta(html_text: str, meta: dict[str, Any], code: str) -> st
         count=1,
     )
     return out
+
+
+# =====================================================================
+# Zero-Login 6-Char "Shilla" Mini-Leagues (Daily + Khomasy Leaderboard)
+# =====================================================================
+
+_SHILLA_ROASTS: list[tuple[str, str]] = [
+    (
+        "Tea round is officially on {name} this week. Relegated to the plastic chair!",
+        "الشاي والليمون على حساب {name} الأسبوع ده. انزل على كرسي البلاستيك!",
+    ),
+    (
+        "{name} finished bottom of the Shilla table. Even the keeper refused to pass!",
+        "{name} في قاع جدول الشلة. ده الحارس نفسه مش راضي يباصيله!",
+    ),
+    (
+        "Certified 3aweel of the Week: {name}. Tactics looked like an accidental pocket-dial.",
+        "عويل الأسبوع رسمي: {name}. التشكيلة شكلها اتعملت بالغلط في الجيب!",
+    ),
+    (
+        "{name} owes the whole WhatsApp group an apology and two mint teas.",
+        "{name} مديون لجروب الواتساب كله باعتذار وكوبايتين شاي بالنعناع.",
+    ),
+    (
+        "Woodenspoon alert! {name} is fighting relegation in their own friends group.",
+        "إنذار هبوط! {name} بينافس على المركز الأخير وسط صحابه!",
+    ),
+]
+
+
+def normalize_shilla_code(raw: Any) -> str:
+    """Normalize and validate a 6-char Shilla code from ROOM_ALPHABET."""
+    code = re.sub(r"[^A-Za-z0-9]", "", str(raw or "").strip().upper())
+    if not SHILLA_CODE_RE.match(code):
+        return ""
+    return code
+
+
+def generate_shilla_code() -> str:
+    return "".join(secrets.choice(ROOM_ALPHABET) for _ in range(6))
+
+
+def get_iso_week_key(now_ms: int | None = None) -> str:
+    ts_s = (_now(now_ms)) / 1000.0
+    iso = datetime.fromtimestamp(ts_s, tz=timezone.utc).isocalendar()
+    return f"{iso.year}-W{iso.week:02d}"
+
+
+def _sanitize_shilla_label(raw: Any, fallback: str, max_len: int = 28) -> str:
+    cleaned = _CTRL_AND_ANGLE_RE.sub("", str(raw or "")).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)[:max_len].strip()
+    return cleaned or fallback
+
+
+def _sanitize_shilla_member_id(raw_id: Any, member_name: str) -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "", str(raw_id or "").strip())[:36]
+    if len(cleaned) >= 4:
+        return cleaned
+    slug = hashlib.sha256(member_name.strip().lower().encode("utf-8")).hexdigest()[:12]
+    return f"m_{slug}"
+
+
+def create_shilla_state(
+    code: str,
+    name: Any,
+    creator_name: Any = "",
+    member_id: Any = "",
+    *,
+    now_ms: int | None = None,
+) -> dict[str, Any]:
+    ts = _now(now_ms)
+    clean_code = normalize_shilla_code(code) or generate_shilla_code()
+    shilla_name = _sanitize_shilla_label(name, f"Shilla {clean_code}", 32)
+    members: dict[str, dict[str, Any]] = {}
+    if str(creator_name or "").strip():
+        m_name = _sanitize_shilla_label(creator_name, "Captain", 24)
+        mid = _sanitize_shilla_member_id(member_id, m_name)
+        members[mid] = {
+            "id": mid,
+            "name": m_name,
+            "joinedAt": ts,
+            "dailyPoints": 0,
+            "khomasyPoints": 0,
+            "dailyPlayed": 0,
+            "khomasyPlayed": 0,
+            "wins": 0,
+            "losses": 0,
+            "weekly": {},
+            "seenEvents": [],
+        }
+    return {
+        "kind": "shilla_group",
+        "code": clean_code,
+        "name": shilla_name,
+        "createdAt": ts,
+        "updatedAt": ts,
+        "members": members,
+        "feed": [],
+    }
+
+
+def apply_shilla_submit(
+    shilla: dict[str, Any],
+    payload: dict[str, Any],
+    *,
+    now_ms: int | None = None,
+) -> dict[str, Any]:
+    """Register a member join or idempotent Daily/Khomasy match score in a Shilla group."""
+    if not isinstance(shilla, dict) or shilla.get("kind") != "shilla_group":
+        return {"error": "Shilla group not found"}
+    if not isinstance(payload, dict):
+        return {"error": "Invalid Shilla payload"}
+
+    ts = _now(now_ms)
+    week_key = get_iso_week_key(ts)
+    members = shilla.setdefault("members", {})
+    m_name = _sanitize_shilla_label(payload.get("memberName") or payload.get("name"), "Manager", 24)
+    mid = _sanitize_shilla_member_id(payload.get("memberId"), m_name)
+
+    if mid not in members:
+        if len(members) >= MAX_SHILLA_MEMBERS:
+            return {"error": f"Shilla is full (max {MAX_SHILLA_MEMBERS} friends)."}
+        members[mid] = {
+            "id": mid,
+            "name": m_name,
+            "joinedAt": ts,
+            "dailyPoints": 0,
+            "khomasyPoints": 0,
+            "dailyPlayed": 0,
+            "khomasyPlayed": 0,
+            "wins": 0,
+            "losses": 0,
+            "weekly": {},
+            "seenEvents": [],
+        }
+    else:
+        members[mid]["name"] = m_name
+
+    member = members[mid]
+    mode = str(payload.get("mode") or "join").strip().lower()
+    if mode == "join":
+        shilla["updatedAt"] = ts
+        return {"duplicate": False, "joined": True, "memberId": mid, "view": build_shilla_public_view(shilla, now_ms=ts)}
+
+    if mode not in {"daily", "khomasy"}:
+        return {"error": "Mode must be 'daily', 'khomasy', or 'join'."}
+
+    raw_event_key = re.sub(r"[^a-zA-Z0-9:_-]+", "", str(payload.get("eventKey") or "").strip())[:64]
+    if not raw_event_key:
+        raw_event_key = f"{mode}:{week_key}:{ts // 60000}"
+    event_key = f"{mode}:{raw_event_key}" if not raw_event_key.startswith(f"{mode}:") else raw_event_key
+
+    seen = member.setdefault("seenEvents", [])
+    if event_key in seen:
+        return {"duplicate": True, "memberId": mid, "view": build_shilla_public_view(shilla, now_ms=ts)}
+
+    pts = clamp_int(payload.get("points"), 0, 50, 0)
+    won = bool(payload.get("won", False))
+    lost = bool(payload.get("lost", not won and pts <= 1))
+    detail = _sanitize_shilla_label(payload.get("detail"), "", 48)
+
+    seen.append(event_key)
+    if len(seen) > 80:
+        del seen[:-80]
+
+    if mode == "daily":
+        member["dailyPoints"] = int(member.get("dailyPoints", 0)) + pts
+        member["dailyPlayed"] = int(member.get("dailyPlayed", 0)) + 1
+    else:
+        member["khomasyPoints"] = int(member.get("khomasyPoints", 0)) + pts
+        member["khomasyPlayed"] = int(member.get("khomasyPlayed", 0)) + 1
+
+    if won:
+        member["wins"] = int(member.get("wins", 0)) + 1
+    elif lost:
+        member["losses"] = int(member.get("losses", 0)) + 1
+
+    weekly = member.setdefault("weekly", {})
+    wb = weekly.setdefault(
+        week_key,
+        {"points": 0, "dailyPoints": 0, "khomasyPoints": 0, "wins": 0, "losses": 0, "played": 0},
+    )
+    wb["points"] = int(wb.get("points", 0)) + pts
+    if mode == "daily":
+        wb["dailyPoints"] = int(wb.get("dailyPoints", 0)) + pts
+    else:
+        wb["khomasyPoints"] = int(wb.get("khomasyPoints", 0)) + pts
+    wb["played"] = int(wb.get("played", 0)) + 1
+    if won:
+        wb["wins"] = int(wb.get("wins", 0)) + 1
+    elif lost:
+        wb["losses"] = int(wb.get("losses", 0)) + 1
+    wb["lastEventAt"] = ts
+
+    # Keep only the latest 8 ISO weeks per member to keep DO storage compact
+    if len(weekly) > 8:
+        for old_k in sorted(weekly.keys())[:-8]:
+            weekly.pop(old_k, None)
+
+    feed = shilla.setdefault("feed", [])
+    feed.insert(
+        0,
+        {
+            "memberId": mid,
+            "memberName": m_name,
+            "mode": mode,
+            "points": pts,
+            "won": won,
+            "detail": detail,
+            "weekKey": week_key,
+            "ts": ts,
+        },
+    )
+    if len(feed) > MAX_SHILLA_FEED:
+        del feed[MAX_SHILLA_FEED:]
+
+    shilla["updatedAt"] = ts
+    return {"duplicate": False, "memberId": mid, "view": build_shilla_public_view(shilla, now_ms=ts)}
+
+
+def build_shilla_public_view(shilla: dict[str, Any], *, now_ms: int | None = None) -> dict[str, Any]:
+    """Build ranked weekly + all-time Shilla standings and crown weekly 3aweel of the Week."""
+    ts = _now(now_ms)
+    week_key = get_iso_week_key(ts)
+    members = shilla.get("members") if isinstance(shilla.get("members"), dict) else {}
+    rows: list[dict[str, Any]] = []
+    for mid, m in members.items():
+        if not isinstance(m, dict):
+            continue
+        wb = (m.get("weekly") or {}).get(week_key) or {}
+        d_pts = int(m.get("dailyPoints", 0))
+        k_pts = int(m.get("khomasyPoints", 0))
+        w_pts = int(wb.get("points", 0))
+        rows.append({
+            "id": str(m.get("id") or mid),
+            "name": str(m.get("name") or "Manager"),
+            "weeklyPoints": w_pts,
+            "weeklyDailyPoints": int(wb.get("dailyPoints", 0)),
+            "weeklyKhomasyPoints": int(wb.get("khomasyPoints", 0)),
+            "weeklyPlayed": int(wb.get("played", 0)),
+            "weeklyWins": int(wb.get("wins", 0)),
+            "weeklyLosses": int(wb.get("losses", 0)),
+            "totalPoints": d_pts + k_pts,
+            "dailyPoints": d_pts,
+            "khomasyPoints": k_pts,
+            "dailyPlayed": int(m.get("dailyPlayed", 0)),
+            "khomasyPlayed": int(m.get("khomasyPlayed", 0)),
+            "wins": int(m.get("wins", 0)),
+            "losses": int(m.get("losses", 0)),
+        })
+
+    rows.sort(
+        key=lambda r: (
+            -r["weeklyPoints"],
+            -r["totalPoints"],
+            -r["weeklyWins"],
+            r["weeklyLosses"],
+            r["name"].lower(),
+        )
+    )
+    for idx, r in enumerate(rows):
+        r["rank"] = idx + 1
+
+    leader = rows[0] if rows else None
+    aweel: dict[str, Any] | None = None
+    if len(rows) >= 2:
+        # Prefer the lowest-scoring member who played this week if >= 2 played, else bottom of the table
+        active_week = [r for r in rows if r["weeklyPlayed"] > 0]
+        bottom = active_week[-1] if len(active_week) >= 2 else rows[-1]
+        roast_seed = hashlib.sha256(f"{shilla.get('code', '')}:{week_key}:{bottom['id']}".encode("utf-8")).digest()[0]
+        en_tpl, ar_tpl = _SHILLA_ROASTS[roast_seed % len(_SHILLA_ROASTS)]
+        aweel = {
+            "id": bottom["id"],
+            "name": bottom["name"],
+            "weeklyPoints": bottom["weeklyPoints"],
+            "weeklyPlayed": bottom["weeklyPlayed"],
+            "weeklyLosses": bottom["weeklyLosses"],
+            "roastEn": en_tpl.format(name=bottom["name"]),
+            "roastAr": ar_tpl.format(name=bottom["name"]),
+        }
+
+    return {
+        "exists": True,
+        "code": str(shilla.get("code") or ""),
+        "name": str(shilla.get("name") or "Cairo Shilla"),
+        "weekKey": week_key,
+        "memberCount": len(rows),
+        "standings": rows,
+        "leader": leader,
+        "aweel": aweel,
+        "recentFeed": list(shilla.get("feed") or [])[:12],
+        "updatedAt": int(shilla.get("updatedAt") or ts),
+    }
+
 

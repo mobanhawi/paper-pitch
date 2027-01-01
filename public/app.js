@@ -2574,6 +2574,15 @@ function getActiveDraftSlots() {
     { teamIdx: 0, pos: slot.pos, role: slot.role, x: slot.x, y: slot.yA, label: POS_LABELS[slot.pos] || slot.pos }
   ]);
 }
+function syncMatchShellHeroVisibility() {
+  const pitchVis = Boolean($("pitchSection") && !$("pitchSection").classList.contains("hidden"));
+  const leagueVis = Boolean($("leagueSection") && !$("leagueSection").classList.contains("hidden"));
+  const dailyVis = Boolean($("dailySection") && !$("dailySection").classList.contains("hidden"));
+  const shillaVis = Boolean($("shillaSection") && !$("shillaSection").classList.contains("hidden"));
+  const resultsVis = Boolean($("resultsSection") && !$("resultsSection").classList.contains("hidden"));
+  const theaterVis = Boolean($("simTheater") && !$("simTheater").classList.contains("hidden"));
+  document.body.classList.toggle("is-match-shell-active", pitchVis || leagueVis || dailyVis || shillaVis || resultsVis || theaterVis);
+}
 function syncAhwaPhaseClasses() {
   var _a, _b, _c, _d, _e, _f;
   const clsList = ["ahwa-phase-setup", "ahwa-phase-ban", "ahwa-phase-draft", "ahwa-phase-locker", "ahwa-phase-kickoff", "live-phase-lobby", "live-phase-ban"];
@@ -2588,6 +2597,7 @@ function syncAhwaPhaseClasses() {
       document.body.classList.add("live-phase-ban");
     }
     renderStageGuideBanner();
+    syncMatchShellHeroVisibility();
     return;
   }
   const theaterOpen = Boolean((_a = $("simTheater")) == null ? void 0 : !_a.classList.contains("hidden"));
@@ -2596,11 +2606,13 @@ function syncAhwaPhaseClasses() {
     document.body.classList.add("ahwa-phase-kickoff");
     if (sticky) sticky.classList.add("hidden");
     renderStageGuideBanner();
+    syncMatchShellHeroVisibility();
     return;
   }
   if (!((_c = state.draft) == null ? void 0 : _c.active)) {
     if (sticky) sticky.classList.add("hidden");
     renderStageGuideBanner();
+    syncMatchShellHeroVisibility();
     return;
   }
   const isSingle = Boolean(((_d = state.daily) == null ? void 0 : _d.active) || ((_e = state.ghost) == null ? void 0 : _e.active));
@@ -2618,6 +2630,7 @@ function syncAhwaPhaseClasses() {
     sticky.classList.add("hidden");
   }
   renderStageGuideBanner();
+  syncMatchShellHeroVisibility();
 }
 function updateMobileStickyTurnBar(slot, done, total) {
   var _a, _b, _c;
@@ -5344,6 +5357,13 @@ function connectLiveSocket(code, teamName = "", opts = {}) {
       showReactionToast(msg);
       return;
     }
+    if (msg.type === "viewer_chant") {
+      showReactionToast({ emoji: msg.emoji || "📢", senderName: `${msg.senderName || "Crowd"}: ${getCurrentLang() === "ar" ? msg.textAr || msg.textEn : msg.textEn || msg.textAr}` });
+      if (window.ElTashkeelaMindGames && window.ElTashkeelaMindGames.pushLiveChant) {
+        window.ElTashkeelaMindGames.pushLiveChant(msg.textEn, msg.textAr, "hype", msg.senderName || "");
+      }
+      return;
+    }
     if (msg.type === "state" && msg.room) {
       applyLiveRoomSnapshot(msg.room);
     }
@@ -5635,6 +5655,55 @@ ${inviteUrl}`
       }
     }
   }
+  renderLiveViewerCrowdBar(room);
+}
+const LIVE_CROWD_CHANTS = [
+  { id: "ya_lahwy", emoji: "😱", en: "Ya Lahwy!", ar: "يا لهوي!" },
+  { id: "hato_elkora", emoji: "⚽", en: "Hato El Kora!", ar: "هاتوا الكورة!" },
+  { id: "park_bus", emoji: "🚌", en: "Park the Bus!", ar: "اركن الأتوبيس!" },
+  { id: "gassed", emoji: "💨", en: "Gassed!", ar: "فطسوا!" },
+  { id: "qadeya", emoji: "💥", en: "El Qadeya!", ar: "القاضية ممكن!" }
+];
+function renderLiveViewerCrowdBar(room) {
+  const bar = $("liveViewerCrowdBar");
+  if (!bar) return;
+  if (!room || !state.live.active) {
+    bar.classList.add("hidden");
+    return;
+  }
+  const role = room.you && room.you.role ? room.you.role : "spectator";
+  const isSpec = role === "spectator";
+  const specCount = Number(room.spectatorCount || 0);
+  const poll = room.chokePoll || { redVotes: 0, blueVotes: 0, totalVotes: 0 };
+  const shouldShow = isSpec || specCount > 0 || (poll.totalVotes || 0) > 0;
+  bar.classList.toggle("hidden", !shouldShow);
+  if (!shouldShow) return;
+  const isAr = getCurrentLang() === "ar";
+  const redName = room.teams && room.teams[1] && room.teams[1].name || (isAr ? "الأحمر" : "Red");
+  const blueName = room.teams && room.teams[0] && room.teams[0].name || (isAr ? "الأزرق" : "Blue");
+  const myChokePick = state.live.myChokePick || "";
+  const votingOpen = room.phase !== "finished";
+  const chokeTitle = isAr ? "👀 مين هيتخنق ويقع النهارده؟" : "👀 Who's choking this match?";
+  const chantTitle = isAr ? "📢 هتافات القهوة المباشرة (على المايك):" : "📢 Ahwa Crowd Chants (live on AHWA MIC):";
+  bar.innerHTML = `<div class="viewer-crowd-row"><div class="viewer-choke-group"><span class="viewer-crowd-label">${escapeHtml(chokeTitle)}</span><div class="viewer-choke-btns"><button type="button" class="btn btn-outline btn-xs viewer-choke-btn ${myChokePick === "red" ? "is-picked" : ""}" data-choke-target="red"${votingOpen ? "" : " disabled"}>🔴 ${escapeHtml(redName)} <span class="mono">(${poll.redVotes || 0})</span></button><button type="button" class="btn btn-outline btn-xs viewer-choke-btn ${myChokePick === "blue" ? "is-picked" : ""}" data-choke-target="blue"${votingOpen ? "" : " disabled"}>🔵 ${escapeHtml(blueName)} <span class="mono">(${poll.blueVotes || 0})</span></button></div></div><div class="viewer-chant-group"><span class="viewer-crowd-label">${escapeHtml(chantTitle)}</span><div class="viewer-chant-pills">` + LIVE_CROWD_CHANTS.map((c) => `<button type="button" class="viewer-chant-btn" data-chant-id="${c.id}">${c.emoji} ${escapeHtml(isAr ? c.ar : c.en)}</button>`).join("") + `</div></div></div>`;
+  bar.querySelectorAll("[data-choke-target]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-choke-target");
+      if (!target) return;
+      state.live.myChokePick = target;
+      sendLiveAction({ type: "choke_pick", target });
+      trackTelemetry("choke_pick", { mode: "1v1", role });
+      renderLiveViewerCrowdBar(state.live.room);
+    });
+  });
+  bar.querySelectorAll("[data-chant-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const chantId = btn.getAttribute("data-chant-id");
+      if (!chantId) return;
+      sendLiveAction({ type: "viewer_chant", chantId });
+      trackTelemetry("viewer_chant", { mode: "1v1", role });
+    });
+  });
 }
 function showReactionToast(evt) {
   const toast = $("liveReactionToast");
@@ -6417,7 +6486,8 @@ async function boot(retryCount = 0) {
       openRoomJoinPicker,
       resetModeSwitchState,
       getPlayerBudgetPrice,
-      playerMatchesPool
+      playerMatchesPool,
+      syncMatchShellHeroVisibility
     };
     window.dispatchEvent(new CustomEvent("eltashkeela:ready"));
     if (!state.telemetryLandingSent) {
@@ -6427,10 +6497,13 @@ async function boot(retryCount = 0) {
     const leagueMatch = window.location.pathname.match(/^\/league\/([A-Za-z0-9]{4,10})\/?$/);
     const roomMatch = window.location.pathname.match(/^\/room\/([A-Za-z0-9]{4,10})\/?$/);
     const reportMatch = window.location.pathname.match(/^\/r\/([A-Za-z0-9]{6,12})\/?$/);
+    const shillaMatch = window.location.pathname.match(/^\/shilla\/([A-Za-z0-9]{6})\/?$/);
     if (leagueMatch && window.ElTashkeelaLeague) {
       window.ElTashkeelaLeague.joinLeague(leagueMatch[1]);
     } else if (roomMatch) {
       joinLiveRoom(roomMatch[1]);
+    } else if (shillaMatch && window.ElTashkeelaShilla) {
+      window.ElTashkeelaShilla.openShillaByCode(shillaMatch[1]);
     } else if (reportMatch) {
       await tryLoadSharedReportFromPath(reportMatch[1]);
     } else if (!tryLoadSharedReportFromHash()) {
@@ -7524,6 +7597,8 @@ function openHalftimeAdjustModal(curRes, resumeCb) {
   const stB = Number((_k = m.halftimeStaminaB) != null ? _k : 80);
   const initTactic = getEffectiveTacticForTeam((_m = (_l = state.matchup) == null ? void 0 : _l.teams) == null ? void 0 : _m[1]);
   let selectedTactic = initTactic;
+  let halftimeTrumpFired = false;
+  let halftimeTrumpMutator = null;
   const edge = computeTacticEdgeSummary((_o = (_n = state.matchup) == null ? void 0 : _n.teams) == null ? void 0 : _o[0], (_q = (_p = state.matchup) == null ? void 0 : _p.teams) == null ? void 0 : _q[1]);
   const options = [
     { id: "balanced", en: "Balanced", ar: "متوازن" },
@@ -7532,7 +7607,83 @@ function openHalftimeAdjustModal(curRes, resumeCb) {
     { id: "park_the_bus", en: "Park the Bus", ar: "أوتوبيس دفاعي" },
     { id: "all_out_attack", en: "All-Out Attack", ar: "هجوم كاسح" }
   ];
-  body.innerHTML = `<div class="halftime-score-strip"><span class="halftime-score-team">${escapeHtml(tA.name)}</span><span class="halftime-score-mid">${htA} - ${htB}</span><span class="halftime-score-team is-right">${escapeHtml(tB.name)}</span></div><div class="halftime-metrics-grid"><div class="halftime-metric-box"><span class="halftime-metric-kicker">xG</span><span class="halftime-metric-val">${xgA} - ${xgB}</span></div><div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "تسديدات" : "Shots"}</span><span class="halftime-metric-val">${shA} - ${shB}</span></div><div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "لياقة" : "Stamina"}</span><span class="halftime-metric-val">${stA}% - ${stB}%</span></div></div><div class="halftime-edge-note">${escapeHtml(edge.text || "")}</div><div class="halftime-tactic-label">${isAr ? `غيّر أسلوب ${escapeHtml(tB.name)} للشوط التاني:` : `Switch ${escapeHtml(tB.name)} stance for the 2nd half:`}</div><div class="halftime-tactic-grid">` + options.map((o) => `<button type="button" class="halftime-tactic-btn ${o.id === selectedTactic ? "active" : ""}" data-ht-tactic="${o.id}">${isAr ? o.ar : o.en}</button>`).join("") + `</div>`;
+  const canHoldFire = Boolean(!state.live.active && !(state.daily && state.daily.active) && window.ElTashkeelaMindGames && window.ElTashkeelaMindGames.getHalftimeCardState);
+  const htCardState = canHoldFire ? window.ElTashkeelaMindGames.getHalftimeCardState(1) : { available: false };
+  const htCardHtml = htCardState.available && htCardState.card ? `<div class="halftime-trump-box" id="halftimeTrumpBox"><div class="halftime-trump-head"><span class="halftime-trump-kicker">🃏 ${isAr ? "كارت الضغط الاحتياطي · دقيقة ٤٥" : "HOLD OR FIRE · 45' TRUMP CARD"}</span><strong class="halftime-trump-name">${escapeHtml(htCardState.card.badge || "🃏")} ${escapeHtml(isAr ? htCardState.card.nameAr : htCardState.card.nameEn)}</strong></div><p class="halftime-trump-desc" id="halftimeTrumpDesc">${escapeHtml(isAr ? "معاك كارتك من الشوط الأول! تقدر تلعبه دلوقتي بين الشوطين عشان تقلب الشوط التاني." : "You held your War of Nerves card past kickoff! Fire it at 45' to swing the 2nd half.")}</p><button type="button" id="btnHalftimeFireTrump" class="btn btn-sun btn-sm">🔥 ${isAr ? "العب الكارت للشوط التاني" : "Fire Card for 2nd Half"}</button></div>` : "";
+  body.innerHTML = `<div class="halftime-score-strip"><span class="halftime-score-team">${escapeHtml(tA.name)}</span><span class="halftime-score-mid">${htA} - ${htB}</span><span class="halftime-score-team is-right">${escapeHtml(tB.name)}</span></div><div class="halftime-metrics-grid"><div class="halftime-metric-box"><span class="halftime-metric-kicker">xG</span><span class="halftime-metric-val">${xgA} - ${xgB}</span></div><div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "تسديدات" : "Shots"}</span><span class="halftime-metric-val">${shA} - ${shB}</span></div><div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "لياقة" : "Stamina"}</span><span class="halftime-metric-val">${stA}% - ${stB}%</span></div></div><div class="halftime-edge-note">${escapeHtml(edge.text || "")}</div>${htCardHtml}<div class="halftime-tactic-label">${isAr ? `غيّر أسلوب ${escapeHtml(tB.name)} للشوط التاني:` : `Switch ${escapeHtml(tB.name)} stance for the 2nd half:`}</div><div class="halftime-tactic-grid">` + options.map((o) => `<button type="button" class="halftime-tactic-btn ${o.id === selectedTactic ? "active" : ""}" data-ht-tactic="${o.id}">${isAr ? o.ar : o.en}</button>`).join("") + `</div>`;
+  const fireBtn = body.querySelector("#btnHalftimeFireTrump");
+  if (fireBtn && htCardState.available && htCardState.card) {
+    fireBtn.addEventListener("click", () => {
+      if (halftimeTrumpFired) return;
+      halftimeTrumpFired = true;
+      const cId = htCardState.cardId;
+      const teamAObj = state.matchup && state.matchup.teams ? state.matchup.teams[0] : null;
+      let detail = isAr ? "تأثير مباشر على الشوط التاني!" : "2nd-half disruption active!";
+      if (cId === "neutral_ground") {
+        detail = isAr ? "اتنقلنا لأرض محايدة للشوط التاني!" : "Neutral venue forced for 2nd half!";
+        halftimeTrumpMutator = (cfg) => {
+          cfg.forceNeutralVenue = true;
+          if (cfg.teams && cfg.teams[0]) cfg.teams[0].stadium = "";
+        };
+      } else if (cId === "sack_coach") {
+        detail = isAr ? "مدرب الخصم اتطرد بين الشوطين!" : "Opponent coach sacked at 45'!";
+        halftimeTrumpMutator = (cfg) => {
+          if (cfg.teams && cfg.teams[0]) cfg.teams[0].manager = "";
+        };
+      } else if (cId === "spy") {
+        const oppTac = getEffectiveTacticForTeam(teamAObj);
+        const counterMap = {
+          high_press: "counter_attack",
+          counter_attack: "park_the_bus",
+          park_the_bus: "all_out_attack",
+          all_out_attack: "counter_attack",
+          balanced: "high_press"
+        };
+        const bestCounter = counterMap[oppTac] || "high_press";
+        const tacOpt = options.find((o) => o.id === bestCounter);
+        const counterLbl = tacOpt ? isAr ? tacOpt.ar : tacOpt.en : bestCounter;
+        detail = isAr ? `اتكشف! اختار "${counterLbl}" للرد!` : `Leaked! Switch to "${counterLbl}" to counter!`;
+        const counterBtn = body.querySelector(`[data-ht-tactic="${bestCounter}"]`);
+        if (counterBtn) {
+          counterBtn.classList.add("is-spy-recommended");
+          counterBtn.click();
+        }
+        halftimeTrumpMutator = (cfg) => {
+          if (cfg.teams && cfg.teams[0]) cfg.teams[0].stadium = "";
+        };
+      } else {
+        const oppPlayers = teamAObj && Array.isArray(teamAObj.players) ? teamAObj.players : [];
+        let weakest = null;
+        for (let i = 0; i < oppPlayers.length; i++) {
+          if (!weakest || (Number(oppPlayers[i].ovr) || 75) < (Number(weakest.ovr) || 75)) weakest = oppPlayers[i];
+        }
+        detail = weakest ? isAr ? `الشارة راحت لـ ${weakest.name} وأرض الخصم اتلغت!` : `Armband demoted to ${weakest.name} & crowd silenced!` : isAr ? "أعصاب الخصم باظت بين الشوطين!" : "Opponent rattled at 45'!";
+        halftimeTrumpMutator = (cfg) => {
+          cfg.forceNeutralVenue = true;
+          if (cfg.teams && cfg.teams[0]) {
+            cfg.teams[0].stadium = "";
+            if (weakest && Array.isArray(cfg.teams[0].players)) {
+              cfg.teams[0].players.forEach((p) => {
+                p.isCaptain = p.id === weakest.id || p.name === weakest.name;
+              });
+            }
+          }
+        };
+      }
+      if (window.ElTashkeelaMindGames && window.ElTashkeelaMindGames.consumeHalftimeCard) {
+        window.ElTashkeelaMindGames.consumeHalftimeCard(1, cId, detail);
+      }
+      fireBtn.disabled = true;
+      fireBtn.textContent = isAr ? "✅ الكارت اتلعب للشوط التاني!" : "✅ Fired for 2nd Half!";
+      const descEl = body.querySelector("#halftimeTrumpDesc");
+      if (descEl) descEl.textContent = detail;
+      trackTelemetry("trump_played", {
+        mode: curRes._mode || "solo",
+        trumpCard: cId,
+        phase: "halftime"
+      });
+    });
+  }
   body.querySelectorAll("[data-ht-tactic]").forEach((btn) => {
     btn.addEventListener("click", () => {
       var _a2, _b2, _c2, _d2, _e2, _f2;
@@ -7552,9 +7703,13 @@ function openHalftimeAdjustModal(curRes, resumeCb) {
     var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h2, _i2, _j2, _k2, _l2;
     resumeBtn.onclick = null;
     closeHalftimeAdjustModal();
-    if (selectedTactic !== initTactic && state.lastSimCfg && ((_a2 = window.PaperSoccerSim) == null ? void 0 : _a2.simulateTournament)) {
+    if ((selectedTactic !== initTactic || halftimeTrumpFired) && state.lastSimCfg && ((_a2 = window.PaperSoccerSim) == null ? void 0 : _a2.simulateTournament)) {
       try {
-        const nextCfg = { ...state.lastSimCfg, secondHalfTacticB: selectedTactic };
+        const nextCfg = JSON.parse(JSON.stringify(state.lastSimCfg));
+        nextCfg.secondHalfTacticB = selectedTactic;
+        if (typeof halftimeTrumpMutator === "function") {
+          halftimeTrumpMutator(nextCfg);
+        }
         const updated = JSON.parse(window.PaperSoccerSim.simulateTournament(JSON.stringify(nextCfg)));
         if (updated && !updated.error) {
           updated.seed = curRes.seed;

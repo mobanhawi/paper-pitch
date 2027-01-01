@@ -667,19 +667,23 @@
   }
   function recordDailyCompletion(dateKey, entry) {
     const store = readDailyStore();
-    const alreadyDoneToday = Boolean(store.history[dateKey]);
+    const normKey = /^\d{4}-\d{2}-\d{2}$/.test(String(dateKey || "")) ? String(dateKey) : getDailyDateKey();
+    const alreadyDoneToday = Boolean(store.history[normKey]) || store.lastDate === normKey;
     if (!alreadyDoneToday) {
-      const yesterday = shiftDateKey(dateKey, -1);
-      store.streak = store.lastDate === yesterday ? store.streak + 1 : 1;
-      store.bestStreak = Math.max(store.bestStreak || 0, store.streak);
-      store.lastDate = dateKey;
-      store.history[dateKey] = entry;
+      const yesterday = shiftDateKey(normKey, -1);
+      store.streak = store.lastDate === yesterday ? (Number(store.streak) || 0) + 1 : 1;
+      store.bestStreak = Math.max(Number(store.bestStreak) || 0, store.streak);
+      store.lastDate = normKey;
+      store.history[normKey] = { ...entry, dateKey: normKey };
+      writeDailyStore(store);
+    } else if (!store.history[normKey]) {
+      store.history[normKey] = { ...entry, dateKey: normKey };
       writeDailyStore(store);
     }
     return {
       store,
       alreadyDoneToday,
-      saved: store.history[dateKey] || entry
+      saved: store.history[normKey] || entry
     };
   }
   function readClubId() {
@@ -970,14 +974,12 @@
     const oppTactic = tacticList[Math.floor(rng() * tacticList.length)];
     const oppSlots = DAILY_FORMATIONS[oppFormation];
     const poolPlayers = list.filter((p) => playerMatchesPool(p, pool));
-    const minC = theme.capMin || 60;
-    const maxC = theme.capMax || 180;
-    const steps = Math.max(0, Math.floor((maxC - minC) / 5));
-    const rawCap = minC + Math.floor(rng() * (steps + 1)) * 5;
+    const capChoices = [115, 120, 125];
+    const rawCap = capChoices[Math.floor(rng() * capChoices.length)];
     const userMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, DAILY_FORMATIONS["4-3-3"]) : 48;
     const oppMin11 = poolPlayers.length ? computeCheapestXI(poolPlayers, oppSlots) : 48;
     const minSafePoolCost = Math.ceil((Math.max(userMin11, oppMin11) + 12) / 5) * 5;
-    const budgetCap = Math.min(180, Math.max(60, rawCap, minSafePoolCost));
+    const budgetCap = Math.min(130, Math.max(115, rawCap, minSafePoolCost));
     const opponent = buildDailyOpponent(list, dateKey, {
       pool,
       budgetCap,
@@ -1002,12 +1004,13 @@
     if (!dailyActive || !slot || !Array.isArray(availablePool) || !availablePool.length) {
       return null;
     }
+    const PACK_SIZE = 4;
     const dateKey = activeDailyDateKey || getDailyDateKey();
     const activePool = (currentDailySpec == null ? void 0 : currentDailySpec.pool) || "all";
     const poolFiltered = availablePool.filter((p) => playerMatchesPool(p, activePool));
     const sourcePool = poolFiltered.length ? poolFiltered : availablePool;
     const slotKey = slot.slotIdx !== void 0 ? String(slot.slotIdx) : slot.pos;
-    const rng = mulberry32(fnv1aHash(`eltashkeela-tray:${dateKey}:${activePool}:${slotKey}:${slot.pos}`));
+    const rng = mulberry32(fnv1aHash(`eltashkeela-pack4-v1:${dateKey}:${activePool}:${slotKey}:${slot.pos}`));
     const maxSpendable = budgetCtx && Number.isFinite(Number(budgetCtx.maxSpendable)) ? Number(budgetCtx.maxSpendable) : Infinity;
     const exact = sourcePool.filter((p) => p.pos === slot.pos);
     const sameRole = sourcePool.filter(
@@ -1016,14 +1019,26 @@
     const rest = sourcePool.filter(
       (p) => p.pos !== slot.pos && (p.role || getRoleForPos(p.pos)) !== slot.role
     );
+    const rolePool = exact.length >= PACK_SIZE ? exact : [...exact, ...sameRole];
     const picked = [];
     const seen = /* @__PURE__ */ new Set();
     const isAff = (p) => getPlayerBudgetPrice(p.ovr) <= maxSpendable + 1e-6;
+    const addOne = (arr) => {
+      for (const p of arr) {
+        if (picked.length >= PACK_SIZE) return true;
+        const hk = uniqueHumanKey(p);
+        if (!hk || seen.has(hk)) continue;
+        seen.add(hk);
+        picked.push(p);
+        return true;
+      }
+      return false;
+    };
     const takeFrom = (arr, limit) => {
       const shuffled = seededShuffle(arr, rng);
       let taken = 0;
       for (const p of shuffled) {
-        if (picked.length >= 5 || taken >= limit) break;
+        if (picked.length >= PACK_SIZE || taken >= limit) break;
         const hk = uniqueHumanKey(p);
         if (!seen.has(hk)) {
           seen.add(hk);
@@ -1032,19 +1047,28 @@
         }
       }
     };
+    const primaryPool = rolePool.length >= PACK_SIZE ? rolePool : sourcePool;
+    const affordablePrimary = Number.isFinite(maxSpendable) ? primaryPool.filter(isAff) : primaryPool;
+    const byPriceAsc = (affordablePrimary.length ? affordablePrimary : sourcePool.filter(isAff)).slice().sort(
+      (a, b) => getPlayerBudgetPrice(a.ovr) - getPlayerBudgetPrice(b.ovr) || (b.ovr || 0) - (a.ovr || 0)
+    );
+    const gemBucket = byPriceAsc.slice(0, Math.max(4, Math.ceil(byPriceAsc.length * 0.35)));
+    addOne(seededShuffle(gemBucket, rng));
+    const byOvrDesc = primaryPool.slice().sort((a, b) => (b.ovr || 0) - (a.ovr || 0) || String(a.id).localeCompare(String(b.id)));
+    const topBand = byOvrDesc.slice(0, Math.max(6, Math.ceil(byOvrDesc.length * 0.25)));
+    const midBand = byOvrDesc.slice(Math.floor(byOvrDesc.length * 0.25), Math.max(8, Math.ceil(byOvrDesc.length * 0.72)));
+    const affTop = Number.isFinite(maxSpendable) ? topBand.filter(isAff) : topBand;
+    addOne(seededShuffle(affTop.length ? affTop : topBand, rng));
+    const affMid = Number.isFinite(maxSpendable) ? midBand.filter(isAff) : midBand;
+    addOne(seededShuffle(affMid.length ? affMid : midBand, rng));
     if (Number.isFinite(maxSpendable)) {
-      const affExact = exact.filter(isAff);
-      const affSameRole = sameRole.filter(isAff);
-      const affRest = rest.filter(isAff);
-      takeFrom(affExact, 2);
-      if (picked.length < 2) takeFrom(affSameRole, 2 - picked.length);
-      if (picked.length < 2) takeFrom(affRest, 2 - picked.length);
+      takeFrom(exact.filter(isAff), PACK_SIZE - picked.length);
+      takeFrom(sameRole.filter(isAff), PACK_SIZE - picked.length);
     }
-    takeFrom(exact, 3 - picked.length > 0 ? 3 - picked.length : 0);
-    takeFrom(sameRole, 5 - picked.length);
-    takeFrom(exact, 5 - picked.length);
-    takeFrom(rest, 5 - picked.length);
-    return picked.slice(0, 5);
+    takeFrom(exact, PACK_SIZE - picked.length);
+    takeFrom(sameRole, PACK_SIZE - picked.length);
+    takeFrom(rest, PACK_SIZE - picked.length);
+    return picked.slice(0, PACK_SIZE);
   }
   function computeComparisonTile(userVal, oppVal) {
     const diff = (Number(userVal) || 0) - (Number(oppVal) || 0);
@@ -1227,6 +1251,7 @@ ${cta}`;
     const oppTacticLabel = getTacticLabel((spec == null ? void 0 : spec.oppTactic) || (opp == null ? void 0 : opp.tactic) || "balanced", lang);
     const oppTitle = opp ? lang === "ar" ? opp.nameAr : opp.nameEn : tr("dailyOppBadge");
     const starsHtml = opp ? opp.topStars.map((p) => `<span class="daily-star-chip">${esc(getDisplayName(p, lang))} · ${p.ovr}</span>`).join("") : "";
+    const isAr = lang === "ar";
     let receiptHtml = "";
     if (receipt) {
       const outcomeCls = receipt.outcome === "W" ? "is-win" : receipt.outcome === "L" ? "is-loss" : "is-draw";
@@ -1237,9 +1262,8 @@ ${cta}`;
       const cellsHtml = (receipt.cells || []).map(
         (c) => `<div class="daily-grid-cell"><span class="daily-grid-emoji" aria-hidden="true">${esc(c.emoji)}</span><span class="daily-grid-label">${esc(c.key)}</span><span class="daily-grid-diff">${esc(c.diff)}</span></div>`
       ).join("");
-      receiptHtml = `<div class="daily-receipt-card"><div class="daily-receipt-top"><span class="daily-outcome-stamp ${outcomeCls}">${esc(outcomeTxt)}</span><span class="daily-scoreline">${esc(scoreText)}</span></div><div class="daily-emoji-grid" role="img" aria-label="${esc(receipt.gridLine)}">${cellsHtml}</div><p class="daily-receipt-meta">🔥 ${esc(tr("dailyStreakLabel"))}: ${store.streak || 1} · ${esc(tr("dailyAttDef", { att: receipt.attChem, def: receipt.defChem }))}</p><p class="daily-sub" style="margin-bottom:12px;">${esc(tr("dailyCompletedNote"))}</p><div class="daily-receipt-actions"><button type="button" id="btnDailyCopyWa" class="daily-share-wa-btn">📋 ${esc(tr("dailyBtnCopyWa"))}</button><a id="btnDailyOpenWa" class="daily-secondary-btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">${esc(tr("dailyBtnOpenWa"))} ↗</a><button type="button" id="btnDailyReplay" class="daily-secondary-btn">${esc(tr("dailyBtnReplay"))}</button></div></div>`;
+      receiptHtml = `<div class="daily-receipt-card"><div class="daily-receipt-top"><span class="daily-outcome-stamp ${outcomeCls}">${esc(outcomeTxt)}</span><span class="daily-scoreline">${esc(scoreText)}</span></div><div class="daily-emoji-grid" role="img" aria-label="${esc(receipt.gridLine)}">${cellsHtml}</div><p class="daily-receipt-meta">🔥 ${esc(tr("dailyStreakLabel"))}: ${store.streak || 1} · ${esc(tr("dailyAttDef", { att: receipt.attChem, def: receipt.defChem }))}</p><p class="daily-sub" style="margin-bottom:12px;">${esc(tr("dailyCompletedNote"))}</p><div class="daily-receipt-actions"><button type="button" id="btnDailySharePng" class="daily-share-wa-btn">📸 ${esc(isAr ? "شارك كارت النتيجة" : "Share Receipt PNG")}</button><button type="button" id="btnDailyCopyWa" class="daily-secondary-btn">📋 ${esc(tr("dailyBtnCopyWa"))}</button><a id="btnDailyOpenWa" class="daily-secondary-btn" href="${esc(waHref)}" target="_blank" rel="noopener noreferrer">${esc(tr("dailyBtnOpenWa"))} ↗</a><button type="button" id="btnDailyReplay" class="daily-secondary-btn">${esc(tr("dailyBtnReplay"))}</button></div></div>`;
     }
-    const isAr = lang === "ar";
     const dailyRoadmapHtml = `<div class="ahwa-roadmap-strip daily-roadmap-strip"><span class="ahwa-road-chip is-active">${esc(isAr ? "١. تحدي النهارده" : "1. Today's XI")}</span><span class="ahwa-road-sep" aria-hidden="true">→</span><span class="ahwa-road-chip">${esc(isAr ? "٢. اختار ١١" : "2. Draft 11")}</span><span class="ahwa-road-sep" aria-hidden="true">→</span><span class="ahwa-road-chip">${esc(isAr ? "٣. خطة ونهائي" : "3. Tactics & Final")}</span></div>`;
     const dailyStageGuideHtml = `<div class="stage-guide-card stage-setup daily-stage-guide"><div class="stage-guide-top"><span class="stage-guide-badge">${esc(isAr ? "تشكيلة اليوم · خطوة ١ من ٣" : "DAILY TASHKEELA · STEP 1 OF 3")}</span><strong class="stage-guide-title">${esc(receipt ? isAr ? "خلصت تحدي النهارده!" : "Today's Challenge Complete!" : isAr ? "اتعرّف على خصم النهارده وابدأ الاختيار" : "Scout Today's Opponent & Start Draft")}</strong></div><p class="stage-guide-desc">${esc(receipt ? isAr ? "شارك كارت النتيجة مع صحابك أو العب تاني عشان تحسن سكورك." : "Share your Daily Score card with friends or replay to beat your score." : isAr ? "شوف خصم النهارده وميزانية التحدي تحت، وبعدها اضغط العب تشكيلة النهارده عشان تختار الـ ١١ بتوعك!" : "Check today's featured opponent and budget cap below, then tap Play Today's XI to draft your 11!")}</p></div>`;
     const specsHtml = `<div class="daily-specs-strip" role="list" aria-label="Daily challenge specs"><span class="daily-spec-pill" role="listitem">📅 ${esc(dateKey)}</span><span class="daily-spec-pill" role="listitem">🏆 ${esc(poolLabel)}</span><span class="daily-spec-pill is-budget" role="listitem">💰 ${esc(tr("dailyBudgetChip", { cap: budgetCap }))}</span><span class="daily-spec-pill is-tactic" role="listitem">🧠 ${esc(oppTacticLabel)} (${esc(oppFormation)})</span></div>`;
@@ -1295,6 +1319,17 @@ ${cta}`;
         date: dateKey,
         streak: curStreak
       });
+    });
+    const pngShareBtn = container.querySelector("#btnDailySharePng");
+    pngShareBtn == null ? void 0 : pngShareBtn.addEventListener("click", async () => {
+      var _a3, _b2, _c2, _d2;
+      if (!receipt) return;
+      if ((_b2 = (_a3 = window.ElTashkeelaMindGames) == null ? void 0 : _a3.exportDailyLeaderCardPng) != null) {
+        await window.ElTashkeelaMindGames.exportDailyLeaderCardPng(dateKey, receipt, Math.max(1, Number(store.streak) || 1));
+      } else if ((_d2 = (_c2 = window.ElTashkeelaReceipt) == null ? void 0 : _c2.exportDailyCardPng) != null) {
+        await window.ElTashkeelaReceipt.exportDailyCardPng({ dateKey, receipt, streak: store.streak || 1, lang });
+      }
+      emitTelemetry("daily_shared", { mode: "daily", date: receipt.dateKey, streak: store.streak || 1 });
     });
     const copyBtn = container.querySelector("#btnDailyCopyWa");
     copyBtn == null ? void 0 : copyBtn.addEventListener("click", async () => {

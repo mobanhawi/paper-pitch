@@ -677,6 +677,11 @@ function renderLockerRoomCard() {
   const isAr = lang === "ar";
   const dot = teamIdx === 0 ? "🔵" : "🔴";
   const teamLabel = (team == null ? void 0 : team.name) || (teamIdx === 0 ? t("pkBlueLabel") : t("pkRedLabel"));
+  const kickerEl = $("lockerRoomKicker");
+  if (kickerEl) {
+    const stepIdx = isDaily || isGhost ? 2 : 3;
+    kickerEl.textContent = isAr ? `${stepIdx === 2 ? "٢" : "٣"}. أوضة اللبس` : `${stepIdx}. LOCKER ROOM`;
+  }
   const titleEl = $("lockerRoomTitle");
   if (titleEl) {
     titleEl.textContent = is2P ? isAr ? `${dot} أوضة لبس ${teamLabel}` : `${dot} ${teamLabel} Locker Room` : isAr ? `${dot} جهّز أوضة اللبس` : `${dot} Your Locker Room`;
@@ -4970,9 +4975,14 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
   const trayQuickFill = $("btnTrayQuickFill");
   const confirmBtn = $("btnDraftConfirmPick");
   const lang = ((_a = i18n()) == null ? void 0 : _a.getLang()) || "en";
-  quickLabel.textContent = activeTheme === "all" ? t("quickLabel", { label: locPosLabel }) : lang === "ar" ? `ترشيحات ${getPoolDisplayLabel(activeTheme)} · ${locPosLabel}:` : `${getPoolDisplayLabel(activeTheme)} Mix · ${locPosLabel}:`;
+  const isDailyPack = Boolean((_b = state.daily) == null ? void 0 : _b.active);
+  const searchWrap = document.querySelector("#draftPickerBody .draft-ac-wrap");
+  if (searchWrap) {
+    searchWrap.classList.toggle("hidden", isDailyPack);
+  }
+  quickLabel.textContent = isDailyPack ? lang === "ar" ? `🎲 باكدج اليوم (٤ كروت) · ${locPosLabel}:` : `🎲 Daily 4-Card Pack · ${locPosLabel}:` : activeTheme === "all" ? t("quickLabel", { label: locPosLabel }) : lang === "ar" ? `ترشيحات ${getPoolDisplayLabel(activeTheme)} · ${locPosLabel}:` : `${getPoolDisplayLabel(activeTheme)} Mix · ${locPosLabel}:`;
   if (trayHint) {
-    trayHint.textContent = `${slot.pos} · ${locPosLabel}`;
+    trayHint.textContent = isDailyPack ? lang === "ar" ? `${slot.pos} · نفس الـ ٤ كروت لكل الناس` : `${slot.pos} · Same 4 cards worldwide` : `${slot.pos} · ${locPosLabel}`;
   }
   if (trayQuickFill) {
     trayQuickFill.classList.toggle("hidden", state.live.active);
@@ -5008,7 +5018,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       afford: showBudgetPrice ? canAffordInDraft(slot.teamIdx, p) : { ok: true, price: getPlayerBudgetPrice(p.ovr) }
     };
   };
-  const dailyTray = ((_b = state.daily) == null ? void 0 : _b.active) && ((_c = window.ElTashkeelaDaily) == null ? void 0 : _c.getDailyTrayForSlot) ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool, budgetCtx) : null;
+  const dailyTray = isDailyPack && ((_c = window.ElTashkeelaDaily) == null ? void 0 : _c.getDailyTrayForSlot) ? window.ElTashkeelaDaily.getDailyTrayForSlot(slot, rawPool, budgetCtx) : null;
   let ranked = [];
   if (dailyTray && dailyTray.length) {
     const seenHumans = /* @__PURE__ */ new Set();
@@ -5018,7 +5028,7 @@ function renderQuickPicksForSlot(slot, locPosLabel, activeTheme = "all", themeDe
       if (!hk || seenHumans.has(hk)) continue;
       seenHumans.add(hk);
       trayItems.push(enrich(p));
-      if (trayItems.length >= 5) break;
+      if (trayItems.length >= 4) break;
     }
     const assignedIdx = /* @__PURE__ */ new Set();
     const tagMap = /* @__PURE__ */ new Map();
@@ -5229,7 +5239,7 @@ async function joinLiveRoom(rawCode, teamName = "", opts = {}) {
   cleanupLiveSocket(false);
   resetModeSwitchState();
   const paramsUrl = new URLSearchParams(window.location.search || "");
-  const forceWatch = Boolean(opts.asSpectator || paramsUrl.get("watch") === "1");
+  const forceWatch = Boolean(opts.asSpectator || paramsUrl.get("watch") === "1" || paramsUrl.get("view") === "1" || paramsUrl.get("viewer") === "1");
   let chosenSeat = opts.preferredSeat || "";
   let chosenTeamName = teamName || "";
   let asSpectator = forceWatch;
@@ -6563,10 +6573,14 @@ function renderPitchAndRosters() {
   const hiddenLbl = isAr ? "🔒 مخفي لحد الكشف" : "🔒 Hidden until reveal";
   $("teamANameInput").value = teamA.name;
   $("teamBNameInput").value = teamB.name;
-  $("teamAElo").textContent = maskA ? "???" : Math.round(teamA.ratings.overall);
-  $("teamBElo").textContent = maskB ? "???" : Math.round(teamB.ratings.overall);
+  const emptyA = !Array.isArray(teamA.players) || teamA.players.length === 0;
+  const emptyB = !Array.isArray(teamB.players) || teamB.players.length === 0;
+  $("teamAElo").textContent = maskA ? "???" : emptyA ? "--" : Math.round(teamA.ratings.overall);
+  $("teamBElo").textContent = maskB ? "???" : emptyB ? "--" : Math.round(teamB.ratings.overall);
   $("teamAElo").classList.toggle("is-fog-masked-pill", maskA);
   $("teamBElo").classList.toggle("is-fog-masked-pill", maskB);
+  $("teamAElo").classList.toggle("is-empty-rating", !maskA && emptyA);
+  $("teamBElo").classList.toggle("is-empty-rating", !maskB && emptyB);
   $("teamAMeta").textContent = maskA ? hiddenLbl : `${teamA.formation} · ATT ${teamA.ratings.attack} · MID ${teamA.ratings.midfield} · DEF ${teamA.ratings.defense} · GK ${teamA.ratings.keeper}`;
   $("teamBMeta").textContent = maskB ? hiddenLbl : `${teamB.formation} · ATT ${teamB.ratings.attack} · MID ${teamB.ratings.midfield} · DEF ${teamB.ratings.defense} · GK ${teamB.ratings.keeper}`;
   const chemA = Math.round(teamA.ratings.chemistry || 0);
@@ -7418,7 +7432,13 @@ function renderResultOutcomeModal() {
   if (scoreEl) {
     if (res.numGames === 1 && ((_h = res.sampleMatches) == null ? void 0 : _h.length)) {
       const m = res.sampleMatches[0];
-      scoreEl.innerHTML = `${escapeHtml(tA.name)} <span class="mono">${m.scoreA} – ${m.scoreB}</span> ${escapeHtml(tB.name)}`;
+      const so = res.shootout || m.shootout || null;
+      if (so) {
+        const penLbl = lang === "ar" ? "ركلات الترجيح" : "PENS";
+        scoreEl.innerHTML = `${escapeHtml(tA.name)} <span class="mono">${m.scoreA} – ${m.scoreB}</span> ${escapeHtml(tB.name)}<div class="outcome-shootout-pips">🎯 ${penLbl} <span class="mono">${so.scoreA}–${so.scoreB}</span> · ${escapeHtml(so.pipsA)} / ${escapeHtml(so.pipsB)}</div>`;
+      } else {
+        scoreEl.innerHTML = `${escapeHtml(tA.name)} <span class="mono">${m.scoreA} – ${m.scoreB}</span> ${escapeHtml(tB.name)}`;
+      }
     } else {
       const sideW = sideTeamIdx === 0 ? winsA : winsB;
       const sideL = sideTeamIdx === 0 ? winsB : winsA;
@@ -7515,9 +7535,16 @@ function openHalftimeAdjustModal(curRes, resumeCb) {
   body.innerHTML = `<div class="halftime-score-strip"><span class="halftime-score-team">${escapeHtml(tA.name)}</span><span class="halftime-score-mid">${htA} - ${htB}</span><span class="halftime-score-team is-right">${escapeHtml(tB.name)}</span></div><div class="halftime-metrics-grid"><div class="halftime-metric-box"><span class="halftime-metric-kicker">xG</span><span class="halftime-metric-val">${xgA} - ${xgB}</span></div><div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "تسديدات" : "Shots"}</span><span class="halftime-metric-val">${shA} - ${shB}</span></div><div class="halftime-metric-box"><span class="halftime-metric-kicker">${isAr ? "لياقة" : "Stamina"}</span><span class="halftime-metric-val">${stA}% - ${stB}%</span></div></div><div class="halftime-edge-note">${escapeHtml(edge.text || "")}</div><div class="halftime-tactic-label">${isAr ? `غيّر أسلوب ${escapeHtml(tB.name)} للشوط التاني:` : `Switch ${escapeHtml(tB.name)} stance for the 2nd half:`}</div><div class="halftime-tactic-grid">` + options.map((o) => `<button type="button" class="halftime-tactic-btn ${o.id === selectedTactic ? "active" : ""}" data-ht-tactic="${o.id}">${isAr ? o.ar : o.en}</button>`).join("") + `</div>`;
   body.querySelectorAll("[data-ht-tactic]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      var _a2, _b2;
+      var _a2, _b2, _c2, _d2, _e2, _f2;
       selectedTactic = btn.dataset.htTactic || initTactic;
       body.querySelectorAll("[data-ht-tactic]").forEach((b) => b.classList.toggle("active", b === btn));
+      const edgeNoteEl = body.querySelector(".halftime-edge-note");
+      if (edgeNoteEl) {
+        const teamAObj = (_d2 = (_c2 = state.matchup) == null ? void 0 : _c2.teams) == null ? void 0 : _d2[0];
+        const teamBObj = (_f2 = (_e2 = state.matchup) == null ? void 0 : _e2.teams) == null ? void 0 : _f2[1];
+        const nextEdge = computeTacticEdgeSummary(teamAObj, teamBObj ? { ...teamBObj, tactic: selectedTactic } : null);
+        edgeNoteEl.textContent = (nextEdge == null ? void 0 : nextEdge.text) || "";
+      }
       (_b2 = (_a2 = window.ElTashkeelaSfx) == null ? void 0 : _a2.playClick) == null ? void 0 : _b2.call(_a2);
     });
   });
@@ -8281,10 +8308,11 @@ function renderResults(res) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const [tA, tB] = res.teams;
   const lang = ((_a = i18n()) == null ? void 0 : _a.getLang()) || "en";
-  const seriesLabel = res.numGames === 1 ? "FINAL MATCH WINNER" : `${res.numGames.toLocaleString()}-GAME TOURNAMENT CHAMPION`;
+  const so = res.numGames === 1 && (res.shootout || Array.isArray(res.sampleMatches) && res.sampleMatches[0] && res.sampleMatches[0].shootout) || null;
+  const seriesLabel = res.numGames === 1 ? so ? lang === "ar" ? "بطل النهائي بركلات الترجيح" : "FINAL WINNER · PENALTY SHOOTOUT" : "FINAL MATCH WINNER" : `${res.numGames.toLocaleString()}-GAME TOURNAMENT CHAMPION`;
   $("championSubtitle").textContent = seriesLabel;
   $("championName").textContent = res.winnerName;
-  $("championHeadline").textContent = `${tA.name} (${tA.wins}W–${tA.draws}D–${tA.losses}L, ${tA.goalsFor} goals) vs. ${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L, ${tB.goalsFor} goals)`;
+  $("championHeadline").textContent = so ? `${tA.name} ${tA.goalsFor}–${tB.goalsFor} ${tB.name} · 🎯 ${lang === "ar" ? "ترجيح" : "PENS"} ${so.scoreA}–${so.scoreB} (${so.pipsA} / ${so.pipsB})` : `${tA.name} (${tA.wins}W–${tA.draws}D–${tA.losses}L, ${tA.goalsFor} goals) vs. ${tB.name} (${tB.wins}W–${tB.draws}D–${tB.losses}L, ${tB.goalsFor} goals)`;
   $("simTimingBadge").textContent = `${res.numGames.toLocaleString()} ${res.numGames === 1 ? "match" : "matches"} played`;
   if (window.ElTashkeelaTitles) {
     window.ElTashkeelaTitles.renderResultTitleBadge(res, state.matchup);
@@ -9493,7 +9521,7 @@ function wireEvents() {
       persona3alamySub: "نجوم وهجوم",
       htKicker: "بين الشوطين · ٤٥'",
       htTitle: "تعديل من الخط",
-      htResumeBtn: "كمّل الشوط التاني ▶",
+      htResumeBtn: "كمّل الشوط التاني ◀",
       btnCoachHints: "تلميحات",
       hintsKicker: "بطاقة المدرب السريعة",
       hintsTitle: "تلميحات الفوز",
@@ -9537,7 +9565,7 @@ function wireEvents() {
       ahwaSetupPoolLbl: "الدوري",
       ahwaSetupSeriesLbl: "نظام الماتش",
       setupBudgetFree: "حر",
-      setupBudget120: "سقف 120M",
+      setupBudget120: "سقف 120م",
       btnAhwaStartDraft: "ابدأ الاختيار ←",
       lockerKicker: "٣. أوضة اللبس",
       lockerStep1: "الكابتن (C)",
@@ -9545,7 +9573,7 @@ function wireEvents() {
       lockerStep3: "المدرب والملعب",
       lockerStep4: "كروت الضغط",
       btnLockBlueHandToRed: "🔒 اقفل تشكيل الأزرق وسلّم للأحمر",
-      btnLockerKickoff: "معاينة وضربة البداية ▶",
+      btnLockerKickoff: "معاينة وضربة البداية ◀",
       lockerCapFirstToast: "اختار الكابتن (C) الأول",
       btnPostRematch: "🔄 ماتش تاني (نفس التشكيلة)",
       btnPostNewDraft: "⚡ اختيار جديد",

@@ -367,18 +367,34 @@
   async function shareOrDownloadCanvas(canvas, filename, sharePayload) {
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     let sharedNatively = false;
-    if (blob && typeof navigator !== "undefined" && navigator.share && navigator.canShare) {
+    if (blob && typeof navigator !== "undefined" && typeof navigator.share === "function") {
       try {
         const file = new File([blob], filename, { type: "image/png" });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: sharePayload.title,
-            text: sharePayload.text
-          });
+        const withUrl = {
+          files: [file],
+          title: sharePayload.title,
+          text: sharePayload.text,
+          ...sharePayload.url ? { url: sharePayload.url } : {}
+        };
+        const filesOnly = {
+          files: [file],
+          title: sharePayload.title,
+          text: sharePayload.text
+        };
+        if (typeof navigator.canShare === "function") {
+          if (sharePayload.url && navigator.canShare(withUrl)) {
+            await navigator.share(withUrl);
+            sharedNatively = true;
+          } else if (navigator.canShare(filesOnly)) {
+            await navigator.share(filesOnly);
+            sharedNatively = true;
+          }
+        } else {
+          await navigator.share(withUrl);
           sharedNatively = true;
         }
       } catch (e) {
+        if ((e == null ? void 0 : e.name) === "AbortError") return false;
       }
     }
     if (!sharedNatively) {
@@ -398,6 +414,7 @@
     const lang = options.lang === "ar" ? "ar" : "en";
     const isAr = lang === "ar";
     const isSingle = Number(res.numGames) === 1;
+    const shootout = isSingle && (res.shootout || Array.isArray(res.sampleMatches) && res.sampleMatches[0] && res.sampleMatches[0].shootout) || null;
     const roast = options.roast || { en: "Instant Classic!", ar: "ماتش للتاريخ!" };
     const hl = res.highlights || {};
     const rawClubBadge = (_d = (_c = window.ElTashkeelaDaily) == null ? void 0 : _c.getClubBadge) == null ? void 0 : _d.call(_c);
@@ -430,9 +447,9 @@
     if (trophyImg) {
       ctx.drawImage(trophyImg, 90, heroY + 2, 114, 114);
     }
-    const isDrawResult = Number(res.winnerIndex) === -1 || isSingle && tA.goalsFor === tB.goalsFor;
-    const champBadgeLabel = isDrawResult ? isAr ? "تعادل مثير" : "HONOURS EVEN" : isAr ? "بطل المواجهة" : "CHAMPION";
-    drawPill(ctx, 224, heroY + 6, 234, 38, GOLD, champBadgeLabel, INK, 19, isAr, INK);
+    const isDrawResult = !shootout && (Number(res.winnerIndex) === -1 || isSingle && tA.goalsFor === tB.goalsFor);
+    const champBadgeLabel = isDrawResult ? isAr ? "تعادل مثير" : "HONOURS EVEN" : shootout ? isAr ? "بطل بركلات الترجيح" : "PENALTY SHOOTOUT WINNER" : isAr ? "بطل المواجهة" : "CHAMPION";
+    drawPill(ctx, 224, heroY + 6, shootout ? 290 : 234, 38, GOLD, champBadgeLabel, INK, 18, isAr, INK);
     const winnerText = isDrawResult ? isSingle ? `${tA.goalsFor} – ${tB.goalsFor} DRAW` : isAr ? "تعادل في السلسلة" : "SERIES TIED" : String(res.winnerName || "");
     const maxWinW = clubBadge ? 500 : 720;
     const winPx = fitTextFont(ctx, winnerText, maxWinW, FONT_DISPLAY, 50, 28, 900);
@@ -494,12 +511,20 @@
     const barH = 48;
     if (isSingle) {
       drawPrintBox(ctx, barX, 684, barW, 88, CARD, 5, 3.5);
-      const scoreText = `${tA.goalsFor}  –  ${tB.goalsFor}`;
-      drawPrintBox(ctx, 434, 696, 212, 64, INK, 0, 2);
+      const scoreText = shootout ? `${tA.goalsFor}–${tB.goalsFor} (${shootout.scoreA}–${shootout.scoreB} P)` : `${tA.goalsFor}  –  ${tB.goalsFor}`;
+      drawPrintBox(ctx, shootout ? 386 : 434, 696, shootout ? 308 : 212, 64, INK, 0, 2);
       ctx.textAlign = "center";
       ctx.fillStyle = CARD;
-      ctx.font = `900 40px ${FONT_MONO}`;
-      ctx.fillText(scoreText, 540, 742);
+      if (shootout) {
+        ctx.font = `900 28px ${FONT_MONO}`;
+        ctx.fillText(scoreText, 540, 728);
+        ctx.font = `700 15px ${FONT_SANS}`;
+        ctx.fillStyle = GOLD_SOFT;
+        ctx.fillText(`${shootout.pipsA}  ·  ${shootout.pipsB}`, 540, 752);
+      } else {
+        ctx.font = `900 40px ${FONT_MONO}`;
+        ctx.fillText(scoreText, 540, 742);
+      }
       const nAPx = fitTextFont(ctx, tA.name, 316, FONT_DISPLAY, 28, 17, 900);
       ctx.textAlign = "right";
       ctx.fillStyle = TEAM_A;
@@ -721,7 +746,8 @@
     await shareOrDownloadCanvas(canvas, filename, {
       title: "El Tashkeela (التشكيلة) · Beat This XI!",
       text: `${res.winnerName} · ${roast.en} | ${roast.ar}
-${shareUrl}`
+${shareUrl}`,
+      url: shareUrl
     });
     if (typeof options.trackTelemetry === "function") {
       options.trackTelemetry("sim_shared", {
@@ -1027,7 +1053,8 @@ ${shareUrl}` : `🏆 ${champ && champ.teamName || ""} won Season ${seasonNum}! �
 ${shareUrl}`;
     await shareOrDownloadCanvas(canvas, filename, {
       title: isLocal ? `El Tashkeela Khomasy Season ${seasonNum}` : `El Tashkeela Mini-League ${league.code}`,
-      text: shareText
+      text: shareText,
+      url: shareUrl
     });
     if (typeof options.trackTelemetry === "function") {
       options.trackTelemetry("sim_shared", {
@@ -1227,13 +1254,16 @@ ${shareUrl}`;
     return canvas;
   }
   async function exportDailyCardPng(payload = {}) {
+    var _a;
     const canvas = await renderDailyCardCanvas(payload);
     const dateKey = String(payload.dateKey || "today");
     const you = payload.standings && Array.isArray(payload.standings.entries) ? payload.standings.entries.find((e) => e.isYou) : null;
+    const shareUrl = you && ((_a = window.ElTashkeelaMindGames) == null ? void 0 : _a.buildFriendChallengeUrl) ? window.ElTashkeelaMindGames.buildFriendChallengeUrl(dateKey, you.score, you.streak || payload.streak || 1, you.gridLine || "") : "https://eltashkeela.com/";
     const filename = `eltashkeela-daily-leader-${dateKey}.png`;
     await shareOrDownloadCanvas(canvas, filename, {
       title: `El Tashkeela Daily Leaderboard · ${dateKey}`,
-      text: `Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} · https://eltashkeela.com/`
+      text: `Daily Tashkeela (${dateKey}): ${you ? `${you.score} pts` : ""} · Beat My Score: ${shareUrl}`,
+      url: shareUrl
     });
   }
   window.ElTashkeelaReceipt = {

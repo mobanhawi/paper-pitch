@@ -217,36 +217,60 @@ type MatchIncident struct {
 	DetailAr   string `json:"detailAr"`
 }
 
+// ShootoutKick records one spot-kick in a deterministic penalty shootout.
+type ShootoutKick struct {
+	Round     int    `json:"round"`
+	TeamIndex int    `json:"teamIndex"`
+	TakerID   string `json:"takerId,omitempty"`
+	TakerName string `json:"takerName"`
+	Scored    bool   `json:"scored"`
+	Saved     bool   `json:"saved,omitempty"`
+}
+
+// PenaltyShootout records a 5-kick (+ sudden death) penalty shootout deciding a tied 1-match final.
+type PenaltyShootout struct {
+	ScoreA      int            `json:"scoreA"`
+	ScoreB      int            `json:"scoreB"`
+	WinnerIndex int            `json:"winnerIndex"` // 0 = Team A, 1 = Team B
+	WinnerName  string         `json:"winnerName"`
+	SuddenDeath bool           `json:"suddenDeath,omitempty"`
+	PipsA       string         `json:"pipsA"` // e.g. "⚽❌⚽⚽⚽"
+	PipsB       string         `json:"pipsB"` // e.g. "⚽⚽❌⚽❌"
+	KicksA      []ShootoutKick `json:"kicksA"`
+	KicksB      []ShootoutKick `json:"kicksB"`
+}
+
 // MatchResult summarizes a single simulated game.
 type MatchResult struct {
-	GameNumber       int             `json:"gameNumber"`
-	ScoreA           int             `json:"scoreA"`
-	ScoreB           int             `json:"scoreB"`
-	EloAAfter        float64         `json:"eloAAfter"`
-	EloBAfter        float64         `json:"eloBAfter"`
-	PossessionA      int             `json:"possessionA"`
-	PossessionB      int             `json:"possessionB"`
-	ShotsA           int             `json:"shotsA"`
-	ShotsB           int             `json:"shotsB"`
-	ShotsOnTargetA   int             `json:"shotsOnTargetA"`
-	ShotsOnTargetB   int             `json:"shotsOnTargetB"`
-	XGA              float64         `json:"xgA"`
-	XGB              float64         `json:"xgB"`
-	EndStaminaA      int             `json:"endStaminaA"`
-	EndStaminaB      int             `json:"endStaminaB"`
-	HalftimeScoreA   int             `json:"halftimeScoreA,omitempty"`
-	HalftimeScoreB   int             `json:"halftimeScoreB,omitempty"`
-	HalftimeShotsA   int             `json:"halftimeShotsA,omitempty"`
-	HalftimeShotsB   int             `json:"halftimeShotsB,omitempty"`
-	HalftimeXGA      float64         `json:"halftimeXgA,omitempty"`
-	HalftimeXGB      float64         `json:"halftimeXgB,omitempty"`
-	HalftimeStaminaA int             `json:"halftimeStaminaA,omitempty"`
-	HalftimeStaminaB int             `json:"halftimeStaminaB,omitempty"`
-	Venue            string          `json:"venue,omitempty"`
-	Goals            []GoalEvent     `json:"goals"`
-	Events           []MatchIncident `json:"events,omitempty"`
-	MVPName          string          `json:"mvpName"`
-	MVPRating        float64         `json:"mvpRating"`
+	GameNumber       int              `json:"gameNumber"`
+	ScoreA           int              `json:"scoreA"`
+	ScoreB           int              `json:"scoreB"`
+	EloAAfter        float64          `json:"eloAAfter"`
+	EloBAfter        float64          `json:"eloBAfter"`
+	PossessionA      int              `json:"possessionA"`
+	PossessionB      int              `json:"possessionB"`
+	ShotsA           int              `json:"shotsA"`
+	ShotsB           int              `json:"shotsB"`
+	ShotsOnTargetA   int              `json:"shotsOnTargetA"`
+	ShotsOnTargetB   int              `json:"shotsOnTargetB"`
+	XGA              float64          `json:"xgA"`
+	XGB              float64          `json:"xgB"`
+	EndStaminaA      int              `json:"endStaminaA"`
+	EndStaminaB      int              `json:"endStaminaB"`
+	HalftimeScoreA   int              `json:"halftimeScoreA,omitempty"`
+	HalftimeScoreB   int              `json:"halftimeScoreB,omitempty"`
+	HalftimeShotsA   int              `json:"halftimeShotsA,omitempty"`
+	HalftimeShotsB   int              `json:"halftimeShotsB,omitempty"`
+	HalftimeXGA      float64          `json:"halftimeXgA,omitempty"`
+	HalftimeXGB      float64          `json:"halftimeXgB,omitempty"`
+	HalftimeStaminaA int              `json:"halftimeStaminaA,omitempty"`
+	HalftimeStaminaB int              `json:"halftimeStaminaB,omitempty"`
+	Venue            string           `json:"venue,omitempty"`
+	Goals            []GoalEvent      `json:"goals"`
+	Events           []MatchIncident  `json:"events,omitempty"`
+	Shootout         *PenaltyShootout `json:"shootout,omitempty"`
+	MVPName          string           `json:"mvpName"`
+	MVPRating        float64          `json:"mvpRating"`
 }
 
 // PlayerTournamentStats tracks cumulative performance across all N games.
@@ -426,6 +450,7 @@ type TournamentResult struct {
 	ShotMap        []ShotPoint             `json:"shotMap"`
 	StaminaCurve   []StaminaPoint          `json:"staminaCurve"`
 	GoalsByPeriod  []GoalMinuteBucket      `json:"goalsByPeriod"`
+	Shootout       *PenaltyShootout        `json:"shootout,omitempty"`
 }
 
 // SearchQuery configures bilingual fuzzy player search from JS.

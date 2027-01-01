@@ -1551,3 +1551,191 @@ func TestExtendedSimulationStatsImpact(t *testing.T) {
 		t.Fatalf("expected High WRK to concede fewer & win more: GA %d vs %d, W %d vs %d", resWrk.Teams[0].GoalsAgainst, resWrk.Teams[1].GoalsAgainst, resWrk.Teams[0].Wins, resWrk.Teams[1].Wins)
 	}
 }
+
+func TestPenaltyShootoutMandatoryOnTiedSingleFinal(t *testing.T) {
+	eqA := makeUniformXI("Cairo Blue", 84, 82, 82, 82, 82, 82, 82, 84)
+	eqB := makeUniformXI("Giza Red", 84, 82, 82, 82, 82, 82, 82, 84)
+
+	tiedCount := 0
+	for seed := int64(90001); seed <= 90120; seed++ {
+		res := SimulateTournament(SimConfig{Teams: []ResolvedTeam{eqA, eqB}, NumGames: 1, Seed: seed})
+		if res.WinnerIndex != 0 && res.WinnerIndex != 1 {
+			t.Fatalf("seed %d: 1-match final must always resolve a winner (got WinnerIndex=%d)", seed, res.WinnerIndex)
+		}
+		m := res.SampleMatches[0]
+		if m.ScoreA == m.ScoreB {
+			tiedCount++
+			if res.Shootout == nil || m.Shootout == nil {
+				t.Fatalf("seed %d: tied 1-match final (%d-%d) missing PenaltyShootout", seed, m.ScoreA, m.ScoreB)
+			}
+			if res.Shootout.ScoreA == res.Shootout.ScoreB {
+				t.Fatalf("seed %d: shootout ended tied (%d-%d)", seed, res.Shootout.ScoreA, res.Shootout.ScoreB)
+			}
+			if res.Shootout.PipsA == "" || res.Shootout.PipsB == "" {
+				t.Fatalf("seed %d: shootout missing pips readout", seed)
+			}
+			if res.WinnerIndex != res.Shootout.WinnerIndex {
+				t.Fatalf("seed %d: WinnerIndex %d != Shootout.WinnerIndex %d", seed, res.WinnerIndex, res.Shootout.WinnerIndex)
+			}
+			hasPenCard := false
+			for _, c := range res.EventCards {
+				if c.Kind == "penalty_shootout" && c.Minute >= 90 {
+					hasPenCard = true
+				}
+			}
+			if !hasPenCard {
+				t.Fatalf("seed %d: missing penalty_shootout event card", seed)
+			}
+			// Verify determinism on identical seed
+			again := SimulateTournament(SimConfig{Teams: []ResolvedTeam{eqA, eqB}, NumGames: 1, Seed: seed})
+			if again.Shootout == nil || again.Shootout.PipsA != res.Shootout.PipsA || again.Shootout.PipsB != res.Shootout.PipsB {
+				t.Fatalf("seed %d: shootout not deterministic", seed)
+			}
+		} else if res.Shootout != nil {
+			t.Fatalf("seed %d: non-tied match (%d-%d) should not have shootout", seed, m.ScoreA, m.ScoreB)
+		}
+	}
+	if tiedCount == 0 {
+		t.Fatalf("expected at least one tied 1-match final in 120 seeds")
+	}
+
+	// Verify CMP/SET shootout skill advantage over 400 direct shootouts
+	iceA := makeUniformXI("IceCold", 85, 82, 85, 82, 82, 82, 82, 86)
+	shakyB := makeUniformXI("Shaky", 85, 82, 85, 82, 82, 82, 82, 86)
+	for i := range iceA.Players {
+		iceA.Players[i].CMP, iceA.Players[i].SET = 96, 94
+		shakyB.Players[i].CMP, shakyB.Players[i].SET = 58, 56
+	}
+	profIce, profShaky := buildTeamProfile(iceA), buildTeamProfile(shakyB)
+	winsIce := 0
+	for s := int64(1); s <= 400; s++ {
+		so := simulatePenaltyShootout(iceA, shakyB, profIce, profShaky, s)
+		if so.WinnerIndex == 0 {
+			winsIce++
+		}
+	}
+	t.Logf("Shootout CMP/SET duel (400 shootouts): IceCold %dW vs Shaky %dW", winsIce, 400-winsIce)
+	if winsIce <= 230 {
+		t.Fatalf("expected high CMP/SET squad to win shootout majority (>230/400), got %d", winsIce)
+	}
+}
+
+func TestSingleMatchBroadcastCardsSpoilerFreeAndComplete(t *testing.T) {
+	a := makeUniformXI("Ahly Stars", 88, 86, 86, 86, 86, 84, 84, 86)
+	b := makeUniformXI("Zamalek Stars", 86, 84, 84, 84, 84, 82, 82, 85)
+	for seed := int64(41001); seed <= 41060; seed++ {
+		res := SimulateTournament(SimConfig{Teams: []ResolvedTeam{a, b}, NumGames: 1, Seed: seed})
+		m := res.SampleMatches[0]
+		// 1. No card in a single match may have Minute <= 0 (which would trigger at 1')
+		// 2. No card at Minute <= 45 may show a score exceeding the running score at that minute
+		for _, c := range res.EventCards {
+			if c.Minute <= 0 {
+				t.Fatalf("seed %d: single-match card %s (%s) has Minute=%d (would leak at 1')", seed, c.ID, c.Kind, c.Minute)
+			}
+			if c.Minute <= 45 {
+				runA, runB := scoreAtMinute(m.Goals, c.Minute)
+				if c.ScoreA != runA || c.ScoreB != runB {
+					t.Fatalf("seed %d: 1st-half card %s at %d' spoiled score %d-%d (running score %d-%d)",
+						seed, c.Kind, c.Minute, c.ScoreA, c.ScoreB, runA, runB)
+				}
+			}
+		}
+		// 3. Every goal in the match must be represented by at least one card at its minute & team
+		for _, g := range m.Goals {
+			found := false
+			for _, c := range res.EventCards {
+				if c.Minute == g.Minute && c.TeamIndex == g.TeamIndex &&
+					(c.Kind == "goal" || c.Kind == "penalty_goal" || c.Kind == "late_winner" || c.Kind == "chem_clash") {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("seed %d: goal by %s at %d' missing from single-match EventCards", seed, g.ScorerName, g.Minute)
+			}
+		}
+	}
+}
+
+func TestCaptainBuryGatedByComposureAndPressing(t *testing.T) {
+	// Elite CMP (95) captain at home vs Park the Bus should rarely fold compared to low CMP (64) captain away vs High Press.
+	eliteHome := makeUniformXI("ComposedHome", 85, 82, 82, 82, 82, 82, 82, 85)
+	passiveAway := makeUniformXI("PassiveAway", 85, 82, 82, 82, 82, 82, 82, 85)
+	eliteHome.Players[10].CMP = 95
+	eliteHome.Players[10].IsCaptain = true
+	eliteHome.CaptainID = eliteHome.Players[10].ID
+	passiveAway.Tactic = TacticParkTheBus
+
+	shakyAway := makeUniformXI("ShakyAway", 85, 82, 82, 82, 82, 82, 82, 85)
+	pressHome := makeUniformXI("PressHome", 85, 82, 82, 82, 82, 82, 82, 85)
+	shakyAway.Players[10].CMP = 64
+	shakyAway.Players[10].IsCaptain = true
+	shakyAway.CaptainID = shakyAway.Players[10].ID
+	pressHome.Tactic = TacticHighPress
+	for i := range pressHome.Players {
+		pressHome.Players[i].WRK = 92
+		pressHome.Players[i].DEF = 88
+	}
+
+	buriedElite, buriedShaky := 0, 0
+	for s := int64(1); s <= 400; s++ {
+		r1 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{eliteHome, passiveAway}, NumGames: 1, Seed: 77000 + s, Venue: "homeA"})
+		for _, ev := range r1.SampleMatches[0].Events {
+			if ev.Kind == "captain_buried" && ev.TeamIndex == 0 {
+				buriedElite++
+			}
+		}
+		r2 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{pressHome, shakyAway}, NumGames: 1, Seed: 77000 + s, Venue: "homeA"})
+		for _, ev := range r2.SampleMatches[0].Events {
+			if ev.Kind == "captain_buried" && ev.TeamIndex == 1 {
+				buriedShaky++
+			}
+		}
+	}
+	t.Logf("CMP-gated Captaincy (400g): EliteHome(CMP95 vs Bus)=%d buried vs ShakyAway(CMP64 vs HighPress)=%d buried", buriedElite, buriedShaky)
+	if buriedElite >= 35 {
+		t.Fatalf("expected CMP 95 captain at home vs ParkTheBus to rarely go missing (<35/400), got %d", buriedElite)
+	}
+	if buriedShaky <= buriedElite*3 {
+		t.Fatalf("expected CMP 64 captain away vs HighPress (%d) to fold far more than CMP 95 at home (%d)", buriedShaky, buriedElite)
+	}
+}
+
+func TestOOPSabotageStrikerAtCDMConcedesMore(t *testing.T) {
+	// Team A vs Team B with natural CDM vs Team B sabotaged with a 74-OVR striker at CDM.
+	att := makeUniformXI("AttackerXI", 85, 84, 84, 84, 84, 84, 84, 85)
+	cleanB := makeUniformXI("CleanB", 85, 84, 84, 84, 84, 84, 84, 85)
+	cleanB.Players[5].AssignedPos = "CDM"
+	cleanB.Players[5].NaturalPos = "CDM"
+	cleanB.Players[5].NaturalRole = RoleMID
+	cleanB.Players[5].AssignedRole = RoleMID
+	cleanB.Players[5].PositionFit = 1.0
+
+	sabotagedB := makeUniformXI("SabotagedB", 85, 84, 84, 84, 84, 84, 84, 85)
+	sabotagedB.Players[5].AssignedPos = "CDM"
+	sabotagedB.Players[5].AssignedRole = RoleMID
+	sabotagedB.Players[5].NaturalPos = "ST"
+	sabotagedB.Players[5].NaturalRole = RoleFWD
+	sabotagedB.Players[5].OVR = 74
+	sabotagedB.Players[5].DEF = 38
+	sabotagedB.Players[5].WRK = 52
+	sabotagedB.Players[5].PositionFit = PositionFitMultiplier(RoleFWD, RoleMID, "ST", "CDM")
+
+	if sabotagedB.Players[5].PositionFit >= 0.75 {
+		t.Fatalf("expected ST at CDM PositionFit < 0.75, got %.2f", sabotagedB.Players[5].PositionFit)
+	}
+
+	resClean := SimulateTournament(SimConfig{Teams: []ResolvedTeam{att, cleanB}, NumGames: 400, Seed: 88100})
+	resSab := SimulateTournament(SimConfig{Teams: []ResolvedTeam{att, sabotagedB}, NumGames: 400, Seed: 88100})
+	t.Logf("OOP Sabotage (400g): Clean conceded %d (W:%d) vs Sabotaged ST@CDM conceded %d (W:%d)",
+		resClean.Teams[1].GoalsAgainst, resClean.Teams[1].Wins,
+		resSab.Teams[1].GoalsAgainst, resSab.Teams[1].Wins)
+	if resSab.Teams[1].GoalsAgainst <= resClean.Teams[1].GoalsAgainst+25 {
+		t.Fatalf("expected ST@CDM sabotage to concede noticeably more goals (%d vs %d)",
+			resSab.Teams[1].GoalsAgainst, resClean.Teams[1].GoalsAgainst)
+	}
+	// Preserve realistic upset window (~5-10%+ wins for sabotaged side)
+	if resSab.Teams[1].Wins < 20 {
+		t.Fatalf("expected sabotaged squad to still retain an upset window (>=20/400 wins), got %d", resSab.Teams[1].Wins)
+	}
+}

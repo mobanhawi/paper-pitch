@@ -439,7 +439,13 @@ class MatchRoom(DurableObject):
         team_name = (qs.get("team", [""])[0] or "").strip() or None
         raw_seat = (qs.get("seat", [""])[0] or "").strip().lower()
         raw_role = (qs.get("role", [""])[0] or "").strip().lower()
-        as_spectator = raw_role == "spectator" or raw_seat == "spectator"
+        as_spectator = (
+            raw_role == "spectator"
+            or raw_seat == "spectator"
+            or (qs.get("watch", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+            or (qs.get("view", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+            or (qs.get("viewer", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+        )
         preferred_seat = raw_seat if raw_seat in {"red", "blue"} else None
         lang = (qs.get("lang", ["en"])[0] or "en").strip().lower()
         country = _extract_country(request)
@@ -799,7 +805,13 @@ class LeagueRoom(DurableObject):
         team_name = (qs.get("team", [""])[0] or qs.get("teamName", [""])[0] or "").strip() or None
         raw_seat = (qs.get("seat", [""])[0] or "").strip().lower()
         raw_role = (qs.get("role", [""])[0] or "").strip().lower()
-        as_spectator = raw_role == "spectator" or raw_seat == "spectator"
+        as_spectator = (
+            raw_role == "spectator"
+            or raw_seat == "spectator"
+            or (qs.get("watch", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+            or (qs.get("view", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+            or (qs.get("viewer", [""])[0] or "").strip().lower() in {"1", "true", "yes"}
+        )
         preferred_seat: int | None = None
         if raw_seat.isdigit():
             cand = int(raw_seat)

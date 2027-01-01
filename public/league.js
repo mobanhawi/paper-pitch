@@ -717,7 +717,7 @@
     }
     const token = getLeagueToken(code);
     const paramsUrl = new URLSearchParams(window.location.search || "");
-    const forceWatch = Boolean(opts.asSpectator || paramsUrl.get("watch") === "1");
+    const forceWatch = Boolean(opts.asSpectator || paramsUrl.get("watch") === "1" || paramsUrl.get("view") === "1" || paramsUrl.get("viewer") === "1");
     let chosenSeat = opts.preferredSeat !== void 0 && opts.preferredSeat !== null ? String(opts.preferredSeat) : "";
     let chosenName = requestedTeamName || "";
     let asSpectator = forceWatch;
@@ -1476,15 +1476,18 @@ ${url}`;
     const fLbl = t("leagueFormationLbl");
     const cLbl = t("leagueCaptainLbl");
     const dLbl = t("leagueDraftedLbl");
-    strip.innerHTML = (league.teams || []).map((team) => {
-      var _a2, _b2;
+    strip.innerHTML = (league.teams || []).map((team, tIdx) => {
+      var _a2, _b2, _c2;
       const players = team.players || [];
       const form = inferLeagueSquadFormation(players);
       const cap = findLeagueSquadCaptain(team);
       const picksTxt = players.map((p) => `${p.name} (${p.assignedPos || p.pos})`).join(", ");
-      const canEdit = !((_a2 = league.you) == null ? void 0 : _a2.isSpectator) && (league.localMode || league.teams.indexOf(team) === ((_b2 = league.you) == null ? void 0 : _b2.seatIdx));
+      const seatMeta = (_c2 = league.seats) == null ? void 0 : _c2[tIdx];
+      const isBotSeat = Boolean((seatMeta == null ? void 0 : seatMeta.isBot) || (seatMeta == null ? void 0 : seatMeta.connectionStatus) === "bot");
+      const canEdit = !isBotSeat && !((_a2 = league.you) == null ? void 0 : _a2.isSpectator) && (league.localMode || tIdx === ((_b2 = league.you) == null ? void 0 : _b2.seatIdx));
       const tac = team.tactic || "auto";
-      const setupHtml = canEdit && players.length ? `<div class="league-quick-setup" data-setup-seat="${league.teams.indexOf(team)}"><select class="league-setup-sel" data-setup-cap="1" aria-label="Captain">` + players.map((p) => `<option value="${esc(p.id)}" ${cap && p.id === cap.id ? "selected" : ""}>© ${esc(p.name)}</option>`).join("") + `</select><select class="league-setup-sel" data-setup-tac="1" aria-label="Playstyle">` + [["auto", "Auto"], ["balanced", "Balanced"], ["high_press", "High Press"], ["counter_attack", "Counter"], ["all_out_attack", "All-Out"], ["park_the_bus", "Park Bus"]].map(([k, lbl]) => `<option value="${k}" ${tac === k ? "selected" : ""}>${lbl}</option>`).join("") + `</select></div>` : "";
+      const disAttr = canEdit ? "" : ' disabled aria-disabled="true"';
+      const setupHtml = players.length && (canEdit || isBotSeat && league.localMode) ? `<div class="league-quick-setup ${isBotSeat ? "is-bot-locked" : ""}" data-setup-seat="${tIdx}"><select class="league-setup-sel" data-setup-cap="1" aria-label="Captain"${disAttr}>` + players.map((p) => `<option value="${esc(p.id)}" ${cap && p.id === cap.id ? "selected" : ""}>${isBotSeat ? "🤖 " : ""}© ${esc(p.name)}</option>`).join("") + `</select><select class="league-setup-sel" data-setup-tac="1" aria-label="Playstyle"${disAttr}>` + [["auto", "Auto"], ["balanced", "Balanced"], ["high_press", "High Press"], ["counter_attack", "Counter"], ["all_out_attack", "All-Out"], ["park_the_bus", "Park Bus"]].map(([k, lbl]) => `<option value="${k}" ${tac === k ? "selected" : ""}>${lbl}</option>`).join("") + `</select></div>` : "";
       return `
           <div class="league-recap-chip">
             <div class="league-recap-head">

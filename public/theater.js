@@ -560,6 +560,40 @@
         memeEn: "Pure 1v1 dominance · no answer all 90'!",
         memeAr: "مفيش حل ليه طول الـ ٩٠ دقيقة!"
       }
+    ],
+    goal: [
+      {
+        src: "/assets/cards/card-top-bins.webp",
+        stampEn: "⚽ GOAL!",
+        stampAr: "⚽ جووول!",
+        memeEn: "The whole ahwa just jumped off their chairs!",
+        memeAr: "القهوة كلها نطّت من على الكراسي!"
+      },
+      {
+        src: "/assets/cards/card-streak.webp",
+        stampEn: "⚽ CLINICAL FINISH!",
+        stampAr: "⚽ هدف عالمي!",
+        memeEn: "Picked his spot and buried it cold!",
+        memeAr: "حطها في الزاوية البعيدة ببرود!"
+      }
+    ],
+    second_half_surge: [
+      {
+        src: "/assets/cards/card-momentum.webp",
+        stampEn: "⚡ 2ND-HALF SURGE!",
+        stampAr: "⚡ انتفاضة الشوط التاني!",
+        memeEn: "Halftime team talk flipped the whole match!",
+        memeAr: "كلام أوضة اللبس قلب الماتش تماماً!"
+      }
+    ],
+    penalty_shootout: [
+      {
+        src: "/assets/cards/card-penalty.webp",
+        stampEn: "🎯 PENALTY SHOOTOUT!",
+        stampAr: "🎯 ركلات الترجيح!",
+        memeEn: "Ice-cold nerves from 12 yards settle the final!",
+        memeAr: "أعصاب من حديد حسمت النهائي من نقطة الجزاء!"
+      }
     ]
   };
   function hashCardSeed(card) {
@@ -949,13 +983,29 @@
       const progress = isSingle ? raw : raw * 0.92 + (1 - Math.pow(1 - raw, 1.5)) * 0.08;
       const pct = Math.round(progress * 100);
       const lang = getLang();
-      const curMin = isSingle ? Math.min(maxMin, Math.round(progress * maxMin)) : 90;
+      let curMin = isSingle ? Math.min(maxMin, Math.round(progress * maxMin)) : 90;
       const curGame = isSingle ? 1 : Math.min(res.numGames, Math.max(1, Math.round(progress * res.numGames)));
       if (isSingle && opts.enableHalftimeAdjust && !runtime.halftimeHandled && curMin >= 45 && raw < 1 && typeof opts.onHalftime === "function") {
+        curMin = 45;
+        elapsedRunMs = Math.min(elapsedRunMs, baseRunMs * (45 / Math.max(90, maxMin)));
+        const htAdded = /* @__PURE__ */ new Set();
+        for (const card of eventCards) {
+          const cardMin = Number(card.minute || 0);
+          if (revealedIds.has(card.id) || cardMin <= 0 || cardMin > 45) continue;
+          revealedIds.add(card.id);
+          runtime.liveDeckCards.push(card);
+          htAdded.add(card.id);
+        }
+        if (htAdded.size > 0) {
+          renderLiveDeck(runtime.liveDeckCards, eventCards.length, htAdded);
+        }
+        hideDramaPopup();
         runtime.halftimeHandled = true;
         runtime.paused = true;
         runtime.holdRemainingMs = 0;
         theater.classList.remove("is-beat-hold");
+        if ($("theaterClockBadge")) $("theaterClockBadge").textContent = "45'";
+        if ($("theaterTitle")) $("theaterTitle").textContent = tr("theaterTitleSingle", { min: 45 });
         syncControlButtons();
         (_b2 = (_a3 = window.ElTashkeelaSfx) == null ? void 0 : _a3.playWhistle) == null ? void 0 : _b2.call(_a3);
         opts.onHalftime(activeResRef, (updatedRes) => {
@@ -974,6 +1024,10 @@
               ...eventCards.map((c) => c.minute || 0)
             );
             holdEligible = pickHoldEligibleIds(eventCards, updatedRes.numGames);
+            runtime.liveDeckCards = eventCards.filter((c) => Number(c.minute || 0) > 0 && Number(c.minute || 0) <= 45);
+            revealedIds.clear();
+            runtime.liveDeckCards.forEach((c) => revealedIds.add(c.id));
+            renderLiveDeck(runtime.liveDeckCards, eventCards.length, /* @__PURE__ */ new Set());
           }
           runtime.paused = false;
           lastFrameTs = performance.now();
@@ -987,7 +1041,9 @@
       let popupCandidate = null;
       for (const card of eventCards) {
         if (revealedIds.has(card.id)) continue;
-        const triggered = isSingle ? curMin >= (card.minute || 1) : curGame >= card.gameNumber;
+        const cardMin = Number(card.minute || 0);
+        const effectiveMin = cardMin > 0 ? cardMin : 90;
+        const triggered = isSingle ? curMin >= effectiveMin : curGame >= card.gameNumber;
         if (triggered) {
           revealedIds.add(card.id);
           runtime.liveDeckCards.push(card);
@@ -1119,7 +1175,16 @@
       if ($("theaterStamValA")) $("theaterStamValA").textContent = `${stamA}%`;
       if ($("theaterStamValB")) $("theaterStamValB").textContent = `${stamB}%`;
       if (activeCP) {
-        updateStreakPill(activeCP, tA.name, tB.name, now, isSingle, dispA, dispB);
+        if (isSingle && activeResRef.shootout && curMin >= 90) {
+          const pill = $("theaterStreakPill");
+          if (pill) {
+            const so = activeResRef.shootout;
+            pill.className = `theater-streak-pill ${so.winnerIndex === 0 ? "is-streak-a" : "is-streak-b"}`;
+            pill.textContent = lang === "ar" ? `🎯 ترجيح ${so.scoreA}–${so.scoreB} (${so.pipsA} / ${so.pipsB})` : `🎯 PENS ${so.scoreA}–${so.scoreB} (${so.pipsA} / ${so.pipsB})`;
+          }
+        } else {
+          updateStreakPill(activeCP, tA.name, tB.name, now, isSingle, dispA, dispB);
+        }
       }
       if (now - lastVisualDraw > 90 || newlyAdded.size > 0 || raw >= 1) {
         lastVisualDraw = now;

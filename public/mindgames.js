@@ -209,7 +209,7 @@
         sayTheater("ahwaSimHatTrick", {}, "hype");
       } else if (raw.includes("red card") || raw.includes("طرد") || raw.includes("sent off")) {
         sayTheater("ahwaSimRed", {}, "warn");
-      } else if (raw.includes("pen") || raw.includes("جزاء")) {
+      } else if (/\b(penalty|penalties|pen goal|pen saved|pen missed|\(pen\))\b/i.test(raw) || raw.includes("ركلة جزاء") || raw.includes("ضربة جزاء") || raw.includes("ركلات الترجيح")) {
         sayTheater("ahwaSimPenalty", {}, "mindgame");
       } else if (raw.includes("90+") || raw.includes("late") || raw.includes("بلس ٩٠") || raw.includes("stoppage")) {
         sayTheater("ahwaSimLate", {}, "hype");
@@ -217,7 +217,7 @@
         sayTheater("ahwaSimFlip", {}, "mindgame");
       } else if (raw.includes("save") || raw.includes("gk") || raw.includes("حارس") || raw.includes("صد")) {
         sayTheater("ahwaSimGk", {}, "hype");
-      } else if (raw.includes("goal") || raw.includes("هدف") || raw.includes("scores") || raw.includes("⚽")) {
+      } else if (raw.includes("goal") || raw.includes("هدف") || raw.includes("جووول") || raw.includes("scores") || raw.includes("⚽")) {
         sayTheater("ahwaSimGoal", {}, "hype");
       } else if (raw.includes("whistle") || raw.includes("صافرة")) {
         sayTheater("ahwaSimKickoff", {}, "default");
@@ -268,8 +268,8 @@
       effectAr: "دبّسه في لاعب ضعيف",
       whenEn: "Play during Draft",
       whenAr: "يتلعب وقت الاختيار",
-      howEn: "Tap Play, then pick 1 of 3 weak trap players to force onto your opponent's squad.",
-      howAr: "اضغط العب، وبعدها اختار ١ من ٣ لاعيبة ضعاف عشان تدبّس خصمك فيه.",
+      howEn: "Tap Play, then pick 1 of 4 low-OVR trap players to force onto your opponent's squad.",
+      howAr: "اضغط العب، وبعدها اختار ١ من ٤ لاعيبة ضعاف عشان تدبّس خصمك فيه.",
       unlockEn: "Unlocks while opponent has an open squad slot",
       unlockAr: "يتفتح طول ما خصمك لسه عنده خانات فاضية",
       action: "stick"
@@ -985,7 +985,7 @@
     const playBtnLabel = isUsed ? isAr ? "تم اللعب ✓" : "Played ✓" : lateSwapFallback ? isAr ? "🔥 تبديل الدقيقة 90" : "🔥 Play Late Swap Now" : isAr ? `🔥 العب ${cardTitle}` : `🔥 Play ${cardTitle}`;
     const flipCls = mgState.justFlippedKey ? "is-just-flipped" : "";
     mgState.justFlippedKey = "";
-    bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + finalTeamTabsHtml + nudgePillHtml + `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div></div><div class="mg-drawn-layout"><div class="mg-card-face ${teamCls} ${isUsed ? "is-spent" : ""} ${flipCls}"><div class="mg-card-ribbon"><span>${activeTeamIdx === 0 ? isAr ? "الأزرق" : "BLUE" : isAr ? "الأحمر" : "RED"}</span><span>${cardDef.badge}</span></div><div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(cardDef.art)}" alt="${esc(cardTitle)}" width="270" height="360" /></div><div class="mg-card-caption"><div class="mg-card-caption-title">${esc(cardTitle)}</div><div class="mg-card-caption-short">${esc(shortRule)}</div></div></div><div class="mg-drawn-controls"><div class="mg-guide-badges">${statusTagHtml}${whenTagHtml}</div><div class="mindgames-meta"><span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span><span class="mg-how-text">👉 ${esc(howText)}</span></div><div class="mindgames-pills"><button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${esc(playBtnLabel)}</button></div>` + unlockHintHtml + `</div></div>` + modeHtml + spyDossierHtml;
+    bar.innerHTML = `<div class="mg-owner-row"><span class="mg-owner-pill">${esc(ownerPillText)}</span>` + finalTeamTabsHtml + nudgePillHtml + `<div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">${oppBadge}${privacyToggleBtn}</div></div><div class="mg-drawn-layout"><div class="mg-card-face ${teamCls} ${isUsed ? "is-spent" : ""} ${flipCls}"><div class="mg-card-ribbon"><span>${activeTeamIdx === 0 ? isAr ? "الأزرق" : "BLUE" : isAr ? "الأحمر" : "RED"}</span><span>${cardDef.badge}</span></div><div class="mg-card-art-wrap"><img class="mg-card-art-img" src="${esc(cardDef.art)}" alt="${esc(cardTitle)}" width="270" height="360" /></div><div class="mg-card-caption"><div class="mg-card-caption-title">${esc(cardTitle)}</div></div></div><div class="mg-drawn-controls"><div class="mg-guide-badges">${statusTagHtml}${whenTagHtml}</div><div class="mindgames-meta"><span class="mindgames-kicker">${cardDef.badge} ${esc(cardTitle)}</span><span class="mg-how-text">👉 ${esc(howText)}</span></div><div class="mindgames-pills"><button type="button" class="mg-pill mg-pill-trump ${mgState.activeMode ? "is-armed" : ""} ${isUsed ? "is-spent" : ""}" data-mg-play="1" ${canPlay ? "" : "disabled"}>${esc(playBtnLabel)}</button></div>` + unlockHintHtml + `</div></div>` + modeHtml + spyDossierHtml;
     bindFinalTeamTabs();
     markStealTargets(activeTeamIdx);
     (_A = bar.querySelector('[data-mg-hide="1"]')) == null ? void 0 : _A.addEventListener("click", () => {

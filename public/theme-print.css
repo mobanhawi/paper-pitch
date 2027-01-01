@@ -3452,7 +3452,8 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: var(--gold-trophy);
+  color: var(--bg-card, #fcf9f2);
+  opacity: 0.86;
 }
 
 .expert-title {
@@ -3477,8 +3478,11 @@ body:has(#draftBar.turn-red:not(.hidden)) .pitch-frame {
 }
 
 .expert-modal-body {
-  padding: 0.85rem 1rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0.85rem 1rem 1.75rem;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -7464,5 +7468,72 @@ html[dir="rtl"] .draft-pos-label {
   font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif);
   letter-spacing: 0;
 }
+
+/* ==========================================================================
+   IGN Roundtable P0/P1: Penalty Shootout Pips, RTL Cursive Badges,
+   Empty 0/11 Ratings, Bot-Locked Khomasy Selects & 390px Wild Card Containment
+   ========================================================================== */
+.outcome-shootout-pips {
+  margin-top: 0.35rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-ink);
+  background: var(--gold-soft, #fef3c7);
+  color: var(--ink-primary);
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.3;
+  display: inline-block;
+}
+
+.elo-value.is-empty-rating {
+  color: var(--ink-muted);
+  opacity: 0.65;
+}
+
+.league-quick-setup.is-bot-locked .league-setup-sel:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  background: var(--bg-inset);
+  color: var(--ink-muted);
+  border-style: dashed;
+}
+
+#leagueTrumpsDrawer,
+.league-power-drawer {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+/* Enforce connected Arabic cursive typography on all Locker Room, Fog-of-War & status badges */
+html[dir="rtl"] .fit-pill,
+html[dir="rtl"] .chem-pill,
+html[dir="rtl"] .tactic-pill,
+html[dir="rtl"] .tactic-matchup-badge,
+html[dir="rtl"] .is-fog-masked-pill,
+html[dir="rtl"] .locker-room-kicker,
+html[dir="rtl"] .locker-step-badge,
+html[dir="rtl"] .locker-step-status,
+html[dir="rtl"] .locker-step-pill,
+html[dir="rtl"] .locker-step-req,
+html[dir="rtl"] .stage-guide-badge,
+html[dir="rtl"] .halftime-metric-kicker,
+html[dir="rtl"] .halftime-edge-note,
+html[dir="rtl"] .stadium-badge,
+html[dir="rtl"] .manager-badge,
+html[dir="rtl"] .pk-section-label,
+html[dir="rtl"] .elo-unit,
+html[dir="rtl"] .mode-card-kicker,
+html[dir="rtl"] .mode-card-badge,
+html[dir="rtl"] .expert-kicker,
+html[dir="rtl"] .daily-spec-pill,
+html[dir="rtl"] .daily-kicker,
+html[dir="rtl"] .outcome-shootout-pips {
+  font-family: var(--font-sans, "IBM Plex Sans Arabic", sans-serif) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
 
 

@@ -131,15 +131,18 @@ func computePlayerBaseDrains(team ResolvedTeam, prof teamTacticalProfile) []floa
 	if n == 0 {
 		return drains
 	}
-	pressWorkload := 1.0 + clampFloat((prof.pressing-76.0)/110.0, -0.08, 0.12)
+	pressWorkload := 1.0 + clampFloat((prof.pressing-76.0)/240.0, -0.04, 0.05)
 	shortSquadFactor := 1.0 + math.Max(0, float64(11-n))*0.045
 	for i, p := range team.Players {
 		fit := p.PositionFit
 		if fit <= 0 {
 			fit = 1.0
 		}
+		staVal, _, _, _, _, _ := resolveExtendedStats(p)
 		effPhy := effStat(p.PHY, fit)
-		phyDrain := clampFloat(1.38-(effPhy-50.0)*0.0155, 0.66, 1.55)
+		effSta := effStat(staVal, fit)
+		endurance := 0.72*effSta + 0.28*effPhy
+		phyDrain := clampFloat(1.38-(endurance-50.0)*0.0155, 0.66, 1.55)
 		workrate := roleWorkrateFactor(p.AssignedPos, p.AssignedRole)
 		oopTax := 1.0
 		if fit < 0.92 {
@@ -197,13 +200,13 @@ func drainTeamPlayersForPhase(
 }
 
 // computeSquadFitness calculates the deterministic pre-match Fitness score (0..100)
-// factoring outfield PHY, OOP tax, DEF_CHEM, and Style-of-Play offset.
+// factoring outfield STA/PHY, OOP tax, DEF_CHEM, and Style-of-Play offset.
 func computeSquadFitness(team ResolvedTeam, tactic string) int {
 	players := team.Players
 	if len(players) == 0 {
 		return 75
 	}
-	outPhySum := 0.0
+	outEnduranceSum := 0.0
 	outCnt := 0
 	oopCnt := 0
 	for _, p := range players {
@@ -212,16 +215,17 @@ func computeSquadFitness(team ResolvedTeam, tactic string) int {
 			fit = 1.0
 		}
 		if p.AssignedRole != RoleGK {
-			outPhySum += effStat(p.PHY, fit)
+			staVal, _, _, _, _, _ := resolveExtendedStats(p)
+			outEnduranceSum += 0.70*effStat(staVal, fit) + 0.30*effStat(p.PHY, fit)
 			outCnt++
 			if fit < 0.92 {
 				oopCnt++
 			}
 		}
 	}
-	avgPhy := 76.0
+	avgEndurance := 76.0
 	if outCnt > 0 {
-		avgPhy = outPhySum / float64(outCnt)
+		avgEndurance = outEnduranceSum / float64(outCnt)
 	}
 	defChem := team.Ratings.DefChem
 	if defChem == 0 {
@@ -230,7 +234,7 @@ func computeSquadFitness(team ResolvedTeam, tactic string) int {
 	style := styleStaminaProfileFor(tactic)
 	oopPenalty := float64(oopCnt) * 2.2
 	chemAdj := (float64(defChem) - 65.0) * 0.14
-	base := 78.0 + (avgPhy-76.0)*0.72 + chemAdj - oopPenalty + float64(style.fitOffset)
+	base := 78.0 + (avgEndurance-76.0)*0.72 + chemAdj - oopPenalty + float64(style.fitOffset)
 	return int(math.Round(clampFloat(base, 0, 100)))
 }
 

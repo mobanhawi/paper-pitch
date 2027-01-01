@@ -910,6 +910,19 @@ func ParsePlayerCatalogJSON(data []byte) ([]CatalogPlayer, error) {
 		if len(row) > 23 {
 			_ = json.Unmarshal(row[23], &aliases)
 		}
+		var extStats []int
+		if len(row) > 24 {
+			_ = json.Unmarshal(row[24], &extStats)
+		}
+		var staVal, cmpVal, setVal, aerVal, visVal, wrkVal int
+		if len(extStats) >= 6 {
+			staVal = extStats[0]
+			cmpVal = extStats[1]
+			setVal = extStats[2]
+			aerVal = extStats[3]
+			visVal = extStats[4]
+			wrkVal = extStats[5]
+		}
 		if nameAr != "" {
 			hasAr := false
 			for _, a := range aliases {
@@ -941,6 +954,12 @@ func ParsePlayerCatalogJSON(data []byte) ([]CatalogPlayer, error) {
 			DEF:            ints[10],
 			PHY:            ints[11],
 			GK:             ints[12],
+			STA:            staVal,
+			CMP:            cmpVal,
+			SET:            setVal,
+			AER:            aerVal,
+			VIS:            visVal,
+			WRK:            wrkVal,
 			Era:            tableLookup(packed.E, ints[13], "modern"),
 			Scope:          tableLookup(packed.Sc, ints[14], "2026/27 Modern"),
 			PreferredStyle: tableLookup(packed.St, ints[15], "balanced"),

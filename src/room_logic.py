@@ -468,9 +468,10 @@ def render_squad_og_svg(params: dict[str, Any]) -> str:
         f'<text x="97" y="30" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2" fill="#3b4048">{form_label}</text>'
         f'<text x="97" y="75" text-anchor="middle" font-family="monospace, system-ui, sans-serif" font-size="34" font-weight="900" fill="#121417">{formation}</text>'
         '</g>'
-        # Bottom CTA bar inside left column
-        '<rect x="88" y="480" width="626" height="52" rx="8" fill="#121417"/>'
-        '<text x="401" y="514" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#eab308">Beat This XI · تقدر تكسب التشكيلة دي؟</text>'
+        # Bottom CTA bar inside left column (Cairo Turf Emerald + Cream ink, matching PNG receipts)
+        '<rect x="92" y="484" width="626" height="52" rx="8" fill="#121417"/>'
+        '<rect x="88" y="480" width="626" height="52" rx="8" fill="#0e6334" stroke="#121417" stroke-width="3"/>'
+        '<text x="401" y="514" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="800" fill="#fcf9f2">Beat This XI · تقدر تكسب التشكيلة دي؟</text>'
         # Right column: Pure SVG Cairo Turf Mini-Pitch
         '<g transform="translate(768, 160)">'
         '<rect x="5" y="5" width="360" height="394" rx="10" fill="#121417"/>'

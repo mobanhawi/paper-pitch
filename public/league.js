@@ -1934,177 +1934,40 @@ ${url}`;
     btn.textContent = t("btnLeagueRunItBack", { n: (league.seasonNumber || 1) + 1 });
   }
   async function exportLeagueReceiptPng() {
-    var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
+    var _a2, _b2, _c, _d, _e, _f;
     const league = leagueState.snapshot;
     const simRes = leagueState.simResult;
     if (!league || !simRes) return;
-    const canvas = document.createElement("canvas");
-    canvas.width = 1080;
-    canvas.height = 1920;
-    const ctx = canvas.getContext("2d");
-    const drawRR = (x, y, w, h, r) => {
-      var _a3;
-      if ((_a3 = appBridge()) == null ? void 0 : _a3.drawRoundRect) {
-        appBridge().drawRoundRect(ctx, x, y, w, h, r);
-        return;
-      }
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
-    };
-    const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-    grad.addColorStop(0, "#0b3d1e");
-    grad.addColorStop(0.5, "#105c2c");
-    grad.addColorStop(1, "#082914");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1080, 1920);
-    ctx.strokeStyle = "rgba(255,255,255,0.09)";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(48, 48, 984, 1824);
-    ctx.beginPath();
-    ctx.arc(540, 960, 180, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "#ffd41a";
-    ctx.font = "800 32px 'Nunito', 'Cairo', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`EL TASHKEELA · التشكيلة · MINI-LEAGUE SEASON ${league.seasonNumber || 1}`, 540, 134);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 58px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText("5-PLAYER LEAGUE RECEIPT", 540, 212);
-    ctx.fillStyle = "#bbf7d0";
-    ctx.font = "700 26px 'JetBrains Mono', monospace";
-    ctx.fillText(`CODE ${league.code} · 20 HOME & AWAY MATCHES · SEED #${simRes.seed}`, 540, 266);
-    const champ = (_a2 = simRes.standings) == null ? void 0 : _a2[0];
-    const spoon = (_b2 = simRes.standings) == null ? void 0 : _b2[simRes.standings.length - 1];
-    drawRR(76, 320, 928, 178, 28);
-    ctx.fillStyle = "rgba(255, 212, 26, 0.16)";
-    ctx.fill();
-    ctx.strokeStyle = "#ffd41a";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#ffd41a";
-    ctx.font = "800 24px 'Nunito', system-ui, sans-serif";
-    ctx.fillText("🏆 CHAMPION · بطل الدوري", 116, 372);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 50px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText(((champ == null ? void 0 : champ.teamName) || "-").slice(0, 26), 116, 434);
-    ctx.fillStyle = "#dcfce7";
-    ctx.font = "700 24px 'JetBrains Mono', monospace";
-    ctx.fillText(
-      `${(_c = champ == null ? void 0 : champ.points) != null ? _c : 0} PTS · ${(_d = champ == null ? void 0 : champ.wins) != null ? _d : 0}W-${(_e = champ == null ? void 0 : champ.draws) != null ? _e : 0}D-${(_f = champ == null ? void 0 : champ.losses) != null ? _f : 0}L · GD ${((_g = champ == null ? void 0 : champ.goalDiff) != null ? _g : 0) >= 0 ? "+" : ""}${(_h = champ == null ? void 0 : champ.goalDiff) != null ? _h : 0}`,
-      116,
-      476
-    );
-    drawRR(76, 526, 928, 152, 28);
-    ctx.fillStyle = "rgba(239, 68, 68, 0.22)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(248, 113, 113, 0.85)";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    const isArCard = (((_j = (_i = i18n()) == null ? void 0 : _i.getLang) == null ? void 0 : _j.call(_i)) || "en") === "ar";
-    ctx.fillStyle = "#fca5a5";
-    ctx.font = "800 24px 'Nunito', 'Cairo', system-ui, sans-serif";
-    ctx.fillText(isArCard ? "🥄 الملعقة الخشب · هبوط للدرجة التانية" : "🥄 WOODEN SPOON · RELEGATED", 116, 578);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 44px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText(((spoon == null ? void 0 : spoon.teamName) || "-").slice(0, 26), 116, 642);
-    drawRR(76, 718, 928, 640, 28);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.16)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = "#86efac";
-    ctx.font = "800 22px 'JetBrains Mono', monospace";
-    ctx.fillText("#", 114, 774);
-    ctx.fillText("TEAM", 174, 774);
-    ctx.textAlign = "right";
-    ctx.fillText("W-D-L", 710, 774);
-    ctx.fillText("GD", 826, 774);
-    ctx.fillText("PTS", 960, 774);
-    (simRes.standings || []).forEach((row, i) => {
-      const y = 856 + i * 102;
-      if (i === 0 || i === 4) {
-        drawRR(96, y - 56, 888, 82, 16);
-        ctx.fillStyle = i === 0 ? "rgba(255,212,26,0.14)" : "rgba(239,68,68,0.16)";
-        ctx.fill();
-      }
-      ctx.textAlign = "left";
-      ctx.fillStyle = i === 0 ? "#ffd41a" : i === 4 ? "#fca5a5" : "#e2e8f0";
-      ctx.font = "800 32px 'JetBrains Mono', monospace";
-      ctx.fillText(String(row.rank), 114, y);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 34px 'Fredoka', 'Cairo', system-ui, sans-serif";
-      const tag = i === 0 ? " 🏆" : i === 4 ? " 🥄" : "";
-      ctx.fillText(`${row.teamName.slice(0, 18)}${tag}`, 174, y);
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#cbd5e1";
-      ctx.font = "700 28px 'JetBrains Mono', monospace";
-      ctx.fillText(`${row.wins}-${row.draws}-${row.losses}`, 710, y);
-      ctx.fillText(`${row.goalDiff >= 0 ? "+" : ""}${row.goalDiff}`, 826, y);
-      ctx.fillStyle = i === 0 ? "#ffd41a" : "#ffffff";
-      ctx.font = "800 34px 'JetBrains Mono', monospace";
-      ctx.fillText(String(row.points), 960, y);
-    });
-    const wild = simRes.wildestMatch;
-    drawRR(76, 1396, 928, 224, 28);
-    ctx.fillStyle = "rgba(255,255,255,0.09)";
-    ctx.fill();
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#86efac";
-    ctx.font = "800 22px 'Nunito', 'Cairo', system-ui, sans-serif";
-    ctx.fillText("🔥 WILDEST MATCH OF THE SEASON · أجن ماتش في الموسم", 116, 1452);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 42px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    const wildLine = wild ? `${wild.homeName} ${wild.homeGoals} – ${wild.awayGoals} ${wild.awayName}` : "-";
-    ctx.fillText(wildLine.slice(0, 34), 116, 1522);
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "600 24px 'Nunito', 'Cairo', system-ui, sans-serif";
-    ctx.fillText(wild ? `Matchday ${wild.matchday} · ${wild.summaryEn.slice(0, 52)}` : "", 116, 1578);
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffd41a";
-    ctx.font = "800 32px 'Fredoka', 'Cairo', system-ui, sans-serif";
-    ctx.fillText("5TH PLACE PICKS 1ST NEXT SEASON!", 540, 1742);
-    ctx.fillStyle = "rgba(255,255,255,0.88)";
-    ctx.font = "700 26px 'JetBrains Mono', monospace";
-    ctx.fillText(`eltashkeela.com/league/${league.code}`, 540, 1802);
-    const shareUrl = `${window.location.origin}/league/${league.code}`;
+    const lang = (((_b2 = (_a2 = i18n()) == null ? void 0 : _a2.getLang) == null ? void 0 : _b2.call(_a2)) || "en") === "ar" ? "ar" : "en";
+    const isLocal = Boolean(leagueState.isLocal || !league.code || String(league.code).toUpperCase() === "LOCAL5");
+    if (window.ElTashkeelaReceipt && typeof window.ElTashkeelaReceipt.exportLeagueReceiptPng === "function") {
+      await window.ElTashkeelaReceipt.exportLeagueReceiptPng(league, simRes, {
+        lang,
+        isLocal,
+        onCopied: () => {
+          var _g, _h;
+          (_h = (_g = appBridge()) == null ? void 0 : _g.showBanner) == null ? void 0 : _h.call(_g, t("receiptCopiedToast"), "info");
+        },
+        trackTelemetry: (ev, props) => {
+          var _g, _h;
+          (_h = (_g = appBridge()) == null ? void 0 : _g.trackTelemetry) == null ? void 0 : _h.call(_g, ev, props);
+        }
+      });
+      return;
+    }
+    const shareUrl = isLocal ? `${window.location.origin}/` : `${window.location.origin}/league/${league.code}`;
     try {
-      if ((_k = navigator.clipboard) == null ? void 0 : _k.writeText) {
+      if ((_c = navigator.clipboard) == null ? void 0 : _c.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        (_m = (_l = appBridge()) == null ? void 0 : _l.showBanner) == null ? void 0 : _m.call(_l, t("receiptCopiedToast"), "info");
+        (_e = (_d = appBridge()) == null ? void 0 : _d.showBanner) == null ? void 0 : _e.call(_d, t("receiptCopiedToast"), "info");
       }
     } catch (e) {
     }
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    const filename = `eltashkeela-league-${league.code}-s${league.seasonNumber || 1}.png`;
-    let sharedNatively = false;
-    if (blob && navigator.share && navigator.canShare) {
-      try {
-        const file = new File([blob], filename, { type: "image/png" });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: `El Tashkeela Mini-League ${league.code}`,
-            text: `🏆 ${(champ == null ? void 0 : champ.teamName) || ""} won Season ${league.seasonNumber || 1}! 🥄 ${(spoon == null ? void 0 : spoon.teamName) || ""} relegated!
-${shareUrl}`
-          });
-          sharedNatively = true;
-        }
-      } catch (e) {
-      }
-    }
-    if (!sharedNatively) {
-      const a = document.createElement("a");
-      a.download = filename;
-      a.href = canvas.toDataURL("image/png");
-      a.click();
-    }
-    (_o = (_n = appBridge()) == null ? void 0 : _n.trackTelemetry) == null ? void 0 : _o.call(_n, "sim_shared", {
+    (_f = appBridge()) == null ? void 0 : _f.trackTelemetry && appBridge().trackTelemetry("sim_shared", {
       mode: "league",
       format: league.format,
       matchNumber: league.seasonNumber,
-      shareChannel: "png"
+      shareChannel: "link"
     });
   }
   function wireLeagueEvents() {

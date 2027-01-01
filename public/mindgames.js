@@ -165,8 +165,17 @@
     if (!el || !entry) return;
     const badge = el.querySelector(".ahwa-ticker-badge");
     const text = el.querySelector(".ahwa-ticker-text");
-    if (badge) badge.textContent = `☕ ${tr("ahwaBadge")}`;
-    if (text) text.textContent = tr(entry.key, entry.vars);
+    const isAr = getLang() === "ar";
+    if (badge) {
+      badge.textContent = entry.badgeLabel ? entry.badgeLabel : `☕ ${tr("ahwaBadge")}`;
+    }
+    if (text) {
+      if (entry.rawEn || entry.rawAr) {
+        text.textContent = isAr ? entry.rawAr || entry.rawEn : entry.rawEn || entry.rawAr;
+      } else {
+        text.textContent = tr(entry.key, entry.vars);
+      }
+    }
     el.classList.remove("tone-warn", "tone-hype", "tone-mindgame", "is-pop");
     if (entry.tone && entry.tone !== "default") {
       el.classList.add(`tone-${entry.tone}`);
@@ -181,6 +190,25 @@
   function sayTheater(key, vars = {}, tone = "default") {
     commentaryState.theater = { key, vars, tone };
     renderTickerEl("theaterAhwaTicker", commentaryState.theater);
+  }
+  function pushLiveChant(textEn, textAr, tone = "hype", senderName = "") {
+    const isAr = getLang() === "ar";
+    const prefix = senderName ? `${senderName}: ` : "";
+    const entry = {
+      key: "",
+      vars: {},
+      rawEn: `${prefix}${textEn || textAr || ""}`,
+      rawAr: `${prefix}${textAr || textEn || ""}`,
+      tone: tone || "hype",
+      badgeLabel: isAr ? "📢 صوت القهوة" : "📢 AHWA CROWD"
+    };
+    commentaryState.draft = entry;
+    commentaryState.theater = entry;
+    renderTickerEl("draftAhwaTicker", entry);
+    renderTickerEl("theaterAhwaTicker", entry);
+    if (window.ElTashkeelaSfx && window.ElTashkeelaSfx.playCrowdCheer) {
+      window.ElTashkeelaSfx.playCrowdCheer();
+    }
   }
   function clearHesitationNudge() {
     if (commentaryState.nudgeTimer) {
@@ -1879,6 +1907,49 @@
     executeNeutralGround(ctx, aiTeamIdx, oppIdx);
     return "neutral_ground";
   }
+  function getHalftimeCardState(teamIdx = 1) {
+    const idx = teamIdx === 0 ? 0 : 1;
+    const remaining = Number(mgState.tokens[idx] || 0);
+    if (remaining <= 0) {
+      return { available: false, cardId: null, card: null, drawn: false };
+    }
+    const existingId = mgState.drawnCard[idx];
+    const deck = Array.isArray(mgState.decks[idx]) ? mgState.decks[idx] : [];
+    const cardId = existingId && TRUMP_CARDS[existingId] ? existingId : deck[0] && TRUMP_CARDS[deck[0]] ? deck[0] : "neutral_ground";
+    return {
+      available: true,
+      cardId,
+      card: TRUMP_CARDS[cardId] || TRUMP_CARDS.neutral_ground,
+      drawn: Boolean(existingId)
+    };
+  }
+  function consumeHalftimeCard(teamIdx = 1, cardId = "", consequenceText = "") {
+    const idx = teamIdx === 0 ? 0 : 1;
+    if (Number(mgState.tokens[idx] || 0) <= 0) return false;
+    const resolvedId = cardId && TRUMP_CARDS[cardId] ? cardId : getHalftimeCardState(idx).cardId;
+    if (!resolvedId) return false;
+    mgState.drawnCard[idx] = resolvedId;
+    mgState.tokens[idx] = 0;
+    mgState.activeMode = null;
+    mgState.lastPlayedByTeam[idx] = { cardId: resolvedId, detail: consequenceText || "45' Halftime Play" };
+    if (resolvedId === "spy") {
+      mgState.spyIntelByTeam[idx] = true;
+    }
+    showCardSlam({
+      cardId: resolvedId,
+      casterTeamIdx: idx,
+      consequenceText: consequenceText || (getLang() === "ar" ? "اتلعب بين الشوطين (٤٥')!" : "Fired at 45' Halftime!")
+    });
+    const card = TRUMP_CARDS[resolvedId];
+    if (card) {
+      pushLiveChant(
+        `45' HALFTIME TRUMP: ${card.nameEn} -- ${consequenceText || card.effectEn}!`,
+        `كارت بين الشوطين (٤٥'): ${card.nameAr} -- ${consequenceText || card.effectAr}!`,
+        "mindgame"
+      );
+    }
+    return true;
+  }
   window.ElTashkeelaMindGames = {
     TRUMP_CARDS,
     resetForNewDraft,
@@ -1896,9 +1967,12 @@
     focusPreKickoffTrumpBar,
     setDrawerOpen,
     hasUnusedCardForTeam,
+    getHalftimeCardState,
+    consumeHalftimeCard,
     playAiTrumpTurn,
     sayDraft,
     sayTheater,
+    pushLiveChant,
     clearHesitationNudge,
     computeDailyScore,
     recordDailyScore,

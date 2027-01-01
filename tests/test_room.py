@@ -1399,9 +1399,98 @@ class RoomLogicTests(unittest.TestCase):
         )
         self.assertEqual(dup_5v5["kind"], "error")
 
+    def test_shilla_mini_league_idempotency_and_weekly_roast(self) -> None:
+        from room_logic import (
+            apply_shilla_submit,
+            build_shilla_public_view,
+            create_shilla_state,
+            generate_shilla_code,
+            normalize_shilla_code,
+        )
+
+        code = generate_shilla_code()
+        self.assertEqual(len(code), 6)
+        self.assertEqual(normalize_shilla_code(f" {code.lower()} "), code)
+        self.assertEqual(normalize_shilla_code("123"), "")
+
+        now = 1_798_761_600_000  # 2027-01-01 UTC
+        shilla = create_shilla_state(code, "Maadi Ahwa Crew", creator_name="Karim", member_id="u_karim", now_ms=now)
+        v0 = build_shilla_public_view(shilla, now_ms=now)
+        self.assertEqual(v0["memberCount"], 1)
+        self.assertIsNone(v0["aweel"])
+
+        # Karim posts Daily win (5 pts) + duplicate submit must NOT double-count
+        r1 = apply_shilla_submit(
+            shilla,
+            {"memberId": "u_karim", "memberName": "Karim", "mode": "daily", "eventKey": "2027-01-01", "points": 5, "won": True, "detail": "Daily 3-1"},
+            now_ms=now + 1000,
+        )
+        self.assertFalse(r1["duplicate"])
+        r1_dup = apply_shilla_submit(
+            shilla,
+            {"memberId": "u_karim", "memberName": "Karim", "mode": "daily", "eventKey": "2027-01-01", "points": 5, "won": True, "detail": "Daily 3-1"},
+            now_ms=now + 2000,
+        )
+        self.assertTrue(r1_dup["duplicate"])
+
+        # Tarek joins and finishes last in Khomasy (1 pt) -> Tarek becomes 3aweel of the Week!
+        apply_shilla_submit(
+            shilla,
+            {"memberId": "u_tarek", "memberName": "Tarek", "mode": "khomasy", "eventKey": "LOCAL5:s1", "points": 1, "won": False, "lost": True, "detail": "#5 Khomasy"},
+            now_ms=now + 3000,
+        )
+        view = build_shilla_public_view(shilla, now_ms=now + 4000)
+        self.assertEqual(view["memberCount"], 2)
+        self.assertEqual(view["leader"]["name"], "Karim")
+        self.assertEqual(view["leader"]["weeklyPoints"], 5)
+        self.assertEqual(view["leader"]["weeklyDailyPoints"], 5)
+        self.assertIsNotNone(view["aweel"])
+        self.assertEqual(view["aweel"]["name"], "Tarek")
+        self.assertIn("Tarek", view["aweel"]["roastEn"])
+        self.assertIn("Tarek", view["aweel"]["roastAr"])
+
+    def test_live_viewer_choke_picks_and_burst_chants(self) -> None:
+        room = create_room_state("VIEW01", now_ms=10_000)
+        pres = {"redOnline": True, "blueOnline": True, "spectatorCount": 2}
+        assign_seat(room, "red_tok", "Red FC", now_ms=10_100)
+        assign_seat(room, "blue_tok", "Blue FC", now_ms=10_200)
+
+        # Spectators can submit pre-match choke picks and change their pick
+        c1 = apply_action(room, "spectator", {"type": "choke_pick", "target": "red"}, voter_id="spec_1")
+        self.assertEqual(c1["kind"], "broadcast")
+        c2 = apply_action(room, "spectator", {"type": "choke_pick", "target": "blue"}, voter_id="spec_2")
+        self.assertEqual(c2["kind"], "broadcast")
+        c1_flip = apply_action(room, "spectator", {"type": "choke_pick", "target": "blue"}, voter_id="spec_1")
+        self.assertEqual(c1_flip["kind"], "broadcast")
+
+        snap = build_snapshot(room, "spectator", pres)
+        self.assertEqual(snap["chokePoll"]["redVotes"], 0)
+        self.assertEqual(snap["chokePoll"]["blueVotes"], 2)
+        self.assertEqual(snap["chokePoll"]["leadingChoke"], "blue")
+
+        # Spectators can trigger allowlisted bilingual burst chants
+        ch = apply_action(room, "spectator", {"type": "viewer_chant", "chantId": "ya_lahwy"}, voter_id="spec_1")
+        self.assertEqual(ch["kind"], "reaction")
+        self.assertEqual(ch["event"]["type"], "viewer_chant")
+        self.assertIn("YA LAHWY", ch["event"]["textEn"])
+        self.assertIn("يا لهوي", ch["event"]["textAr"])
+
+        # Unknown chant is ignored
+        bad_ch = apply_action(room, "spectator", {"type": "viewer_chant", "chantId": "xss_hack"}, voter_id="spec_1")
+        self.assertEqual(bad_ch["kind"], "noop")
+
+        # Choke picks lock when finished and reset on rematch
+        room["phase"] = "finished"
+        locked = apply_action(room, "spectator", {"type": "choke_pick", "target": "red"}, voter_id="spec_3")
+        self.assertEqual(locked["kind"], "error")
+        rem = apply_action(room, "red", {"type": "rematch"})
+        self.assertEqual(rem["kind"], "broadcast")
+        self.assertEqual(build_snapshot(room, "spectator", pres)["chokePoll"]["totalVotes"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
+
 
 
 

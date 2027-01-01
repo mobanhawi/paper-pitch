@@ -1266,12 +1266,167 @@ ${shareUrl}`;
       url: shareUrl
     });
   }
+  async function renderShillaRoastCardCanvas(shillaView, options = {}) {
+    await waitForFonts();
+    const lang = options.lang === "ar" ? "ar" : "en";
+    const isAr = lang === "ar";
+    const W = 1080;
+    const H = 1920;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    const logoImg = await loadImage("/assets/logo.webp");
+    const code = String(shillaView && shillaView.code || "SHILLA");
+    const shillaName = String(shillaView && shillaView.name || "Cairo Shilla");
+    const weekKey = String(shillaView && shillaView.weekKey || "");
+    const standings = Array.isArray(shillaView && shillaView.standings) ? shillaView.standings : [];
+    const aweel = shillaView && shillaView.aweel || null;
+    const leader = shillaView && shillaView.leader || standings[0] || null;
+    drawBroadsheetShell(ctx, W, H, {
+      isAr,
+      logoImg,
+      kicker: isAr ? "جدول الشلة الأسبوعي · التشكيلة" : "SHILLA WEEKLY GAZETTE",
+      title: isAr ? "جريدة الشلة" : "EL TASHKEELA",
+      issueTop: isAr ? "كود الشلة" : "SHILLA",
+      issueVal: code,
+      editionLeft: shillaName,
+      editionRight: `${weekKey} · ${standings.length} ${isAr ? "أصدقاء" : "FRIENDS"}`
+    });
+    const roastY = 290;
+    drawPrintBox(ctx, 84, roastY, 912, 360, TEAM_B_SOFT, 8, 4);
+    ctx.fillStyle = TEAM_B;
+    ctx.fillRect(84, roastY, 912, 58);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(84, roastY + 58);
+    ctx.lineTo(996, roastY + 58);
+    ctx.stroke();
+    ctx.save();
+    ctx.fillStyle = CARD;
+    ctx.textAlign = "center";
+    ctx.font = `900 24px ${isAr ? FONT_SANS : FONT_MONO}`;
+    ctx.fillText(isAr ? "🥄 عويل الأسبوع الرسمي · الشلة" : "🥄 OFFICIAL 3AWEEL OF THE WEEK", 540, roastY + 38);
+    ctx.restore();
+    const victimName = aweel ? String(aweel.name || "-") : leader ? String(leader.name || "-") : "-";
+    const victimPx = fitTextFont(ctx, victimName, 820, FONT_DISPLAY, 62, 32, 900);
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = INK;
+    ctx.font = `900 ${victimPx}px ${FONT_DISPLAY}`;
+    ctx.fillText(truncateToWidth(ctx, victimName, 820), 540, roastY + 150);
+    const roastLine = aweel ? String(isAr ? aweel.roastAr || aweel.roastEn : aweel.roastEn || aweel.roastAr) : isAr ? "ابعت كود الشلة لصحابك عشان نختار عويل الأسبوع الجاي!" : "Invite your friends with the Shilla code to crown this week's 3aweel!";
+    ctx.direction = isAr ? "rtl" : "ltr";
+    ctx.fillStyle = MUTED;
+    ctx.font = `700 28px ${FONT_SANS}`;
+    const rLines = wrapLines(ctx, roastLine, 820, 3);
+    rLines.forEach((ln, idx) => {
+      ctx.fillText(ln, 540, roastY + 216 + idx * 38);
+    });
+    ctx.restore();
+    const leadY = 682;
+    drawPrintBox(ctx, 84, leadY, 912, 134, GOLD_SOFT, 6, 3.5);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(84, leadY, 16, 134);
+    drawPill(ctx, 118, leadY + 22, 232, 34, GOLD, isAr ? "🏆 متصدر الأسبوع" : "🏆 WEEKLY LEADER", INK, 17, isAr, INK);
+    if (leader) {
+      const leadName = `${leader.name} · ${leader.weeklyPoints} ${isAr ? "نقطة" : "PTS"}`;
+      const lPx = fitTextFont(ctx, leadName, 810, FONT_DISPLAY, 36, 22, 900);
+      ctx.textAlign = "left";
+      ctx.fillStyle = INK;
+      ctx.font = `900 ${lPx}px ${FONT_DISPLAY}`;
+      ctx.fillText(truncateToWidth(ctx, leadName, 810), 118, leadY + 104);
+    }
+    const tblY = 852;
+    drawPrintBox(ctx, 84, tblY, 912, 668, CARD, 7, 3.5);
+    ctx.fillStyle = INK;
+    ctx.fillRect(84, tblY, 912, 56);
+    ctx.fillStyle = CARD;
+    ctx.textAlign = "left";
+    ctx.font = `800 20px ${FONT_MONO}`;
+    ctx.fillText("#", 114, tblY + 36);
+    ctx.font = `800 20px ${isAr ? FONT_SANS : FONT_MONO}`;
+    ctx.fillText(isAr ? "المدير الفني" : "MANAGER", 174, tblY + 36);
+    ctx.textAlign = "right";
+    ctx.font = `800 20px ${FONT_MONO}`;
+    ctx.fillText("DAILY", 710, tblY + 36);
+    ctx.fillText("5V5", 826, tblY + 36);
+    ctx.fillText("WK PTS", 960, tblY + 36);
+    const rowH = 92;
+    standings.slice(0, 6).forEach((row, i) => {
+      const ry = tblY + 64 + i * rowH;
+      const isLast = standings.length >= 2 && aweel && row.id === aweel.id;
+      if (i === 0) {
+        ctx.fillStyle = GOLD_SOFT;
+        ctx.fillRect(92, ry + 4, 896, rowH - 8);
+      } else if (isLast) {
+        ctx.fillStyle = TEAM_B_SOFT;
+        ctx.fillRect(92, ry + 4, 896, rowH - 8);
+      } else if (i % 2 === 1) {
+        ctx.fillStyle = NEWSPRINT;
+        ctx.fillRect(92, ry + 4, 896, rowH - 8);
+      }
+      if (i > 0) {
+        ctx.strokeStyle = RULE;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(104, ry);
+        ctx.lineTo(976, ry);
+        ctx.stroke();
+      }
+      const midY = ry + 56;
+      ctx.textAlign = "left";
+      ctx.fillStyle = i === 0 ? TURF : isLast ? TEAM_B : INK;
+      ctx.font = `900 26px ${FONT_MONO}`;
+      ctx.fillText(`#${row.rank || i + 1}`, 112, midY);
+      const badge = i === 0 ? " 🏆" : isLast ? " 🥄" : "";
+      const nm = `${row.name}${badge}`;
+      const nmPx = fitTextFont(ctx, nm, 400, FONT_DISPLAY, 28, 18, 800);
+      ctx.fillStyle = INK;
+      ctx.font = `800 ${nmPx}px ${FONT_DISPLAY}`;
+      ctx.fillText(truncateToWidth(ctx, nm, 400), 174, midY);
+      ctx.textAlign = "right";
+      ctx.fillStyle = MUTED;
+      ctx.font = `700 24px ${FONT_MONO}`;
+      ctx.fillText(String(row.weeklyDailyPoints || 0), 710, midY);
+      ctx.fillText(String(row.weeklyKhomasyPoints || 0), 826, midY);
+      ctx.fillStyle = i === 0 ? TURF : isLast ? TEAM_B : INK;
+      ctx.font = `900 32px ${FONT_MONO}`;
+      ctx.fillText(String(row.weeklyPoints || 0), 960, midY);
+    });
+    drawBroadsheetFooter(ctx, W, H, {
+      isAr,
+      notchY: 1554,
+      ctaGap: 36,
+      ctaHeight: 74,
+      stubGap: 32,
+      ctaText: isAr ? `انضم للشلة بكود ${code}` : `JOIN SHILLA WITH CODE ${code}`,
+      footerUrl: `eltashkeela.com/shilla/${code}`
+    });
+    return canvas;
+  }
+  async function exportShillaRoastCardPng(shillaView, options = {}) {
+    const canvas = await renderShillaRoastCardCanvas(shillaView, options);
+    const code = String(shillaView && shillaView.code || "SHILLA");
+    const weekKey = String(shillaView && shillaView.weekKey || "week");
+    const shareUrl = `https://eltashkeela.com/shilla/${code}`;
+    const aweelName = shillaView && shillaView.aweel ? shillaView.aweel.name : "";
+    const text = aweelName ? `🥄 3aweel of the Week (${weekKey}): ${aweelName}! Join our Shilla (${code}): ${shareUrl}` : `🏆 ${shillaView ? shillaView.name : "Shilla"} Weekly Standings (${code}): ${shareUrl}`;
+    await shareOrDownloadCanvas(canvas, `eltashkeela-shilla-${code}-${weekKey}.png`, {
+      title: `El Tashkeela Shilla · ${code}`,
+      text,
+      url: shareUrl
+    });
+  }
   window.ElTashkeelaReceipt = {
     exportResultCardPng,
     exportLeagueReceiptPng,
     exportDailyCardPng,
+    exportShillaRoastCardPng,
     renderResultCardCanvas,
     renderLeagueReceiptCanvas,
-    renderDailyCardCanvas
+    renderDailyCardCanvas,
+    renderShillaRoastCardCanvas
   };
 })();

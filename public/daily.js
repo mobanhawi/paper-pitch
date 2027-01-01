@@ -1137,6 +1137,17 @@ ${cta}`;
     const receipt = buildDailyReceipt(res, dateKey);
     const { store, saved } = recordDailyCompletion(dateKey, receipt);
     (_d = (_c = window.ElTashkeelaMindGames) == null ? void 0 : _c.recordDailyScore) == null ? void 0 : _d.call(_c, saved, store.streak || 1);
+    if (window.ElTashkeelaShilla && window.ElTashkeelaShilla.submitResult) {
+      const shillaPts = saved.outcome === "W" ? 5 : saved.outcome === "D" ? 2 : 1;
+      window.ElTashkeelaShilla.submitResult({
+        mode: "daily",
+        eventKey: dateKey,
+        points: shillaPts,
+        won: saved.outcome === "W",
+        lost: saved.outcome === "L",
+        detail: `Daily ${dateKey} (${saved.scoreUsr}-${saved.scoreOpp})`
+      });
+    }
     emitTelemetry("daily_completed", {
       mode: "daily",
       date: dateKey,
@@ -1149,6 +1160,9 @@ ${cta}`;
     if (panel) {
       panel.classList.remove("hidden");
       panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    if (window.ElTashkeelaApp && window.ElTashkeelaApp.syncMatchShellHeroVisibility) {
+      window.ElTashkeelaApp.syncMatchShellHeroVisibility();
     }
     if ((_e = window.ElTashkeelaApp) == null ? void 0 : _e.showBanner) {
       window.ElTashkeelaApp.showBanner(tr("dailyCompletedBanner"), "success");
@@ -1276,6 +1290,9 @@ ${cta}`;
       if (isDailyActive) {
         (_b2 = (_a3 = window.ElTashkeelaApp) == null ? void 0 : _a3.resetModeSwitchState) == null ? void 0 : _b2.call(_a3);
       }
+      if (window.ElTashkeelaApp && window.ElTashkeelaApp.syncMatchShellHeroVisibility) {
+        window.ElTashkeelaApp.syncMatchShellHeroVisibility();
+      }
     });
     (_d = container.querySelector("#btnDailyStartDraft")) == null ? void 0 : _d.addEventListener("click", startDailyChallenge);
     (_e = container.querySelector("#btnDailyReplay")) == null ? void 0 : _e.addEventListener("click", startDailyChallenge);
@@ -1376,9 +1393,14 @@ ${cta}`;
   function openDailyChallenge() {
     const container = document.getElementById("dailySection");
     if (!container) return;
+    const shillaSec = document.getElementById("shillaSection");
+    if (shillaSec) shillaSec.classList.add("hidden");
     dailyPanelOpen = true;
     renderDailyPanel();
     container.classList.remove("hidden");
+    if (window.ElTashkeelaApp && window.ElTashkeelaApp.syncMatchShellHeroVisibility) {
+      window.ElTashkeelaApp.syncMatchShellHeroVisibility();
+    }
     container.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
   function renderPassAndPlayButton() {
@@ -1431,6 +1453,9 @@ ${cta}`;
       if (dailyPanelOpen && container && !container.classList.contains("hidden")) {
         dailyPanelOpen = false;
         container.classList.add("hidden");
+        if (window.ElTashkeelaApp && window.ElTashkeelaApp.syncMatchShellHeroVisibility) {
+          window.ElTashkeelaApp.syncMatchShellHeroVisibility();
+        }
       } else {
         openDailyChallenge();
       }

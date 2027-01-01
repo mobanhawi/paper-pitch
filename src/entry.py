@@ -38,21 +38,26 @@ from league_logic import (
 from room_logic import (
     CANONICAL_HOST,
     apply_action,
+    apply_shilla_submit,
     apply_timeout,
     assign_seat,
     build_analytics_datapoint,
     build_public_info,
+    build_shilla_public_view,
     build_snapshot,
     classify_device_bucket,
     compute_daily_visitor_id,
     create_room_state,
+    create_shilla_state,
     generate_report_code,
     generate_room_code,
+    generate_shilla_code,
     get_canonical_redirect_url,
     inject_report_og_meta,
     normalize_referrer_source,
     normalize_report_code,
     normalize_room_code,
+    normalize_shilla_code,
     normalize_telemetry_path,
     render_squad_og_svg,
     sanitize_city,
@@ -72,6 +77,7 @@ ROOM_PATH_RE = re.compile(r"^/api/rooms/([^/]+)(/ws)?$")
 LEAGUE_PATH_RE = re.compile(r"^/api/leagues/([^/]+)(/ws)?$")
 REPORT_API_PATH_RE = re.compile(r"^/api/reports/([^/]+)$")
 REPORT_PAGE_PATH_RE = re.compile(r"^/r/([^/]+)/?$")
+SHILLA_PATH_RE = re.compile(r"^/api/shilla/([^/]+)(/submit)?$")
 PAGE_VIEW_MODES = {
     "/": "home",
     "/about": "about",
@@ -81,6 +87,7 @@ PAGE_VIEW_MODES = {
     "/room": "1v1",
     "/league": "league",
     "/r": "report",
+    "/shilla": "shilla",
 }
 
 
@@ -264,12 +271,13 @@ class MatchRoom(DurableObject):
         return self._state_cache
 
     def _schedule_next_alarm(self, room: dict[str, Any], now_ms: int) -> None:
-        ttl_ms = REPORT_TTL_MS if room.get("kind") == "short_report" else ROOM_TTL_MS
+        is_long_lived = room.get("kind") in {"short_report", "shilla_group"}
+        ttl_ms = REPORT_TTL_MS if is_long_lived else ROOM_TTL_MS
         ttl_at = int(room.get("updatedAt") or now_ms) + ttl_ms
         deadline = room.get("turnDeadline")
         next_at = ttl_at
         if (
-            room.get("kind") != "short_report"
+            not is_long_lived
             and deadline is not None
             and room.get("phase") in {"banning", "drafting", "captain"}
             and int(deadline) < ttl_at
@@ -392,6 +400,39 @@ class MatchRoom(DurableObject):
                 },
                 status=200,
             )
+
+        if path == "/internal/shilla-create" and method == "POST":
+            existing = self._load_state()
+            if existing is not None:
+                return _json_response({"error": "Shilla code collision"}, status=409)
+            body_text = await request.text()
+            body = json.loads(body_text) if body_text else {}
+            shilla = create_shilla_state(
+                str(body.get("code") or ""),
+                body.get("name"),
+                creator_name=body.get("memberName") or body.get("creatorName"),
+                member_id=body.get("memberId"),
+            )
+            self._save_state(shilla, touch_updated=True)
+            return _json_response(build_shilla_public_view(shilla), status=201)
+
+        if path == "/internal/shilla-get" and method == "GET":
+            shilla = self._load_state()
+            if shilla is None or shilla.get("kind") != "shilla_group":
+                return _json_response({"exists": False, "error": "Shilla group not found"}, status=404)
+            return _json_response(build_shilla_public_view(shilla), status=200)
+
+        if path == "/internal/shilla-submit" and method == "POST":
+            shilla = self._load_state()
+            if shilla is None or shilla.get("kind") != "shilla_group":
+                return _json_response({"exists": False, "error": "Shilla group not found"}, status=404)
+            body_text = await request.text()
+            body = json.loads(body_text) if body_text else {}
+            res = apply_shilla_submit(shilla, body)
+            if "error" in res:
+                return _json_response({"error": res["error"]}, status=400)
+            self._save_state(shilla, touch_updated=True)
+            return _json_response(res, status=200)
 
         if path == "/internal/init" and method == "POST":
             existing = self._load_state()
@@ -535,7 +576,8 @@ class MatchRoom(DurableObject):
         role = str(att.get("role") or "spectator")
         att_lang = str(att.get("lang") or "en")
         att_country = str(att.get("country") or "")
-        if payload.get("type") == "reaction":
+        voter_tok = str(att.get("token") or "")
+        if payload.get("type") in {"reaction", "viewer_chant"}:
             now_ms = int(time.time() * 1000)
             last_ms = int(att.get("lastReactionAt") or 0)
             if now_ms - last_ms < REACTION_COOLDOWN_MS:
@@ -546,7 +588,7 @@ class MatchRoom(DurableObject):
             except Exception:
                 pass
         prev_phase = room.get("phase")
-        outcome = apply_action(room, role, payload)
+        outcome = apply_action(room, role, payload, voter_id=voter_tok)
         kind = outcome.get("kind")
 
         if kind == "error":
@@ -615,7 +657,8 @@ class MatchRoom(DurableObject):
             return
 
         updated_at = int(room.get("updatedAt") or now_ms)
-        ttl_ms = REPORT_TTL_MS if room.get("kind") == "short_report" else ROOM_TTL_MS
+        is_long_lived = room.get("kind") in {"short_report", "shilla_group"}
+        ttl_ms = REPORT_TTL_MS if is_long_lived else ROOM_TTL_MS
         if now_ms >= updated_at + ttl_ms:
             for ws in _get_websockets(self.ctx):
                 try:
@@ -626,7 +669,7 @@ class MatchRoom(DurableObject):
             await self.ctx.storage.deleteAll()
             return
 
-        if room.get("kind") == "short_report":
+        if is_long_lived:
             self._schedule_next_alarm(room, now_ms)
             return
 
@@ -904,11 +947,29 @@ class LeagueRoom(DurableObject):
         seat_idx = seat if isinstance(seat, int) else None
         att_lang = str(att.get("lang") or "en")
         att_country = str(att.get("country") or "")
+        voter_tok = str(att.get("token") or "")
+        if payload.get("type") in {"reaction", "viewer_chant"}:
+            now_ms = int(time.time() * 1000)
+            last_ms = int(att.get("lastReactionAt") or 0)
+            if now_ms - last_ms < REACTION_COOLDOWN_MS:
+                return
+            att["lastReactionAt"] = now_ms
+            try:
+                ws.serializeAttachment(json.dumps(att))
+            except Exception:
+                pass
         prev_phase = league.get("phase")
-        outcome = apply_league_action(league, seat_idx, payload)
+        outcome = apply_league_action(league, seat_idx, payload, voter_id=voter_tok)
         kind = outcome.get("kind")
         if kind == "error":
             self._send_error(ws, str(outcome.get("message") or "Action rejected"))
+        elif kind == "reaction":
+            event_json = json.dumps(outcome["event"])
+            for client in _get_websockets(self.ctx):
+                try:
+                    client.send(event_json)
+                except Exception:
+                    pass
         elif kind == "broadcast":
             if prev_phase == "drafting" and league.get("phase") == "finished":
                 _log_telemetry(
@@ -1057,6 +1118,54 @@ class Default(WorkerEntrypoint):
 
         if path == "/api/reports" and method == "POST":
             return await self._create_short_report(request)
+
+        if path == "/api/shilla" and method == "POST":
+            return await self._create_shilla(request)
+
+        smatch = SHILLA_PATH_RE.match(path)
+        if smatch:
+            code = normalize_shilla_code(unquote(smatch.group(1)))
+            if not code:
+                return _json_response({"error": "Invalid Shilla code format (use 6 letters/numbers)"}, status=400)
+            is_submit = bool(smatch.group(2))
+            stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(f"shilla:{code}"))
+            if is_submit:
+                if method != "POST":
+                    return _json_response({"error": "Method not allowed"}, status=405)
+                try:
+                    raw = await request.text()
+                    if len(raw.encode("utf-8")) > MAX_POST_BODY_BYTES:
+                        return _json_response({"error": "Payload too large"}, status=413)
+                    body = json.loads(raw) if raw else {}
+                    if not isinstance(body, dict):
+                        return _json_response({"error": "Invalid JSON body"}, status=400)
+                except Exception:
+                    return _json_response({"error": "Invalid JSON body"}, status=400)
+                do_resp = await stub.fetch(
+                    "https://match-room/internal/shilla-submit",
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                    body=json.dumps(body),
+                )
+                return Response(
+                    await do_resp.text(),
+                    status=do_resp.status,
+                    headers={
+                        "Content-Type": "application/json; charset=utf-8",
+                        "Cache-Control": "no-store",
+                    },
+                )
+            if method != "GET":
+                return _json_response({"error": "Method not allowed"}, status=405)
+            do_resp = await stub.fetch("https://match-room/internal/shilla-get")
+            return Response(
+                await do_resp.text(),
+                status=do_resp.status,
+                headers={
+                    "Content-Type": "application/json; charset=utf-8",
+                    "Cache-Control": "no-store",
+                },
+            )
 
         rmatch = REPORT_API_PATH_RE.match(path)
         if rmatch:
@@ -1362,4 +1471,60 @@ class Default(WorkerEntrypoint):
         return _json_response(
             {"error": "Could not allocate short report link, please retry."}, status=503
         )
+
+    async def _create_shilla(self, request: Any) -> Response:
+        body: dict[str, Any] = {}
+        try:
+            raw = await request.text()
+            if len(raw.encode("utf-8")) > MAX_POST_BODY_BYTES:
+                return _json_response({"error": "Payload too large"}, status=413)
+            if raw:
+                body = json.loads(raw)
+                if not isinstance(body, dict):
+                    return _json_response({"error": "Invalid JSON body"}, status=400)
+        except Exception:
+            return _json_response({"error": "Invalid JSON body"}, status=400)
+
+        lang = str(body.get("lang") or "en").strip().lower()
+        vmeta = _extract_visitor_meta(request, self.env)
+        for _ in range(5):
+            code = generate_shilla_code()
+            stub = self.env.MATCH_ROOM.get(self.env.MATCH_ROOM.idFromName(f"shilla:{code}"))
+            create_resp = await stub.fetch(
+                "https://match-room/internal/shilla-create",
+                method="POST",
+                headers={"Content-Type": "application/json"},
+                body=json.dumps(
+                    {
+                        "code": code,
+                        "name": body.get("name"),
+                        "memberName": body.get("memberName") or body.get("creatorName"),
+                        "memberId": body.get("memberId"),
+                    }
+                ),
+            )
+            if create_resp.status == 201:
+                view = json.loads(await create_resp.text())
+                _log_telemetry(
+                    "shilla_created",
+                    env=self.env,
+                    mode="shilla",
+                    lang=lang,
+                    path="/shilla",
+                    **vmeta,
+                )
+                return _json_response(
+                    {
+                        "code": code,
+                        "path": f"/shilla/{code}",
+                        "url": f"https://{CANONICAL_HOST}/shilla/{code}",
+                        "shilla": view,
+                    },
+                    status=201,
+                )
+
+        return _json_response(
+            {"error": "Could not allocate Shilla code, please retry."}, status=503
+        )
+
 

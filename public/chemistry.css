@@ -29,7 +29,7 @@
   --shadow-ink-sm: 2px 2px 0 #121417;
 
   /* Chemistry Beam Tiers */
-  --chem-beam-perfect: #ffd41a;
+  --chem-beam-perfect: var(--gold-trophy, #eab308);
   --chem-beam-club: #22c55e;
   --chem-beam-country: #38bdf8;
   --chem-beam-era: #c084fc;
@@ -91,7 +91,7 @@ html[dir="rtl"] .soccer-pitch {
   border: 1.5px solid var(--border-ink, #121417);
   border-radius: var(--radius-xs, 3px);
   box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-weight: 700;
   transition: transform 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
 }
@@ -130,6 +130,10 @@ html[dir="rtl"] .soccer-pitch {
 /* ------------------------------------------------------------------ */
 .pitch-chem-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -163,7 +167,7 @@ html[dir="rtl"] .soccer-pitch {
 }
 
 .chem-beam-perfect .chem-beam-core {
-  stroke: var(--chem-beam-perfect, #ffd41a);
+  stroke: var(--chem-beam-perfect, var(--gold-trophy, #eab308));
   animation: chemGoldShimmer 2.6s ease-in-out infinite;
 }
 
@@ -190,7 +194,7 @@ html[dir="rtl"] .soccer-pitch {
 
 @keyframes chemGoldShimmer {
   0%, 100% {
-    stroke: #ffd41a;
+    stroke: var(--gold-trophy, #eab308);
     filter: drop-shadow(0 0 0.8px rgba(255, 212, 26, 0.55));
   }
   50% {
@@ -207,6 +211,10 @@ html[dir="rtl"] .soccer-pitch {
 /* Midpoint Synergy Badge Layer */
 .pitch-chem-badges-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 6;
@@ -224,7 +232,7 @@ html[dir="rtl"] .soccer-pitch {
   color: var(--ink-primary, #121417);
   border: 1.5px solid var(--border-ink, #121417);
   box-shadow: 1.5px 1.5px 0 rgba(18, 20, 23, 0.88);
-  font-family: "JetBrains Mono", "Cairo", monospace;
+  font-family: "JetBrains Mono", monospace;
   font-size: 9px;
   font-weight: 700;
   line-height: 1.25;
@@ -236,7 +244,7 @@ html[dir="rtl"] .soccer-pitch {
 
 html[dir="rtl"] .chem-mid-pill {
   direction: rtl;
-  font-family: "Cairo", "JetBrains Mono", sans-serif;
+  font-family: "JetBrains Mono", sans-serif;
 }
 
 .chem-mid-pill .chem-mid-wt {
@@ -247,7 +255,7 @@ html[dir="rtl"] .chem-mid-pill {
 }
 
 .chem-mid-pill.tier-perfect .chem-mid-wt {
-  background: #ffd41a;
+  background: var(--gold-trophy, #eab308);
 }
 
 .chem-mid-pill.tier-club .chem-mid-wt {
@@ -327,7 +335,7 @@ html[dir="rtl"] .chem-mid-pill {
 }
 
 .pitch-token.is-preview-linked[data-preview-tier="perfect"] .token-avatar {
-  box-shadow: 0 0 0 3px var(--chem-beam-perfect, #ffd41a), 0 0 12px 3px rgba(255, 212, 26, 0.85);
+  box-shadow: 0 0 0 3px var(--chem-beam-perfect, var(--gold-trophy, #eab308)), 0 0 12px 3px rgba(255, 212, 26, 0.85);
 }
 
 .pitch-token.is-preview-linked[data-preview-tier="club"] .token-avatar {
@@ -352,7 +360,7 @@ html[dir="rtl"] .chem-mid-pill {
 /* ------------------------------------------------------------------ */
 .pitch-half-label {
   left: 10px;
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.7rem;
   font-weight: 800;
   border-radius: var(--radius-xs, 3px);
@@ -409,7 +417,7 @@ html[dir="rtl"] .chem-mid-pill {
   border-radius: var(--radius-xs, 3px);
   box-shadow: var(--shadow-ink-sm, 2px 2px 0 #121417);
   padding: 2px 6px;
-  font-family: "JetBrains Mono", "Cairo", monospace;
+  font-family: "JetBrains Mono", monospace;
   font-size: 0.68rem;
   font-weight: 800;
   line-height: 1.2;
@@ -420,7 +428,7 @@ html[dir="rtl"] .pitch-zone-chem {
 }
 
 html[dir="rtl"] .zone-chem-row {
-  font-family: "Cairo", "JetBrains Mono", sans-serif;
+  font-family: "JetBrains Mono", sans-serif;
 }
 
 .zone-chem-chip {
@@ -456,7 +464,7 @@ html[dir="rtl"] .zone-chem-row {
   color: var(--ink-primary, #121417);
   border: 1.5px solid var(--gold-trophy, #eab308);
   box-shadow: 1.5px 1.5px 0 rgba(18, 20, 23, 0.85);
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.6rem;
   font-weight: 800;
   line-height: 1.2;
@@ -515,7 +523,7 @@ html[dir="rtl"] .zone-chem-row {
 
 /* High-chem ring glow on pitch token avatars */
 .pitch-token[data-chem-pips="3"] .token-avatar {
-  box-shadow: 0 0 0 2.5px #ffd41a, 0 0 10px 1.5px rgba(255, 212, 26, 0.72), 0 4px 10px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 0 0 2.5px var(--gold-trophy, #eab308), 0 0 10px 1.5px rgba(255, 212, 26, 0.72), 0 4px 10px rgba(0, 0, 0, 0.32);
 }
 
 .pitch-token[data-chem-pips="2"] .token-avatar {
@@ -560,7 +568,7 @@ html[dir="rtl"] .zone-chem-row {
   padding: 7px 9px;
   z-index: 30;
   pointer-events: auto;
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.72rem;
   line-height: 1.3;
   direction: ltr;
@@ -661,7 +669,7 @@ html[dir="rtl"] .zone-chem-row {
   flex-shrink: 0;
 }
 
-.chem-tt-dot.tier-perfect { background: var(--chem-beam-perfect, #ffd41a); }
+.chem-tt-dot.tier-perfect { background: var(--chem-beam-perfect, var(--gold-trophy, #eab308)); }
 .chem-tt-dot.tier-club { background: var(--chem-beam-club, #22c55e); }
 .chem-tt-dot.tier-country { background: var(--chem-beam-country, #38bdf8); }
 .chem-tt-dot.tier-era { background: var(--chem-beam-era, #c084fc); }
@@ -690,7 +698,7 @@ html[dir="rtl"] .zone-chem-row {
   padding: 0.35rem 0.7rem;
   margin-top: 0.6rem;
   color: var(--ink-primary, #121417);
-  font-family: "Cairo", system-ui, sans-serif;
+  font-family: var(--font-sans), sans-serif;
   font-size: 0.72rem;
   font-weight: 700;
   gap: 0.38rem 0.9rem;
@@ -704,7 +712,7 @@ html[dir="rtl"] .zone-chem-row {
 }
 
 .pitch-chem-legend .chem-swatch.perfect {
-  border-top: 3.5px solid var(--chem-beam-perfect, #ffd41a);
+  border-top: 3.5px solid var(--chem-beam-perfect, var(--gold-trophy, #eab308));
   box-shadow: 0 0 0 1px rgba(18, 20, 23, 0.55);
 }
 
@@ -839,7 +847,7 @@ html[dir="rtl"] .zone-chem-row {
     max-width: 82px;
   }
 
-  .soccer-pitch.is-chem-xray:not(.is-inspecting) .chem-mid-pill {
+  .soccer-pitch.is-chem-xray:not(.is-chem-inspecting) .chem-mid-pill {
     display: none;
   }
 
@@ -865,5 +873,129 @@ html[dir="rtl"] .zone-chem-row {
     max-width: calc(100% - 12px);
     font-size: 0.66rem;
     padding: 5px 7px;
+  }
+}
+
+
+/* ================================================================== */
+/* Wave 3 — Nearest-Neighbor Hit Targets, Link Tooltip & Mobile Craft */
+/* ================================================================== */
+.pitch-chem-layer {
+  pointer-events: none;
+  z-index: 3;
+}
+
+.chem-beam-hit {
+  stroke: transparent;
+  stroke-linecap: round;
+  fill: none;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.chem-beam-group {
+  outline: none;
+  transition: opacity 0.16s ease;
+}
+
+/* Keep X-Ray mode clean — no pill soup over player nameplates */
+.soccer-pitch.is-chem-xray .chem-mid-pill:not(.is-preview) {
+  display: none !important;
+}
+
+.soccer-pitch.is-chem-xray .pitch-token .token-plate {
+  opacity: 0.78;
+}
+
+/* Dim non-active beams & tokens when hovering/tapping any single link */
+.soccer-pitch.is-link-inspecting .chem-beam-group:not(.is-link-active) {
+  opacity: 0.18;
+}
+
+.chem-beam-group:hover .chem-beam-halo,
+.chem-beam-group:focus-visible .chem-beam-halo,
+.chem-beam-group.is-link-active .chem-beam-halo {
+  stroke: rgba(7, 24, 16, 0.92);
+  stroke-width: 4.2;
+}
+
+.chem-beam-group:hover .chem-beam-core,
+.chem-beam-group:focus-visible .chem-beam-core,
+.chem-beam-group.is-link-active .chem-beam-core {
+  stroke-width: 2.15;
+  filter: drop-shadow(0 0 2.4px currentColor);
+}
+
+.chem-beam-perfect.is-link-active .chem-beam-core,
+.chem-beam-perfect:hover .chem-beam-core { color: var(--gold-trophy, #eab308); }
+.chem-beam-club.is-link-active .chem-beam-core,
+.chem-beam-club:hover .chem-beam-core { color: #22c55e; }
+.chem-beam-country.is-link-active .chem-beam-core,
+.chem-beam-country:hover .chem-beam-core { color: #38bdf8; }
+.chem-beam-era.is-link-active .chem-beam-core,
+.chem-beam-era:hover .chem-beam-core { color: #c084fc; }
+
+.soccer-pitch.is-link-inspecting .pitch-token:not(.is-link-endpoint) {
+  opacity: 0.36;
+  filter: saturate(0.55);
+}
+
+.pitch-token.is-link-endpoint {
+  z-index: 16;
+}
+
+.chem-tt-pair {
+  margin: 0.25rem 0 0.32rem;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--ink-primary, #121417);
+  padding-bottom: 0.24rem;
+  border-bottom: 1px dashed var(--border-rule, #cfc5b0);
+}
+
+.chem-tt-key-footer {
+  margin-top: 0.35rem;
+  padding-top: 0.26rem;
+  border-top: 1px solid var(--border-rule, #cfc5b0);
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--ink-muted, #666c75);
+  line-height: 1.3;
+}
+
+.chem-tt-score.tier-perfect { background: #fef3c7; color: #78350f; }
+.chem-tt-score.tier-club { background: #dcfce7; color: #14532d; }
+.chem-tt-score.tier-country { background: #e0f2fe; color: #0c4a6e; }
+.chem-tt-score.tier-era { background: #f3e8ff; color: #581c87; }
+
+@media (max-width: 768px) {
+  .chem-beam-hit {
+    stroke-width: 7.5;
+  }
+  .soccer-pitch .token-plate {
+    max-width: 58px;
+    padding: 1px 3px;
+  }
+  .soccer-pitch .token-name {
+    font-size: 0.56rem;
+    max-width: 52px;
+  }
+  .soccer-pitch .token-ovr {
+    top: -3px;
+    right: -4px;
+    z-index: 6;
+    font-size: 0.56rem;
+    padding: 0 3px;
+  }
+  .ghost-first-hint {
+    margin-bottom: 4px;
+    transform: translate(-50%, -115%);
+    pointer-events: none;
+  }
+  .pitch-chem-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 0.5rem;
+    font-size: 0.68rem;
   }
 }

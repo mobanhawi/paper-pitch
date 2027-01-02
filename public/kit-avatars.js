@@ -1,12 +1,8 @@
-/* El Tashkeela — Inline SVG Club & National Kit Avatars (zero external APIs) */
-
-(function () {
+(function() {
   const TEAM_FALLBACKS = [
     { primary: "#1b499b", secondary: "#e6eefc", accent: "#fcf9f2", text: "#fcf9f2", pattern: "solid" },
-    { primary: "#c81d25", secondary: "#fce8e9", accent: "#fcf9f2", text: "#fcf9f2", pattern: "solid" },
+    { primary: "#c81d25", secondary: "#fce8e9", accent: "#fcf9f2", text: "#fcf9f2", pattern: "solid" }
   ];
-
-  // Keyed by normalized club/nation name (lowercase, stripped of "legends", "fc", "sc", punctuation)
   const CLUB_KITS = {
     // --- Egyptian Clubs ---
     "al ahly": { primary: "#c81d25", secondary: "#991b1b", accent: "#fcf9f2", text: "#fcf9f2", pattern: "trim" },
@@ -21,7 +17,6 @@
     "zed": { primary: "#065f46", secondary: "#eab308", accent: "#eab308", text: "#fcf9f2", pattern: "trim" },
     "national bank": { primary: "#b91c1c", secondary: "#121417", accent: "#eab308", text: "#fcf9f2", pattern: "trim" },
     "baladiyat el mahalla": { primary: "#0284c7", secondary: "#fcf9f2", accent: "#fcf9f2", text: "#fcf9f2", pattern: "sleeves" },
-
     // --- Gulf / Regional Clubs ---
     "neom": { primary: "#0f2b5b", secondary: "#eab308", accent: "#eab308", text: "#fcf9f2", pattern: "trim" },
     "al hilal": { primary: "#1d4ed8", secondary: "#fcf9f2", accent: "#fcf9f2", text: "#fcf9f2", pattern: "solid" },
@@ -31,7 +26,6 @@
     "al rayyan": { primary: "#b91c1c", secondary: "#121417", accent: "#121417", text: "#fcf9f2", pattern: "stripes" },
     "al wakrah": { primary: "#0284c7", secondary: "#fcf9f2", accent: "#fcf9f2", text: "#fcf9f2", pattern: "solid" },
     "al jazira": { primary: "#fcf9f2", secondary: "#121417", accent: "#c81d25", text: "#121417", pattern: "trim" },
-
     // --- World Clubs ---
     "real madrid": { primary: "#fcf9f2", secondary: "#d4a017", accent: "#121417", text: "#121417", pattern: "trim" },
     "barcelona": { primary: "#004d98", secondary: "#a50044", accent: "#eab308", text: "#fcf9f2", pattern: "stripes" },
@@ -68,9 +62,8 @@
     "fluminense": { primary: "#8b1538", secondary: "#006437", accent: "#fcf9f2", text: "#fcf9f2", pattern: "stripes" },
     "santos": { primary: "#fcf9f2", secondary: "#121417", accent: "#121417", text: "#121417", pattern: "trim" },
     "nantes": { primary: "#facc15", secondary: "#15803d", accent: "#15803d", text: "#121417", pattern: "trim" },
-    "ogc nice": { primary: "#cc0000", secondary: "#121417", accent: "#fcf9f2", text: "#fcf9f2", pattern: "stripes" },
+    "ogc nice": { primary: "#cc0000", secondary: "#121417", accent: "#fcf9f2", text: "#fcf9f2", pattern: "stripes" }
   };
-
   const NATION_KITS = {
     "egypt": { primary: "#c81d25", secondary: "#fcf9f2", accent: "#121417", text: "#fcf9f2", pattern: "tricolor-chest" },
     "brazil": { primary: "#facc15", secondary: "#009c3b", accent: "#002776", text: "#121417", pattern: "trim" },
@@ -126,34 +119,17 @@
     "angola": { primary: "#c81d25", secondary: "#121417", accent: "#eab308", text: "#fcf9f2", pattern: "half" },
     "burkina faso": { primary: "#047857", secondary: "#c81d25", accent: "#eab308", text: "#fcf9f2", pattern: "trim" },
     "liberia": { primary: "#1b499b", secondary: "#c81d25", accent: "#fcf9f2", text: "#fcf9f2", pattern: "trim" },
-    "palestine": { primary: "#fcf9f2", secondary: "#006233", accent: "#c81d25", text: "#121417", pattern: "tricolor-chest" },
+    "palestine": { primary: "#fcf9f2", secondary: "#006233", accent: "#c81d25", text: "#121417", pattern: "tricolor-chest" }
   };
-
   function normalizeKey(str) {
-    return String(str || "")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[-_]/g, " ")
-      .replace(/\blegends?\b/g, "")
-      .replace(/\b(fc|sc|cf|afc)\b/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
+    return String(str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[-_]/g, " ").replace(/\blegends?\b/g, "").replace(/\b(fc|sc|cf|afc)\b/g, "").replace(/\s+/g, " ").trim();
   }
-
   function escapeXml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
-
   function resolveKit(club, nation, teamIdx) {
     const rawClub = normalizeKey(club);
     const rawNation = normalizeKey(nation);
-
     if (rawClub && CLUB_KITS[rawClub]) {
       return CLUB_KITS[rawClub];
     }
@@ -168,11 +144,9 @@
     }
     return { primary: "#3b4048", secondary: "#121417", accent: "#eab308", text: "#fcf9f2", pattern: "solid" };
   }
-
   function renderPatternMarkup(kit) {
     const s = kit.secondary;
     const a = kit.accent;
-
     switch (kit.pattern) {
       case "stripes":
         return `
@@ -187,7 +161,6 @@
           <rect x="9.8" y="29.5" width="20.4" height="4.2" fill="${s}" />
         `;
       case "twin-band":
-        // Classic Zamalek white jersey with twin crimson chest bands
         return `
           <rect x="9.8" y="16.2" width="20.4" height="3.2" fill="${s}" />
           <rect x="9.8" y="21.2" width="20.4" height="3.2" fill="${s}" />
@@ -218,57 +191,24 @@
         return "";
     }
   }
-
   function renderKitSvg(club, nation, teamIdx, initials) {
     const kit = resolveKit(club, nation, teamIdx);
     const label = escapeXml(String(initials || "?").trim().slice(0, 2).toUpperCase());
     const isSleeves = kit.pattern === "sleeves";
     const sleeveFill = isSleeves ? kit.secondary : kit.primary;
     const cuffFill = isSleeves ? kit.primary : kit.secondary;
-    const needsPill =
-      kit.pattern === "stripes" ||
-      kit.pattern === "hoops" ||
-      kit.pattern === "twin-band" ||
-      kit.pattern === "tricolor-chest" ||
-      kit.pattern === "center-stripe" ||
-      kit.pattern === "sash" ||
-      kit.pattern === "half";
-
+    const needsPill = kit.pattern === "stripes" || kit.pattern === "hoops" || kit.pattern === "twin-band" || kit.pattern === "tricolor-chest" || kit.pattern === "center-stripe" || kit.pattern === "sash" || kit.pattern === "half";
     const patternSvg = renderPatternMarkup(kit);
     const textFill = needsPill ? "#121417" : kit.text;
-    const badgePill = needsPill
-      ? `<rect x="12.5" y="16.5" width="15" height="11" rx="2.4" fill="#fcf9f2" fill-opacity="0.93" stroke="#121417" stroke-width="1" />`
-      : "";
+    const badgePill = needsPill ? `<rect x="12.5" y="16.5" width="15" height="11" rx="2.4" fill="#fcf9f2" fill-opacity="0.93" stroke="#121417" stroke-width="1" />` : "";
     const fontSize = label.length > 1 ? "9.2" : "10.5";
-
     const ariaLabel = escapeXml(club || nation || "Team kit");
-
-    return (
-      `<svg class="kit-svg" viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="${ariaLabel}" xmlns="http://www.w3.org/2000/svg">` +
-      // Left & right sleeves
-      `<path d="M10.4 7.8 L3.2 12.6 L6.2 18.8 L10.2 16.4 Z" fill="${sleeveFill}" stroke="#121417" stroke-width="1.35" stroke-linejoin="round" />` +
-      `<path d="M29.6 7.8 L36.8 12.6 L33.8 18.8 L29.8 16.4 Z" fill="${sleeveFill}" stroke="#121417" stroke-width="1.35" stroke-linejoin="round" />` +
-      // Sleeve cuffs
-      `<path d="M3.2 12.6 L6.2 18.8 L7.8 17.8 L4.9 11.7 Z" fill="${cuffFill}" opacity="0.92" />` +
-      `<path d="M36.8 12.6 L33.8 18.8 L32.2 17.8 L35.1 11.7 Z" fill="${cuffFill}" opacity="0.92" />` +
-      // Main torso base
-      `<path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" fill="${kit.primary}" />` +
-      // Pattern overlays clipped manually inside torso bounds [10..30] x [6.5..35.6]
-      patternSvg +
-      // Clean outer torso outline on top of patterns
-      `<path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" fill="none" stroke="#121417" stroke-width="1.45" stroke-linejoin="round" />` +
-      // Crew collar trim
-      `<path d="M14.8 5.5 Q20 11.2 25.2 5.5" fill="none" stroke="${kit.accent}" stroke-width="1.9" stroke-linecap="round" />` +
-      `<path d="M15.2 5.4 Q20 9.8 24.8 5.4" fill="none" stroke="#121417" stroke-width="1" stroke-linecap="round" />` +
-      // Readable centered initials
-      badgePill +
-      `<text x="20" y="22.4" text-anchor="middle" dominant-baseline="central" fill="${textFill}" font-family="Alexandria, 'IBM Plex Sans Arabic', 'JetBrains Mono', system-ui, sans-serif" font-weight="800" font-size="${fontSize}" letter-spacing="-0.3">${label}</text>` +
-      `</svg>`
-    );
+    const clipId = `kit-torso-${escapeXml(String(club || nation || "t").replace(/[^a-z0-9]/gi, "").slice(0, 12))}-${teamIdx || 0}`;
+    return `<svg class="kit-svg" viewBox="0 0 40 40" width="100%" height="100%" role="img" aria-label="${ariaLabel}" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="${clipId}"><path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" /></clipPath></defs><path d="M10.4 7.8 L3.2 12.6 L6.2 18.8 L10.2 16.4 Z" fill="${sleeveFill}" stroke="#121417" stroke-width="1.35" stroke-linejoin="round" /><path d="M29.6 7.8 L36.8 12.6 L33.8 18.8 L29.8 16.4 Z" fill="${sleeveFill}" stroke="#121417" stroke-width="1.35" stroke-linejoin="round" /><path d="M3.2 12.6 L6.2 18.8 L7.8 17.8 L4.9 11.7 Z" fill="${cuffFill}" opacity="0.92" /><path d="M36.8 12.6 L33.8 18.8 L32.2 17.8 L35.1 11.7 Z" fill="${cuffFill}" opacity="0.92" /><path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" fill="${kit.primary}" /><g clip-path="url(#${clipId})">${patternSvg}</g><path d="M10.2 6.8 L15.2 5.4 L20 8.6 L24.8 5.4 L29.8 6.8 L30.2 35.6 L9.8 35.6 Z" fill="none" stroke="#121417" stroke-width="1.45" stroke-linejoin="round" /><path d="M14.8 5.5 Q20 11.2 25.2 5.5" fill="none" stroke="${kit.accent}" stroke-width="1.9" stroke-linecap="round" /><path d="M15.2 5.4 Q20 9.8 24.8 5.4" fill="none" stroke="#121417" stroke-width="1" stroke-linecap="round" />` + // Readable centered initials
+    badgePill + `<text x="20" y="22.4" text-anchor="middle" dominant-baseline="central" fill="${textFill}" font-family="Alexandria, 'IBM Plex Sans Arabic', 'JetBrains Mono', system-ui, sans-serif" font-weight="800" font-size="${fontSize}" letter-spacing="-0.3">${label}</text></svg>`;
   }
-
   window.ElTashkeelaKits = {
     resolveKit,
-    renderKitSvg,
+    renderKitSvg
   };
 })();

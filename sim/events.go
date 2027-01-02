@@ -9,38 +9,61 @@ import (
 
 // matchEventContext captures post-match facts purely deterministically without touching any RNG stream.
 type matchEventContext struct {
-	Seed            int64
-	GameNumber      int
-	NumGames        int
-	DynamicElo      bool
-	TeamA           ResolvedTeam
-	TeamB           ResolvedTeam
-	ScoreA          int
-	ScoreB          int
-	EloABefore      float64
-	EloBBefore      float64
-	EloAAfter       float64
-	EloBAfter       float64
-	EloWindowDeltaA float64 // liveEloA(g) - liveEloA(max(0, g-6))
-	HasEloWindow    bool
-	SavesA          int
-	SavesB          int
-	BigSavesA       int
-	BigSavesB       int
-	GKNameA         string
-	GKNameB         string
-	GKSwingHotHand  bool
-	GKSwingTeam     int // -1 if none
-	PrevLeadTeam    int // -1 tied, 0 A, 1 B
-	NewLeadTeam     int
-	PrevStreakTeam  int
-	PrevStreakCount int
-	NewStreakTeam   int
-	NewStreakCount  int
-	CSStreakA       int // consecutive clean sheets for A including this game
-	CSStreakB       int // consecutive clean sheets for B including this game
-	Goals           []GoalEvent
-	Incidents       []MatchIncident
+	Seed                int64
+	GameNumber          int
+	NumGames            int
+	DynamicElo          bool
+	TeamA               ResolvedTeam
+	TeamB               ResolvedTeam
+	TacticA             string
+	TacticB             string
+	ScoreA              int
+	ScoreB              int
+	XGA                 float64
+	XGB                 float64
+	HalftimeXGA         float64
+	HalftimeXGB         float64
+	Shootout            *PenaltyShootout
+	EloABefore          float64
+	EloBBefore          float64
+	EloAAfter           float64
+	EloBAfter           float64
+	EloWindowDeltaA     float64 // liveEloA(g) - liveEloA(max(0, g-6))
+	HasEloWindow        bool
+	SavesA              int
+	SavesB              int
+	BigSavesA           int
+	BigSavesB           int
+	GKNameA             string
+	GKNameB             string
+	CaptainImpactA      int // +1 inspired, -1 buried, 0 steady
+	CaptainImpactB      int
+	CaptainNameA        string
+	CaptainNameB        string
+	GKSwingHotHand      bool
+	GKSwingTeam         int // -1 if none
+	PrevLeadTeam        int // -1 tied, 0 A, 1 B
+	NewLeadTeam         int
+	PrevStreakTeam      int
+	PrevStreakCount     int
+	NewStreakTeam       int
+	NewStreakCount      int
+	CSStreakA           int // consecutive clean sheets for A including this game
+	CSStreakB           int // consecutive clean sheets for B including this game
+	EndStaminaA         float64
+	EndStaminaB         float64
+	ConcededLateGassedA int
+	ConcededLateGassedB int
+	ScoredLateFreshA    int
+	ScoredLateFreshB    int
+	DuelWinnerTeam      int // -1 if none, 0 = A, 1 = B
+	DuelAttacker        string
+	DuelDefender        string
+	DuelLaneEn          string
+	DuelLaneAr          string
+	DuelEdge            int
+	Goals               []GoalEvent
+	Incidents           []MatchIncident
 }
 
 // matchDramaAnalysis summarizes chronological goal/lead progression for a single match.
@@ -263,6 +286,8 @@ func scoreAftermathEnAr(teamIdx, scoreA, scoreB int) (won bool, drew bool, score
 func cardPriority(c SeriesEventCard) int {
 	base := c.Severity * 100
 	switch c.Kind {
+	case "penalty_shootout":
+		return base + 30
 	case "hat_trick":
 		return base + 28
 	case "late_winner":
@@ -271,11 +296,19 @@ func cardPriority(c SeriesEventCard) int {
 		return base + 25
 	case "momentum_switch":
 		return base + 24
+	case "second_half_surge":
+		return base + 23
 	case "penalty_saved":
 		return base + 22
 	case "red_card":
 		return base + 20
+	case "captain_inspires":
+		return base + 19
+	case "captain_buried":
+		return base + 19
 	case "chaos_thriller":
+		return base + 18
+	case "legs_gone", "iron_lungs", "duel_winner":
 		return base + 18
 	case "win_streak":
 		return base + 16
@@ -290,6 +323,8 @@ func cardPriority(c SeriesEventCard) int {
 			return base + 17
 		}
 		return base + 6
+	case "goal":
+		return base + 12
 	case "upset":
 		return base + 13
 	case "chem_clash":
@@ -303,25 +338,51 @@ func cardPriority(c SeriesEventCard) int {
 	}
 }
 
+func scoreAtMinute(goals []GoalEvent, minute int) (int, int) {
+	a, b := 0, 0
+	for _, g := range goals {
+		if g.Minute <= minute {
+			if g.TeamIndex == 0 {
+				a++
+			} else {
+				b++
+			}
+		}
+	}
+	return a, b
+}
+
 // collectMatchEventCards builds all deterministic event cards triggered by game g.
 // Callers track lastEloSwingGame so Elo-swing momentum cards don't spam adjacent games.
 func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, lastEloSwingGame *int) []SeriesEventCard {
-	cards := make([]SeriesEventCard, 0, 6)
+	cards := make([]SeriesEventCard, 0, 12)
 	tA, tB := ctx.TeamA, ctx.TeamB
 	scoreStr := fmt.Sprintf("%d–%d", ctx.ScoreA, ctx.ScoreB)
+	isSingle := ctx.NumGames <= 1
 
 	add := func(kind, category string, severity, teamIdx, minute int, titleEn, titleAr, detailEn, detailAr, tagEn, tagAr string) {
-		id := fmt.Sprintf("g%d-%s-%d-%d", ctx.GameNumber, kind, minute, len(cards))
+		effMin := minute
+		cardScoreA, cardScoreB := ctx.ScoreA, ctx.ScoreB
+		if isSingle {
+			if effMin <= 0 {
+				// Full-time summary cards must NEVER trigger at 1' before halftime.
+				effMin = 90
+			}
+			if effMin < 90 {
+				cardScoreA, cardScoreB = scoreAtMinute(ctx.Goals, effMin)
+			}
+		}
+		id := fmt.Sprintf("g%d-%s-%d-%d", ctx.GameNumber, kind, effMin, len(cards))
 		cards = append(cards, SeriesEventCard{
 			ID:         id,
 			GameNumber: ctx.GameNumber,
-			Minute:     minute,
+			Minute:     effMin,
 			Kind:       kind,
 			Category:   category,
 			Severity:   severity,
 			TeamIndex:  teamIdx,
-			ScoreA:     ctx.ScoreA,
-			ScoreB:     ctx.ScoreB,
+			ScoreA:     cardScoreA,
+			ScoreB:     cardScoreB,
 			TitleEn:    titleEn,
 			TitleAr:    titleAr,
 			DetailEn:   detailEn,
@@ -373,8 +434,8 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			"win_streak", "momentum", sev, ctx.NewStreakTeam, 0,
 			fmt.Sprintf("%d Straight Wins! %s", ctx.NewStreakCount, name),
 			fmt.Sprintf("%d انتصارات متتالية! %s", ctx.NewStreakCount, name),
-			fmt.Sprintf("%s are flying — %d wins in a row capped by a %s result", name, ctx.NewStreakCount, scoreStr),
-			fmt.Sprintf("%s مولّع نار — %d فوز ورا بعض آخرهم بنتيجة %s", name, ctx.NewStreakCount, scoreStr),
+			fmt.Sprintf("%s are flying · %d wins in a row capped by a %s result", name, ctx.NewStreakCount, scoreStr),
+			fmt.Sprintf("%s مولّع نار · %d فوز ورا بعض آخرهم بنتيجة %s", name, ctx.NewStreakCount, scoreStr),
 			"STREAK", "سلسلة",
 		)
 	}
@@ -436,25 +497,32 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 
 		switch inc.Kind {
 		case "red_card":
-			won, drew, sc := scoreAftermathEnAr(inc.TeamIndex, ctx.ScoreA, ctx.ScoreB)
-			concededAfter := drama.ConcededAfterRedA
-			if inc.TeamIndex == 1 {
-				concededAfter = drama.ConcededAfterRedB
-			}
 			var detailEn, detailAr string
-			switch {
-			case won:
-				detailEn = fmt.Sprintf("%s sent off at %d' — %s pulled off a 10-man victory (%s)!", inc.PlayerName, inc.Minute, tName, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — بطولة خارقة! %s صمد بـ ١٠ لاعبين وكسب (%s)!", inc.PlayerName, inc.Minute, tName, sc)
-			case drew:
-				detailEn = fmt.Sprintf("%s sent off at %d' — 10-man %s held on for a gritty draw (%s)", inc.PlayerName, inc.Minute, tName, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — %s خرج بتعادل بطولي بـ ١٠ لاعبين (%s)", inc.PlayerName, inc.Minute, tName, sc)
-			case concededAfter >= 2:
-				detailEn = fmt.Sprintf("%s sent off at %d' — collapse after the red (%d conceded, %s FT)", inc.PlayerName, inc.Minute, concededAfter, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — انهيار بعد الطرد (استقبلوا %d أهداف بعده، %s)", inc.PlayerName, inc.Minute, concededAfter, sc)
-			default:
-				detailEn = fmt.Sprintf("%s sent off at %d' — down to 10, %s fell %s", inc.PlayerName, inc.Minute, tName, sc)
-				detailAr = fmt.Sprintf("طرد %s د%d — النقص العددي أنهك %s وخسروا (%s)", inc.PlayerName, inc.Minute, tName, sc)
+			if isSingle {
+				rA, rB := scoreAtMinute(ctx.Goals, inc.Minute)
+				liveSc := fmt.Sprintf("%d–%d", rA, rB)
+				detailEn = fmt.Sprintf("%s sent off at %d'! %s reduced to 10 men (%s)", inc.PlayerName, inc.Minute, tName, liveSc)
+				detailAr = fmt.Sprintf("طرد مباشر لـ %s في د%d! %s بيكمل بـ ١٠ لاعيبة (%s)", inc.PlayerName, inc.Minute, tName, liveSc)
+			} else {
+				won, drew, sc := scoreAftermathEnAr(inc.TeamIndex, ctx.ScoreA, ctx.ScoreB)
+				concededAfter := drama.ConcededAfterRedA
+				if inc.TeamIndex == 1 {
+					concededAfter = drama.ConcededAfterRedB
+				}
+				switch {
+				case won:
+					detailEn = fmt.Sprintf("%s sent off at %d' · %s pulled off a 10-man victory (%s)!", inc.PlayerName, inc.Minute, tName, sc)
+					detailAr = fmt.Sprintf("طرد %s د%d · بطولة خارقة! %s صمد بـ ١٠ لاعبين وكسب (%s)!", inc.PlayerName, inc.Minute, tName, sc)
+				case drew:
+					detailEn = fmt.Sprintf("%s sent off at %d' · 10-man %s held on for a gritty draw (%s)", inc.PlayerName, inc.Minute, tName, sc)
+					detailAr = fmt.Sprintf("طرد %s د%d · %s خرج بتعادل بطولي بـ ١٠ لاعبين (%s)", inc.PlayerName, inc.Minute, tName, sc)
+				case concededAfter >= 2:
+					detailEn = fmt.Sprintf("%s sent off at %d' · collapse after the red (%d conceded, %s FT)", inc.PlayerName, inc.Minute, concededAfter, sc)
+					detailAr = fmt.Sprintf("طرد %s د%d · انهيار بعد الطرد (استقبلوا %d أهداف بعده، %s)", inc.PlayerName, inc.Minute, concededAfter, sc)
+				default:
+					detailEn = fmt.Sprintf("%s sent off at %d' · down to 10, %s fell %s", inc.PlayerName, inc.Minute, tName, sc)
+					detailAr = fmt.Sprintf("طرد %s د%d · النقص العددي أنهك %s وخسروا (%s)", inc.PlayerName, inc.Minute, tName, sc)
+				}
 			}
 			add(
 				"red_card", "chaos", 3, inc.TeamIndex, inc.Minute,
@@ -469,14 +537,19 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			if taker == "" {
 				taker = tName + " taker"
 			}
+			penScoreStr := scoreStr
+			if isSingle {
+				rA, rB := scoreAtMinute(ctx.Goals, inc.Minute)
+				penScoreStr = fmt.Sprintf("%d–%d", rA, rB)
+			}
 			switch inc.Outcome {
 			case "saved":
 				add(
 					"penalty_saved", "chaos", 3, oppIdx, inc.Minute,
 					fmt.Sprintf("Penalty Saved! %s", oppGK),
 					fmt.Sprintf("صد ركلة جزاء! %s", oppGK),
-					fmt.Sprintf("%s guessed right at %d' to deny %s from the spot (%s)", oppGK, inc.Minute, taker, scoreStr),
-					fmt.Sprintf("%s تألق في د%d وتصدى لركلة جزاء %s ببراعة (%s)", oppGK, inc.Minute, taker, scoreStr),
+					fmt.Sprintf("%s guessed right at %d' to deny %s from the spot (%s)", oppGK, inc.Minute, taker, penScoreStr),
+					fmt.Sprintf("%s تألق في د%d وتصدى لركلة جزاء %s ببراعة (%s)", oppGK, inc.Minute, taker, penScoreStr),
 					"PEN SAVED", "صد جزاء",
 				)
 			case "missed":
@@ -484,8 +557,8 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 					"penalty_missed", "chaos", 2, inc.TeamIndex, inc.Minute,
 					fmt.Sprintf("Penalty Missed! %s", taker),
 					fmt.Sprintf("ركلة جزاء ضائعة! %s", taker),
-					fmt.Sprintf("%s blazed a %d' penalty off target for %s (%s)", taker, inc.Minute, tName, scoreStr),
-					fmt.Sprintf("%s أضاع ركلة جزاء لـ %s وأطاح بها برّه في د%d (%s)", taker, tName, inc.Minute, scoreStr),
+					fmt.Sprintf("%s blazed a %d' penalty off target for %s (%s)", taker, inc.Minute, tName, penScoreStr),
+					fmt.Sprintf("%s أضاع ركلة جزاء لـ %s وأطاح بها برّه في د%d (%s)", taker, tName, inc.Minute, penScoreStr),
 					"PEN MISSED", "ضاعت",
 				)
 			case "scored":
@@ -494,8 +567,8 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 						"penalty_goal", "goals", 2, inc.TeamIndex, inc.Minute,
 						fmt.Sprintf("Clutch Penalty! %s (%d')", taker, inc.Minute),
 						fmt.Sprintf("جزائية قاتلة! %s (د%d)", taker, inc.Minute),
-						fmt.Sprintf("%s kept ice-cold from the spot at %d' for %s (%s)", taker, inc.Minute, tName, scoreStr),
-						fmt.Sprintf("%s نفّذ ركلة الجزاء ببرود أعصاب في د%d لصالح %s (%s)", taker, inc.Minute, tName, scoreStr),
+						fmt.Sprintf("%s kept ice-cold from the spot at %d' for %s (%s)", taker, inc.Minute, tName, penScoreStr),
+						fmt.Sprintf("%s نفّذ ركلة الجزاء ببرود أعصاب في د%d لصالح %s (%s)", taker, inc.Minute, tName, penScoreStr),
 						"PEN GOAL", "ركلة جزاء",
 					)
 				} else {
@@ -503,30 +576,39 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 						"penalty_goal", "goals", 2, inc.TeamIndex, inc.Minute,
 						fmt.Sprintf("Penalty Goal: %s (%d')", taker, inc.Minute),
 						fmt.Sprintf("هدف من جزاء: %s (د%d)", taker, inc.Minute),
-						fmt.Sprintf("%s buried a %d' penalty for %s (%s)", taker, inc.Minute, tName, scoreStr),
-						fmt.Sprintf("%s سجّل ركلة جزاء لصالح %s في د%d (%s)", taker, tName, inc.Minute, scoreStr),
+						fmt.Sprintf("%s buried a %d' penalty for %s (%s)", taker, inc.Minute, tName, penScoreStr),
+						fmt.Sprintf("%s سجّل ركلة جزاء لصالح %s في د%d (%s)", taker, tName, inc.Minute, penScoreStr),
 						"PEN GOAL", "ركلة جزاء",
 					)
 				}
 			}
 
 		case "injury":
-			won, drew, sc := scoreAftermathEnAr(inc.TeamIndex, ctx.ScoreA, ctx.ScoreB)
-			afterEn := fmt.Sprintf("and %s lost %s", tName, sc)
-			afterAr := fmt.Sprintf("وخسر %s بعدها (%s)", tName, sc)
-			if won {
-				afterEn = fmt.Sprintf("but %s still won %s", tName, sc)
-				afterAr = fmt.Sprintf("لكن %s كسب برضو (%s)", tName, sc)
-			} else if drew {
-				afterEn = fmt.Sprintf("and %s salvaged a %s draw", tName, sc)
-				afterAr = fmt.Sprintf("وخرج %s بتعادل (%s)", tName, sc)
+			var injEn, injAr string
+			if isSingle {
+				rA, rB := scoreAtMinute(ctx.Goals, inc.Minute)
+				liveSc := fmt.Sprintf("%d–%d", rA, rB)
+				injEn = fmt.Sprintf("%s limped off injured at %d' · forced sub for %s (%s)", inc.PlayerName, inc.Minute, tName, liveSc)
+				injAr = fmt.Sprintf("إصابة %s في د%d · تبديل اضطراري لـ %s (%s)", inc.PlayerName, inc.Minute, tName, liveSc)
+			} else {
+				won, drew, sc := scoreAftermathEnAr(inc.TeamIndex, ctx.ScoreA, ctx.ScoreB)
+				afterEn := fmt.Sprintf("and %s lost %s", tName, sc)
+				afterAr := fmt.Sprintf("وخسر %s بعدها (%s)", tName, sc)
+				if won {
+					afterEn = fmt.Sprintf("but %s still won %s", tName, sc)
+					afterAr = fmt.Sprintf("لكن %s كسب برضو (%s)", tName, sc)
+				} else if drew {
+					afterEn = fmt.Sprintf("and %s salvaged a %s draw", tName, sc)
+					afterAr = fmt.Sprintf("وخرج %s بتعادل (%s)", tName, sc)
+				}
+				injEn = fmt.Sprintf("%s limped off injured at %d', %s", inc.PlayerName, inc.Minute, afterEn)
+				injAr = fmt.Sprintf("إصابة %s في د%d، %s", inc.PlayerName, inc.Minute, afterAr)
 			}
 			add(
 				"injury", "chaos", 2, inc.TeamIndex, inc.Minute,
 				fmt.Sprintf("Forced Sub: %s (%d')", inc.PlayerName, inc.Minute),
 				fmt.Sprintf("تبديل اضطراري: %s (د%d)", inc.PlayerName, inc.Minute),
-				fmt.Sprintf("%s limped off injured at %d', %s", inc.PlayerName, inc.Minute, afterEn),
-				fmt.Sprintf("إصابة %s في د%d، %s", inc.PlayerName, inc.Minute, afterAr),
+				injEn, injAr,
 				"INJURY", "إصابة",
 			)
 
@@ -545,8 +627,13 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 				if gkSaves == 1 {
 					saveWordAr = "تصدي"
 				}
+				gkMin := inc.Minute
+				if isSingle {
+					// Surface GK brick-wall summary late so it doesn't spoil final save/score counts at 1'.
+					gkMin = 84
+				}
 				add(
-					"gk_masterclass", "chaos", 2, inc.TeamIndex, inc.Minute,
+					"gk_masterclass", "chaos", 2, inc.TeamIndex, gkMin,
 					fmt.Sprintf("Brick Wall! %s", inc.PlayerName),
 					fmt.Sprintf("حيطة سد! %s", inc.PlayerName),
 					fmt.Sprintf("%s caught fire in goal for %s (%d %s, %s)", inc.PlayerName, tName, gkSaves, saveWord, scoreStr),
@@ -670,7 +757,7 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			fmt.Sprintf("%d Straight Clean Sheets! %s", ctx.CSStreakA, tA.Name),
 			fmt.Sprintf("%d كلين شيت متتالي! %s", ctx.CSStreakA, tA.Name),
 			fmt.Sprintf("%s kept the back door shut for %d consecutive games", tA.Name, ctx.CSStreakA),
-			fmt.Sprintf("دفاع %s قافل الباب بالضبّة — %d ماتشات بدون أهداف في مرماهم", tA.Name, ctx.CSStreakA),
+			fmt.Sprintf("دفاع %s قافل الباب بالضبّة · %d ماتشات بدون أهداف في مرماهم", tA.Name, ctx.CSStreakA),
 			"SHUTOUT", "كلين شيت",
 		)
 	}
@@ -680,7 +767,7 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 			fmt.Sprintf("%d Straight Clean Sheets! %s", ctx.CSStreakB, tB.Name),
 			fmt.Sprintf("%d كلين شيت متتالي! %s", ctx.CSStreakB, tB.Name),
 			fmt.Sprintf("%s kept the back door shut for %d consecutive games", tB.Name, ctx.CSStreakB),
-			fmt.Sprintf("دفاع %s قافل الباب بالضبّة — %d ماتشات بدون أهداف في مرماهم", tB.Name, ctx.CSStreakB),
+			fmt.Sprintf("دفاع %s قافل الباب بالضبّة · %d ماتشات بدون أهداف في مرماهم", tB.Name, ctx.CSStreakB),
 			"SHUTOUT", "كلين شيت",
 		)
 	}
@@ -726,6 +813,355 @@ func collectMatchEventCards(ctx matchEventContext, drama matchDramaAnalysis, las
 				fmt.Sprintf("%s ATT Chem (%d) carved up %s DEF Chem (%d) for %d goals (%s)", tB.Name, tB.Ratings.AttChem, tA.Name, tA.Ratings.DefChem, ctx.ScoreB, scoreStr),
 				fmt.Sprintf("تناغم هجوم %s (%d) فتح شوارع في دفاع %s (%d) وسجّلوا %d أهداف (%s)", tB.Name, tB.Ratings.AttChem, tA.Name, tA.Ratings.DefChem, ctx.ScoreB, scoreStr),
 				"CHEM EDGE", "تناغم هجومي",
+			)
+		}
+	}
+
+	// 12b. chem_link payoff: highlight goals created by a Club+Country (+7) or Club/Country (+3) teammate link.
+	var chemGoals []GoalEvent
+	for _, g := range ctx.Goals {
+		if g.ChemLinkBonus >= 3 && g.AssistName != "" {
+			chemGoals = append(chemGoals, g)
+		}
+	}
+	if len(chemGoals) > 0 {
+		// Prefer +7 Club & Country links before +3 links while preserving minute order
+		sort.SliceStable(chemGoals, func(i, j int) bool {
+			if chemGoals[i].ChemLinkBonus != chemGoals[j].ChemLinkBonus {
+				return chemGoals[i].ChemLinkBonus > chemGoals[j].ChemLinkBonus
+			}
+			return chemGoals[i].Minute < chemGoals[j].Minute
+		})
+		maxChemCards := 1
+		if ctx.NumGames <= 3 {
+			maxChemCards = 2
+		}
+		for idx, g := range chemGoals {
+			if idx >= maxChemCards {
+				break
+			}
+			var badgeEn, badgeAr, tagEn, tagAr string
+			sev := 2
+			switch g.ChemLinkKind {
+			case "perfect":
+				badgeEn = "⚡ Club & Country Link (+7)!"
+				badgeAr = "⚡ رابط نادي ومنتخب (+٧)!"
+				tagEn = "CHEM +7"
+				tagAr = "تناغم +٧"
+				sev = 3
+			case "club":
+				badgeEn = "⚡ Club Link (+3)!"
+				badgeAr = "⚡ رابط النادي (+٣)!"
+				tagEn = "CHEM +3"
+				tagAr = "تناغم +٣"
+			default:
+				badgeEn = "⚡ Country Link (+3)!"
+				badgeAr = "⚡ رابط المنتخب (+٣)!"
+				tagEn = "CHEM +3"
+				tagAr = "تناغم +٣"
+			}
+			linkSuffix := ""
+			if g.ChemLinkLabel != "" {
+				linkSuffix = fmt.Sprintf(" (%s)", g.ChemLinkLabel)
+			}
+			chemSc := scoreStr
+			if isSingle {
+				rA, rB := scoreAtMinute(ctx.Goals, g.Minute)
+				chemSc = fmt.Sprintf("%d–%d", rA, rB)
+			}
+			add(
+				"chem_clash", "goals", sev, g.TeamIndex, g.Minute,
+				fmt.Sprintf("%s + %s (%d')", g.AssistName, g.ScorerName, g.Minute),
+				fmt.Sprintf("%s + %s (د%d)", g.AssistName, g.ScorerName, g.Minute),
+				fmt.Sprintf("%s linked up with %s%s for a clinical finish at %d' (%s)!", g.AssistName, g.ScorerName, linkSuffix, g.Minute, chemSc),
+				fmt.Sprintf("%s عمل أسيست عالمي لـ %s%s بتفاهم التناغم في د%d (%s)!", g.AssistName, g.ScorerName, linkSuffix, g.Minute, chemSc),
+				tagEn, tagAr,
+			)
+			if len(cards) > 0 {
+				cards[len(cards)-1].ChemBadgeEn = badgeEn
+				cards[len(cards)-1].ChemBadgeAr = badgeAr
+				cards[len(cards)-1].ChemKind = g.ChemLinkKind
+			}
+		}
+	}
+
+	// 13. tactical_masterclass: managerial stance decisively wins its RPS counter matchup.
+	if ctx.TacticA != "" && ctx.TacticB != "" && ctx.TacticA != ctx.TacticB {
+		modA := computeTacticalModifiers(ctx.TacticA, ctx.TacticB)
+		modB := computeTacticalModifiers(ctx.TacticB, ctx.TacticA)
+		if modA.matchupEdge >= 1.5 && ctx.ScoreA > ctx.ScoreB && (ctx.ScoreA-ctx.ScoreB >= 2 || (ctx.TacticA == TacticParkTheBus && ctx.ScoreB == 0)) {
+			add(
+				"tactical_masterclass", "momentum", 2, 0, 0,
+				fmt.Sprintf("Tactical Masterclass! %s", tA.Name),
+				fmt.Sprintf("درس تكتيكي! %s", tA.Name),
+				fmt.Sprintf("%s's %s outsmarted %s's %s (%s)", tA.Name, tacticalLabelEn(ctx.TacticA), tB.Name, tacticalLabelEn(ctx.TacticB), scoreStr),
+				fmt.Sprintf("خطة %s (%s) تفوّقت على %s (%s) بنتيجة %s", tA.Name, tacticalLabelAr(ctx.TacticA), tB.Name, tacticalLabelAr(ctx.TacticB), scoreStr),
+				"TACTICS", "تكتيك",
+			)
+		} else if modB.matchupEdge >= 1.5 && ctx.ScoreB > ctx.ScoreA && (ctx.ScoreB-ctx.ScoreA >= 2 || (ctx.TacticB == TacticParkTheBus && ctx.ScoreA == 0)) {
+			add(
+				"tactical_masterclass", "momentum", 2, 1, 0,
+				fmt.Sprintf("Tactical Masterclass! %s", tB.Name),
+				fmt.Sprintf("درس تكتيكي! %s", tB.Name),
+				fmt.Sprintf("%s's %s outsmarted %s's %s (%s)", tB.Name, tacticalLabelEn(ctx.TacticB), tA.Name, tacticalLabelEn(ctx.TacticA), scoreStr),
+				fmt.Sprintf("خطة %s (%s) تفوّقت على %s (%s) بنتيجة %s", tB.Name, tacticalLabelAr(ctx.TacticB), tA.Name, tacticalLabelAr(ctx.TacticA), scoreStr),
+				"TACTICS", "تكتيك",
+			)
+		}
+	}
+
+	// 14. captain_inspires / captain_buried: captain leadership spotlight when outcome matches roll.
+	for tIdx := 0; tIdx < 2; tIdx++ {
+		capImpact := ctx.CaptainImpactA
+		capName := ctx.CaptainNameA
+		goalsFor := ctx.ScoreA
+		won := ctx.ScoreA > ctx.ScoreB
+		lost := ctx.ScoreA < ctx.ScoreB
+		drew := ctx.ScoreA == ctx.ScoreB
+		if tIdx == 1 {
+			capImpact = ctx.CaptainImpactB
+			capName = ctx.CaptainNameB
+			goalsFor = ctx.ScoreB
+			won = ctx.ScoreB > ctx.ScoreA
+			lost = ctx.ScoreB < ctx.ScoreA
+		}
+		tName := teamNameForIdx(tA, tB, tIdx)
+		if capName == "" {
+			capName = tName + " Captain"
+		}
+		if capImpact == 1 && (won || (drew && goalsFor >= 2) || isSingle) {
+			detailEn := fmt.Sprintf("%s wore the armband for %s and inspired a %s victory", capName, tName, scoreStr)
+			detailAr := fmt.Sprintf("%s لبس شارة القيادة وقاد %s لفوز مستحق (%s)", capName, tName, scoreStr)
+			if isSingle {
+				detailEn = fmt.Sprintf("%s sets the tone early with vocal armband leadership for %s!", capName, tName)
+				detailAr = fmt.Sprintf("%s بيشعل الملعب من البداية بروح شارة القيادة مع %s!", capName, tName)
+			} else if drew {
+				detailEn = fmt.Sprintf("%s wore the armband for %s and inspired a thrilling %s draw", capName, tName, scoreStr)
+				detailAr = fmt.Sprintf("%s لبس شارة القيادة وأشعل %s في تعادل مثير (%s)", capName, tName, scoreStr)
+			}
+			add(
+				"captain_inspires", "momentum", 2, tIdx, 1,
+				"Captain Leads by Example!",
+				"الكابتن يشعل الملعب!",
+				detailEn, detailAr,
+				"CAPTAIN (C)", "كابتن (C)",
+			)
+		} else if capImpact == -1 && (lost || isSingle) {
+			buriedMin := 1
+			detailEn := fmt.Sprintf("%s went missing under pressure as %s fell %s", capName, tName, scoreStr)
+			detailAr := fmt.Sprintf("%s اختفى تحت الضغط و%s خسر الماتش (%s)", capName, tName, scoreStr)
+			if isSingle {
+				buriedMin = 36
+				detailEn = fmt.Sprintf("%s looks rattled under heavy pressing · %s need more from their captain", capName, tName)
+				detailAr = fmt.Sprintf("%s اتهز تحت الضغط العالي · %s محتاجين قائدهم يفوق بسرعة", capName, tName)
+			}
+			add(
+				"captain_buried", "chaos", 2, tIdx, buriedMin,
+				"Captain Ghosts the Match!",
+				"الكابتن ضيّع الفريق!",
+				detailEn, detailAr,
+				"GHOST (C)", "اختفى (C)",
+			)
+		}
+	}
+
+	// 15. legs_gone: team ran below 55% stamina after 65' and conceded late.
+	if ctx.ConcededLateGassedA > 0 {
+		sev := 2
+		if ctx.ConcededLateGassedA >= 2 {
+			sev = 3
+		}
+		stamPct := int(math.Round(ctx.EndStaminaA))
+		gWordEn := "goal"
+		gWordAr := "جول"
+		if ctx.ConcededLateGassedA > 1 {
+			gWordEn = "goals"
+			gWordAr = "أجوال"
+		}
+		add(
+			"legs_gone", "chaos", sev, 0, 78,
+			fmt.Sprintf("Gassed Out! 🥵 %s collapse late", tA.Name),
+			fmt.Sprintf("نَفَسهم اتقطع! 🥵 %s انهاروا في الآخر", tA.Name),
+			fmt.Sprintf("%s ran dry (%d%% left) and conceded %d late %s after 65' (%s)", tA.Name, stamPct, ctx.ConcededLateGassedA, gWordEn, scoreStr),
+			fmt.Sprintf("%s فطسوا بدنياً (%d%% بس) ودخل فيهم %d %s بعد الدقيقة ٦٥ (%s)", tA.Name, stamPct, ctx.ConcededLateGassedA, gWordAr, scoreStr),
+			"GASSED", "نَفَس مقطوع",
+		)
+	} else if ctx.ConcededLateGassedB > 0 {
+		sev := 2
+		if ctx.ConcededLateGassedB >= 2 {
+			sev = 3
+		}
+		stamPct := int(math.Round(ctx.EndStaminaB))
+		gWordEn := "goal"
+		gWordAr := "جول"
+		if ctx.ConcededLateGassedB > 1 {
+			gWordEn = "goals"
+			gWordAr = "أجوال"
+		}
+		add(
+			"legs_gone", "chaos", sev, 1, 78,
+			fmt.Sprintf("Gassed Out! 🥵 %s collapse late", tB.Name),
+			fmt.Sprintf("نَفَسهم اتقطع! 🥵 %s انهاروا في الآخر", tB.Name),
+			fmt.Sprintf("%s ran dry (%d%% left) and conceded %d late %s after 65' (%s)", tB.Name, stamPct, ctx.ConcededLateGassedB, gWordEn, scoreStr),
+			fmt.Sprintf("%s فطسوا بدنياً (%d%% بس) ودخل فيهم %d %s بعد الدقيقة ٦٥ (%s)", tB.Name, stamPct, ctx.ConcededLateGassedB, gWordAr, scoreStr),
+			"GASSED", "نَفَس مقطوع",
+		)
+	}
+
+	// 16. iron_lungs: fresh squad punished a gassed opponent late (65'+).
+	if ctx.ScoredLateFreshA > 0 {
+		stamPct := int(math.Round(ctx.EndStaminaA))
+		add(
+			"iron_lungs", "momentum", 2, 0, 80,
+			fmt.Sprintf("Iron Lungs! 🔋 %s outrun tired legs", tA.Name),
+			fmt.Sprintf("لياقة حديد! 🔋 %s خلّصوا الماتش جري", tA.Name),
+			fmt.Sprintf("Fresh legs (%d%% left) let %s punish gassed opponents after 65' (%s)", stamPct, tA.Name, scoreStr),
+			fmt.Sprintf("لياقة حديد (%d%% لسه) خلت %s يدوسوا عليهم بعد الدقيقة ٦٥ (%s)", stamPct, tA.Name, scoreStr),
+			"IRON LUNGS", "لياقة حديد",
+		)
+	} else if ctx.ScoredLateFreshB > 0 {
+		stamPct := int(math.Round(ctx.EndStaminaB))
+		add(
+			"iron_lungs", "momentum", 2, 1, 80,
+			fmt.Sprintf("Iron Lungs! 🔋 %s outrun tired legs", tB.Name),
+			fmt.Sprintf("لياقة حديد! 🔋 %s خلّصوا الماتش جري", tB.Name),
+			fmt.Sprintf("Fresh legs (%d%% left) let %s punish gassed opponents after 65' (%s)", stamPct, tB.Name, scoreStr),
+			fmt.Sprintf("لياقة حديد (%d%% لسه) خلت %s يدوسوا عليهم بعد الدقيقة ٦٥ (%s)", stamPct, tB.Name, scoreStr),
+			"IRON LUNGS", "لياقة حديد",
+		)
+	}
+
+	// 17. duel_winner: decisive positional 1v1 lane mismatch.
+	if (ctx.DuelWinnerTeam == 0 || ctx.DuelWinnerTeam == 1) && ctx.DuelAttacker != "" && ctx.DuelDefender != "" && ctx.DuelEdge >= 4 {
+		winName := teamNameForIdx(tA, tB, ctx.DuelWinnerTeam)
+		laneEn := ctx.DuelLaneEn
+		laneAr := ctx.DuelLaneAr
+		if laneEn == "" {
+			laneEn = "flank"
+		}
+		if laneAr == "" {
+			laneAr = "الجبهة"
+		}
+		add(
+			"duel_winner", "goals", 2, ctx.DuelWinnerTeam, 0,
+			fmt.Sprintf("1v1 Mismatch! 🔥 %s torched %s", ctx.DuelAttacker, ctx.DuelDefender),
+			fmt.Sprintf("عدّى منه بالراحة! 🔥 %s دوّخ %s", ctx.DuelAttacker, ctx.DuelDefender),
+			fmt.Sprintf("%s ruled the %s 1v1 against %s for %s (%s)", ctx.DuelAttacker, laneEn, ctx.DuelDefender, winName, scoreStr),
+			fmt.Sprintf("%s دوّخ %s طول الماتش في %s مع %s (%s)", ctx.DuelAttacker, ctx.DuelDefender, laneAr, winName, scoreStr),
+			"1V1 DUEL", "صراع ١×١",
+		)
+	}
+
+	// 18. Single-match broadcast completeness: guarantee EVERY goal (both 1st and 2nd half)
+	// renders a chronological feed card with exact running score, plus 2nd-half xG swings & shootout.
+	if isSingle {
+		coveredGoal := make(map[string]bool, len(cards))
+		for _, c := range cards {
+			if c.Kind == "penalty_goal" || c.Kind == "late_winner" || c.Kind == "chem_clash" {
+				coveredGoal[fmt.Sprintf("%d:%d", c.TeamIndex, c.Minute)] = true
+			}
+		}
+		sortedGoals := make([]GoalEvent, len(ctx.Goals))
+		copy(sortedGoals, ctx.Goals)
+		sort.SliceStable(sortedGoals, func(i, j int) bool {
+			return sortedGoals[i].Minute < sortedGoals[j].Minute
+		})
+		for _, g := range sortedGoals {
+			key := fmt.Sprintf("%d:%d", g.TeamIndex, g.Minute)
+			if coveredGoal[key] {
+				continue
+			}
+			coveredGoal[key] = true
+			rA, rB := scoreAtMinute(sortedGoals, g.Minute)
+			liveSc := fmt.Sprintf("%d–%d", rA, rB)
+			tName := teamNameForIdx(tA, tB, g.TeamIndex)
+			styleEn := ""
+			styleAr := ""
+			switch g.GoalType {
+			case "Header":
+				styleEn = " towering header"
+				styleAr = " برأسية رائعة"
+			case "Counter":
+				styleEn = " blistering counter-attack"
+				styleAr = " من مرتدة خاطفة"
+			case "Free Kick":
+				styleEn = " dead-ball free kick"
+				styleAr = " من ركلة حرة مباشرة"
+			case "Pen":
+				styleEn = " from the penalty spot"
+				styleAr = " من ركلة جزاء"
+			}
+			assistEn := ""
+			assistAr := ""
+			if g.AssistName != "" {
+				assistEn = fmt.Sprintf(" (assist: %s)", g.AssistName)
+				assistAr = fmt.Sprintf(" (أسيست: %s)", g.AssistName)
+			}
+			add(
+				"goal", "goals", 2, g.TeamIndex, g.Minute,
+				fmt.Sprintf("GOAL! %s (%d')", g.ScorerName, g.Minute),
+				fmt.Sprintf("جووول! %s (د%d)", g.ScorerName, g.Minute),
+				fmt.Sprintf("%s strikes%s for %s%s · %s", g.ScorerName, styleEn, tName, assistEn, liveSc),
+				fmt.Sprintf("%s يسجّل%s لصالح %s%s · %s", g.ScorerName, styleAr, tName, assistAr, liveSc),
+				"GOAL", "هدف",
+			)
+			if g.ChemLinkBonus >= 3 && len(cards) > 0 {
+				switch g.ChemLinkKind {
+				case "perfect":
+					cards[len(cards)-1].ChemBadgeEn = "⚡ Club & Country Link (+7)!"
+					cards[len(cards)-1].ChemBadgeAr = "⚡ رابط نادي ومنتخب (+٧)!"
+				case "club":
+					cards[len(cards)-1].ChemBadgeEn = "⚡ Club Link (+3)!"
+					cards[len(cards)-1].ChemBadgeAr = "⚡ رابط النادي (+٣)!"
+				default:
+					cards[len(cards)-1].ChemBadgeEn = "⚡ Country Link (+3)!"
+					cards[len(cards)-1].ChemBadgeAr = "⚡ رابط المنتخب (+٣)!"
+				}
+				cards[len(cards)-1].ChemKind = g.ChemLinkKind
+			}
+		}
+
+		// Surface notable 2nd-half high-xG swings (e.g. halftime tactical switch paying off)
+		xg2A := math.Max(0, ctx.XGA-ctx.HalftimeXGA)
+		xg2B := math.Max(0, ctx.XGB-ctx.HalftimeXGB)
+		htDiff := ctx.HalftimeXGA - ctx.HalftimeXGB
+		h2Diff := xg2A - xg2B
+		if h2Diff-htDiff >= 0.70 || (htDiff <= -0.15 && h2Diff >= 0.55) {
+			add(
+				"second_half_surge", "momentum", 2, 0, 72,
+				fmt.Sprintf("2nd-Half Surge! %s turn the screw", tA.Name),
+				fmt.Sprintf("انتفاضة الشوط التاني! %s يضغط بقوة", tA.Name),
+				fmt.Sprintf("%s seized 2nd-half momentum with %.2f xG after the break (vs %.2f)", tA.Name, xg2A, xg2B),
+				fmt.Sprintf("%s قلب الشوط التاني بـ %.2f أهداف متوقعة بعد الاستراحة (مقابل %.2f)", tA.Name, xg2A, xg2B),
+				"2H SURGE", "ضغط الشوط ٢",
+			)
+		} else if htDiff-h2Diff >= 0.70 || (htDiff >= 0.15 && h2Diff <= -0.55) {
+			add(
+				"second_half_surge", "momentum", 2, 1, 72,
+				fmt.Sprintf("2nd-Half Surge! %s turn the screw", tB.Name),
+				fmt.Sprintf("انتفاضة الشوط التاني! %s يضغط بقوة", tB.Name),
+				fmt.Sprintf("%s seized 2nd-half momentum with %.2f xG after the break (vs %.2f)", tB.Name, xg2B, xg2A),
+				fmt.Sprintf("%s قلب الشوط التاني بـ %.2f أهداف متوقعة بعد الاستراحة (مقابل %.2f)", tB.Name, xg2B, xg2A),
+				"2H SURGE", "ضغط الشوط ٢",
+			)
+		}
+
+		// Mandatory 5-kick penalty shootout finale card on tied 1-match finals
+		if ctx.Shootout != nil {
+			so := ctx.Shootout
+			sdEn := ""
+			sdAr := ""
+			if so.SuddenDeath {
+				sdEn = " (Sudden Death)"
+				sdAr = " (ركلات حاسمة)"
+			}
+			add(
+				"penalty_shootout", "chaos", 3, so.WinnerIndex, 95,
+				fmt.Sprintf("Penalties! %s win %d–%d%s", so.WinnerName, so.ScoreA, so.ScoreB, sdEn),
+				fmt.Sprintf("ركلات الترجيح! %s يفوز %d–%d%s", so.WinnerName, so.ScoreA, so.ScoreB, sdAr),
+				fmt.Sprintf("%s %s vs %s %s · %s hold their nerve from the spot!", tA.Name, so.PipsA, tB.Name, so.PipsB, so.WinnerName),
+				fmt.Sprintf("%s %s مقابل %s %s · %s حسمها بأعصاب من حديد!", tA.Name, so.PipsA, tB.Name, so.PipsB, so.WinnerName),
+				"PENALTIES", "ركلات ترجيح",
 			)
 		}
 	}

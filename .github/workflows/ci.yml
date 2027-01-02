@@ -6,6 +6,25 @@ on:
     branches: [main]
 
 jobs:
+  frontend-quality-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run frontend quality gates (i18n parity, ES2018 lowering, copy hygiene, assets & cache-busting)
+        run: python3 scripts/check_frontend.py --check-esbuild
+
   test-and-validate:
     runs-on: ubuntu-latest
     steps:
@@ -18,9 +37,17 @@ jobs:
           go-version: "1.24"
           cache-dependency-path: sim/go.mod
 
-      - name: Run Go unit tests
+      - name: Check Go formatting, vet & unit tests
         working-directory: sim
-        run: go test -v ./...
+        run: |
+          UNFORMATTED=$(gofmt -l .)
+          if [ -n "$UNFORMATTED" ]; then
+            echo "Unformatted Go files: $UNFORMATTED"
+            exit 1
+          fi
+          go vet ./...
+          GOOS=js GOARCH=wasm go vet ./...
+          go test -v ./...
 
       - name: Build Go-Wasm binary
         run: make build-wasm
@@ -30,16 +57,15 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run Python Worker unit tests & syntax checks
-        run: |
-          make test-py
-          python3 -m py_compile src/entry.py src/room_logic.py
-          python3 -c "import json, re; txt = re.sub(r'^\s*//.*$', '', open('wrangler.jsonc').read(), flags=re.M); json.loads(txt); players = json.load(open('public/players.min.json')); assert len(players) > 0"
-
-      - name: Smoke-test compiled sim.wasm in Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Run Python Worker unit tests, frontend checks & syntax checks
+        run: |
+          make test-py
+          python3 -m py_compile src/entry.py src/room_logic.py src/league_logic.py
 
       - name: Run Go-Wasm smoke test
         run: |
@@ -64,3 +90,60 @@ jobs:
               process.exit(0);
             })();
           '
+
+  e2e-playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: sim/go.mod
+
+      - name: Build Go-Wasm binary
+        run: make build-wasm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright & Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite (Desktop, Mobile, Arabic RTL)
+        run: python3 tests/test_e2e.py
+
+  ios-webkit-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: sim/go.mod
+
+      - name: Build Go-Wasm binary
+        run: make build-wasm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright & WebKit (iOS / iPadOS Safari engine)
+        run: |
+          python3 -m pip install --upgrade pip playwright
+          python3 -m playwright install --with-deps webkit
+
+      - name: Run iOS / iPadOS Safari WebKit E2E & Safari 12 compat suite
+        run: python3 tests/test_ios_safari.py
+

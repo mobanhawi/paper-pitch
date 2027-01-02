@@ -30,13 +30,20 @@ GASOOS_REDIRECT_HOSTS = frozenset({
 })
 
 ALLOWED_TELEMETRY_EVENTS = frozenset({
-    # Existing El Tashkeela events
+    # Existing & PR #22-#62 El Tashkeela events
+    "page_view",
+    "session_ping",
     "room_created",
     "room_joined",
+    "spectator_joined",
     "draft_started",
     "draft_completed",
     "demo_started",
     "manual_started",
+    "pool_selected",
+    "trump_drawn",
+    "trump_played",
+    "halftime_adjusted",
     "sim_run",
     "sim_shared",
     "landing_view",
@@ -46,6 +53,11 @@ ALLOWED_TELEMETRY_EVENTS = frozenset({
     "daily_shared",
     "rematch_clicked",
     "lang_switched",
+    "shilla_created",
+    "shilla_joined",
+    "shilla_submitted",
+    "viewer_chant",
+    "choke_pick",
     # Multi-game hub & El Gasoos events
     "game_opened",
     "gasoos_room_created",
@@ -61,7 +73,7 @@ ALLOWED_TELEMETRY_EVENTS = frozenset({
 })
 
 ALLOWED_TELEMETRY_MODES = frozenset({
-    # Existing El Tashkeela modes
+    # Existing & PR #22-#62 El Tashkeela modes
     "1v1",
     "solo",
     "league",
@@ -69,6 +81,13 @@ ALLOWED_TELEMETRY_MODES = frozenset({
     "daily",
     "demo",
     "manual",
+    "home",
+    "about",
+    "faq",
+    "privacy",
+    "guide",
+    "report",
+    "shilla",
     # Multi-game hub & El Gasoos modes
     "gasoos",
     "gasoos_pass",
@@ -112,12 +131,13 @@ _FRANCO_DIGIT_MAP = str.maketrans({
 
 
 def get_canonical_redirect_url(url: str) -> str | None:
-    """Return canonical HTTPS redirect URL for www/legacy hosts, else None."""
+    """Return canonical HTTPS redirect URL for www/legacy hosts or plain HTTP."""
     parts = urlsplit(str(url or ""))
+    scheme = (parts.scheme or "").lower()
     host = (parts.hostname or "").lower()
-    if host in REDIRECT_LEGACY_HOSTS:
+    if host in REDIRECT_LEGACY_HOSTS or (host == CANONICAL_HOST and scheme == "http"):
         return urlunsplit(("https", CANONICAL_HOST, parts.path or "/", parts.query, ""))
-    if host in GASOOS_REDIRECT_HOSTS:
+    if host in GASOOS_REDIRECT_HOSTS or (host == GASOOS_CANONICAL_HOST and scheme == "http"):
         return urlunsplit(("https", GASOOS_CANONICAL_HOST, parts.path or "/", parts.query, ""))
     return None
 
@@ -233,12 +253,16 @@ def normalize_telemetry_path(path: str) -> str:
         return "/"
     if len(clean) > 1 and clean.endswith("/"):
         clean = clean.rstrip("/")
-    if clean in {"/about", "/faq", "/privacy", "/games"}:
+    if clean in {"/about", "/faq", "/privacy", "/guide", "/games"}:
         return clean
     if clean == "/room" or clean.startswith("/room/"):
         return "/room"
     if clean == "/league" or clean.startswith("/league/"):
         return "/league"
+    if clean == "/r" or clean.startswith("/r/"):
+        return "/r"
+    if clean == "/shilla" or clean.startswith("/shilla/"):
+        return "/shilla"
     if clean == "/gasoos" or clean.startswith("/gasoos/"):
         return "/gasoos"
     if clean == "/api" or clean.startswith("/api/"):

@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"os"
 	"sort"
 	"testing"
 )
@@ -22,9 +24,9 @@ func TestFuzzyMatchingKidsSpelling(t *testing.T) {
 	cat := sampleCatalog()
 
 	cases := []struct {
-		raw      string
-		wantID   string
-		wantHit  bool
+		raw     string
+		wantID  string
+		wantHit bool
 	}{
 		{"Mesi", "messi", true},
 		{"Halnd", "haaland", true},
@@ -307,8 +309,6 @@ func TestChemistryStaminaEntropyAndHeatmaps(t *testing.T) {
 		t.Errorf("expected non-empty shot map")
 	}
 }
-
-
 
 func TestGoldenSeedDeterminismAndSplitPCG(t *testing.T) {
 	teamA := makeUniformXI("Cairo XI", 86, 84, 83, 84, 85, 82, 82, 86)
@@ -644,3 +644,1098 @@ func TestSimulateLeagueDoubleRoundRobinAndTiebreakers(t *testing.T) {
 	}
 }
 
+func TestTacticalStancesInferenceAndRockPaperScissors(t *testing.T) {
+	// 1. Auto-inference across all 5 stances
+	busTeam := makeUniformXI("BusFC", 84, 78, 78, 78, 78, 86, 84, 86)
+	busTeam.Players[5].AssignedPos = "CB"
+	busTeam.Players[5].AssignedRole = RoleDEF
+	busTeam.Players[5].NaturalPos = "CB"
+	busTeam.Players[5].NaturalRole = RoleDEF
+	busRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{busTeam}}).Teams[0]
+	if busRecalc.InferredTactic != TacticParkTheBus {
+		t.Errorf("5-DEF squad inferred %q, want %q", busRecalc.InferredTactic, TacticParkTheBus)
+	}
+
+	attackTeam := makeUniformXI("AllOutFC", 84, 84, 86, 80, 84, 76, 80, 84)
+	attackTeam.Players[7].AssignedPos = "ST"
+	attackTeam.Players[7].AssignedRole = RoleFWD
+	attackTeam.Players[7].NaturalPos = "ST"
+	attackTeam.Players[7].NaturalRole = RoleFWD
+	attackRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{attackTeam}}).Teams[0]
+	if attackRecalc.InferredTactic != TacticAllOutAttack {
+		t.Errorf("4-FWD squad inferred %q, want %q", attackRecalc.InferredTactic, TacticAllOutAttack)
+	}
+
+	counterTeam := makeUniformXI("CounterFC", 84, 91, 83, 76, 84, 84, 82, 85)
+	counterRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{counterTeam}}).Teams[0]
+	if counterRecalc.InferredTactic != TacticCounter {
+		t.Errorf("fast-FWD + solid-DEF squad inferred %q, want %q", counterRecalc.InferredTactic, TacticCounter)
+	}
+
+	pressTeam := makeUniformXI("PressFC", 87, 81, 82, 88, 86, 82, 85, 85)
+	for i := range pressTeam.Players {
+		pressTeam.Players[i].Club = "Al Ahly"
+		pressTeam.Players[i].Nation = "Egypt"
+		pressTeam.Players[i].Era = "modern"
+	}
+	pressRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{pressTeam}}).Teams[0]
+	if pressRecalc.InferredTactic != TacticHighPress {
+		t.Errorf("high-MID + high-ATT_CHEM squad inferred %q, want %q (mid=%.0f attChem=%d)",
+			pressRecalc.InferredTactic, TacticHighPress, pressRecalc.Ratings.Midfield, pressRecalc.Ratings.AttChem)
+	}
+
+	balTeam := makeUniformXI("BalancedFC", 85, 82, 82, 82, 82, 82, 82, 85)
+	balRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{balTeam}}).Teams[0]
+	if balRecalc.InferredTactic != TacticBalanced {
+		t.Errorf("uniform balanced 4-3-3 inferred %q, want %q", balRecalc.InferredTactic, TacticBalanced)
+	}
+
+	// 2. Rock-Paper-Scissors matchup physics & realistic win-rate guardrail (2,000 games each)
+	runDuel := func(tacA, tacB string, seed int64) TournamentResult {
+		a := makeUniformXI("Alpha", 85, 82, 82, 82, 82, 82, 82, 85)
+		b := makeUniformXI("Beta", 85, 82, 82, 82, 82, 82, 82, 85)
+		a.Tactic = tacA
+		b.Tactic = tacB
+		return SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{a, b},
+			NumGames:   2000,
+			DynamicElo: false,
+			Seed:       seed,
+		})
+	}
+
+	scoreShare := func(r TournamentResult) float64 {
+		// Win + 0.5*Draw percentage for Team A
+		return (float64(r.Teams[0].Wins) + 0.5*float64(r.Teams[0].Draws)) / float64(r.NumGames) * 100.0
+	}
+
+	busVsCounter := runDuel(TacticParkTheBus, TacticCounter, 9001)
+	allOutVsBus := runDuel(TacticAllOutAttack, TacticParkTheBus, 9002)
+	counterVsPress := runDuel(TacticCounter, TacticHighPress, 9003)
+	counterVsAllOut := runDuel(TacticCounter, TacticAllOutAttack, 9004)
+	pressVsBal := runDuel(TacticHighPress, TacticBalanced, 9005)
+	balVsBal := runDuel(TacticBalanced, TacticBalanced, 9006)
+
+	t.Logf("RPS ParkTheBus vs Counter:      scoreShareA=%.2f%% (W:%d D:%d L:%d) goals/g=%.2f",
+		scoreShare(busVsCounter), busVsCounter.Teams[0].Wins, busVsCounter.Teams[0].Draws, busVsCounter.Teams[0].Losses,
+		float64(busVsCounter.Teams[0].GoalsFor+busVsCounter.Teams[1].GoalsFor)/2000.0)
+	t.Logf("RPS AllOut vs ParkTheBus:       scoreShareA=%.2f%% (W:%d D:%d L:%d) shotsA=%.1f",
+		scoreShare(allOutVsBus), allOutVsBus.Teams[0].Wins, allOutVsBus.Teams[0].Draws, allOutVsBus.Teams[0].Losses,
+		float64(allOutVsBus.Teams[0].ShotsFor)/2000.0)
+	t.Logf("RPS Counter vs HighPress:       scoreShareA=%.2f%% (W:%d D:%d L:%d) counterGoalsA=%d",
+		scoreShare(counterVsPress), counterVsPress.Teams[0].Wins, counterVsPress.Teams[0].Draws, counterVsPress.Teams[0].Losses,
+		counterVsPress.Teams[0].GoalStyles.Counter)
+	t.Logf("RPS Counter vs AllOutAttack:    scoreShareA=%.2f%% (W:%d D:%d L:%d) redRate=%.2f%%",
+		scoreShare(counterVsAllOut), counterVsAllOut.Teams[0].Wins, counterVsAllOut.Teams[0].Draws, counterVsAllOut.Teams[0].Losses,
+		float64(counterVsAllOut.Highlights.RedCards)/20.0)
+	t.Logf("RPS HighPress vs Balanced:      scoreShareA=%.2f%% (W:%d D:%d L:%d) possA=%.1f%% stamA=%.1f%% vs %.1f%%",
+		scoreShare(pressVsBal), pressVsBal.Teams[0].Wins, pressVsBal.Teams[0].Draws, pressVsBal.Teams[0].Losses,
+		pressVsBal.Teams[0].AvgPossession, pressVsBal.Teams[0].AvgEndStamina, pressVsBal.Teams[1].AvgEndStamina)
+	t.Logf("Baseline Balanced vs Balanced:  scoreShareA=%.2f%% goals/g=%.2f redRate=%.2f%%",
+		scoreShare(balVsBal), float64(balVsBal.Teams[0].GoalsFor+balVsBal.Teams[1].GoalsFor)/2000.0,
+		float64(balVsBal.Highlights.RedCards)/20.0)
+
+	// Verify RPS direction & realistic magnitude (no crazy >65% auto-wins on equal squads)
+	if s := scoreShare(busVsCounter); s <= 51.5 || s >= 62.0 {
+		t.Errorf("ParkTheBus vs Counter scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(allOutVsBus); s <= 51.5 || s >= 62.0 {
+		t.Errorf("AllOutAttack vs ParkTheBus scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(counterVsPress); s <= 51.5 || s >= 62.0 {
+		t.Errorf("Counter vs HighPress scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(counterVsAllOut); s <= 51.5 || s >= 62.0 {
+		t.Errorf("Counter vs AllOutAttack scoreShareA=%.2f%% outside realistic counter range (51.5..62.0%%)", s)
+	}
+	if s := scoreShare(pressVsBal); s <= 50.8 || s >= 58.0 {
+		t.Errorf("HighPress vs Balanced scoreShareA=%.2f%% outside realistic soft-counter range (50.8..58.0%%)", s)
+	}
+
+	// Verify stance-specific tactical signatures
+	busGPG := float64(busVsCounter.Teams[0].GoalsFor+busVsCounter.Teams[1].GoalsFor) / 2000.0
+	balGPG := float64(balVsBal.Teams[0].GoalsFor+balVsBal.Teams[1].GoalsFor) / 2000.0
+	if busGPG >= balGPG {
+		t.Errorf("expected ParkTheBus to lower match tempo/goals (%.2f vs %.2f)", busGPG, balGPG)
+	}
+	if pressVsBal.Teams[0].AvgPossession <= 53.0 {
+		t.Errorf("expected HighPress to boost possession vs Balanced, got %.1f%%", pressVsBal.Teams[0].AvgPossession)
+	}
+	if pressVsBal.Teams[0].AvgEndStamina >= pressVsBal.Teams[1].AvgEndStamina-4.0 {
+		t.Errorf("expected HighPress to drain stamina faster after 65' (%.1f%% vs %.1f%%)",
+			pressVsBal.Teams[0].AvgEndStamina, pressVsBal.Teams[1].AvgEndStamina)
+	}
+	if counterVsAllOut.Highlights.RedCards <= balVsBal.Highlights.RedCards {
+		t.Errorf("expected AllOutAttack to draw more red cards (%d vs %d)",
+			counterVsAllOut.Highlights.RedCards, balVsBal.Highlights.RedCards)
+	}
+
+	// 3. Guardrail: 75-OVR squad with hard counter MUST still lose decisively to 94-OVR squad
+	underdog := makeUniformXI("Underdog75", 75, 74, 74, 74, 74, 74, 74, 75)
+	giant := makeUniformXI("Giant94", 94, 92, 92, 92, 92, 92, 92, 94)
+	underdog.Tactic = TacticCounter
+	giant.Tactic = TacticAllOutAttack
+	guardRes := SimulateTournament(SimConfig{Teams: []ResolvedTeam{underdog, giant}, NumGames: 400, DynamicElo: false, Seed: 9099})
+	t.Logf("Guardrail 75-OVR(Counter) vs 94-OVR(AllOut): %dW - %dD - %dL",
+		guardRes.Teams[0].Wins, guardRes.Teams[0].Draws, guardRes.Teams[0].Losses)
+	if guardRes.Teams[1].Wins <= guardRes.Teams[0].Wins*2 {
+		t.Errorf("expected 94-OVR giant to still dominate 75-OVR underdog even into hard counter (%dW vs %dW)",
+			guardRes.Teams[1].Wins, guardRes.Teams[0].Wins)
+	}
+}
+
+func TestCaptainBoostAndBuryImpact(t *testing.T) {
+	// 1. Verify findCaptainIndex precedence: CaptainID > IsCaptain > highest OVR > -1
+	empty := ResolvedTeam{Name: "Empty"}
+	if got := findCaptainIndex(empty); got != -1 {
+		t.Fatalf("findCaptainIndex(empty) = %d, want -1", got)
+	}
+	fallback := makeUniformXI("Fallback", 82, 80, 80, 80, 80, 80, 80, 82)
+	fallback.Players[7].OVR = 91
+	if got := findCaptainIndex(fallback); got != 7 {
+		t.Fatalf("findCaptainIndex(highest OVR fallback) = %d, want 7", got)
+	}
+	fallback.Players[3].IsCaptain = true
+	if got := findCaptainIndex(fallback); got != 3 {
+		t.Fatalf("findCaptainIndex(IsCaptain) = %d, want 3", got)
+	}
+	fallback.CaptainID = fallback.Players[5].ID
+	if got := findCaptainIndex(fallback); got != 5 {
+		t.Fatalf("findCaptainIndex(CaptainID) = %d, want 5", got)
+	}
+
+	// 2. Verify both captain_inspires and captain_buried incidents and cards fire deterministically,
+	//    and identical seeds produce byte-identical JSON.
+	highCap := makeUniformXI("HighCap", 85, 82, 82, 82, 82, 82, 82, 85)
+	lowCap := makeUniformXI("LowCap", 85, 82, 82, 82, 82, 82, 82, 85)
+	highCap.Players[10].OVR = 94
+	highCap.Players[10].IsCaptain = true
+	highCap.CaptainID = highCap.Players[10].ID
+	lowCap.Players[10].OVR = 68
+	lowCap.Players[10].IsCaptain = true
+	lowCap.CaptainID = lowCap.Players[10].ID
+
+	detCfg := SimConfig{
+		Teams:      []ResolvedTeam{highCap, lowCap},
+		NumGames:   80,
+		DynamicElo: false,
+		Seed:       20260728,
+	}
+	r1 := SimulateTournament(detCfg)
+	r2 := SimulateTournament(detCfg)
+	b1, err := json.Marshal(r1)
+	if err != nil {
+		t.Fatalf("marshal r1: %v", err)
+	}
+	b2, err := json.Marshal(r2)
+	if err != nil {
+		t.Fatalf("marshal r2: %v", err)
+	}
+	if string(b1) != string(b2) {
+		t.Fatalf("captain simulation not byte-identical for same seed")
+	}
+
+	// Count exact incidents across 600 single-game matches (so none are sampled out)
+	var inspiresHigh, buriedHigh, inspiresLow, buriedLow int
+	var cardInspires, cardBuried int
+	var winsHigh, winsLow int
+	const games = 600
+	for i := 1; i <= games; i++ {
+		one := SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{highCap, lowCap},
+			NumGames:   1,
+			DynamicElo: false,
+			Seed:       int64(50000 + i),
+		})
+		if one.WinnerIndex == 0 {
+			winsHigh++
+		} else if one.WinnerIndex == 1 {
+			winsLow++
+		}
+		for _, ev := range one.SampleMatches[0].Events {
+			switch ev.Kind {
+			case "captain_inspires":
+				if ev.TeamIndex == 0 {
+					inspiresHigh++
+				} else {
+					inspiresLow++
+				}
+			case "captain_buried":
+				if ev.TeamIndex == 0 {
+					buriedHigh++
+				} else {
+					buriedLow++
+				}
+			}
+		}
+		for _, c := range one.EventCards {
+			if c.Kind == "captain_inspires" {
+				cardInspires++
+			} else if c.Kind == "captain_buried" {
+				cardBuried++
+			}
+		}
+	}
+
+	t.Logf("Captain Duel (%d single games): High94 %dW (inspires=%d, buried=%d) vs Low68 %dW (inspires=%d, buried=%d) | cards inspires=%d buried=%d",
+		games, winsHigh, inspiresHigh, buriedHigh, winsLow, inspiresLow, buriedLow, cardInspires, cardBuried)
+
+	if inspiresHigh == 0 || buriedHigh == 0 || inspiresLow == 0 || buriedLow == 0 {
+		t.Errorf("expected both captain_inspires and captain_buried incidents for both teams")
+	}
+	if cardInspires == 0 || cardBuried == 0 {
+		t.Errorf("expected both captain_inspires (%d) and captain_buried (%d) event cards", cardInspires, cardBuried)
+	}
+	if inspiresHigh <= inspiresLow {
+		t.Errorf("expected 94 OVR captain to inspire more often (%d) than 68 OVR captain (%d)", inspiresHigh, inspiresLow)
+	}
+	if buriedHigh >= buriedLow {
+		t.Errorf("expected 94 OVR captain to bury less often (%d) than 68 OVR captain (%d)", buriedHigh, buriedLow)
+	}
+	if winsHigh <= winsLow {
+		t.Errorf("expected 94 OVR captain team (%dW) to outwin 68 OVR captain team (%dW)", winsHigh, winsLow)
+	}
+}
+
+func TestStaminaAdvantagePunishesGassedSquadLate(t *testing.T) {
+	// 1. Style-of-play drain comparison on identical XIs:
+	//    high_press MUST finish significantly more drained than park_the_bus.
+	pressXI := makeUniformXI("PressXI", 85, 82, 82, 82, 82, 82, 82, 85)
+	busXI := makeUniformXI("BusXI", 85, 82, 82, 82, 82, 82, 82, 85)
+	pressXI.Tactic = TacticHighPress
+	busXI.Tactic = TacticParkTheBus
+	styleRes := SimulateTournament(SimConfig{
+		Teams:      []ResolvedTeam{pressXI, busXI},
+		NumGames:   600,
+		DynamicElo: false,
+		Seed:       40404,
+	})
+	t.Logf("Style Stamina Duel (600 games): HighPress %.1f%% vs ParkTheBus %.1f%% (W:%d D:%d L:%d)",
+		styleRes.Teams[0].AvgEndStamina, styleRes.Teams[1].AvgEndStamina,
+		styleRes.Teams[0].Wins, styleRes.Teams[0].Draws, styleRes.Teams[0].Losses)
+	if styleRes.Teams[0].AvgEndStamina >= styleRes.Teams[1].AvgEndStamina-12.0 {
+		t.Errorf("expected high_press (%.1f%%) to finish at least 12%% lower than park_the_bus (%.1f%%)",
+			styleRes.Teams[0].AvgEndStamina, styleRes.Teams[1].AvgEndStamina)
+	}
+
+	// 2. PHY + Style compounding: Fresh 92-PHY balanced XI vs 58-PHY High Press XI
+	//    must punish the gassed squad late and emit legs_gone / iron_lungs cards.
+	freshXI := makeUniformXI("IronLungs", 85, 82, 82, 82, 82, 82, 92, 85)
+	gassedXI := makeUniformXI("GassedPress", 85, 82, 82, 82, 82, 82, 58, 85)
+	freshXI.Tactic = TacticBalanced
+	gassedXI.Tactic = TacticHighPress
+	res := SimulateTournament(SimConfig{
+		Teams:      []ResolvedTeam{freshXI, gassedXI},
+		NumGames:   600,
+		DynamicElo: false,
+		Seed:       50505,
+	})
+	lateFresh := res.GoalsByPeriod[4].GoalsA + res.GoalsByPeriod[5].GoalsA
+	lateGassed := res.GoalsByPeriod[4].GoalsB + res.GoalsByPeriod[5].GoalsB
+	t.Logf("Fresh vs Gassed (600 games): endStam %.1f%% vs %.1f%% | late 61-90+ goals %d vs %d | W %d vs %d",
+		res.Teams[0].AvgEndStamina, res.Teams[1].AvgEndStamina,
+		lateFresh, lateGassed, res.Teams[0].Wins, res.Teams[1].Wins)
+
+	if res.Teams[0].AvgEndStamina <= res.Teams[1].AvgEndStamina+20.0 {
+		t.Errorf("expected fresh 92-PHY balanced XI (%.1f%%) to dominate end stamina vs gassed 58-PHY high_press XI (%.1f%%)",
+			res.Teams[0].AvgEndStamina, res.Teams[1].AvgEndStamina)
+	}
+	if lateFresh <= lateGassed {
+		t.Errorf("expected fresh squad to score more late goals (61-90'+): %d vs %d", lateFresh, lateGassed)
+	}
+	if res.Teams[0].Wins <= res.Teams[1].Wins {
+		t.Errorf("expected fresh squad (%dW) to outwin gassed squad (%dW)", res.Teams[0].Wins, res.Teams[1].Wins)
+	}
+
+	// Verify legs_gone & iron_lungs broadcast cards fire cleanly across single matches.
+	var sawLegsGone, sawIronLungs, sawDuelWinner bool
+	for i := 1; i <= 120; i++ {
+		one := SimulateTournament(SimConfig{
+			Teams:      []ResolvedTeam{freshXI, gassedXI},
+			NumGames:   1,
+			DynamicElo: false,
+			Seed:       int64(90000 + i),
+		})
+		for _, c := range one.EventCards {
+			if c.Kind == "legs_gone" {
+				sawLegsGone = true
+				assertValidBilingualCard(t, c)
+			}
+			if c.Kind == "iron_lungs" {
+				sawIronLungs = true
+				assertValidBilingualCard(t, c)
+			}
+			if c.Kind == "duel_winner" {
+				sawDuelWinner = true
+				assertValidBilingualCard(t, c)
+			}
+		}
+		if sawLegsGone && sawIronLungs && sawDuelWinner {
+			break
+		}
+	}
+	if !sawLegsGone {
+		t.Errorf("expected at least one legs_gone card across 120 fresh-vs-gassed matches")
+	}
+	if !sawIronLungs {
+		t.Errorf("expected at least one iron_lungs card across 120 fresh-vs-gassed matches")
+	}
+	if !sawDuelWinner {
+		t.Errorf("expected at least one duel_winner card across 120 matches")
+	}
+}
+
+func TestExpertAnalysisOptaPreview(t *testing.T) {
+	teamA := makeUniformXI("Blue Eagles", 87, 86, 85, 84, 86, 84, 90, 87)
+	teamB := makeUniformXI("Red Wolves", 84, 80, 81, 80, 81, 80, 62, 83)
+	teamA.Tactic = TacticParkTheBus
+	teamB.Tactic = TacticHighPress
+	teamA.Players[10].OVR = 93
+	teamA.Players[10].IsCaptain = true
+	teamA.CaptainID = teamA.Players[10].ID
+	teamB.Players[10].OVR = 82
+	teamB.Players[10].IsCaptain = true
+	teamB.CaptainID = teamB.Players[10].ID
+
+	ea := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{teamA, teamB}})
+	t.Logf("ExpertAnalysis: %d%% / %d%% / %d%% | xG %.2f - %.2f | Proj %d-%d | FIT %d (%s) vs %d (%s) | Duels=%d",
+		ea.WinProbA, ea.DrawProb, ea.WinProbB, ea.ProjectedXGA, ea.ProjectedXGB,
+		ea.ProjectedScoreA, ea.ProjectedScoreB, ea.FitnessA, ea.StaminaDrainLabelEnA,
+		ea.FitnessB, ea.StaminaDrainLabelEnB, len(ea.KeyDuels))
+
+	if ea.WinProbA+ea.DrawProb+ea.WinProbB != 100 {
+		t.Fatalf("odds must sum to 100, got %d + %d + %d = %d",
+			ea.WinProbA, ea.DrawProb, ea.WinProbB, ea.WinProbA+ea.DrawProb+ea.WinProbB)
+	}
+	if len(ea.KeyDuels) != 3 {
+		t.Fatalf("expected exactly 3 named 1v1 duels, got %d", len(ea.KeyDuels))
+	}
+	for _, d := range ea.KeyDuels {
+		if d.PlayerA == "" || d.PlayerB == "" || d.LaneEn == "" || d.LaneAr == "" {
+			t.Errorf("incomplete duel record: %+v", d)
+		}
+	}
+	if ea.FitnessA <= ea.FitnessB+20 {
+		t.Errorf("expected ParkTheBus+90PHY FIT (%d) to greatly exceed HighPress+62PHY FIT (%d)", ea.FitnessA, ea.FitnessB)
+	}
+	if ea.CaptainA.OVR != 93 || ea.CaptainB.OVR != 82 {
+		t.Errorf("unexpected captain preview: A=%+v B=%+v", ea.CaptainA, ea.CaptainB)
+	}
+	if ea.VerdictEn == "" || !containsArabic(ea.VerdictAr) {
+		t.Errorf("missing bilingual verdict: en=%q ar=%q", ea.VerdictEn, ea.VerdictAr)
+	}
+
+	// Verify Style-of-Play alone affects Fitness on identical PHY squads.
+	eqBus := makeUniformXI("EqBus", 85, 82, 82, 82, 82, 82, 82, 85)
+	eqPress := makeUniformXI("EqPress", 85, 82, 82, 82, 82, 82, 82, 85)
+	eqBus.Tactic = TacticParkTheBus
+	eqPress.Tactic = TacticHighPress
+	eaEq := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{eqBus, eqPress}})
+	if eaEq.FitnessA != eaEq.FitnessB+24 {
+		t.Errorf("expected park_the_bus (+10) vs high_press (-14) FIT diff = +24 on equal squads, got %d vs %d", eaEq.FitnessA, eaEq.FitnessB)
+	}
+}
+
+func TestKhomasy5v5ExpertAnalysisAndLeagueEventCards(t *testing.T) {
+	make5 := func(name, color string, base int) ResolvedTeam {
+		players := []ResolvedPlayer{
+			{ID: name + "_gk", Name: name + " GK", NaturalPos: "GK", AssignedPos: "GK", NaturalRole: RoleGK, AssignedRole: RoleGK, OVR: base, PAC: 50, SHO: 30, PAS: 72, DRI: 55, DEF: 45, PHY: 78, GK: base + 1, X: 50, Y: 10},
+			{ID: name + "_cb", Name: name + " CB", NaturalPos: "CB", AssignedPos: "CB", NaturalRole: RoleDEF, AssignedRole: RoleDEF, OVR: base, PAC: base - 4, SHO: 55, PAS: base - 3, DRI: base - 6, DEF: base + 2, PHY: base + 2, GK: 25, X: 50, Y: 26},
+			{ID: name + "_cm", Name: name + " CM", NaturalPos: "CM", AssignedPos: "CM", NaturalRole: RoleMID, AssignedRole: RoleMID, OVR: base + 1, PAC: base, SHO: base - 4, PAS: base + 2, DRI: base, DEF: base - 4, PHY: base, GK: 22, X: 50, Y: 46},
+			{ID: name + "_lw", Name: name + " LW", NaturalPos: "LW", AssignedPos: "LW", NaturalRole: RoleFWD, AssignedRole: RoleFWD, OVR: base + 1, PAC: base + 3, SHO: base, PAS: base - 2, DRI: base + 2, DEF: 45, PHY: 72, GK: 18, X: 26, Y: 68},
+			{ID: name + "_st", Name: name + " ST", NaturalPos: "ST", AssignedPos: "ST", NaturalRole: RoleFWD, AssignedRole: RoleFWD, OVR: base + 2, PAC: base + 1, SHO: base + 3, PAS: base - 5, DRI: base, DEF: 40, PHY: base, GK: 18, X: 66, Y: 78, IsCaptain: true},
+		}
+		return ResolvedTeam{Name: name, Color: color, CaptainID: players[4].ID, Players: players}
+	}
+
+	teams := []ResolvedTeam{
+		make5("Blue", "#1b499b", 88),
+		make5("Red", "#c81d25", 85),
+		make5("Green", "#0e7c44", 82),
+		make5("Amber", "#d97706", 84),
+		make5("Purple", "#7c3aed", 86),
+	}
+
+	ea := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{teams[0], teams[1]}})
+	if ea.WinProbA+ea.DrawProb+ea.WinProbB != 100 {
+		t.Fatalf("5v5 ExpertAnalysis odds must sum to 100, got %d+%d+%d", ea.WinProbA, ea.DrawProb, ea.WinProbB)
+	}
+	if len(ea.KeyDuels) == 0 || ea.VerdictEn == "" || ea.VerdictAr == "" {
+		t.Fatalf("5v5 ExpertAnalysis missing duels/verdicts: %+v", ea)
+	}
+
+	lr := SimulateLeague(LeagueConfig{Teams: teams, Seed: 777111})
+	if len(lr.Fixtures) != 20 {
+		t.Fatalf("expected 20 fixtures, got %d", len(lr.Fixtures))
+	}
+	if len(lr.EventCards) == 0 {
+		t.Fatalf("expected non-empty season EventCards on Khomasy LeagueResult")
+	}
+	t.Logf("5v5 ExpertAnalysis: %d%%/%d%%/%d%% | Duels=%d | League EventCards=%d",
+		ea.WinProbA, ea.DrawProb, ea.WinProbB, len(ea.KeyDuels), len(lr.EventCards))
+}
+
+func makeBalancedXI(prefix, club, nation, era, style string, ovr int) ResolvedTeam {
+	makeP := func(id, pos string, role Role, x, y float64, pac, sho, pas, dri, def, phy, gk int) ResolvedPlayer {
+		return ResolvedPlayer{
+			ID: prefix + "_" + id, Name: prefix + " " + id, Club: club, Nation: nation, Era: era,
+			NaturalPos: pos, AssignedPos: pos, NaturalRole: role, AssignedRole: role,
+			X: x, Y: y, OVR: ovr, PAC: pac, SHO: sho, PAS: pas, DRI: dri, DEF: def, PHY: phy, GK: gk,
+			PreferredStyle: style,
+		}
+	}
+	players := []ResolvedPlayer{
+		makeP("gk", "GK", RoleGK, 50, 9, 50, 28, 72, 48, 44, 80, ovr+1),
+		makeP("lb", "LB", RoleDEF, 16, 22, 82, 62, 77, 75, 82, 80, 18),
+		makeP("cb1", "CB", RoleDEF, 38, 20, 74, 48, 70, 62, 86, 86, 18),
+		makeP("cb2", "CB", RoleDEF, 62, 20, 75, 48, 71, 63, 86, 85, 18),
+		makeP("rb", "RB", RoleDEF, 84, 22, 83, 62, 77, 75, 82, 80, 18),
+		makeP("cdm", "CDM", RoleMID, 50, 32, 74, 65, 80, 75, 83, 83, 18),
+		makeP("cm", "CM", RoleMID, 28, 36, 78, 74, 84, 82, 72, 78, 18),
+		makeP("cam", "CAM", RoleMID, 72, 36, 80, 81, 86, 86, 52, 72, 18),
+		makeP("lw", "LW", RoleFWD, 20, 44, 86, 84, 80, 86, 44, 74, 18),
+		makeP("st", "ST", RoleFWD, 50, 46, 83, 87, 77, 83, 40, 80, 18),
+		makeP("rw", "RW", RoleFWD, 80, 44, 87, 83, 80, 86, 44, 74, 18),
+	}
+	players[9].IsCaptain = true
+	return ResolvedTeam{Name: prefix, Color: "#1b499b", CaptainID: players[9].ID, Tactic: TacticBalanced, Players: players}
+}
+
+func TestFairnessZeroBiasAndNoRunawaySweeps(t *testing.T) {
+	baseA := makeBalancedXI("Blue", "AC Milan", "Italy", "2000s", TacticBalanced, 86)
+	baseB := makeBalancedXI("Red", "AC Milan", "Italy", "2000s", TacticBalanced, 86)
+	for i := range baseB.Players {
+		baseB.Players[i].Y = 100.0 - baseB.Players[i].Y
+	}
+
+	// 1. 20 independent 100-game series with DynamicElo=true must show zero runaway sweeps
+	totalWA, totalWB, totalD := 0, 0, 0
+	absDiffSum := 0.0
+	maxSingleWins := 0
+	for s := 1; s <= 20; s++ {
+		res := SimulateTournament(SimConfig{
+			Teams: []ResolvedTeam{baseA, baseB}, NumGames: 100, DynamicElo: true, Seed: int64(s * 1009),
+		})
+		wa, d, wb := res.Teams[0].Wins, res.Teams[0].Draws, res.Teams[1].Wins
+		totalWA += wa
+		totalWB += wb
+		totalD += d
+		diff := wa - wb
+		if diff < 0 {
+			diff = -diff
+		}
+		absDiffSum += float64(diff)
+		if wa > maxSingleWins {
+			maxSingleWins = wa
+		}
+		if wb > maxSingleWins {
+			maxSingleWins = wb
+		}
+	}
+	totalGames := float64(totalWA + totalWB + totalD)
+	shareA := (float64(totalWA) + 0.5*float64(totalD)) / totalGames
+	meanAbsDiff := absDiffSum / 20.0
+	t.Logf("Mirror 20x100 DynamicElo=true: W=%d D=%d L=%d | shareA=%.3f | maxWins=%d | mean|W-L|=%.1f",
+		totalWA, totalD, totalWB, shareA, maxSingleWins, meanAbsDiff)
+	if shareA < 0.47 || shareA > 0.53 {
+		t.Fatalf("Mirror win share biased: %.3f (want 0.47..0.53)", shareA)
+	}
+	if maxSingleWins > 65 {
+		t.Fatalf("Runaway sweep detected between identical teams: %d wins in 100 games", maxSingleWins)
+	}
+	if meanAbsDiff >= 14.0 {
+		t.Fatalf("Mirror series variance too wide: mean|W-L|=%.1f (want < 14)", meanAbsDiff)
+	}
+
+	// 2. Swapping Team A <-> Team B must mirror outcomes within ±3%
+	asymA := makeBalancedXI("Side1", "Liverpool", "England", "modern", TacticCounter, 87)
+	asymB := makeBalancedXI("Side2", "Barcelona", "Spain", "2010s", TacticHighPress, 85)
+	for i := range asymB.Players {
+		asymB.Players[i].Y = 100.0 - asymB.Players[i].Y
+	}
+	r1 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{asymA, asymB}, NumGames: 1000, DynamicElo: false, Seed: 4242})
+	asymASw := asymA
+	asymBSw := asymB
+	for i := range asymASw.Players {
+		asymASw.Players[i].Y = 100.0 - asymA.Players[i].Y
+		asymBSw.Players[i].Y = 100.0 - asymB.Players[i].Y
+	}
+	r2 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{asymBSw, asymASw}, NumGames: 1000, DynamicElo: false, Seed: 4242})
+	p1 := (float64(r1.Teams[0].Wins) + 0.5*float64(r1.Teams[0].Draws)) / 1000.0
+	p2 := (float64(r2.Teams[1].Wins) + 0.5*float64(r2.Teams[1].Draws)) / 1000.0
+	if math.Abs(p1-p2) > 0.04 {
+		t.Fatalf("Order bias on swap: Side1 as A=%.3f vs Side1 as B=%.3f", p1, p2)
+	}
+	t.Logf("Swap check: Side1 as A=%.3f vs Side1 as B=%.3f", p1, p2)
+}
+
+func TestPlayerPreferredStyleManagersAndStyleDisadvantages(t *testing.T) {
+	// 1. Catalog counts: 38 coaches + 21 stadiums with valid categories
+	mgrs := GetAllManagers()
+	if len(mgrs) != 38 {
+		t.Fatalf("expected 38 coaches, got %d", len(mgrs))
+	}
+	sts := GetAllStadiums()
+	if len(sts) != 21 {
+		t.Fatalf("expected 21 stadiums, got %d", len(sts))
+	}
+
+	// 2. Wembley boosts English-majority squad; Borg El Arab + Hassan Shehata boost Egypt squad
+	engXI := makeBalancedXI("England", "Arsenal", "England", "modern", TacticHighPress, 85)
+	engXI.Stadium = "wembley"
+	engXI.Manager = "mikel_arteta"
+	engRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{engXI}})
+	if engRecalc.Teams[0].Ratings.StadiumChemBonus < 4 {
+		t.Fatalf("expected Wembley to boost English XI >= +4 chem, got %d", engRecalc.Teams[0].Ratings.StadiumChemBonus)
+	}
+	if engRecalc.Teams[0].Ratings.ManagerChemBonus < 4 {
+		t.Fatalf("expected Arteta to boost Arsenal/England XI >= +4 chem, got %d", engRecalc.Teams[0].Ratings.ManagerChemBonus)
+	}
+
+	egXI := makeBalancedXI("Egypt", "Al Ahly Legends", "Egypt", "2000s", TacticCounter, 85)
+	egXI.Stadium = "borg_el_arab"
+	egXI.Manager = "hassan_shehata"
+	egRecalc := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{egXI}})
+	if egRecalc.Teams[0].Ratings.StadiumChemBonus < 4 || egRecalc.Teams[0].Ratings.ManagerChemBonus < 4 {
+		t.Fatalf("expected Borg El Arab & Shehata to boost Egypt XI, got st=%d mgr=%d",
+			egRecalc.Teams[0].Ratings.StadiumChemBonus, egRecalc.Teams[0].Ratings.ManagerChemBonus)
+	}
+
+	// 3. Park the Bus preserves stamina AND scores clearly fewer goals than All-Out Attack
+	bus := makeBalancedXI("Bus", "Inter Milan", "Italy", "2000s", TacticBalanced, 85)
+	bus.Tactic = TacticParkTheBus
+	balOpp := makeBalancedXI("Opp", "Inter Milan", "Italy", "2000s", TacticBalanced, 85)
+	for i := range balOpp.Players {
+		balOpp.Players[i].Y = 100.0 - balOpp.Players[i].Y
+	}
+	aoa := bus
+	aoa.Tactic = TacticAllOutAttack
+	resBus := SimulateTournament(SimConfig{Teams: []ResolvedTeam{bus, balOpp}, NumGames: 800, Seed: 707})
+	resAoa := SimulateTournament(SimConfig{Teams: []ResolvedTeam{aoa, balOpp}, NumGames: 800, Seed: 707})
+	if resBus.Teams[0].AvgEndStamina <= resAoa.Teams[0].AvgEndStamina+12 {
+		t.Fatalf("expected Park the Bus to save >12 stamina over AOA: bus=%.1f aoa=%.1f",
+			resBus.Teams[0].AvgEndStamina, resAoa.Teams[0].AvgEndStamina)
+	}
+	if float64(resBus.Teams[0].GoalsFor) >= 0.78*float64(resAoa.Teams[0].GoalsFor) {
+		t.Fatalf("expected Park the Bus to score <78%% of AOA goals: busGF=%d aoaGF=%d",
+			resBus.Teams[0].GoalsFor, resAoa.Teams[0].GoalsFor)
+	}
+
+	// 4. 5x5 RPS triangle holds across identical neutral squads
+	checkBeats := func(t1, t2 string) {
+		a := makeBalancedXI("A", "AC Milan", "Italy", "2000s", TacticBalanced, 85)
+		b := makeBalancedXI("B", "AC Milan", "Italy", "2000s", TacticBalanced, 85)
+		for i := range b.Players {
+			b.Players[i].Y = 100.0 - b.Players[i].Y
+		}
+		a.Tactic, b.Tactic = t1, t2
+		r := SimulateTournament(SimConfig{Teams: []ResolvedTeam{a, b}, NumGames: 1200, Seed: 909})
+		share := (float64(r.Teams[0].Wins) + 0.5*float64(r.Teams[0].Draws)) / 1200.0
+		t.Logf("RPS %s vs %s -> %.1f%% (%d/%d/%d)", t1, t2, share*100, r.Teams[0].Wins, r.Teams[0].Draws, r.Teams[1].Wins)
+		if share <= 0.525 {
+			t.Fatalf("expected %s to beat %s (>52.5%%), got %.1f%%", t1, t2, share*100)
+		}
+	}
+	checkBeats(TacticParkTheBus, TacticCounter)
+	checkBeats(TacticAllOutAttack, TacticParkTheBus)
+	checkBeats(TacticCounter, TacticHighPress)
+	checkBeats(TacticCounter, TacticAllOutAttack)
+
+	// 5. Style-matched High Press + Pep Guardiola beats passive Balanced on identical base OVR
+	pepTeam := makeBalancedXI("PepXI", "Barcelona", "Spain", "modern", TacticHighPress, 85)
+	pepTeam.Tactic = TacticHighPress
+	pepTeam.Manager = "pep_guardiola"
+	pasBal := makeBalancedXI("BalXI", "Barcelona", "Spain", "modern", TacticBalanced, 85)
+	pasBal.Tactic = TacticBalanced
+	for i := range pasBal.Players {
+		pasBal.Players[i].Y = 100.0 - pasBal.Players[i].Y
+	}
+	rPep := SimulateTournament(SimConfig{Teams: []ResolvedTeam{pepTeam, pasBal}, NumGames: 800, Seed: 313})
+	pepShare := (float64(rPep.Teams[0].Wins) + 0.5*float64(rPep.Teams[0].Draws)) / 800.0
+	t.Logf("Pep+HighPress vs passive Balanced -> %.1f%%", pepShare*100)
+	if pepShare <= 0.55 {
+		t.Fatalf("expected style-matched High Press + Pep to beat passive Balanced (>55%%), got %.1f%%", pepShare*100)
+	}
+
+	// 6. Auto tactic inference follows player preferredStyle + attributes
+	ctrXI := makeBalancedXI("Ctr", "Liverpool", "England", "modern", TacticCounter, 85)
+	ctrXI.Tactic = TacticAuto
+	if got := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{ctrXI}}).Teams[0].InferredTactic; got != TacticCounter {
+		t.Fatalf("expected auto tactic to infer counter_attack, got %s", got)
+	}
+	busXI := makeBalancedXI("BusAuto", "Inter Milan", "Italy", "2000s", TacticParkTheBus, 85)
+	busXI.Tactic = TacticAuto
+	if got := RecalculateMatchup(MatchupPayload{Teams: []ResolvedTeam{busXI}}).Teams[0].InferredTactic; got != TacticParkTheBus {
+		t.Fatalf("expected auto tactic to infer park_the_bus, got %s", got)
+	}
+}
+
+func TestParsePlayerCatalogV2AndV1(t *testing.T) {
+	// 1. Legacy v1 JSON array compatibility
+	v1Raw := `[{"id":"salah","name":"Mohamed Salah","nameAr":"محمد صلاح","club":"Liverpool","nation":"Egypt","pos":"RW","role":"FWD","ovr":91,"pac":90,"sho":89,"pas":84,"dri":90,"def":45,"phy":76,"gk":18,"preferredStyle":"counter_attack"}]`
+	v1Players, err := ParsePlayerCatalogJSON([]byte(v1Raw))
+	if err != nil {
+		t.Fatalf("v1 parse failed: %v", err)
+	}
+	if len(v1Players) != 1 || v1Players[0].ID != "salah" || v1Players[0].OVR != 91 {
+		t.Fatalf("unexpected v1 decode: %+v", v1Players)
+	}
+
+	// 2. Production v2 packed tuple JSON on disk
+	data, err := os.ReadFile("../public/players.min.json")
+	if err != nil {
+		t.Fatalf("failed to read public/players.min.json: %v", err)
+	}
+	v2Players, err := ParsePlayerCatalogJSON(data)
+	if err != nil {
+		t.Fatalf("v2 parse failed: %v", err)
+	}
+	if len(v2Players) < 2000 {
+		t.Fatalf("expected >= 2000 players in packed v2 catalog, got %d", len(v2Players))
+	}
+
+	// Verify key players & Arabic search still resolve cleanly on unpacked v2 catalog
+	gotSalah, score := MatchPlayer("محمد صلاح", v2Players)
+	if gotSalah == nil || gotSalah.ID != "salah" || score < 0.85 {
+		t.Fatalf("expected Arabic MatchPlayer(محمد صلاح) -> salah, got %+v (score=%.2f)", gotSalah, score)
+	}
+	gotYamal, yScore := MatchPlayer("Lamine Yamal", v2Players)
+	if gotYamal == nil || yScore < 0.85 {
+		t.Fatalf("expected MatchPlayer(Lamine Yamal) hit in expanded v2 catalog, got %+v (score=%.2f)", gotYamal, yScore)
+	}
+}
+
+func TestHalftimeSnapshotAndDeterministicSecondHalfSwitch(t *testing.T) {
+	teamA := makeBalancedXI("Blue HT", "Liverpool", "England", "modern", TacticBalanced, 86)
+	teamB := makeBalancedXI("Red HT", "Real Madrid", "Spain", "modern", TacticBalanced, 86)
+
+	base := SimulateTournament(SimConfig{
+		Teams: []ResolvedTeam{teamA, teamB}, NumGames: 1, Seed: 777123,
+	})
+	switched := SimulateTournament(SimConfig{
+		Teams: []ResolvedTeam{teamA, teamB}, NumGames: 1, Seed: 777123,
+		SecondHalfTacticA: TacticHighPress,
+		SecondHalfTacticB: TacticParkTheBus,
+	})
+	m0 := base.SampleMatches[0]
+	m1 := switched.SampleMatches[0]
+	if m0.HalftimeScoreA != m1.HalftimeScoreA || m0.HalftimeScoreB != m1.HalftimeScoreB ||
+		m0.HalftimeShotsA != m1.HalftimeShotsA || m0.HalftimeShotsB != m1.HalftimeShotsB ||
+		m0.HalftimeXGA != m1.HalftimeXGA || m0.HalftimeXGB != m1.HalftimeXGB ||
+		m0.HalftimeStaminaA != m1.HalftimeStaminaA || m0.HalftimeStaminaB != m1.HalftimeStaminaB {
+		t.Fatalf("1st half MUST be bit-identical before HT switch: base=%+v switched=%+v", m0, m1)
+	}
+	if m1.EndStaminaA >= m0.EndStaminaA {
+		t.Fatalf("expected High Press 2nd half to drain stamina faster: baseEnd=%d switchedEnd=%d", m0.EndStaminaA, m1.EndStaminaA)
+	}
+	t.Logf("Halftime 45' check OK: HT=%d-%d (xG %.2f-%.2f) | EndStamA %d -> %d | EndStamB %d -> %d",
+		m0.HalftimeScoreA, m0.HalftimeScoreB, m0.HalftimeXGA, m0.HalftimeXGB, m0.EndStaminaA, m1.EndStaminaA, m0.EndStaminaB, m1.EndStaminaB)
+}
+
+func TestBudgetPaced11v11CalibrationGoalsAndDrawRate(t *testing.T) {
+	// Representative balanced 100M (avg 86 FWD/MID, 83 DEF, 87 GK) & 120M (avg 89 FWD/MID, 85 DEF, 89 GK)
+	for _, tc := range []struct {
+		name string
+		fwd  int
+		mid  int
+		def  int
+		gk   int
+	}{
+		{"100M-role-paced", 88, 86, 83, 87},
+		{"120M-role-paced", 90, 88, 84, 89},
+	} {
+		tA := makeBalancedXI(tc.name+"-A", "Barcelona", "Spain", "modern", TacticHighPress, tc.mid)
+		tB := makeBalancedXI(tc.name+"-B", "Real Madrid", "Spain", "modern", TacticAllOutAttack, tc.mid)
+		for i := range tA.Players {
+			ovr := tc.mid
+			switch tA.Players[i].AssignedRole {
+			case RoleFWD:
+				ovr = tc.fwd
+			case RoleDEF:
+				ovr = tc.def
+			case RoleGK:
+				ovr = tc.gk
+			}
+			tA.Players[i].OVR = ovr
+			tB.Players[i].OVR = ovr
+			tA.Players[i].SHO = ovr
+			tB.Players[i].SHO = ovr
+			tA.Players[i].GK = ovr
+			tB.Players[i].GK = ovr
+		}
+		res := SimulateTournament(SimConfig{Teams: []ResolvedTeam{tA, tB}, NumGames: 400, Seed: 20261231, DynamicElo: true})
+		draws := res.Teams[0].Draws
+		drawPct := float64(draws) / float64(res.NumGames) * 100.0
+		goalsPerGame := float64(res.Teams[0].GoalsFor+res.Teams[1].GoalsFor) / float64(res.NumGames)
+		t.Logf("%s (400g): %.2f goals/g | %.1f%% draws", tc.name, goalsPerGame, drawPct)
+		if drawPct >= 32.0 {
+			t.Fatalf("%s draw rate %.1f%% >= 32%%", tc.name, drawPct)
+		}
+		if goalsPerGame < 2.1 {
+			t.Fatalf("%s goals/g %.2f < 2.1", tc.name, goalsPerGame)
+		}
+	}
+}
+
+func TestExpertAnalysisAll25TacticPairsMatchRPS(t *testing.T) {
+	tactics := []string{
+		TacticBalanced,
+		TacticHighPress,
+		TacticCounter,
+		TacticParkTheBus,
+		TacticAllOutAttack,
+	}
+	// Exact expected winner matching frontend public/app.js rpsPairs:
+	// 0 = Team A counters Team B, 1 = Team B counters Team A, -1 = Even
+	expectedWinner := func(tA, tB string) int {
+		if tA == tB {
+			return -1
+		}
+		beats := map[[2]string]bool{
+			{TacticParkTheBus, TacticCounter}:      true,
+			{TacticCounter, TacticHighPress}:       true,
+			{TacticCounter, TacticAllOutAttack}:    true,
+			{TacticHighPress, TacticParkTheBus}:    true,
+			{TacticAllOutAttack, TacticParkTheBus}: true,
+			{TacticHighPress, TacticAllOutAttack}:  true,
+			{TacticHighPress, TacticBalanced}:      true,
+			{TacticAllOutAttack, TacticBalanced}:   true,
+		}
+		if beats[[2]string{tA, tB}] {
+			return 0
+		}
+		if beats[[2]string{tB, tA}] {
+			return 1
+		}
+		return -1
+	}
+
+	for _, tA := range tactics {
+		for _, tB := range tactics {
+			// Intentionally give Team A strong manager + stadium + style fit asymmetry
+			// to prove mirrors & even clashes NEVER claim a tactical counter.
+			teamA := makeBalancedXI("Blue", "Barcelona", "Spain", "modern", tA, 88)
+			teamB := makeBalancedXI("Red", "Real Madrid", "Spain", "modern", tB, 86)
+			teamA.Tactic = tA
+			teamB.Tactic = tB
+			teamA.Manager = "pep_guardiola"
+			teamA.Stadium = "camp_nou"
+			teamB.Manager = ""
+			teamB.Stadium = ""
+			for i := range teamA.Players {
+				teamA.Players[i].PreferredStyle = tA
+			}
+			for i := range teamB.Players {
+				teamB.Players[i].PreferredStyle = TacticBalanced
+			}
+
+			ea := ComputeExpertAnalysis(SimConfig{Teams: []ResolvedTeam{teamA, teamB}})
+			want := expectedWinner(tA, tB)
+			if ea.TacticEdgeTeam != want {
+				t.Fatalf("pair (%s vs %s): got TacticEdgeTeam=%d (%q), want %d", tA, tB, ea.TacticEdgeTeam, ea.TacticEdgeEn, want)
+			}
+			if tA == tB && ea.TacticEdgeTeam != -1 {
+				t.Fatalf("mirror (%s vs %s) must never claim a counter, got %q", tA, tB, ea.TacticEdgeEn)
+			}
+		}
+	}
+}
+
+func TestExtendedSimulationStatsImpact(t *testing.T) {
+	// 1. Verify packed catalog loads >= 2620 players with valid 6 extended stats and curated specialists
+	raw, err := os.ReadFile("../public/players.min.json")
+	if err != nil {
+		t.Fatalf("failed reading players.min.json: %v", err)
+	}
+	catalog, err := ParsePlayerCatalogJSON(raw)
+	if err != nil {
+		t.Fatalf("ParsePlayerCatalogJSON failed: %v", err)
+	}
+	if len(catalog) < 2620 {
+		t.Fatalf("expected expanded catalog >= 2620 players, got %d", len(catalog))
+	}
+	byName := make(map[string]CatalogPlayer, len(catalog))
+	for _, p := range catalog {
+		byName[p.Name] = p
+		for lbl, v := range map[string]int{"STA": p.STA, "CMP": p.CMP, "SET": p.SET, "AER": p.AER, "VIS": p.VIS, "WRK": p.WRK} {
+			if v < 30 || v > 99 {
+				t.Fatalf("player %q has out-of-range %s=%d", p.Name, lbl, v)
+			}
+		}
+	}
+	if juninho, ok := byName["Juninho Pernambucano"]; !ok || juninho.SET != 99 {
+		t.Fatalf("expected Juninho Pernambucano with SET=99, got ok=%v set=%d", ok, juninho.SET)
+	}
+	if bounou, ok := byName["Yassine Bounou"]; !ok || bounou.GK < 86 {
+		t.Fatalf("expected Yassine Bounou with GK>=86, got ok=%v gk=%d", ok, bounou.GK)
+	}
+	if _, ok := byName["Franco Mastantuono"]; !ok {
+		t.Fatalf("expected rising star Franco Mastantuono in catalog")
+	}
+
+	// Helper to build two identical base-stat squads differing ONLY in one extended stat
+	buildPair := func(apply func(a, b *ResolvedPlayer)) (ResolvedTeam, ResolvedTeam) {
+		teamA := makeBalancedXI("HighStat", "Arsenal", "England", "modern", TacticBalanced, 85)
+		teamB := makeBalancedXI("LowStat", "Arsenal", "England", "modern", TacticBalanced, 85)
+		for i := range teamA.Players {
+			teamA.Players[i].PositionFit = 1.0
+			teamB.Players[i].PositionFit = 1.0
+			teamB.Players[i].Y = 100.0 - teamB.Players[i].Y
+			teamA.Players[i].STA, teamB.Players[i].STA = 80, 80
+			teamA.Players[i].CMP, teamB.Players[i].CMP = 80, 80
+			teamA.Players[i].SET, teamB.Players[i].SET = 80, 80
+			teamA.Players[i].AER, teamB.Players[i].AER = 80, 80
+			teamA.Players[i].VIS, teamB.Players[i].VIS = 80, 80
+			teamA.Players[i].WRK, teamB.Players[i].WRK = 80, 80
+			apply(&teamA.Players[i], &teamB.Players[i])
+		}
+		return teamA, teamB
+	}
+
+	// 2. STA (Stamina): High STA preserves legs and wins more under High Press
+	staA, staB := buildPair(func(a, b *ResolvedPlayer) { a.STA, b.STA = 96, 52 })
+	staA.Tactic, staB.Tactic = TacticHighPress, TacticHighPress
+	resSta := SimulateTournament(SimConfig{Teams: []ResolvedTeam{staA, staB}, NumGames: 400, Seed: 7001})
+	endStamA := resSta.StaminaCurve[len(resSta.StaminaCurve)-1].StaminaA
+	endStamB := resSta.StaminaCurve[len(resSta.StaminaCurve)-1].StaminaB
+	t.Logf("STA duel (400g HighPress): endStam=%.1f vs %.1f | W=%d vs %d", endStamA, endStamB, resSta.Teams[0].Wins, resSta.Teams[1].Wins)
+	if endStamA <= endStamB+8.0 || resSta.Teams[0].Wins <= resSta.Teams[1].Wins {
+		t.Fatalf("expected High STA to preserve legs & win more: stam %.1f vs %.1f, W %d vs %d", endStamA, endStamB, resSta.Teams[0].Wins, resSta.Teams[1].Wins)
+	}
+
+	// 3. CMP (Composure): High CMP finishes more chances & wins more
+	cmpA, cmpB := buildPair(func(a, b *ResolvedPlayer) { a.CMP, b.CMP = 97, 52 })
+	resCmp := SimulateTournament(SimConfig{Teams: []ResolvedTeam{cmpA, cmpB}, NumGames: 400, Seed: 7002})
+	t.Logf("CMP duel (400g): Goals=%d vs %d | W=%d vs %d", resCmp.Teams[0].GoalsFor, resCmp.Teams[1].GoalsFor, resCmp.Teams[0].Wins, resCmp.Teams[1].Wins)
+	if resCmp.Teams[0].GoalsFor <= resCmp.Teams[1].GoalsFor || resCmp.Teams[0].Wins <= resCmp.Teams[1].Wins {
+		t.Fatalf("expected High CMP to score & win more: G %d vs %d, W %d vs %d", resCmp.Teams[0].GoalsFor, resCmp.Teams[1].GoalsFor, resCmp.Teams[0].Wins, resCmp.Teams[1].Wins)
+	}
+
+	// 4. SET (Set Pieces): High SET raises set-piece threat & free-kick goals
+	setA, setB := buildPair(func(a, b *ResolvedPlayer) { a.SET, b.SET = 98, 48 })
+	profSetA, profSetB := buildTeamProfile(setA), buildTeamProfile(setB)
+	resSet := SimulateTournament(SimConfig{Teams: []ResolvedTeam{setA, setB}, NumGames: 400, Seed: 7003})
+	t.Logf("SET duel (400g): setPiece=%.1f vs %.1f | FK=%d vs %d | G=%d vs %d | W=%d vs %d",
+		profSetA.setPiece, profSetB.setPiece, resSet.Teams[0].GoalStyles.FreeKick, resSet.Teams[1].GoalStyles.FreeKick,
+		resSet.Teams[0].GoalsFor, resSet.Teams[1].GoalsFor, resSet.Teams[0].Wins, resSet.Teams[1].Wins)
+	if profSetA.setPiece <= profSetB.setPiece+20.0 || resSet.Teams[0].GoalStyles.FreeKick <= resSet.Teams[1].GoalStyles.FreeKick {
+		t.Fatalf("expected High SET to boost setPiece & FK goals: %.1f vs %.1f, FK %d vs %d",
+			profSetA.setPiece, profSetB.setPiece, resSet.Teams[0].GoalStyles.FreeKick, resSet.Teams[1].GoalStyles.FreeKick)
+	}
+
+	// 5. AER (Aerial): High AER wins both boxes (headers + box defense)
+	aerA, aerB := buildPair(func(a, b *ResolvedPlayer) { a.AER, b.AER = 97, 50 })
+	resAer := SimulateTournament(SimConfig{Teams: []ResolvedTeam{aerA, aerB}, NumGames: 400, Seed: 7004})
+	t.Logf("AER duel (400g): Headers=%d vs %d | G=%d vs %d | W=%d vs %d",
+		resAer.Teams[0].GoalStyles.Header, resAer.Teams[1].GoalStyles.Header,
+		resAer.Teams[0].GoalsFor, resAer.Teams[1].GoalsFor, resAer.Teams[0].Wins, resAer.Teams[1].Wins)
+	if resAer.Teams[0].GoalStyles.Header <= resAer.Teams[1].GoalStyles.Header || resAer.Teams[0].Wins <= resAer.Teams[1].Wins {
+		t.Fatalf("expected High AER to score more headers & win more: H %d vs %d, W %d vs %d",
+			resAer.Teams[0].GoalStyles.Header, resAer.Teams[1].GoalStyles.Header, resAer.Teams[0].Wins, resAer.Teams[1].Wins)
+	}
+
+	// 6. VIS (Vision): High VIS controls possession & creates more goals
+	visA, visB := buildPair(func(a, b *ResolvedPlayer) { a.VIS, b.VIS = 98, 50 })
+	resVis := SimulateTournament(SimConfig{Teams: []ResolvedTeam{visA, visB}, NumGames: 400, Seed: 7005})
+	possA := resVis.Teams[0].AvgPossession
+	t.Logf("VIS duel (400g): possA=%.1f%% | G=%d vs %d | W=%d vs %d", possA, resVis.Teams[0].GoalsFor, resVis.Teams[1].GoalsFor, resVis.Teams[0].Wins, resVis.Teams[1].Wins)
+	if possA <= 53.0 || resVis.Teams[0].Wins <= resVis.Teams[1].Wins {
+		t.Fatalf("expected High VIS to dominate possession & win more: possA=%.1f%%, W %d vs %d", possA, resVis.Teams[0].Wins, resVis.Teams[1].Wins)
+	}
+
+	// 7. WRK (Work Rate): High WRK presses harder & concedes less
+	wrkA, wrkB := buildPair(func(a, b *ResolvedPlayer) { a.WRK, b.WRK = 98, 50 })
+	resWrk := SimulateTournament(SimConfig{Teams: []ResolvedTeam{wrkA, wrkB}, NumGames: 400, Seed: 7006})
+	t.Logf("WRK duel (400g): conceded=%d vs %d | W=%d vs %d", resWrk.Teams[0].GoalsAgainst, resWrk.Teams[1].GoalsAgainst, resWrk.Teams[0].Wins, resWrk.Teams[1].Wins)
+	if resWrk.Teams[0].GoalsAgainst >= resWrk.Teams[1].GoalsAgainst || resWrk.Teams[0].Wins <= resWrk.Teams[1].Wins {
+		t.Fatalf("expected High WRK to concede fewer & win more: GA %d vs %d, W %d vs %d", resWrk.Teams[0].GoalsAgainst, resWrk.Teams[1].GoalsAgainst, resWrk.Teams[0].Wins, resWrk.Teams[1].Wins)
+	}
+}
+
+func TestPenaltyShootoutMandatoryOnTiedSingleFinal(t *testing.T) {
+	eqA := makeUniformXI("Cairo Blue", 84, 82, 82, 82, 82, 82, 82, 84)
+	eqB := makeUniformXI("Giza Red", 84, 82, 82, 82, 82, 82, 82, 84)
+
+	tiedCount := 0
+	for seed := int64(90001); seed <= 90120; seed++ {
+		res := SimulateTournament(SimConfig{Teams: []ResolvedTeam{eqA, eqB}, NumGames: 1, Seed: seed})
+		if res.WinnerIndex != 0 && res.WinnerIndex != 1 {
+			t.Fatalf("seed %d: 1-match final must always resolve a winner (got WinnerIndex=%d)", seed, res.WinnerIndex)
+		}
+		m := res.SampleMatches[0]
+		if m.ScoreA == m.ScoreB {
+			tiedCount++
+			if res.Shootout == nil || m.Shootout == nil {
+				t.Fatalf("seed %d: tied 1-match final (%d-%d) missing PenaltyShootout", seed, m.ScoreA, m.ScoreB)
+			}
+			if res.Shootout.ScoreA == res.Shootout.ScoreB {
+				t.Fatalf("seed %d: shootout ended tied (%d-%d)", seed, res.Shootout.ScoreA, res.Shootout.ScoreB)
+			}
+			if res.Shootout.PipsA == "" || res.Shootout.PipsB == "" {
+				t.Fatalf("seed %d: shootout missing pips readout", seed)
+			}
+			if res.WinnerIndex != res.Shootout.WinnerIndex {
+				t.Fatalf("seed %d: WinnerIndex %d != Shootout.WinnerIndex %d", seed, res.WinnerIndex, res.Shootout.WinnerIndex)
+			}
+			hasPenCard := false
+			for _, c := range res.EventCards {
+				if c.Kind == "penalty_shootout" && c.Minute >= 90 {
+					hasPenCard = true
+				}
+			}
+			if !hasPenCard {
+				t.Fatalf("seed %d: missing penalty_shootout event card", seed)
+			}
+			// Verify determinism on identical seed
+			again := SimulateTournament(SimConfig{Teams: []ResolvedTeam{eqA, eqB}, NumGames: 1, Seed: seed})
+			if again.Shootout == nil || again.Shootout.PipsA != res.Shootout.PipsA || again.Shootout.PipsB != res.Shootout.PipsB {
+				t.Fatalf("seed %d: shootout not deterministic", seed)
+			}
+		} else if res.Shootout != nil {
+			t.Fatalf("seed %d: non-tied match (%d-%d) should not have shootout", seed, m.ScoreA, m.ScoreB)
+		}
+	}
+	if tiedCount == 0 {
+		t.Fatalf("expected at least one tied 1-match final in 120 seeds")
+	}
+
+	// Verify CMP/SET shootout skill advantage over 400 direct shootouts
+	iceA := makeUniformXI("IceCold", 85, 82, 85, 82, 82, 82, 82, 86)
+	shakyB := makeUniformXI("Shaky", 85, 82, 85, 82, 82, 82, 82, 86)
+	for i := range iceA.Players {
+		iceA.Players[i].CMP, iceA.Players[i].SET = 96, 94
+		shakyB.Players[i].CMP, shakyB.Players[i].SET = 58, 56
+	}
+	profIce, profShaky := buildTeamProfile(iceA), buildTeamProfile(shakyB)
+	winsIce := 0
+	for s := int64(1); s <= 400; s++ {
+		so := simulatePenaltyShootout(iceA, shakyB, profIce, profShaky, s)
+		if so.WinnerIndex == 0 {
+			winsIce++
+		}
+	}
+	t.Logf("Shootout CMP/SET duel (400 shootouts): IceCold %dW vs Shaky %dW", winsIce, 400-winsIce)
+	if winsIce <= 230 {
+		t.Fatalf("expected high CMP/SET squad to win shootout majority (>230/400), got %d", winsIce)
+	}
+}
+
+func TestSingleMatchBroadcastCardsSpoilerFreeAndComplete(t *testing.T) {
+	a := makeUniformXI("Ahly Stars", 88, 86, 86, 86, 86, 84, 84, 86)
+	b := makeUniformXI("Zamalek Stars", 86, 84, 84, 84, 84, 82, 82, 85)
+	for seed := int64(41001); seed <= 41060; seed++ {
+		res := SimulateTournament(SimConfig{Teams: []ResolvedTeam{a, b}, NumGames: 1, Seed: seed})
+		m := res.SampleMatches[0]
+		// 1. No card in a single match may have Minute <= 0 (which would trigger at 1')
+		// 2. No card at Minute <= 45 may show a score exceeding the running score at that minute
+		for _, c := range res.EventCards {
+			if c.Minute <= 0 {
+				t.Fatalf("seed %d: single-match card %s (%s) has Minute=%d (would leak at 1')", seed, c.ID, c.Kind, c.Minute)
+			}
+			if c.Minute <= 45 {
+				runA, runB := scoreAtMinute(m.Goals, c.Minute)
+				if c.ScoreA != runA || c.ScoreB != runB {
+					t.Fatalf("seed %d: 1st-half card %s at %d' spoiled score %d-%d (running score %d-%d)",
+						seed, c.Kind, c.Minute, c.ScoreA, c.ScoreB, runA, runB)
+				}
+			}
+		}
+		// 3. Every goal in the match must be represented by at least one card at its minute & team
+		for _, g := range m.Goals {
+			found := false
+			for _, c := range res.EventCards {
+				if c.Minute == g.Minute && c.TeamIndex == g.TeamIndex &&
+					(c.Kind == "goal" || c.Kind == "penalty_goal" || c.Kind == "late_winner" || c.Kind == "chem_clash") {
+					found = true
+					break
+				}
+			}
+			if !found {
+				t.Fatalf("seed %d: goal by %s at %d' missing from single-match EventCards", seed, g.ScorerName, g.Minute)
+			}
+		}
+	}
+}
+
+func TestCaptainBuryGatedByComposureAndPressing(t *testing.T) {
+	// Elite CMP (95) captain at home vs Park the Bus should rarely fold compared to low CMP (64) captain away vs High Press.
+	eliteHome := makeUniformXI("ComposedHome", 85, 82, 82, 82, 82, 82, 82, 85)
+	passiveAway := makeUniformXI("PassiveAway", 85, 82, 82, 82, 82, 82, 82, 85)
+	eliteHome.Players[10].CMP = 95
+	eliteHome.Players[10].IsCaptain = true
+	eliteHome.CaptainID = eliteHome.Players[10].ID
+	passiveAway.Tactic = TacticParkTheBus
+
+	shakyAway := makeUniformXI("ShakyAway", 85, 82, 82, 82, 82, 82, 82, 85)
+	pressHome := makeUniformXI("PressHome", 85, 82, 82, 82, 82, 82, 82, 85)
+	shakyAway.Players[10].CMP = 64
+	shakyAway.Players[10].IsCaptain = true
+	shakyAway.CaptainID = shakyAway.Players[10].ID
+	pressHome.Tactic = TacticHighPress
+	for i := range pressHome.Players {
+		pressHome.Players[i].WRK = 92
+		pressHome.Players[i].DEF = 88
+	}
+
+	buriedElite, buriedShaky := 0, 0
+	for s := int64(1); s <= 400; s++ {
+		r1 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{eliteHome, passiveAway}, NumGames: 1, Seed: 77000 + s, Venue: "homeA"})
+		for _, ev := range r1.SampleMatches[0].Events {
+			if ev.Kind == "captain_buried" && ev.TeamIndex == 0 {
+				buriedElite++
+			}
+		}
+		r2 := SimulateTournament(SimConfig{Teams: []ResolvedTeam{pressHome, shakyAway}, NumGames: 1, Seed: 77000 + s, Venue: "homeA"})
+		for _, ev := range r2.SampleMatches[0].Events {
+			if ev.Kind == "captain_buried" && ev.TeamIndex == 1 {
+				buriedShaky++
+			}
+		}
+	}
+	t.Logf("CMP-gated Captaincy (400g): EliteHome(CMP95 vs Bus)=%d buried vs ShakyAway(CMP64 vs HighPress)=%d buried", buriedElite, buriedShaky)
+	if buriedElite >= 35 {
+		t.Fatalf("expected CMP 95 captain at home vs ParkTheBus to rarely go missing (<35/400), got %d", buriedElite)
+	}
+	if buriedShaky <= buriedElite*3 {
+		t.Fatalf("expected CMP 64 captain away vs HighPress (%d) to fold far more than CMP 95 at home (%d)", buriedShaky, buriedElite)
+	}
+}
+
+func TestOOPSabotageStrikerAtCDMConcedesMore(t *testing.T) {
+	// Team A vs Team B with natural CDM vs Team B sabotaged with a 74-OVR striker at CDM.
+	att := makeUniformXI("AttackerXI", 85, 84, 84, 84, 84, 84, 84, 85)
+	cleanB := makeUniformXI("CleanB", 85, 84, 84, 84, 84, 84, 84, 85)
+	cleanB.Players[5].AssignedPos = "CDM"
+	cleanB.Players[5].NaturalPos = "CDM"
+	cleanB.Players[5].NaturalRole = RoleMID
+	cleanB.Players[5].AssignedRole = RoleMID
+	cleanB.Players[5].PositionFit = 1.0
+
+	sabotagedB := makeUniformXI("SabotagedB", 85, 84, 84, 84, 84, 84, 84, 85)
+	sabotagedB.Players[5].AssignedPos = "CDM"
+	sabotagedB.Players[5].AssignedRole = RoleMID
+	sabotagedB.Players[5].NaturalPos = "ST"
+	sabotagedB.Players[5].NaturalRole = RoleFWD
+	sabotagedB.Players[5].OVR = 74
+	sabotagedB.Players[5].DEF = 38
+	sabotagedB.Players[5].WRK = 52
+	sabotagedB.Players[5].PositionFit = PositionFitMultiplier(RoleFWD, RoleMID, "ST", "CDM")
+
+	if sabotagedB.Players[5].PositionFit >= 0.75 {
+		t.Fatalf("expected ST at CDM PositionFit < 0.75, got %.2f", sabotagedB.Players[5].PositionFit)
+	}
+
+	resClean := SimulateTournament(SimConfig{Teams: []ResolvedTeam{att, cleanB}, NumGames: 400, Seed: 88100})
+	resSab := SimulateTournament(SimConfig{Teams: []ResolvedTeam{att, sabotagedB}, NumGames: 400, Seed: 88100})
+	t.Logf("OOP Sabotage (400g): Clean conceded %d (W:%d) vs Sabotaged ST@CDM conceded %d (W:%d)",
+		resClean.Teams[1].GoalsAgainst, resClean.Teams[1].Wins,
+		resSab.Teams[1].GoalsAgainst, resSab.Teams[1].Wins)
+	if resSab.Teams[1].GoalsAgainst <= resClean.Teams[1].GoalsAgainst+25 {
+		t.Fatalf("expected ST@CDM sabotage to concede noticeably more goals (%d vs %d)",
+			resSab.Teams[1].GoalsAgainst, resClean.Teams[1].GoalsAgainst)
+	}
+	// Preserve realistic upset window (~5-10%+ wins for sabotaged side)
+	if resSab.Teams[1].Wins < 20 {
+		t.Fatalf("expected sabotaged squad to still retain an upset window (>=20/400 wins), got %d", resSab.Teams[1].Wins)
+	}
+}

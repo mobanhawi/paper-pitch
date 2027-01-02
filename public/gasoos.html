@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>El Gasoos (الجاسوس) — Egyptian Social Deduction Party Game</title>
-  <meta name="description" content="One secret Egyptian star. One smooth spy trying to blend in. Play El Gasoos (الجاسوس) live with 3–8 friends or pass one phone at the ahwa — free, no login." />
+  <title>El Gasoos (الجاسوس) - Egyptian Social Deduction Party Game</title>
+  <meta name="description" content="One secret Egyptian star. One smooth spy trying to blend in. Play El Gasoos (الجاسوس) live with 3–8 friends or pass one phone at the ahwa, free and no login." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="El Gasoos · Cairo Print Arcade" />
-  <meta property="og:title" content="El Gasoos (الجاسوس) — Find the Spy Before They Escape!" />
+  <meta property="og:title" content="El Gasoos (الجاسوس) - Find the Spy Before They Escape!" />
   <meta property="og:description" content="Drop slick clues, interrogate your shilla, and expose El Gasoos before their clutch guess steals the round." />
   <meta property="og:image" content="https://gasoos.mobanhawi.com/assets/gasoos/og-banner.jpg" />
   <meta property="og:url" content="https://gasoos.mobanhawi.com/" />
@@ -19,9 +19,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/theme-print.css" />
-  <link rel="stylesheet" href="/games/gasoos/gasoos.css" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
+  <link rel="stylesheet" href="/theme-print.css?v=66" />
+  <link rel="stylesheet" href="/games/gasoos/gasoos.css?v=66" />
 </head>
 <body class="gasoos-body">
   <header class="topbar">
@@ -66,7 +66,7 @@
             <span class="gasoos-kicker" data-i18n="gasoosKicker">CAIRO NOIR · SOCIAL DEDUCTION</span>
             <h2 data-i18n="gasoosHeroTitle">One Star. One Liar. Don't Get Fooled.</h2>
             <p class="lead" data-i18n="gasoosHeroLead">
-              Everyone knows the secret Egyptian star — except El Gasoos. Drop slick clues, interrogate the shilla, and expose the spy before they guess the name and steal the round.
+              Everyone knows the secret Egyptian star, except El Gasoos. Drop slick clues, interrogate the shilla, and expose the spy before they guess the name and steal the round.
             </p>
             <dl class="process-strip">
               <div>
@@ -79,7 +79,7 @@
               </div>
               <div>
                 <dt data-i18n="gasoosStep3Title">3. Vote &amp; Clutch Guess</dt>
-                <dd data-i18n="gasoosStep3Desc">Catch the spy red-handed — they still get one last shot to guess the star!</dd>
+                <dd data-i18n="gasoosStep3Desc">Catch the spy red-handed, they still get one last shot to guess the star!</dd>
               </div>
             </dl>
           </div>
@@ -127,7 +127,7 @@
                 <span class="gasoos-kicker" data-i18n="ahwaKicker">OFFLINE · ONE PHONE</span>
                 <h3 style="margin:0.25rem 0 0.35rem;" data-i18n="ahwaTitle">Ahwa Pass &amp; Play</h3>
                 <p style="margin:0 0 0.9rem;opacity:0.84;font-size:0.92rem;" data-i18n="ahwaHint">
-                  Sitting together at the ahwa or on the couch? Pass one phone around — works 100% offline!
+                  Sitting together at the ahwa or on the couch? Pass one phone around, works 100% offline!
                 </p>
 
                 <div style="margin-bottom:0.85rem;">
@@ -193,9 +193,9 @@
       <div class="gasoos-pass-screen gasoos-card-noir">
         <span class="gasoos-kicker" data-i18n="passPhoneKicker">NO PEEKING!</span>
         <p id="passPhoneSub" style="margin:0.4rem 0 0;opacity:0.85;" data-i18n="passPhoneTitle">Hand the phone to</p>
-        <h2 id="passPhoneName" style="margin:0.25rem 0 0.7rem;font-size:2.1rem;">—</h2>
+        <h2 id="passPhoneName" style="margin:0.25rem 0 0.7rem;font-size:2.1rem;">-</h2>
         <p id="passPhoneWarning" style="margin:0 0 1.4rem;opacity:0.82;"></p>
-        <button id="btnPassConfirm" class="gasoos-btn gasoos-btn-gold" type="button">—</button>
+        <button id="btnPassConfirm" class="gasoos-btn gasoos-btn-gold" type="button">-</button>
       </div>
     </section>
 
@@ -204,7 +204,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
         <div>
           <span class="gasoos-kicker" data-i18n="dossierTopSecret">TOP SECRET · CASE FILE</span>
-          <h2 id="revealHeading" style="margin:0.15rem 0 0;">—</h2>
+          <h2 id="revealHeading" style="margin:0.15rem 0 0;">-</h2>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;">
           <span id="revealRoundPill" class="gasoos-pill"></span>
@@ -224,8 +224,8 @@
           <div class="gasoos-dossier-secret">
             <img id="dossierArt" class="gasoos-dossier-art" src="/assets/gasoos/card-insider.webp" alt="" width="800" height="600" decoding="async" />
             <div id="dossierStarPortrait" class="gasoos-star-polaroid hidden"></div>
-            <span id="dossierRoleStamp" class="gasoos-stamp stamp-indigo">—</span>
-            <h3 id="dossierSecretTitle" style="margin:0.55rem 0 0.25rem;font-size:1.65rem;">—</h3>
+            <span id="dossierRoleStamp" class="gasoos-stamp stamp-indigo">-</span>
+            <h3 id="dossierSecretTitle" style="margin:0.55rem 0 0.25rem;font-size:1.65rem;">-</h3>
             <p id="dossierSecretSub" style="margin:0 0 0.6rem;opacity:0.85;"></p>
             <div id="dossierMetaBox" style="display:grid;gap:0.4rem;width:100%;"></div>
           </div>
@@ -237,7 +237,7 @@
           </button>
           <button id="btnRerollStar" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm hidden" type="button">🔄 Swap Star</button>
           <button id="btnDossierReady" class="gasoos-btn gasoos-btn-emerald" type="button" data-i18n="btnReadyDossier">
-            Got It — I'm Ready
+            Got It - I'm Ready
           </button>
         </div>
       </div>
@@ -250,7 +250,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
         <div>
           <span class="gasoos-kicker" data-i18n="cluesKicker">INTERROGATION ROOM</span>
-          <h2 id="cluesHeading" style="margin:0.15rem 0 0;">—</h2>
+          <h2 id="cluesHeading" style="margin:0.15rem 0 0;">-</h2>
         </div>
         <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
           <span id="cluesRoundPill" class="gasoos-pill"></span>
@@ -318,12 +318,12 @@
       <!-- Ahwa Ballot Results / Accusation Reveal Beat -->
       <div id="ahwaAccusationStage" class="gasoos-card-noir hidden" style="margin-top:0.95rem;">
         <span class="gasoos-kicker" data-i18n="accusationBeatKicker">BALLOT COUNT</span>
-        <h3 id="ahwaAccusationHeadline" style="margin:0.35rem 0 0.25rem;font-size:1.55rem;">—</h3>
+        <h3 id="ahwaAccusationHeadline" style="margin:0.35rem 0 0.25rem;font-size:1.55rem;">-</h3>
         <p id="ahwaAccusationSub" style="margin:0 0 0.9rem;opacity:0.88;"></p>
         <div id="ahwaAccusationTally" style="display:grid;gap:0.45rem;margin-bottom:0.9rem;"></div>
         <div id="ahwaAccusationBallots" class="gasoos-ballot-list" style="margin-bottom:1rem;"></div>
         <div style="display:flex;justify-content:flex-end;">
-          <button id="btnAccusationProceed" class="gasoos-btn gasoos-btn-gold" type="button">—</button>
+          <button id="btnAccusationProceed" class="gasoos-btn gasoos-btn-gold" type="button">-</button>
         </div>
       </div>
     </section>
@@ -387,7 +387,7 @@
         <img id="verdictArt" class="gasoos-verdict-art" src="/assets/gasoos/card-exposed.webp" alt="" width="800" height="600" decoding="async" />
         <div style="flex:1;min-width:0;">
           <span id="verdictStamp" class="gasoos-stamp stamp-green stamp-slam">EXPOSED!</span>
-          <h2 id="verdictHeadline" style="margin:0.65rem 0 0.35rem;">—</h2>
+          <h2 id="verdictHeadline" style="margin:0.65rem 0 0.35rem;">-</h2>
           <p id="verdictSubline" style="margin:0;opacity:0.9;"></p>
         </div>
       </div>
@@ -508,7 +508,7 @@
         <h3 id="repeekModalTitle" style="margin:0;" data-i18n="repeekModalTitle">Forgot Your Card?</h3>
         <button id="btnCloseRepeekModal" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="close">Close</button>
       </div>
-      <p id="repeekModalSub" style="margin:0 0 0.85rem;font-size:0.88rem;opacity:0.82;" data-i18n="repeekModalSub">Pass the phone privately — tap your name to peek your role again.</p>
+      <p id="repeekModalSub" style="margin:0 0 0.85rem;font-size:0.88rem;opacity:0.82;" data-i18n="repeekModalSub">Pass the phone privately: tap your name to peek your role again.</p>
       <div id="repeekList" class="gasoos-repeek-list"></div>
     </div>
   </div>
@@ -534,15 +534,16 @@
   <div id="gasoosToast" class="gasoos-toast hidden" role="status" aria-live="polite"></div>
 
   <!-- Exact Script Load Order -->
-  <script src="/i18n.js"></script>
-  <script src="/sfx.js"></script>
-  <script src="/core/game-registry.js"></script>
-  <script src="/core/fuzzy-search.js"></script>
-  <script src="/core/room-client.js"></script>
-  <script src="/core/print-canvas.js"></script>
-  <script src="/games/gasoos/gasoos-i18n.js"></script>
-  <script src="/games/gasoos/gasoos-sfx.js"></script>
-  <script src="/games/gasoos/gasoos-receipt.js"></script>
-  <script src="/games/gasoos/gasoos.js"></script>
+  <script src="/compat.js?v=66"></script>
+  <script src="/i18n.js?v=66"></script>
+  <script src="/sfx.js?v=66"></script>
+  <script src="/core/game-registry.js?v=66"></script>
+  <script src="/core/fuzzy-search.js?v=66"></script>
+  <script src="/core/room-client.js?v=66"></script>
+  <script src="/core/print-canvas.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-i18n.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-sfx.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-receipt.js?v=66"></script>
+  <script src="/games/gasoos/gasoos.js?v=66"></script>
 </body>
 </html>

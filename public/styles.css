@@ -7,10 +7,10 @@
   --kraft: #c8955b;
   --tape: rgba(244, 228, 174, 0.84);
 
-  --navy: #0b2a6b;
+  --navy: var(--team-a, #1b499b);
   --ink: #112240;
   --ink-2: #3d4f6a;
-  --ink-muted: #64748b;
+  --ink-muted: #525861;
   --rule: #e3dac6;
   --rule-strong: #c8bc9f;
 
@@ -18,7 +18,7 @@
   --turf-hover: #107a35;
   --turf-deep: #0e632c;
 
-  --sun: #ffd41a;
+  --sun: var(--gold-trophy, #eab308);
   --sun-hover: #f2c300;
   --tangerine: #ee9313;
 
@@ -65,6 +65,10 @@ body {
 body::before {
   content: "";
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 0;
@@ -105,7 +109,7 @@ body::before {
   top: 0;
   z-index: 30;
   background: rgba(250, 246, 236, 0.94);
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
   border-bottom: 2px solid var(--rule);
 }
 
@@ -1124,6 +1128,10 @@ h3 {
 /* Ghost Slot Marker on Pitch during Draft */
 .pitch-ghost-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   pointer-events: none;
   z-index: 4;
@@ -1377,6 +1385,10 @@ h3 {
 
 .pitch-markings {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -1410,6 +1422,10 @@ h3 {
 
 .pitch-players-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
 }
 
@@ -2287,7 +2303,7 @@ h3 {
 
 .modal::backdrop {
   background: rgba(11, 42, 107, 0.48);
-  backdrop-filter: blur(3px);
+  backdrop-filter: none;
 }
 
 .modal-box {
@@ -2379,6 +2395,35 @@ h3 {
   border-radius: var(--radius-sm);
 }
 
+.modal-captain-row {
+  display: flex;
+  align-items: center;
+}
+
+.btn-captain-toggle {
+  width: 100%;
+  justify-content: center;
+  border: 1.5px solid #d97706;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 800;
+  font-size: 0.88rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.btn-captain-toggle:hover {
+  background: #fef3c7;
+}
+
+.btn-captain-toggle.is-active {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: #b45309;
+  color: #ffffff;
+}
+
 .modal-foot {
   display: flex;
   align-items: center;
@@ -2453,6 +2498,10 @@ h3 {
 
 .pitch-chem-layer {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -3032,7 +3081,7 @@ h3 {
 
 .lang-toggle {
   min-width: 68px;
-  font-family: "Cairo", var(--font-display);
+  font-family: var(--font-display);
 }
 
 /* Live 1v1 Hero Entry Card (matches paper-craft aesthetic) */
@@ -3149,7 +3198,7 @@ h3 {
 
 /* Live 1v1 Room Status Bar */
 .live-room-bar {
-  background: linear-gradient(135deg, #0b2a6b 0%, #103a8c 100%);
+  background: linear-gradient(135deg, var(--team-a, #1b499b) 0%, #103a8c 100%);
   color: #ffffff;
   border: 2px solid var(--navy);
   border-radius: var(--radius);
@@ -3568,7 +3617,7 @@ html[dir="rtl"] .entry-actions .icon {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.74rem;
   font-weight: 700;
-  background: #0b2a6b;
+  background: var(--team-a, #1b499b);
   color: #ffffff;
 }
 
@@ -3740,7 +3789,7 @@ html[dir="rtl"] .entry-actions .icon {
   margin: 0.35rem 0 0.6rem;
   padding: 0.42rem 0.85rem;
   border-radius: 999px;
-  background: #0b2a6b;
+  background: var(--team-a, #1b499b);
   color: #ffffff;
   font-size: 0.8rem;
   font-weight: 700;
@@ -3800,7 +3849,7 @@ html[dir="rtl"] .entry-actions .icon {
 }
 
 .candidate-card.is-selected {
-  border-color: #0b2a6b;
+  border-color: var(--team-a, #1b499b);
   box-shadow: 0 0 0 2.5px rgba(11, 42, 107, 0.22);
   background: #eff6ff;
 }
@@ -3874,7 +3923,7 @@ html[dir="rtl"] .entry-actions .icon {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #0b2a6b;
+  color: var(--team-a, #1b499b);
 }
 
 .cand-chem-delta {
@@ -3918,8 +3967,8 @@ html[dir="rtl"] .entry-actions .icon {
   transform: translateX(-50%);
   padding: 0.2rem 0.52rem;
   border-radius: 999px;
-  background: #0b2a6b;
-  color: #ffd41a;
+  background: var(--team-a, #1b499b);
+  color: var(--gold-trophy, #eab308);
   font-size: 0.68rem;
   font-weight: 800;
   white-space: nowrap;
@@ -4070,16 +4119,16 @@ html[dir="rtl"] .entry-actions .icon {
   margin-bottom: 0.85rem;
   padding: 0.85rem 1.05rem;
   border-radius: 16px;
-  background: linear-gradient(135deg, #0b2a6b 0%, #14532d 100%);
+  background: linear-gradient(135deg, var(--team-a, #1b499b) 0%, #14532d 100%);
   color: #ffffff;
-  border: 2px solid #ffd41a;
+  border: 2px solid var(--gold-trophy, #eab308);
   box-shadow: 0 10px 24px rgba(11, 42, 107, 0.22);
 }
 
 .ghost-challenge-card h3 {
   margin: 0.3rem 0 0.15rem;
   font-size: 1.15rem;
-  color: #ffd41a;
+  color: var(--gold-trophy, #eab308);
 }
 
 .ghost-challenge-meta {
@@ -4095,7 +4144,7 @@ html[dir="rtl"] .entry-actions .icon {
   border-radius: 14px;
   background: #0f172a;
   color: #ffffff;
-  border: 1.5px solid #ffd41a;
+  border: 1.5px solid var(--gold-trophy, #eab308);
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
   animation: fadeInScale 0.22s ease-out;
 }
@@ -4116,7 +4165,7 @@ html[dir="rtl"] .entry-actions .icon {
 }
 
 .odds-title {
-  color: #ffd41a;
+  color: var(--gold-trophy, #eab308);
   letter-spacing: 0.06em;
   font-size: 0.72rem;
 }
@@ -4146,7 +4195,7 @@ html[dir="rtl"] .entry-actions .icon {
   padding: 0.28rem 0.78rem;
   border-radius: 999px;
   background: rgba(255, 212, 26, 0.2);
-  border: 1.5px solid #ffd41a;
+  border: 1.5px solid var(--gold-trophy, #eab308);
   color: #fef08a;
   font-size: 0.84rem;
   font-weight: 800;
@@ -4193,7 +4242,7 @@ html[dir="rtl"] .entry-actions .icon {
 .series-highlights-card h3 {
   margin: 0 0 0.55rem;
   font-size: 0.98rem;
-  color: #0b2a6b;
+  color: var(--team-a, #1b499b);
 }
 
 .recap-bullets {
@@ -4232,7 +4281,7 @@ html[dir="rtl"] .entry-actions .icon {
 
 .sim-hl-val {
   font-size: 0.82rem;
-  color: #0b2a6b;
+  color: var(--team-a, #1b499b);
   font-weight: 800;
   line-height: 1.25;
 }
@@ -4512,7 +4561,7 @@ html[dir="rtl"] .entry-actions .icon {
 }
 
 .league-ticker-card {
-  background: linear-gradient(135deg, #0b2a6b 0%, #104926 100%);
+  background: linear-gradient(135deg, var(--team-a, #1b499b) 0%, #104926 100%);
   color: #ffffff;
   border-radius: 18px;
   padding: 1rem 1.1rem;
@@ -4694,3 +4743,32 @@ html[dir="rtl"] .entry-actions .icon {
   text-align: end;
 }
 
+
+/* Preserve connected Arabic cursive ligatures in RTL across buttons, badges, pills, and kickers */
+[dir="rtl"] .btn,
+[dir="rtl"] .kicker,
+[dir="rtl"] .mode-card-kicker,
+[dir="rtl"] .mode-card-badge,
+[dir="rtl"] .draft-step-pill,
+[dir="rtl"] .draft-theme-label,
+[dir="rtl"] .theme-pill,
+[dir="rtl"] .budget-toggle-pill,
+[dir="rtl"] .ahwa-opp-pill,
+[dir="rtl"] .ahwa-persona-pill,
+[dir="rtl"] .flow-step-chip,
+[dir="rtl"] .series-fmt-btn,
+[dir="rtl"] .mobile-pitch-view-btn,
+[dir="rtl"] .elo-unit,
+[dir="rtl"] .chem-pill,
+[dir="rtl"] .fit-pill,
+[dir="rtl"] .tactic-pill,
+[dir="rtl"] .pk-kicker,
+[dir="rtl"] .pk-item-lbl,
+[dir="rtl"] .cap-prompt-kicker,
+[dir="rtl"] .ea-kicker,
+[dir="rtl"] .badge,
+[dir="rtl"] .top-nav-link,
+[dir="rtl"] .btn-tip-footer {
+  letter-spacing: 0 !important;
+  text-transform: none;
+}

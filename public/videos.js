@@ -1,17 +1,16 @@
-/* El Tashkeela (التشكيلة) — Lazy-Loaded 15s Mode Explainer Videos Modal */
-(function () {
+(function() {
   const VIDEO_CLIPS = [
     {
       id: "ahwa",
       src: "/assets/videos/demo-ahwa.mp4",
       poster: "/assets/videos/demo-ahwa.webp",
       duration: "0:15",
-      badgeEn: "DEFAULT SOLO",
-      badgeAr: "الأشهر في القعدة",
-      titleEn: "Ahwa Pass & Play",
-      titleAr: "درافت قعدة القهوة",
-      descEn: "Pass one phone, draft 11v11, watch drama popups & crown your champ.",
-      descAr: "مرر الموبايل في القعدة، اختار الـ ١١ نجم، وعيش دراما الماتش.",
+      badgeEn: "1P AI · 2P AHWA",
+      badgeAr: "ضد الذكاء أو صاحبك",
+      titleEn: "Ahwa Mode (11v11)",
+      titleAr: "قعدة القهوة (١١ ضد ١١)",
+      descEn: "Ban 1 star, draft 11v11 with Secret Cards, switch tactics at 45' & inspect the heat map.",
+      descAr: "احظر نجم، اختار تشكيلتك بكروت حرب الأعصاب، غيّر خطتك بين الشوطين وشوف الخريطة الحرارية."
     },
     {
       id: "daily",
@@ -22,50 +21,44 @@
       badgeAr: "تحدي يومي",
       titleEn: "Daily Tashkeela",
       titleAr: "تشكيلة اليوم",
-      descEn: "Beat today's worldwide XI to build your streak & climb to El3alamy.",
-      descAr: "اكسب تشكيلة النهارده عشان تحافظ على سلسلتك وتوصل للقب العالمي.",
+      descEn: "Beat today's themed XI in 3 quick steps with a 45' halftime tactical switch.",
+      descAr: "اكسب تشكيلة اليوم في ٣ خطوات سريعة مع تعديل تكتيكي بين الشوطين."
     },
     {
       id: "1v1",
       src: "/assets/videos/demo-1v1.mp4",
       poster: "/assets/videos/demo-1v1.webp",
-      duration: "0:15",
-      badgeEn: "LIVE 1v1",
-      badgeAr: "تحدي لايف",
-      titleEn: "1v1 Live Challenge",
-      titleAr: "تحدي ١ ضد ١ لايف",
-      descEn: "Send a WhatsApp room link, ban 1 star, pick your Captain & play.",
-      descAr: "ابعت لينك الغرفة على واتساب، احظر نجم، واختار الكابتن والعبوا سوا.",
+      duration: "0:11",
+      badgeEn: "ONLINE 1v1",
+      badgeAr: "١ ضد ١ ع الهوا",
+      titleEn: "Online 1v1 Challenge",
+      titleAr: "تحدي ١ ضد ١ ع الهوا",
+      descEn: "Set budget & timer, send a WhatsApp link, ban 1 star & draft live against your rival.",
+      descAr: "ظبط الميزانية والتايمر، ابعت رابط واتساب، احظر نجم واختاروا لايف سوا."
     },
     {
       id: "league",
       src: "/assets/videos/demo-league.mp4",
       poster: "/assets/videos/demo-league.webp",
-      duration: "0:14",
-      badgeEn: "5 FRIENDS",
-      badgeAr: "دوري الشلة",
-      titleEn: "5-Player Blitz League",
-      titleAr: "دوري الـ ٥ لاعبين",
-      descEn: "25 fast picks, 20 Home & Away matches, Champion & Relegation card.",
-      descAr: "٢٥ اختيار سريع، ٢٠ ماتش ذهاب وعودة، وبطل الدوري وكارت الهبوط.",
-    },
+      duration: "0:15",
+      badgeEn: "KHOMASY 5v5",
+      badgeAr: "حجز خماسي",
+      titleEn: "Khomasy 5v5 League",
+      titleAr: "دوري حجز خماسي",
+      descEn: "Block stars, draw Secret Wild Cards, survive 20 drama-packed matches & dodge relegation.",
+      descAr: "احظر نجوم، اسحب كارت سري، عيش دراما ٢٠ ماتش واهرب من الهبوط."
+    }
   ];
-
   function getLang() {
-    if (window.ElTashkeelaI18n?.getLang) {
+    var _a;
+    if ((_a = window.ElTashkeelaI18n) == null ? void 0 : _a.getLang) {
       return window.ElTashkeelaI18n.getLang() === "ar" ? "ar" : "en";
     }
     return document.documentElement.lang === "ar" || document.documentElement.dir === "rtl" ? "ar" : "en";
   }
-
   function esc(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+    return String(s != null ? s : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-
   function renderStrip() {
     const grid = document.getElementById("howToPlayGrid");
     if (!grid) return;
@@ -90,7 +83,6 @@
       `;
     }).join("");
   }
-
   function closeModal() {
     const modal = document.getElementById("videoPlayerModal");
     const vid = document.getElementById("videoModalPlayer");
@@ -103,7 +95,6 @@
       modal.classList.add("hidden");
     }
   }
-
   function openVideo(videoId) {
     const clip = VIDEO_CLIPS.find((c) => c.id === videoId) || VIDEO_CLIPS[0];
     const modal = document.getElementById("videoPlayerModal");
@@ -111,28 +102,27 @@
     const titleEl = document.getElementById("videoModalTitle");
     const descEl = document.getElementById("videoModalDesc");
     if (!modal || !vid || !clip) return;
-
     const isAr = getLang() === "ar";
     if (titleEl) titleEl.textContent = isAr ? clip.titleAr : clip.titleEn;
     if (descEl) descEl.textContent = isAr ? clip.descAr : clip.descEn;
-
     vid.poster = clip.poster;
     vid.src = clip.src;
     vid.currentTime = 0;
     modal.classList.remove("hidden");
-    vid.play().catch(() => {});
+    vid.play().catch(() => {
+    });
   }
-
   function init() {
     renderStrip();
     document.addEventListener("click", (e) => {
-      const trigger = e.target.closest?.("[data-video-id]");
+      var _a, _b, _c, _d;
+      const trigger = (_b = (_a = e.target).closest) == null ? void 0 : _b.call(_a, "[data-video-id]");
       if (trigger) {
         const id = trigger.getAttribute("data-video-id");
         if (id) openVideo(id);
         return;
       }
-      if (e.target.closest?.("#btnCloseVideoModal") || e.target.id === "videoPlayerModal") {
+      if (((_d = (_c = e.target).closest) == null ? void 0 : _d.call(_c, "#btnCloseVideoModal")) || e.target.id === "videoPlayerModal") {
         closeModal();
       }
     });
@@ -141,17 +131,15 @@
     });
     window.addEventListener("eltashkeela:langchange", renderStrip);
   }
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {
     init();
   }
-
   window.ElTashkeelaVideos = {
     VIDEO_CLIPS,
     openVideo,
     closeModal,
-    renderStrip,
+    renderStrip
   };
 })();

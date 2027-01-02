@@ -3,40 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>El Tashkeela (التشكيلة) — Draft Your XI. Challenge a Friend. Play the Cup.</title>
+  <title>El Tashkeela (التشكيلة) · Draft Your XI. Challenge a Friend. Play the Cup.</title>
   <meta name="description" content="Draft 11v11 dream football squads solo or head-to-head in Live 1v1 Draft Rooms. Pick World Cup legends, Egyptian heroes, and current stars, then simulate up to 10,000 matches." />
   <link rel="canonical" href="https://eltashkeela.com/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="El Tashkeela" />
-  <meta property="og:title" content="El Tashkeela (التشكيلة) — Live 1v1 Football Draft & Cup Simulator" />
+  <meta property="og:title" content="El Tashkeela (التشكيلة) · Live 1v1 Football Draft & Cup Simulator" />
   <meta property="og:description" content="Draft your dream XI turn-by-turn against a friend live, then simulate 1 final or a 1,000-game tournament!" />
-  <meta property="og:image" content="https://eltashkeela.com/assets/banner.webp" />
+  <meta property="og:image" content="https://eltashkeela.com/assets/banner.jpg" />
   <meta property="og:url" content="https://eltashkeela.com/" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/assets/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" href="/assets/favicon.png" />
-  <link rel="preload" as="image" href="/assets/badge-mvp.png" />
-  <link rel="preload" as="image" href="/assets/badge-golden-boot.png" />
-  <link rel="preload" as="image" href="/assets/badge-playmaker.png" />
-  <link rel="preload" as="image" href="/assets/badge-golden-glove.png" />
+  <link rel="preload" as="image" href="/assets/banner.webp" type="image/webp" fetchpriority="high" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/theme-print.css" />
-  <link rel="stylesheet" href="/chemistry.css" />
-  <link rel="stylesheet" href="/theater.css" />
-  <link rel="stylesheet" href="/daily.css" />
-  <link rel="stylesheet" href="/titles.css" />
-  <link rel="stylesheet" href="/videos.css" />
-  <link rel="stylesheet" href="/mindgames.css" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
+  <link rel="stylesheet" href="/theme-print.css?v=66" />
+  <link rel="stylesheet" href="/chemistry.css?v=66" />
+  <link rel="stylesheet" href="/theater.css?v=66" />
+  <link rel="stylesheet" href="/daily.css?v=66" />
+  <link rel="stylesheet" href="/titles.css?v=66" />
+  <link rel="stylesheet" href="/videos.css?v=66" />
+  <link rel="stylesheet" href="/mindgames.css?v=66" />
+  <link rel="stylesheet" href="/guide.css?v=66" />
   <!-- Google AdSense: paste your ca-pub-XXXXXXXXXXXXXXXX script tag here once approved -->
 </head>
-<body>
+<body data-tip-url="https://ko-fi.com/n8bibo" data-tip-every="3">
   <header class="topbar no-print">
     <div class="topbar-inner">
       <a href="/" class="brand brand-link">
-        <img src="/assets/logo.png" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" />
+        <picture>
+          <source srcset="/assets/logo.webp" type="image/webp" />
+          <img src="/assets/logo.png" alt="El Tashkeela emblem" class="brand-logo" width="44" height="44" />
+        </picture>
         <div class="brand-text">
           <h1 data-i18n="brandName">El Tashkeela</h1>
           <p class="subtitle" data-i18n="brandSubtitle">Draft it. Challenge a friend. Play it!</p>
@@ -49,6 +50,7 @@
           <span class="status-label" data-i18n="statusLoading">Setting up pitch…</span>
         </span>
         <nav class="top-nav" aria-label="Primary links">
+          <a href="/guide" class="top-nav-link" data-i18n="navGuide">Playbook</a>
           <a href="/about" class="top-nav-link" data-i18n="navAbout">About</a>
           <a href="/faq" class="top-nav-link" data-i18n="navFaq">FAQ</a>
           <a href="/games" class="top-nav-link" data-i18n="navGames">Games</a>
@@ -64,77 +66,88 @@
   </header>
 
   <main class="container no-print">
-    <!-- DAILY TASHKEELA & EL3ALAMY RANK STRIP -->
-    <div class="daily-growth-strip" aria-label="Daily challenge and career rank">
-      <button id="btnOpenDaily" class="daily-trigger-btn" type="button">
-        <span class="daily-trigger-kicker">DAILY</span>
-        <span>Daily Tashkeela</span>
-      </button>
+    <!-- COMPACT UTILITY ROW: RANK, HINTS & BRIEF TAGLINE -->
+    <div class="hub-utility-row" aria-label="Career rank and edition info">
       <span id="careerRankPill" class="career-rank-pill tier-bronze" aria-label="Your career rank"></span>
+      <button id="btnOpenShilla" class="btn btn-outline btn-xs shilla-header-pill" type="button">👥 <span>Shilla</span></button>
+      <button id="btnOpenHints" class="btn btn-outline btn-xs" type="button">💡 <span data-i18n="btnCoachHints">Hints</span></button>
+      <span class="hub-utility-tagline" data-i18n="mastheadTagline">Build Your XI · No Login</span>
     </div>
-    <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
 
-    <!-- STEP 1: HERO & LIVE 1v1 ENTRY -->
+    <!-- STEP 1: BANNER + 4-MODE HUB & LIVE 1v1 ENTRY -->
     <section id="heroSection" class="entry-section">
       <div class="entry-grid">
         <div class="entry-copy">
-          <div class="hero-poster-frame" aria-hidden="true">
-            <img src="/assets/banner.webp" alt="" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
-            <div class="hero-poster-vignette"></div>
+          <div class="hero-poster-frame">
+            <picture class="hero-poster-pic">
+              <source srcset="/assets/banner.webp" type="image/webp" />
+              <img src="/assets/banner.jpg" alt="El Tashkeela trophy banner" class="hero-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
+            </picture>
           </div>
-          <h2 data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
-          <p class="lead" data-i18n="heroLead">
-            Pick Egyptian icons &amp; world legends on the ahwa or live 1v1, then play out one final or a 1,000-match cup.
-          </p>
+          <h2 class="hero-hub-heading" data-i18n="heroTitle">Build Your XI. Beat Your Friends.</h2>
 
-          <div class="entry-actions">
-            <button id="btnDraftTeams" class="btn btn-primary" type="button">
-              <span data-i18n="btnDraftSolo">Play Now — Ahwa Pass &amp; Play</span>
-              <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M4 10h12M11 5l5 5-5 5" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
+          <div class="mode-hub-grid" role="group" aria-label="Game modes">
+            <button id="btnDraftTeams" class="mode-card mode-card-ahwa" type="button">
+              <span class="mode-card-top">
+                <span class="mode-card-kicker" data-i18n="modeTagSolo">LOCAL</span>
+                <span class="mode-card-arrow" aria-hidden="true">→</span>
+              </span>
+              <span class="mode-card-title" data-i18n="modeAhwaTitle">Ahwa Mode</span>
+              <span class="mode-card-sub" data-i18n="modeAhwaSub">1P vs AI or 2P · 11v11 draft · Instant match</span>
+            </button>
+
+            <button id="btnOpenDaily" class="mode-card mode-card-daily" type="button">
+              <span class="mode-card-top">
+                <span class="daily-trigger-kicker mode-card-kicker" data-i18n="dailyKicker">DAILY</span>
+                <span class="daily-trigger-streak mode-card-badge">🔥0</span>
+              </span>
+              <span class="mode-card-title" data-i18n="dailyTriggerLabel">Daily Tashkeela</span>
+              <span class="mode-card-sub" data-i18n="dailyTriggerSub">Daily XI · 120M cap · Streak</span>
+            </button>
+
+            <button id="btnMode1v1Quick" class="mode-card mode-card-1v1" type="button">
+              <span class="mode-card-top">
+                <span class="mode-card-kicker" data-i18n="modeTagLive">ONLINE</span>
+                <span class="mode-card-arrow" aria-hidden="true">→</span>
+              </span>
+              <span class="mode-card-title" data-i18n="mode1v1Title">Online 1v1</span>
+              <span class="mode-card-sub" data-i18n="mode1v1Sub">Invite link · Bans · Trump cards</span>
+            </button>
+
+            <button id="btnModeLeagueQuick" class="mode-card mode-card-league" type="button">
+              <span class="mode-card-top">
+                <span class="mode-card-kicker" data-i18n="modeTagLeague">5 PLAYERS</span>
+                <span class="mode-card-arrow" aria-hidden="true">→</span>
+              </span>
+              <span class="mode-card-title" data-i18n="modeLeagueTitle">Khomasy 5v5</span>
+              <span class="mode-card-sub" data-i18n="modeLeagueSub">In-person 5v5 · League &amp; budget · 20 matches</span>
             </button>
           </div>
-
-          <dl class="process-strip">
-            <div>
-              <dt data-i18n="step1Title">1. Draft Live or Ahwa</dt>
-              <dd data-i18n="step1Desc">Pass the phone on the ahwa, open a 1v1 room, or start a 5-player league</dd>
-            </div>
-            <div>
-              <dt data-i18n="step2Title">2. Pick Any Star</dt>
-              <dd data-i18n="step2Desc">Draft Egyptian icons, World Cup legends, or add your own friends</dd>
-            </div>
-            <div>
-              <dt data-i18n="step3Title">3. Hear the Roar</dt>
-              <dd data-i18n="step3Desc">Watch goals, hat-tricks, red cards, and trophy drama unfold live</dd>
-            </div>
-          </dl>
 
           <div id="scanBanner" class="banner hidden" role="status"></div>
         </div>
 
-        <!-- LIVE 1v1 & 5-PLAYER MINI-LEAGUE CARD -->
+        <!-- ONLINE 1v1 & 5-PLAYER MINI-LEAGUE CARD -->
         <div class="entry-sheet-col">
           <div class="live-room-card">
             <div class="live-mode-tabs" role="tablist" aria-label="Multiplayer mode">
               <button id="tabMode1v1" class="live-mode-tab active" type="button" role="tab" aria-selected="true" data-i18n="tab1v1Mode">
-                1v1 Draft
+                Online 1v1
               </button>
               <button id="tabModeLeague" class="live-mode-tab" type="button" role="tab" aria-selected="false" data-i18n="tabLeagueMode">
-                5-Player League
+                Khomasy 5v5
               </button>
             </div>
 
             <div id="paneMode1v1" class="live-mode-pane">
               <div class="live-card-badge">
                 <span class="live-dot" aria-hidden="true"></span>
-                <span data-i18n="liveCardKicker">LIVE MULTIPLAYER</span>
+                <span data-i18n="liveCardKicker">ONLINE 1v1</span>
                 <button class="htp-demo-link" type="button" data-video-id="1v1" data-i18n="htpWatchDemo">▶ 15s</button>
               </div>
-              <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (1v1)</h3>
+              <h3 class="live-card-title" data-i18n="liveCardTitle">Challenge a Friend (Online 1v1)</h3>
               <p class="live-card-hint" data-i18n="liveCardHint">
-                Alternating 11v11 draft synced live &mdash; both screens see the exact same match result!
+                Online alternating 11v11 draft, identical result on both screens.
               </p>
 
               <div class="live-create-group">
@@ -148,7 +161,7 @@
                   aria-label="Your team name"
                 />
                 <button id="btnCreateRoom" class="btn btn-kickoff btn-full" type="button">
-                  <span data-i18n="btnCreateRoom">Create Live 1v1 Room</span>
+                  <span data-i18n="btnCreateRoom">Create Online 1v1 Room</span>
                 </button>
               </div>
 
@@ -159,7 +172,7 @@
                   id="joinRoomCodeInput"
                   class="live-input mono live-code-input"
                   type="text"
-                  dir="ltr"
+                  dir="auto"
                   maxlength="10"
                   autocomplete="off"
                   spellcheck="false"
@@ -174,13 +187,54 @@
             <div id="paneModeLeague" class="live-mode-pane hidden">
               <div class="live-card-badge">
                 <span class="live-dot" aria-hidden="true"></span>
-                <span data-i18n="leagueKicker">5-PLAYER MINI-LEAGUE</span>
+                <span data-i18n="leagueKicker">KHOMASY 5v5 · IN-PERSON</span>
                 <button class="htp-demo-link" type="button" data-video-id="league" data-i18n="htpWatchDemo">▶ 15s</button>
               </div>
-              <h3 class="live-card-title" data-i18n="leagueCardTitle">5-Player Blitz Mini-League</h3>
+              <h3 class="live-card-title" data-i18n="leagueCardTitle">Khomasy 5v5 (حجز خماسي)</h3>
               <p class="live-card-hint" data-i18n="leagueCardHint">
-                5-a-Side snake draft (25 picks &middot; 15s clock), 20 Home &amp; Away matches, Champion &amp; Relegation card!
+                1 phone pass-and-play · 5 squads · shared pool &amp; budget · 20 matches with live highlights.
               </p>
+
+              <div class="khomasy-setup-grid">
+                <label class="khomasy-field">
+                  <span data-i18n="khomasyHumansLabel">Friends on phone</span>
+                  <select id="khomasyHumansSelect" class="live-input">
+                    <option value="5" selected>5 friends (Pass &amp; Play)</option>
+                    <option value="4">4 friends + 1 bot</option>
+                    <option value="3">3 friends + 2 bots</option>
+                    <option value="2">2 friends + 3 bots</option>
+                    <option value="1">1 player + 4 bots</option>
+                  </select>
+                </label>
+                <label class="khomasy-field">
+                  <span data-i18n="khomasyPoolLabel">League</span>
+                  <select id="khomasyPoolSelect" class="live-input">
+                    <option value="all">All Stars</option>
+                    <option value="egypt">Egypt &amp; Ahly/Zamalek</option>
+                    <option value="egypt_legends">Egyptian Legends</option>
+                    <option value="premier_league">Premier League</option>
+                    <option value="la_liga">La Liga</option>
+                    <option value="champions_league">Champions League</option>
+                    <option value="legends">Legends</option>
+                    <option value="modern">Current Stars</option>
+                  </select>
+                </label>
+                <label class="khomasy-field">
+                  <span data-i18n="khomasyBudgetLabel">Budget</span>
+                  <select id="khomasyBudgetSelect" class="live-input">
+                    <option value="0">Free (No Cap)</option>
+                    <option value="55">55M Cap (Hard)</option>
+                    <option value="70" selected>70M Cap (Balanced)</option>
+                    <option value="90">90M Cap (Galacticos)</option>
+                  </select>
+                </label>
+              </div>
+
+              <button id="btnStartLocalKhomasy" class="btn btn-kickoff btn-full" type="button">
+                <span data-i18n="btnStartLocalKhomasy">Start Khomasy 5v5 (Pass &amp; Play)</span>
+              </button>
+
+              <div class="live-divider"><span data-i18n="leagueOnlineDivider">or play online across 5 phones</span></div>
 
               <div class="live-create-group">
                 <input
@@ -192,19 +246,17 @@
                   placeholder="Your team name…"
                   aria-label="Your league team name"
                 />
-                <button id="btnCreateLeague" class="btn btn-kickoff btn-full" type="button">
-                  <span data-i18n="btnCreateLeague">Create 5-Player League</span>
+                <button id="btnCreateLeague" class="btn btn-outline btn-full" type="button">
+                  <span data-i18n="btnCreateLeague">Create Online Khomasy Room</span>
                 </button>
               </div>
-
-              <div class="live-divider"><span data-i18n="leagueDivider">or join a friend's mini-league</span></div>
 
               <form id="joinLeagueForm" class="live-join-row">
                 <input
                   id="joinLeagueCodeInput"
                   class="live-input mono live-code-input"
                   type="text"
-                  dir="ltr"
+                  dir="auto"
                   maxlength="10"
                   autocomplete="off"
                   spellcheck="false"
@@ -220,8 +272,23 @@
       </div>
     </section>
 
+    <section id="dailySection" class="daily-section hidden" aria-live="polite"></section>
+    <section id="shillaSection" class="shilla-section hidden" aria-live="polite"></section>
+
     <!-- 5-PLAYER MINI-LEAGUE ROOM SECTION -->
     <section id="leagueSection" class="league-section hidden" aria-live="polite">
+      <nav id="leagueFlowStepper" class="match-flow-stepper league-flow-stepper" aria-label="Khomasy 5v5 progress">
+        <span class="flow-step-chip is-active" data-league-step="lobby" data-i18n="leagueStepLobby">1. Lobby</span>
+        <span class="flow-step-chip" data-league-step="draft" data-i18n="leagueStepDraft">2. 5v5 Draft</span>
+        <span class="flow-step-chip" data-league-step="season" data-i18n="leagueStepSeason">3. Season</span>
+      </nav>
+      <div id="leagueStageGuide" class="stage-guide-card hidden" role="status" aria-live="polite">
+        <div class="stage-guide-top">
+          <span id="leagueStageBadge" class="stage-guide-badge">KHOMASY 5v5 · STEP 1 OF 3</span>
+          <strong id="leagueStageTitle" class="stage-guide-title">5-Player League Setup</strong>
+        </div>
+        <p id="leagueStageDesc" class="stage-guide-desc"></p>
+      </div>
       <div class="live-room-bar league-bar">
         <div class="live-bar-top">
           <div class="live-bar-id">
@@ -231,11 +298,15 @@
               <strong id="leagueCodeText" class="mono">------</strong>
             </span>
             <span id="leagueSeasonBadge" class="series-label-pill">Season 1</span>
-            <span id="leagueFormatBadge" class="seat-role-pill">5v5 Blitz</span>
+            <span id="leagueFormatBadge" class="seat-role-pill">5v5 حجز خماسي</span>
+            <span id="leaguePoolBadge" class="series-label-pill">Pool: All Stars</span>
+            <span id="leagueBudgetBadge" class="series-record-pill hidden">Budget: 70M</span>
             <span id="leagueYouBadge" class="series-record-pill">Seat 1</span>
+            <span id="leagueSpectatorBadge" class="spectator-pill hidden">👁 0</span>
           </div>
           <div class="live-bar-actions">
             <button id="btnCopyLeagueLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyLink">Copy Invite Link</button>
+            <button id="btnCopyLeagueViewerLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyViewerLink">Copy Viewer Link</button>
             <a id="btnLeagueWhatsAppNudge" class="btn btn-whatsapp btn-xs" href="#" target="_blank" rel="noopener noreferrer" data-i18n="btnLeagueNudge">WhatsApp Nudge</a>
             <button id="btnLeaveLeague" class="btn btn-outline btn-xs" type="button" data-i18n="btnLeagueLeave">Leave League</button>
           </div>
@@ -247,6 +318,7 @@
           <span data-i18n="leagueLobbyHint">Share the league link with up to 4 friends! Draft auto-starts at 5/5, or Host can Start Draft Now with AI seats.</span>
           <button id="btnLeagueStartNow" class="btn btn-kickoff btn-xs hidden" type="button" data-i18n="btnLeagueStartNow">Start Draft Now (Fill AI)</button>
         </div>
+        <div id="leagueViewerCrowdBar" class="viewer-crowd-bar hidden" aria-live="polite"></div>
       </div>
 
       <!-- Active Snake Draft Area -->
@@ -259,9 +331,24 @@
               <div id="leagueTurnTitle" class="draft-turn-title">Waiting to start…</div>
             </div>
             <div class="draft-controls">
+              <button id="btnLeagueQuickFill" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnLeagueQuickFill">⚡ Quick Fill Remaining</button>
               <button id="btnLeagueForcePick" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnLeagueForcePick">Force-Pick AFK</button>
             </div>
           </div>
+
+          <div id="leagueBannedStrip" class="banned-strip hidden" aria-live="polite"></div>
+
+          <!-- Unified Khomasy 5v5 Power Row: Block 1 Star + Secret Wild Card -->
+          <div id="leaguePowerRow" class="league-power-row">
+            <button id="btnToggleLeagueBan" class="btn btn-outline btn-xs league-power-pill" type="button" aria-expanded="false">
+              🚫 <span id="leagueBanPillText" data-i18n="leagueBanBtn">Block 1 Star</span>
+            </button>
+            <button id="btnToggleLeagueTrumps" class="btn btn-outline btn-xs league-power-pill" type="button" aria-expanded="false">
+              🃏 <span id="leagueTrumpsPillText" data-i18n="leagueTrumpsBtn">Secret Wild Card (1/4)</span>
+            </button>
+          </div>
+          <div id="leagueBanDrawer" class="league-power-drawer hidden" aria-live="polite"></div>
+          <div id="leagueTrumpsDrawer" class="league-power-drawer hidden" aria-live="polite"></div>
 
           <!-- 1-Tap Pre-Draft Queue -->
           <div id="leagueQueueBar" class="league-queue-bar">
@@ -270,9 +357,11 @@
               <span id="leagueQueueCount" class="mono">0</span>
             </div>
             <div id="leagueQueueChips" class="league-queue-chips">
-              <span class="league-queue-empty" data-i18n="leagueQueueEmpty">Tap +Queue on any star while waiting — auto-picks if your 15s timer expires!</span>
+              <span class="league-queue-empty" data-i18n="leagueQueueEmpty">Tap +Queue on any star while waiting · auto-picks if your 15s timer expires!</span>
             </div>
           </div>
+
+          <div id="leagueBotFeed" class="league-bot-feed hidden" aria-live="polite"></div>
 
           <!-- Search + 5-Card Candidate Tray -->
           <div class="draft-search-row">
@@ -299,7 +388,7 @@
         <div id="leagueSquadsGrid" class="league-squads-grid"></div>
       </div>
 
-      <!-- League Season Reveal, 5-Second Matchday 1-10 Ticker & Final Table -->
+      <!-- League Season Reveal, Broadcast Drama Matchday 1-10 Ticker & Final Table -->
       <div id="leagueResultsArea" class="league-results-area hidden">
         <div id="leagueTickerCard" class="league-ticker-card">
           <div class="league-ticker-head">
@@ -309,6 +398,10 @@
             </div>
             <button id="btnSkipLeagueTicker" class="btn btn-outline btn-xs" type="button" data-i18n="leagueTickerSkip">Skip Ticker</button>
           </div>
+          <div id="leagueAhwaMic" class="ahwa-ticker league-ahwa-mic" aria-live="polite">
+            <span class="ahwa-ticker-badge">☕ AHWA MIC</span>
+            <span id="leagueAhwaMicText" class="ahwa-ticker-text">Whistle's blown · pull up a chair, Khomasy 5v5 is LIVE!</span>
+          </div>
           <div class="theater-progress-wrap">
             <div class="theater-progress-track">
               <div id="leagueTickerFill" class="theater-progress-fill" style="width:10%"></div>
@@ -316,22 +409,23 @@
             <span id="leagueTickerPct" class="theater-progress-pct">10%</span>
           </div>
           <div id="leagueTickerFixtures" class="league-ticker-fixtures"></div>
+          <div id="leagueLiveHighlight" class="league-live-highlight hidden"></div>
         </div>
 
         <div id="leagueBanterBanner" class="league-banter-row hidden">
           <div class="league-banter-card banter-champ">
             <span class="banter-kicker" data-i18n="leagueChampionLabel">CHAMPION</span>
-            <strong id="leagueChampName">🏆 —</strong>
+            <strong id="leagueChampName">🏆 -</strong>
             <span id="leagueChampMeta" class="banter-meta"></span>
           </div>
           <div class="league-banter-card banter-spoon">
             <span class="banter-kicker" data-i18n="leagueWoodenSpoonLabel">WOODEN SPOON · RELEGATED</span>
-            <strong id="leagueSpoonName">🥄 —</strong>
-            <span class="banter-meta" data-i18n="leagueWoodenSpoonBadge">Relegated · هبوط للدرجة التانية</span>
+            <strong id="leagueSpoonName">🥄 -</strong>
+            <span class="banter-meta" data-i18n="leagueWoodenSpoonBadge">Relegated · 2nd Division</span>
           </div>
           <div class="league-banter-card banter-wild">
             <span class="banter-kicker" data-i18n="leagueWildestLabel">Wildest Match of the Season</span>
-            <strong id="leagueWildestScore">—</strong>
+            <strong id="leagueWildestScore">-</strong>
             <span id="leagueWildestMeta" class="banter-meta"></span>
           </div>
         </div>
@@ -340,8 +434,11 @@
           <div class="panel-head">
             <h3 data-i18n="leagueStandingsTitle">Final Mini-League Table (20 Matches)</h3>
             <div class="league-result-actions">
+              <button id="btnReplayLeagueTheater" class="btn btn-outline btn-xs" type="button" data-i18n="btnReplayHighlights">🎬 Replay Highlights</button>
               <button id="btnShareLeagueReceipt" class="btn btn-kickoff btn-xs" type="button" data-i18n="btnLeagueReceipt">Share League Card</button>
               <button id="btnLeagueRunItBack" class="btn btn-sun btn-xs hidden" type="button">Run It Back · Season 2 (5th Picks 1st)</button>
+              <button id="btnLeagueNewDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnNewDraft">🔄 New Draft</button>
+              <button id="btnLeagueChangeMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnLeagueChangeMode">🏠 Change Mode</button>
             </div>
           </div>
           <div class="table-scroll">
@@ -364,6 +461,8 @@
           </div>
         </div>
 
+        <div id="leagueHighlightsDeck" class="league-highlights-deck hidden"></div>
+
         <details class="panel league-fixtures-details">
           <summary class="league-fixtures-summary" data-i18n="leagueFixturesTitle">All 20 Home &amp; Away Fixtures</summary>
           <div id="leagueFixturesList" class="league-fixtures-list"></div>
@@ -373,6 +472,25 @@
 
     <!-- STEP 2 & 3: THE PITCH & TOURNAMENT CONTROLS -->
     <section id="pitchSection" class="tactics-section hidden">
+      <!-- 4-Step Guided Match Flow Stepper & Stage Guide Card (always at top across Ahwa, Daily & Online 1v1) -->
+      <nav id="matchFlowStepper" class="match-flow-stepper hidden" aria-label="Match progress">
+        <button type="button" class="flow-step-chip" data-flow-step="ban" data-i18n="flowStepBan">1. Ban</button>
+        <button type="button" class="flow-step-chip" data-flow-step="draft" data-i18n="flowStepDraft">2. Pick XI</button>
+        <button type="button" class="flow-step-chip" data-flow-step="locker" data-i18n="flowStepLocker">3. Locker Room</button>
+        <button type="button" class="flow-step-chip" data-flow-step="kickoff" data-i18n="flowStepKickoff">4. Kick Off</button>
+      </nav>
+      <div id="stageGuideBanner" class="stage-guide-card hidden" role="status" aria-live="polite">
+        <div class="stage-guide-top">
+          <span id="stageGuideBadge" class="stage-guide-badge">STEP 1 OF 4</span>
+          <strong id="stageGuideTitle" class="stage-guide-title">Ban 1 Star</strong>
+        </div>
+        <p id="stageGuideDesc" class="stage-guide-desc"></p>
+      </div>
+      <div id="guidedHintBar" class="guided-hint-bar hidden" role="status" aria-live="polite">
+        <span id="guidedHintText" class="guided-hint-text"></span>
+        <button id="btnGuidedHintsToggle" class="guided-hint-toggle is-on" type="button" aria-pressed="true" data-i18n="guidedHintsOn">Hints: On</button>
+      </div>
+
       <!-- LIVE 1v1 ROOM STATUS BAR (shown only when connected to a room) -->
       <div id="liveRoomBar" class="live-room-bar hidden">
         <div class="live-bar-top">
@@ -389,6 +507,7 @@
           </div>
           <div class="live-bar-actions">
             <button id="btnCopyRoomLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyLink">Copy Invite Link</button>
+            <button id="btnCopyViewerLink" class="btn btn-outline btn-xs" type="button" data-i18n="btnCopyViewerLink">Copy Viewer Link</button>
             <a id="btnShareWhatsApp" class="btn btn-whatsapp btn-xs" href="#" target="_blank" rel="noopener noreferrer" data-i18n="btnWhatsApp">Share on WhatsApp</a>
             <button id="btnLeaveRoom" class="btn btn-text btn-xs" type="button" data-i18n="btnLeaveRoom">Leave Room</button>
           </div>
@@ -416,9 +535,54 @@
           </div>
         </div>
 
+        <div id="liveLobbySettings" class="live-lobby-settings hidden" aria-label="Online 1v1 room settings">
+          <div class="lobby-settings-grid">
+            <label class="lobby-setting-field">
+              <span data-i18n="lobbyPoolLbl">League</span>
+              <select id="lobbyPoolSelect" class="live-input live-input-sm">
+                <option value="all">All Stars</option>
+                <option value="egypt">Egypt &amp; Ahly/Zamalek</option>
+                <option value="egypt_legends">Egyptian Legends</option>
+                <option value="premier_league">Premier League</option>
+                <option value="la_liga">La Liga</option>
+                <option value="champions_league">Champions League</option>
+                <option value="legends">Legends</option>
+                <option value="modern">Current Stars</option>
+              </select>
+            </label>
+            <label class="lobby-setting-field">
+              <span data-i18n="lobbyBudgetLbl">Budget</span>
+              <select id="lobbyBudgetSelect" class="live-input live-input-sm">
+                <option value="0">Free</option>
+                <option value="100">100M</option>
+                <option value="120">120M</option>
+                <option value="150">150M</option>
+              </select>
+            </label>
+            <label class="lobby-setting-field">
+              <span data-i18n="lobbyTimerLbl">Pick Timer</span>
+              <select id="lobbyTimerSelect" class="live-input live-input-sm">
+                <option value="0">No Timer</option>
+                <option value="15000">15s</option>
+                <option value="25000" selected>25s</option>
+                <option value="30000">30s</option>
+                <option value="60000">60s</option>
+              </select>
+            </label>
+            <label class="lobby-setting-field lobby-setting-toggle">
+              <span data-i18n="lobbyTrumpsLbl">War of Nerves</span>
+              <button id="btnLobbyToggleTrumps" class="btn btn-outline btn-xs lobby-trump-pill is-on" type="button" aria-pressed="true">ON</button>
+            </label>
+          </div>
+          <div class="lobby-settings-foot">
+            <span id="lobbySettingsNote" class="lobby-settings-note"></span>
+            <button id="btnLobbyPracticeAi" class="btn btn-sun btn-xs" type="button">🤖 <span data-i18n="lobbyPracticeAi">Practice vs AI</span></button>
+          </div>
+        </div>
         <div id="liveLobbyNotice" class="live-lobby-notice hidden" data-i18n="lobbyHint">
           Share the invite link or room code with your friend. The live 11v11 draft starts automatically as soon as they join!
         </div>
+        <div id="liveViewerCrowdBar" class="viewer-crowd-bar hidden" aria-live="polite"></div>
         <div id="liveReactionToast" class="live-reaction-toast hidden" aria-live="polite"></div>
       </div>
 
@@ -429,10 +593,6 @@
         </div>
         <div class="section-bar-right">
           <p id="pitchSectionNote" class="section-note" data-i18n="sectionNote">Drag players on the pitch &middot; Tap anyone to edit</p>
-          <button id="btnChemXray" class="btn btn-outline btn-xs btn-chem-xray" type="button" aria-pressed="false">
-            <span class="chem-xray-dot" aria-hidden="true"></span>
-            <span data-chem-xray-label>Chem View</span>
-          </button>
           <button id="btnSwapMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnQuickSwap">Quick Swap (2 Players)</button>
           <button id="btnShareMatchup" class="btn btn-outline btn-xs" type="button" data-i18n="btnShareMatchup">Share Squad Link</button>
           <button id="btnStartDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnStartDraft">Start 11v11 Draft</button>
@@ -450,7 +610,7 @@
         </div>
         <div class="ghost-challenge-actions">
           <button id="btnStartGhostChallenge" class="btn btn-kickoff btn-sm" type="button" data-i18n="btnBeatThisXi">
-            Beat This XI — Draft Now!
+            Beat This XI · Draft Now!
           </button>
         </div>
       </div>
@@ -468,13 +628,176 @@
         </div>
       </div>
 
+      <!-- STEP 0: FOCUSED AHWA MATCH SETUP CARD -->
+      <section id="ahwaSetupCard" class="ahwa-setup-card hidden" aria-labelledby="ahwaSetupTitle">
+        <div class="ahwa-setup-head">
+          <div>
+            <span class="ahwa-setup-kicker" data-i18n="ahwaSetupKicker">STEP 0 · MATCH SETUP</span>
+            <h3 id="ahwaSetupTitle" class="ahwa-setup-title" data-i18n="ahwaSetupTitle">Configure Your Ahwa Match</h3>
+          </div>
+          <span id="ahwaSetupPoolCount" class="ahwa-setup-count">542 players</span>
+        </div>
+
+        <div class="ahwa-roadmap-strip" aria-label="How this match works">
+          <span class="ahwa-road-chip" data-i18n="ahwaRoad1">1. Ban</span>
+          <span class="ahwa-road-sep" aria-hidden="true">→</span>
+          <span class="ahwa-road-chip" data-i18n="ahwaRoad2">2. Pick 11</span>
+          <span class="ahwa-road-sep" aria-hidden="true">→</span>
+          <span class="ahwa-road-chip" data-i18n="ahwaRoad3">3. Tactics &amp; Card</span>
+          <span class="ahwa-road-sep" aria-hidden="true">→</span>
+          <span class="ahwa-road-chip" data-i18n="ahwaRoad4">4. Match!</span>
+        </div>
+
+        <div class="ahwa-setup-group">
+          <span class="ahwa-setup-label" data-i18n="ahwaSetupOppLbl">Opponent</span>
+          <div id="ahwaOpponentBar" class="ahwa-opponent-bar" aria-label="Ahwa 11v11 opponent mode">
+            <div class="ahwa-opp-mode-group" role="group" aria-label="Opponent mode">
+              <button type="button" class="ahwa-opp-pill active" data-ahwa-mode="ai" data-i18n="ahwaModeAi">vs Ahwa AI (1P)</button>
+              <button type="button" class="ahwa-opp-pill" data-ahwa-mode="pass_play" data-i18n="ahwaModePassPlay">Pass &amp; Play (2P)</button>
+            </div>
+            <div id="ahwaPersonaGroup" class="ahwa-persona-group" role="group" aria-label="AI persona">
+              <button type="button" class="ahwa-persona-pill active" data-ahwa-persona="el_mo3allem">
+                <span>☕ El Mo3allem</span>
+                <span class="ahwa-persona-sub" data-i18n="personaMo3allemSub">Chem &amp; Press</span>
+              </button>
+              <button type="button" class="ahwa-persona-pill" data-ahwa-persona="el_hafez">
+                <span>🚌 El Hafez</span>
+                <span class="ahwa-persona-sub" data-i18n="personaHafezSub">Def &amp; Counter</span>
+              </button>
+              <button type="button" class="ahwa-persona-pill" data-ahwa-persona="el3alamy">
+                <span>⚡ El3alamy</span>
+                <span class="ahwa-persona-sub" data-i18n="persona3alamySub">Stars &amp; Attack</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ahwa-setup-group">
+          <span class="ahwa-setup-label" data-i18n="ahwaSetupPoolLbl">League Pool</span>
+          <div id="ahwaSetupPoolGrid" class="ahwa-setup-pool-grid" role="group" aria-label="League pool">
+            <button class="setup-pill active" data-setup-pool="all" type="button" data-i18n="themeAll">All Stars</button>
+            <button class="setup-pill" data-setup-pool="egypt" type="button" data-i18n="themeEgypt">Egyptian Players</button>
+            <button class="setup-pill" data-setup-pool="egypt_legends" type="button" data-i18n="themeEgyptLegends">Egyptian Legends</button>
+            <button class="setup-pill" data-setup-pool="legends" type="button" data-i18n="themeLegends">Legends</button>
+            <button class="setup-pill" data-setup-pool="premier_league" type="button" data-i18n="themePL">Premier League</button>
+            <button class="setup-pill" data-setup-pool="champions_league" type="button" data-i18n="themeCL">Champions League</button>
+            <button class="setup-pill" data-setup-pool="la_liga" type="button" data-i18n="themeLaLiga">La Liga</button>
+            <button class="setup-pill" data-setup-pool="modern" type="button" data-i18n="themeModern">Current Stars</button>
+          </div>
+        </div>
+
+        <div class="ahwa-setup-group">
+          <span class="ahwa-setup-label" data-i18n="lobbyBudgetLbl">Budget</span>
+          <div class="ahwa-setup-pills" role="group" aria-label="Budget">
+            <button type="button" class="setup-pill active" data-setup-budget="0" data-i18n="setupBudgetFree">Free</button>
+            <button type="button" class="setup-pill" data-setup-budget="120" data-i18n="setupBudget120">120M Cap</button>
+          </div>
+        </div>
+
+        <details id="ahwaCustomizeDetails" class="ahwa-customize-details">
+          <summary class="ahwa-customize-summary" data-i18n="ahwaCustomizeRules">⚙️ Customize Rules (Names, Format, Formation, Timer)</summary>
+          <div class="ahwa-customize-body">
+            <div id="ahwaSetupNamesGroup" class="ahwa-setup-group">
+              <span class="ahwa-setup-label" data-i18n="ahwaSetupNamesLbl">Team Names</span>
+              <div class="ahwa-names-grid">
+                <div id="ahwaTeamAField" class="ahwa-name-field is-blue hidden">
+                  <label for="ahwaTeamAInput" class="ahwa-name-field-lbl" data-i18n="ahwaBlueNameLbl">🔵 Blue Team</label>
+                  <input
+                    id="ahwaTeamAInput"
+                    class="ahwa-name-input"
+                    type="text"
+                    maxlength="24"
+                    autocomplete="off"
+                    data-i18n-placeholder="ahwaBlueNamePlaceholder"
+                    placeholder="e.g. Bibo Tashkeela"
+                  />
+                </div>
+                <div id="ahwaAiOppNameField" class="ahwa-name-field is-blue is-ai-readonly">
+                  <span class="ahwa-name-field-lbl" data-i18n="ahwaBlueNameLbl">🔵 Blue Team</span>
+                  <div id="ahwaAiOppNameText" class="ahwa-ai-name-badge">🤖 El Mo3allem (AI)</div>
+                </div>
+                <div id="ahwaTeamBField" class="ahwa-name-field is-red">
+                  <label id="ahwaTeamBLabel" for="ahwaTeamBInput" class="ahwa-name-field-lbl" data-i18n="ahwaRedNameLbl">🔴 Red Team</label>
+                  <input
+                    id="ahwaTeamBInput"
+                    class="ahwa-name-input"
+                    type="text"
+                    maxlength="24"
+                    autocomplete="off"
+                    data-i18n-placeholder="ahwaRedNamePlaceholder"
+                    placeholder="e.g. Yoyo Tashkeela"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div class="ahwa-setup-grid">
+              <div class="ahwa-setup-group">
+                <label class="ahwa-setup-label" for="setupTimerSelect" data-i18n="lobbyTimerLbl">Pick Timer</label>
+                <select id="setupTimerSelect" class="ahwa-setup-select" aria-label="Pick timer">
+                  <option value="0" selected data-i18n="timerNone">No Timer</option>
+                  <option value="15" data-i18n="timer15">15s Clock</option>
+                  <option value="30" data-i18n="timer30">30s Clock</option>
+                  <option value="60" data-i18n="timer60">60s Clock</option>
+                </select>
+              </div>
+
+              <div class="ahwa-setup-group">
+                <span class="ahwa-setup-label" data-i18n="ahwaSetupSeriesLbl">Series Format</span>
+                <div class="ahwa-setup-pills" role="group" aria-label="Series format">
+                  <button type="button" class="setup-pill active" data-setup-series="1" data-i18n="seriesFmt1">1-Match Final</button>
+                  <button type="button" class="setup-pill" data-setup-series="3" data-i18n="seriesFmt3">Best of 3</button>
+                  <button type="button" class="setup-pill" data-setup-series="100" data-i18n="seriesFmt100">100-Match Series</button>
+                </div>
+              </div>
+
+              <div class="ahwa-setup-group">
+                <span class="ahwa-setup-label" data-i18n="pkFormation">Formation</span>
+                <div class="ahwa-setup-pills" role="group" aria-label="Starting formation">
+                  <button type="button" class="setup-pill active" data-setup-formation="4-3-3">4-3-3</button>
+                  <button type="button" class="setup-pill" data-setup-formation="4-4-2">4-4-2</button>
+                  <button type="button" class="setup-pill" data-setup-formation="3-5-2">3-5-2</button>
+                  <button type="button" class="setup-pill" data-setup-formation="4-2-3-1">4-2-3-1</button>
+                  <button type="button" class="setup-pill" data-setup-formation="5-3-2">5-3-2</button>
+                </div>
+              </div>
+
+              <div class="ahwa-setup-group">
+                <span class="ahwa-setup-label" data-i18n="ahwaSetupBanLbl">Secret Ban</span>
+                <div class="ahwa-setup-pills" role="group" aria-label="Secret ban round">
+                  <button type="button" class="setup-pill active" data-setup-ban="0" data-i18n="setupBanOff">Off (Fast Start)</button>
+                  <button type="button" class="setup-pill" data-setup-ban="1" data-i18n="setupBanOn">On (Ban 1 Star)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="ahwa-setup-foot">
+          <button id="btnAhwaStartDraft" class="btn btn-kickoff ahwa-setup-start-btn" type="button" data-i18n="btnAhwaStartDraft">
+            Start Draft &rarr;
+          </button>
+          <button id="btnAhwaInstantKickoff" class="btn btn-sun ahwa-instant-kickoff-btn" type="button" data-i18n="btnAhwaInstantKickoff">
+            ⚡ Instant Kickoff
+          </button>
+        </div>
+      </section>
+
+      <!-- Compact Sticky Mobile Turn Strip (Pinned during 2. Pick XI) -->
+      <div id="mobileStickyTurnBar" class="mobile-sticky-turn-bar hidden" aria-live="polite">
+        <span id="mobileStickyDot" class="sticky-turn-dot is-red" aria-hidden="true"></span>
+        <span id="mobileStickyTurnText" class="sticky-turn-text">Pick 1/22 · Red · GK</span>
+        <span id="mobileStickyTimer" class="sticky-turn-timer hidden"></span>
+      </div>
+
       <!-- Alternating Turn-by-Turn 11v11 Draft Bar -->
       <div id="draftBar" class="draft-bar hidden" aria-live="polite">
         <div class="draft-head">
           <div class="draft-turn-info">
             <span id="draftStepBadge" class="draft-step-pill">Pick 1 of 22</span>
             <span id="draftTimerBadge" class="draft-timer-pill hidden" aria-label="Pick timer">0:25</span>
-            <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn &mdash; Pick a Goalkeeper (GK)</div>
+            <span id="draftBudgetBadge" class="draft-budget-pill hidden" aria-live="polite">120M left</span>
+            <div id="draftTurnTitle" class="draft-turn-title">Red Team's Turn, Pick a Goalkeeper (GK)</div>
           </div>
           <div class="draft-controls">
             <select id="draftTimerSelect" class="draft-timer-select" aria-label="Draft pick timer">
@@ -483,9 +806,9 @@
               <option value="30" data-i18n="timer30">30s Clock</option>
               <option value="60" data-i18n="timer60">60s Clock</option>
             </select>
-            <button id="btnTogglePassAndPlay" class="pass-play-toggle" type="button" aria-pressed="true">Pass &amp; Play</button>
+            <button id="btnToggleDraftBudget" class="budget-toggle-pill" type="button" aria-pressed="false" data-i18n="budgetFree">Budget: Free</button>
             <button id="btnDraftUndo" class="btn btn-outline btn-xs" type="button" disabled data-i18n="btnDraftUndo">Undo</button>
-            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">Quick Fill Rest</button>
+            <button id="btnDraftAutoFill" class="btn btn-outline btn-xs" type="button" data-i18n="btnDraftAutoFill">⚡ Smart Auto-Fill XI</button>
             <button id="btnLiveReadyEarly" class="btn btn-sun btn-xs hidden" type="button" data-i18n="btnReadyEarly">Ready to Kick Off</button>
             <button id="btnDraftClose" class="btn btn-text btn-xs" type="button" data-i18n="btnDraftClose">Done</button>
           </div>
@@ -496,12 +819,18 @@
           <span class="ahwa-ticker-badge">☕ AHWA MIC</span>
           <span class="ahwa-ticker-text"></span>
         </div>
-        <div id="draftMindGamesBar" class="mindgames-bar hidden"></div>
+        <div id="mindGamesDrawerWrap" class="mg-drawer-wrap hidden">
+          <button id="btnToggleMindGamesDrawer" class="mg-drawer-pill" type="button" aria-expanded="false">
+            <span id="mgDrawerPillText">🃏 Secret Card Ready · Tap to Draw/Play</span>
+            <span class="mg-drawer-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="draftMindGamesBar" class="mindgames-bar hidden"></div>
+        </div>
 
-        <!-- 1-Ban Round Panel (before Turn 1 in Live 1v1) -->
+        <!-- 1-Ban Round Panel (before Turn 1 in Live 1v1 & Ahwa) -->
         <div id="draftBanPanel" class="draft-ban-panel hidden">
           <p id="draftBanHint" class="draft-phase-hint" data-i18n="banRoundHint">
-            Secretly ban 1 star from the pool — neither team can draft them!
+            Secretly ban 1 star from the pool · neither team can draft them!
           </p>
           <div id="draftBanInputRow" class="draft-ban-input-row">
             <div class="ac-wrap draft-ac-wrap">
@@ -528,7 +857,7 @@
           <div id="draftBanLockedNote" class="draft-waiting hidden"></div>
         </div>
 
-        <!-- Captain's Armband (C) Panel (right before kickoff) -->
+        <!-- Captain's Armband (C) Panel (right before kickoff in Live 1v1) -->
         <div id="draftCaptainPanel" class="draft-captain-panel hidden">
           <p id="draftCaptainHint" class="draft-phase-hint" data-i18n="captainHint">
             Tap your squad captain to award the (C) armband before kickoff!
@@ -542,12 +871,14 @@
           <div id="draftThemePills" class="draft-theme-pills" role="group" aria-label="Draft theme pool">
             <button class="theme-pill active" data-theme="all" type="button" data-i18n="themeAll">All Stars</button>
             <button class="theme-pill" data-theme="egypt" type="button" data-i18n="themeEgypt">Egyptian Players</button>
+            <button class="theme-pill" data-theme="egypt_legends" type="button" data-i18n="themeEgyptLegends">Egyptian Legends</button>
             <button class="theme-pill" data-theme="legends" type="button" data-i18n="themeLegends">Legends</button>
             <button class="theme-pill" data-theme="premier_league" type="button" data-i18n="themePL">Premier League</button>
             <button class="theme-pill" data-theme="champions_league" type="button" data-i18n="themeCL">Champions League</button>
             <button class="theme-pill" data-theme="la_liga" type="button" data-i18n="themeLaLiga">La Liga</button>
             <button class="theme-pill" data-theme="modern" type="button" data-i18n="themeModern">Current Stars</button>
           </div>
+          <span id="draftPoolLockBadge" class="draft-pool-lock-badge hidden" data-i18n="poolLocked">🔒 Locked</span>
           <span id="draftPoolCount" class="draft-pool-count">542 players</span>
         </div>
 
@@ -596,8 +927,10 @@
         </div>
 
         <div id="draftCompleteBanner" class="draft-complete hidden">
-          <span data-i18n="draftCompleteMsg">All 22 players drafted &mdash; both squads are locked and ready!</span>
-          <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button" data-i18n="btnDraftKickoff">Go to Kick Off</button>
+          <span data-i18n="draftCompleteMsg">All 22 players drafted, both squads are locked and ready!</span>
+          <div class="draft-complete-actions">
+            <button id="btnDraftKickoff" class="btn btn-primary btn-sm" type="button" data-i18n="btnOpenLockerRoom">Open Locker Room &rarr;</button>
+          </div>
         </div>
       </div>
 
@@ -609,12 +942,17 @@
             <input id="teamANameInput" class="team-name-input" type="text" value="Blue Squad" aria-label="Team A Name" />
           </div>
           <div class="elo-readout">
-            <span id="teamAElo" class="elo-value">1000</span>
-            <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
+            <span id="teamAElo" class="elo-value" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">1000</span>
+            <span class="elo-unit" data-i18n="teamRatingUnit" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">TEAM RATING</span>
+            <button id="btnRatingInfoA" class="rating-help-btn" type="button" aria-expanded="false" aria-controls="ratingHelpPopover" aria-label="Explain Team Rating vs ATT/DEF">?</button>
             <span id="teamAChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
+            <span id="teamAFitPill" class="fit-pill fit-mid" title="Squad Fitness Engine from PHY, OOP tax, DEF Chem & Style of Play">⚡ FIT 78</span>
           </div>
           <div id="teamAMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
           <div id="teamAChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
+          <div class="tactic-row">
+            <button id="teamATacticBtn" class="tactic-pill tactic-auto" type="button" data-team="0" title="Tap to switch managerial tactic">Auto (Balanced)</button>
+          </div>
         </div>
 
         <div class="vs-block" aria-hidden="true">
@@ -627,18 +965,38 @@
             <span class="kit-swatch swatch-b" aria-hidden="true"></span>
           </div>
           <div class="elo-readout">
+            <span id="teamBFitPill" class="fit-pill fit-mid" title="Squad Fitness Engine from PHY, OOP tax, DEF Chem & Style of Play">⚡ FIT 78</span>
             <span id="teamBChemPill" class="chem-pill chem-mid" title="Team Chemistry from Position, Country, and Club">CHEM 0</span>
-            <span class="elo-unit" data-i18n="teamRatingUnit">TEAM RATING</span>
-            <span id="teamBElo" class="elo-value">1000</span>
+            <span class="elo-unit" data-i18n="teamRatingUnit" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">TEAM RATING</span>
+            <span id="teamBElo" class="elo-value" title="Team Rating (1000-2200+ overall match strength combining XI, chemistry, coach, stadium &amp; fitness)">1000</span>
           </div>
           <div id="teamBMeta" class="team-meta">0-0-0 &middot; ATT 0 &middot; MID 0 &middot; DEF 0 &middot; GK 0</div>
           <div id="teamBChemBreakdown" class="chem-breakdown">Pos 0 &middot; Country 0 &middot; Club 0</div>
+          <div class="tactic-row">
+            <button id="teamBTacticBtn" class="tactic-pill tactic-auto" type="button" data-team="1" title="Tap to switch managerial tactic">Auto (Balanced)</button>
+          </div>
         </div>
+      </div>
+
+      <div id="ratingHelpPopover" class="rating-help-popover hidden" role="dialog" aria-label="Rating scale guide">
+        <span data-i18n="ratingHelpBody"><strong>Team Rating (1500 to 2100+)</strong> measures full XI strength with Chemistry, Manager, Stadium, and Fitness combined. <strong>ATT / MID / DEF / GK (0 to 99)</strong> show each line's raw average.</span>
+        <button id="btnCloseRatingHelp" class="btn btn-outline btn-xs" type="button" aria-label="Close rating guide">✕</button>
       </div>
 
       <!-- Desktop 2-Column Workspace: Pitch + Squad Sheets -->
       <div class="board-workspace">
         <div class="pitch-column">
+          <div class="pitch-top-toolbar">
+            <div id="mobilePitchViewBar" class="mobile-pitch-view-bar" role="group" aria-label="Pitch view mode">
+              <button type="button" class="mobile-pitch-view-btn" data-pitch-view="my" aria-pressed="false" data-i18n="pitchViewMy">My XI</button>
+              <button type="button" class="mobile-pitch-view-btn" data-pitch-view="opp" aria-pressed="false" data-i18n="pitchViewOpp">Opponent XI</button>
+              <button type="button" class="mobile-pitch-view-btn is-active" data-pitch-view="both" aria-pressed="true" data-i18n="pitchViewBoth">Both</button>
+            </div>
+            <button id="btnChemXray" class="btn btn-outline btn-xs btn-chem-xray" type="button" aria-pressed="false">
+              <span class="chem-xray-dot" aria-hidden="true"></span>
+              <span data-chem-xray-label>Chem View</span>
+            </button>
+          </div>
           <div class="pitch-frame">
             <div id="soccerPitch" class="soccer-pitch" aria-label="Interactive soccer pitch">
               <svg class="pitch-markings" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden="true">
@@ -660,7 +1018,7 @@
                 <path d="M 378 488 A 10 10 0 0 1 388 478" fill="none" stroke="rgba(255,255,255,0.84)" stroke-width="1.6" />
               </svg>
 
-              <svg id="pitchChemLayer" class="pitch-chem-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <svg id="pitchChemLayer" class="pitch-chem-layer" viewBox="0 0 100 100" preserveAspectRatio="none" role="group" aria-label="Chemistry links"></svg>
               <div id="pitchLabelA" class="pitch-half-label top-label">BLUE SQUAD</div>
               <div id="pitchZoneChemA" class="pitch-zone-chem top-zone" aria-live="polite"></div>
               <div id="pitchLabelB" class="pitch-half-label bottom-label">RED SQUAD</div>
@@ -710,7 +1068,6 @@
                 />
                 <div id="quickAddMenuA" class="ac-menu hidden" role="listbox"></div>
               </div>
-              <button id="btnAddTeamA" class="btn btn-text btn-xs text-a" type="button" data-i18n="btnAddCustom">+ Custom</button>
             </div>
             <div id="rosterListA" class="roster-list"></div>
           </div>
@@ -734,36 +1091,157 @@
                 />
                 <div id="quickAddMenuB" class="ac-menu hidden" role="listbox"></div>
               </div>
-              <button id="btnAddTeamB" class="btn btn-text btn-xs text-b" type="button" data-i18n="btnAddCustom">+ Custom</button>
             </div>
             <div id="rosterListB" class="roster-list"></div>
           </div>
         </aside>
       </div>
 
-      <!-- STEP 3: SERIES KICKOFF BAR -->
-      <div class="sim-controls">
+      <!-- STEP 3: UNIFIED SEQUENTIAL GUIDED LOCKER ROOM CARD -->
+      <section id="lockerRoomCard" class="locker-room-card hidden" aria-labelledby="lockerRoomTitle">
+        <div class="locker-room-head">
+          <div>
+            <span id="lockerRoomKicker" class="locker-room-kicker" data-i18n="lockerKicker">3. LOCKER ROOM</span>
+            <h3 id="lockerRoomTitle" class="locker-room-title">🔴 Red Tashkeela Setup</h3>
+          </div>
+          <span id="lockerProgressPill" class="locker-progress-pill">0/3 Ready</span>
+        </div>
+
+        <div id="lockerInlineToast" class="locker-inline-toast hidden" role="alert" aria-live="assertive"></div>
+
+        <!-- Sub-step 1: Captain (C) -->
+        <div class="locker-substep is-open" data-locker-step="1">
+          <button type="button" class="locker-substep-head" data-locker-toggle="1" aria-expanded="true">
+            <span class="locker-step-num" data-locker-badge="1">1</span>
+            <span class="locker-step-label">
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep1">Captain (C)</strong>
+                <span class="locker-req-pill is-req" data-i18n="lockerTagRequired">Required</span>
+              </span>
+              <small id="lockerSummary1" class="locker-step-summary"></small>
+            </span>
+            <span class="locker-step-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="locker-substep-body" data-locker-body="1">
+            <div id="captainChoicePrompt" class="captain-choice-prompt" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <!-- Sub-step 2: Formation & Tactics -->
+        <div class="locker-substep" data-locker-step="2">
+          <button type="button" class="locker-substep-head" data-locker-toggle="2" aria-expanded="false">
+            <span class="locker-step-num" data-locker-badge="2">2</span>
+            <span class="locker-step-label">
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep2">Formation &amp; Tactics</strong>
+                <span class="locker-req-pill is-opt" data-i18n="lockerTagOptional">Optional</span>
+              </span>
+              <small id="lockerSummary2" class="locker-step-summary"></small>
+            </span>
+            <span class="locker-step-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="locker-substep-body" data-locker-body="2">
+            <div id="lockerFormationSwitcher" class="locker-formation-switcher"></div>
+            <div id="tacticPickerPanel" class="tactic-picker-panel" aria-label="Coaching Tactics">
+              <div class="tactic-picker-head">
+                <div class="tactic-picker-title-group">
+                  <span class="tactic-picker-kicker" data-i18n="tacticPickerKicker">COACHING TACTICS</span>
+                  <h3 class="tactic-picker-title" data-i18n="tacticPickerTitle">Choose Your Match Stance</h3>
+                </div>
+                <div id="tacticMatchupBadge" class="tactic-matchup-badge" aria-live="polite"></div>
+              </div>
+              <div id="tacticTeamTabs" class="tactic-team-tabs" role="tablist" aria-label="Select team to coach">
+                <button type="button" class="tactic-team-tab is-active" data-tactic-team="0" role="tab" aria-selected="true">
+                  <span aria-hidden="true">🔵</span>
+                  <span data-i18n="tacticBlueCoach">Blue Coach</span>
+                </button>
+                <button type="button" class="tactic-team-tab" data-tactic-team="1" role="tab" aria-selected="false">
+                  <span aria-hidden="true">🔴</span>
+                  <span data-i18n="tacticRedCoach">Red Coach</span>
+                </button>
+              </div>
+              <div id="tacticPassSecretRow" class="tactic-pass-secret-row hidden"></div>
+              <div id="tacticCardGrid" class="tactic-card-grid" role="group" aria-label="Tactical stances"></div>
+              <div id="tacticStaminaWarning" class="tactic-stamina-warning hidden" role="alert" aria-live="polite"></div>
+            </div>
+            <div class="locker-step-next-row">
+              <button type="button" class="btn btn-outline locker-next-btn" data-locker-next="3" data-i18n="lockerNextStep3">Next: Coach &amp; Stadium →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-step 3: Coach & Stadium -->
+        <div class="locker-substep" data-locker-step="3">
+          <button type="button" class="locker-substep-head" data-locker-toggle="3" aria-expanded="false">
+            <span class="locker-step-num" data-locker-badge="3">3</span>
+            <span class="locker-step-label">
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep3">Coach &amp; Stadium</strong>
+                <span class="locker-req-pill is-opt" data-i18n="lockerTagOptional">Optional</span>
+              </span>
+              <small id="lockerSummary3" class="locker-step-summary"></small>
+            </span>
+            <span class="locker-step-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="locker-substep-body" data-locker-body="3">
+            <div id="managerPickerWrap" class="coach-stadium-wrap"></div>
+            <div id="stadiumPickerWrap" class="coach-stadium-wrap"></div>
+            <div id="lockerNextToTrumpRow" class="locker-step-next-row">
+              <button type="button" class="btn btn-outline locker-next-btn" data-locker-next="4" data-i18n="lockerNextStep4">Next: Secret Trump Card →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-step 4: War of Nerves (if unused) -->
+        <div id="lockerSubstepTrump" class="locker-substep hidden" data-locker-step="4">
+          <button type="button" class="locker-substep-head" data-locker-toggle="4" aria-expanded="false">
+            <span class="locker-step-num" data-locker-badge="4">4</span>
+            <span class="locker-step-label">
+              <span class="locker-step-title-row">
+                <strong data-i18n="lockerStep4">War of Nerves</strong>
+                <span class="locker-req-pill is-opt" data-i18n="lockerTagOptional">Optional</span>
+              </span>
+              <small id="lockerSummary4" class="locker-step-summary"></small>
+            </span>
+            <span class="locker-step-chev" aria-hidden="true">▾</span>
+          </button>
+          <div class="locker-substep-body" data-locker-body="4">
+            <div id="lockerMindGamesMount" class="locker-mg-mount"></div>
+          </div>
+        </div>
+
+        <div id="lockerRoomFooter" class="locker-room-footer">
+          <button id="btnLockBlueHandToRed" class="btn btn-kickoff locker-cta-btn hidden" type="button" data-i18n="btnLockBlueHandToRed">
+            🔒 Lock Blue Setup &amp; Hand to Red
+          </button>
+          <button id="btnLockerKickoff" class="btn btn-kickoff locker-cta-btn" type="button" data-i18n="btnLockerKickoff">
+            Preview &amp; Kick Off ▶
+          </button>
+        </div>
+      </section>
+
+      <!-- PRE-KICKOFF MATCHDAY CHECKLIST (Compact read-only summary in Live 1v1 / post-Locker) -->
+      <div id="preKickoffSummaryBar" class="pre-kickoff-bar" aria-label="Pre-Kickoff Matchday Checklist"></div>
+
+      <!-- STEP 3: MATCH SERIES KICKOFF BAR -->
+      <div class="sim-controls sim-controls-single">
         <div class="sim-controls-left">
-          <span class="kicker" data-i18n="kickerGames">How Many Games?</span>
-          <div class="preset-group" role="group" aria-label="Number of games presets">
-            <button class="btn-chip" data-n="1" type="button" data-i18n="preset1">1 Final</button>
-            <button class="btn-chip" data-n="10" type="button" data-i18n="preset10">10 Cup</button>
-            <button class="btn-chip active" data-n="100" type="button" data-i18n="preset100">100 Series</button>
-            <button class="btn-chip" data-n="1000" type="button" data-i18n="preset1000">1,000</button>
+          <span class="kicker" id="simSeriesKicker" data-i18n="seriesKickoffSub">100-match series · Identical drama on every screen</span>
+          <div id="ahwaSeriesFormatBar" class="ahwa-series-format-bar" role="group" aria-label="Match series format">
+            <button type="button" class="series-fmt-btn is-active" data-series-n="1" aria-pressed="true" data-i18n="seriesFmt1">1-Match Final</button>
+            <button type="button" class="series-fmt-btn" data-series-n="3" aria-pressed="false" data-i18n="seriesFmt3">Best of 3</button>
+            <button type="button" class="series-fmt-btn" data-series-n="100" aria-pressed="false" data-i18n="seriesFmt100">100-Match Series</button>
           </div>
         </div>
 
         <div class="sim-controls-right">
-          <label class="inline-field">
-            <span data-i18n="labelMatches">Matches</span>
-            <input id="numGamesInput" type="number" min="1" max="10000" value="100" />
-          </label>
+          <input id="numGamesInput" type="hidden" value="1" />
           <input id="dynamicEloCheck" type="checkbox" checked hidden aria-hidden="true" />
           <button id="btnSimulate" class="btn btn-kickoff" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M6 4.5l10 5.5-10 5.5v-11Z" />
             </svg>
-            <span id="btnSimulateLabel" data-i18n="btnKickoff">Kick Off!</span>
+            <span id="btnSimulateLabel" data-i18n="btnKickoff">Kick Off 100-Match Series!</span>
           </button>
         </div>
       </div>
@@ -840,15 +1318,17 @@
           <div id="theaterStreakPill" class="theater-streak-pill">All Square</div>
 
           <div class="theater-stamina-wrap">
-            <div class="stamina-row">
+            <div id="theaterStamRowA" class="stamina-row">
               <span id="theaterStamLabelA" class="stamina-lbl blue-text">Blue Energy</span>
               <div class="stamina-track"><div id="theaterStamBarA" class="stamina-fill fill-a" style="width:100%"></div></div>
               <span id="theaterStamValA" class="mono stamina-val">100%</span>
+              <span id="theaterStamGassedA" class="stamina-gassed-badge hidden">🥵 GASSED</span>
             </div>
-            <div class="stamina-row">
+            <div id="theaterStamRowB" class="stamina-row">
               <span id="theaterStamLabelB" class="stamina-lbl red-text">Red Energy</span>
               <div class="stamina-track"><div id="theaterStamBarB" class="stamina-fill fill-b" style="width:100%"></div></div>
               <span id="theaterStamValB" class="mono stamina-val">100%</span>
+              <span id="theaterStamGassedB" class="stamina-gassed-badge hidden">🥵 GASSED</span>
             </div>
           </div>
 
@@ -880,9 +1360,13 @@
 
     <!-- STEP 4: TOURNAMENT RESULTS -->
     <section id="resultsSection" class="results-section hidden">
+      <div id="sharedReportBanner" class="shared-report-banner hidden" role="status" aria-live="polite"></div>
       <div class="champion-banner">
         <div class="champion-left">
-          <img src="/assets/badge-champion.png" alt="Champion Trophy" class="champion-trophy-img" width="84" height="84" />
+          <picture>
+            <source srcset="/assets/badge-champion.webp" type="image/webp" />
+            <img src="/assets/badge-champion.png" alt="Champion Trophy" class="champion-trophy-img" width="84" height="84" />
+          </picture>
           <div class="champion-main">
             <div id="championSubtitle" class="champion-sub">100-GAME TOURNAMENT CHAMPION</div>
             <h2 id="championName">Blue Squad</h2>
@@ -895,6 +1379,10 @@
           <span id="simTimingBadge" class="timing-note"></span>
           <button id="btnSkipReveal" class="btn btn-outline btn-xs hidden" type="button" data-i18n="btnSkipReveal">Skip Reveal</button>
           <button id="btnLiveRematch" class="btn btn-primary hidden" type="button" data-i18n="btnRematch">Rematch (Swap First Pick)</button>
+          <button id="btnShareReportLink" class="btn btn-outline" type="button">
+            <span aria-hidden="true">🔗</span>
+            <span data-i18n="btnShareReportLink">Share Report Link</span>
+          </button>
           <button id="btnExportCard" class="btn btn-sun" type="button">
             <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M10 3v10m0 0l-3.5-3.5M10 13l3.5-3.5M3.5 14.5v1.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -961,6 +1449,11 @@
             <span class="hm-key"><i class="hm-dot goal"></i>Goal</span>
             <span class="hm-key"><i class="hm-dot sot"></i>On Target</span>
             <span class="hm-key"><i class="hm-dot miss"></i>Off Target</span>
+            <span id="hmScaleWrap" class="hm-scale-wrap">
+              <span class="hm-scale-lbl">Low</span>
+              <i id="hmScaleBar" class="hm-scale-bar" aria-hidden="true"></i>
+              <span class="hm-scale-lbl">Peak</span>
+            </span>
             <span id="hmDirectionNote" class="hm-dir-note">Blue attacks &darr; &middot; Red attacks &uarr;</span>
           </div>
         </div>
@@ -1037,12 +1530,25 @@
         <div id="matchLogList" class="match-log-list"></div>
       </div>
       </div>
+
+      <!-- Post-Match Next Steps CTA Bar -->
+      <div id="resultsNextStepsBar" class="post-match-next-bar">
+        <button id="btnResultsRematch" class="btn btn-kickoff btn-sm" type="button" data-i18n="btnPostRematch">🔄 Rematch (Same Squads)</button>
+        <button id="btnResultsNewDraft" class="btn btn-primary btn-sm" type="button" data-i18n="btnPostNewDraft">⚡ New Draft</button>
+        <button id="btnResultsChangeMode" class="btn btn-outline btn-sm" type="button" data-i18n="btnPostChangeMode">🏠 Change Mode</button>
+      </div>
+
+      <!-- Subtle Ahwa Tip Jar card below match results -->
+      <div id="resultsTipCard" class="results-tip-card hidden">
+        <p class="results-tip-text" data-i18n="tipJarResultsText">Enjoyed the match? Support the dev if you'd like!</p>
+        <button id="btnResultsTipJar" class="btn btn-sun btn-sm btn-tip-inline" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+      </div>
     </section>
 
     <!-- Non-intrusive AdSense container strictly below the fold (auto-hidden until data-ad-enabled="true") -->
     <aside class="ad-slot" data-ad-slot="below-fold-banner" aria-label="Sponsored"></aside>
 
-    <!-- HOW TO PLAY — 15s MODE EXPLAINER CLIPS (0 video bytes until tapped) -->
+    <!-- HOW TO PLAY · 15s MODE EXPLAINER CLIPS (0 video bytes until tapped) -->
     <section id="howToPlaySection" class="htp-section" aria-labelledby="htpHeading">
       <div class="htp-head">
         <p class="kicker" data-i18n="htpKicker">HOW TO PLAY · 15S CLIPS</p>
@@ -1061,7 +1567,7 @@
         <article class="info-card">
           <h3 data-i18n="infoCard1Title">Ahwa &amp; Live Drafts</h3>
           <p data-i18n="infoCard1Body">
-            Pass one phone on the ahwa, open a 1v1 room with a friend, or launch a 5-player league &mdash; every pick locks onto the pitch in seconds.
+            Pass one phone on the ahwa, open a 1v1 room with a friend, or launch a 5-player league, every pick locks onto the pitch in seconds.
           </p>
         </article>
         <article class="info-card">
@@ -1073,7 +1579,7 @@
         <article class="info-card">
           <h3 data-i18n="infoCard3Title">Same Drama, Every Screen</h3>
           <p data-i18n="infoCard3Body">
-            Every goal, hat-trick, red card, and last-minute winner plays out identically for you and your friends &mdash; ready to brag about on WhatsApp.
+            Every goal, hat-trick, red card, and last-minute winner plays out identically for you and your friends, ready to brag about on WhatsApp.
           </p>
         </article>
       </div>
@@ -1083,18 +1589,27 @@
   <footer class="site-footer no-print">
     <div class="footer-inner">
       <div class="footer-brand">
-        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Cairo Matchday Draft</strong>
+        <strong data-i18n="footerRights">El Tashkeela (التشكيلة) &middot; Matchday Draft</strong>
         <p class="footer-credit" data-i18n="footerCredit">
-          Made for Cairo matchdays, ahwa debates, and lifelong football nostalgia &mdash; free forever, no login.
+          Made for ahwa debates, friends, and lifelong football nostalgia, free forever, no login.
+        </p>
+        <p class="footer-contact">
+          <a href="https://instagram.com/eltashkeela" target="_blank" rel="noopener noreferrer" dir="ltr">Instagram @eltashkeela</a>
+          <span aria-hidden="true"> &middot; </span>
+          <a href="mailto:me@eltashkeela.com" dir="ltr">me@eltashkeela.com</a>
         </p>
       </div>
-      <nav class="footer-links" aria-label="Footer navigation">
-        <a href="/" data-i18n="navHome">Home</a>
-        <a href="/about" data-i18n="navAbout">About</a>
-        <a href="/faq" data-i18n="navFaq">FAQ</a>
-        <a href="/games" data-i18n="navGames">Games</a>
-        <a href="/privacy" data-i18n="navPrivacy">Privacy</a>
-      </nav>
+      <div class="footer-actions">
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="/" data-i18n="navHome">Home</a>
+          <a href="/guide" data-i18n="navGuide">Playbook</a>
+          <a href="/about" data-i18n="navAbout">About</a>
+          <a href="/faq" data-i18n="navFaq">FAQ</a>
+          <a href="/games" data-i18n="navGames">Games</a>
+          <a href="/privacy" data-i18n="navPrivacy">Privacy</a>
+        </nav>
+        <button id="btnFooterTipJar" class="btn-tip-footer" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+      </div>
     </div>
   </footer>
 
@@ -1106,6 +1621,7 @@
       <button id="btnCloseStatDrawer" class="icon-btn stat-drawer-close" type="button" aria-label="Close">✕</button>
     </div>
     <div id="statDrawerLine2" class="stat-drawer-line2">Apps 0 · G 0 · A 0 · ATT 0 / DEF 0</div>
+    <div id="statDrawerAttrs" class="stat-drawer-attrs" aria-label="Simulation attributes"></div>
     <div class="stat-drawer-line3">
       <span id="statDrawerClub" class="stat-drawer-club"></span>
       <a
@@ -1132,7 +1648,7 @@
       </div>
       <div class="modal-body">
         <div class="field">
-          <label for="editNameInput" data-i18n="modalNameLabel">Player Name (search any star or type a custom name)</label>
+          <label for="editNameInput" data-i18n="modalNameLabel">Player Name (search official catalog)</label>
           <div class="ac-wrap">
             <svg class="ac-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="9" cy="9" r="5.5" />
@@ -1145,7 +1661,7 @@
               required
               autocomplete="off"
               spellcheck="false"
-              placeholder="e.g. Mohamed Salah, Aboutrika, Messi, or your name"
+              placeholder="e.g. Mohamed Salah, Aboutrika, Messi"
               aria-autocomplete="list"
             />
             <div id="editAcMenu" class="ac-menu hidden" role="listbox"></div>
@@ -1155,24 +1671,27 @@
           <label class="field">
             <span data-i18n="modalPosLabel">Position</span>
             <select id="editPosSelect">
-              <option value="GK">GK &mdash; Goalkeeper</option>
-              <option value="LB">LB &mdash; Left Back</option>
-              <option value="CB">CB &mdash; Center Back</option>
-              <option value="RB">RB &mdash; Right Back</option>
-              <option value="CDM">CDM &mdash; Defensive Mid</option>
-              <option value="CM">CM &mdash; Center Mid</option>
-              <option value="CAM">CAM &mdash; Attacking Mid</option>
-              <option value="LM">LM &mdash; Left Mid</option>
-              <option value="RM">RM &mdash; Right Mid</option>
-              <option value="LW">LW &mdash; Left Winger</option>
-              <option value="RW">RW &mdash; Right Winger</option>
-              <option value="ST">ST &mdash; Striker</option>
+              <option value="GK">GK, Goalkeeper</option>
+              <option value="LB">LB, Left Back</option>
+              <option value="CB">CB, Center Back</option>
+              <option value="RB">RB, Right Back</option>
+              <option value="CDM">CDM, Defensive Mid</option>
+              <option value="CM">CM, Center Mid</option>
+              <option value="CAM">CAM, Attacking Mid</option>
+              <option value="LM">LM, Left Mid</option>
+              <option value="RM">RM, Right Mid</option>
+              <option value="LW">LW, Left Winger</option>
+              <option value="RW">RW, Right Winger</option>
+              <option value="ST">ST, Striker</option>
             </select>
           </label>
-          <label class="field">
-            <span><span data-i18n="modalOvrLabel">Player Rating:</span> <strong id="editOvrValue" class="mono">85</strong></span>
-            <input id="editOvrSlider" type="range" min="50" max="99" value="85" />
-          </label>
+          <div class="field">
+            <span><span data-i18n="modalOvrLabel">Official Rating:</span> <strong id="editOvrValue" class="mono">85</strong></span>
+            <input id="editOvrSlider" type="range" min="50" max="99" value="85" hidden disabled aria-hidden="true" />
+          </div>
+        </div>
+        <div class="modal-captain-row">
+          <button id="btnSetCaptainModal" type="button" class="btn btn-captain-toggle" data-i18n="btnSetCaptain" aria-pressed="false">⭐ Set Captain (C)</button>
         </div>
         <p id="editMatchHint" class="modal-hint"></p>
       </div>
@@ -1196,18 +1715,222 @@
     </div>
   </div>
 
-  <script src="/i18n.js"></script>
-  <script src="/wasm_exec.js"></script>
-  <script src="/kit-avatars.js"></script>
-  <script src="/chemistry.js"></script>
-  <script src="/sfx.js"></script>
-  <script src="/theater.js"></script>
-  <script src="/titles.js"></script>
-  <script src="/videos.js"></script>
-  <script src="/receipt.js"></script>
-  <script src="/mindgames.js"></script>
-  <script src="/daily.js"></script>
-  <script src="/app.js"></script>
-  <script src="/league.js"></script>
+  <div id="resultOutcomeModal" class="result-outcome-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resultOutcomeTeam">
+    <div id="resultOutcomeCard" class="result-outcome-card">
+      <div class="result-outcome-art-wrap">
+        <img id="resultOutcomeImg" class="result-outcome-img" src="" alt="" width="520" height="390" />
+        <span id="resultOutcomeStamp" class="result-outcome-stamp"></span>
+        <button id="btnCloseOutcomeX" class="result-outcome-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="result-outcome-body">
+        <h3 id="resultOutcomeTeam" class="result-outcome-team"></h3>
+        <div id="resultOutcomeScore" class="result-outcome-score"></div>
+        <div id="resultOutcomeTitleBadge" class="result-outcome-title-badge hidden"></div>
+        <p id="resultOutcomeVerdict" class="result-outcome-verdict"></p>
+        <div class="result-outcome-actions">
+          <button id="btnToggleOutcomeSide" class="btn btn-outline hidden" type="button"></button>
+          <div class="result-outcome-actions-row">
+            <button id="btnOutcomeShareReport" class="btn btn-sun" type="button">
+              <span aria-hidden="true">🔗</span>
+              <span data-i18n="btnShareReportLink">Share Report Link</span>
+            </button>
+            <button id="btnCloseOutcomeModal" class="btn btn-primary" type="button" data-i18n="outcomeViewReport">View Full Report</button>
+          </div>
+          <div class="result-outcome-next-row">
+            <button id="btnOutcomeRematch" class="btn btn-outline btn-xs" type="button" data-i18n="btnPostRematchShort">🔄 Rematch</button>
+            <button id="btnOutcomeNewDraft" class="btn btn-outline btn-xs" type="button" data-i18n="btnPostNewDraftShort">⚡ New Draft</button>
+            <button id="btnOutcomeChangeMode" class="btn btn-outline btn-xs" type="button" data-i18n="btnPostChangeModeShort">🏠 Modes</button>
+          </div>
+          <button id="btnOutcomeTipJar" class="btn-tip-outcome hidden" type="button" data-tip-trigger><span data-i18n="tipJarBtn">☕ Buy me coffee</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="expertAnalysisModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="expertModalTitle">
+    <div class="expert-modal-card">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="eaKicker">PRE-MATCH STUDIO</span>
+          <h3 id="expertModalTitle" class="expert-title">📊 <span data-i18n="eaTitle">EXPERT ANALYSIS</span></h3>
+        </div>
+        <button id="btnCloseExpertModal" class="expert-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div id="expertAnalysisBody" class="expert-modal-body"></div>
+      <div class="expert-modal-foot">
+        <button id="btnExpertKickoff" class="btn btn-kickoff expert-kickoff-btn" type="button" data-i18n="eaKickoffBtn">Kick Off Match ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="trumpNudgeModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trumpNudgeTitle">
+    <div class="expert-modal-card trump-nudge-card">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="trumpNudgeKicker">WAR OF NERVES · LAST CALL</span>
+          <h3 id="trumpNudgeTitle" class="expert-title">🃏 <span data-i18n="trumpNudgeTitle">Your Trump Card is still in your pocket!</span></h3>
+        </div>
+        <button id="btnCloseTrumpNudge" class="expert-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="expert-modal-body">
+        <p id="trumpNudgeBody" class="trump-nudge-body" data-i18n="trumpNudgeBody">One team hasn't played its War of Nerves card yet. Drop a surprise swap or steal before kickoff, or skip straight to the Expert Preview.</p>
+      </div>
+      <div class="expert-modal-foot trump-nudge-foot">
+        <button id="btnTrumpNudgePlay" class="btn btn-sun" type="button" data-i18n="trumpNudgeBtnPlay">🃏 Play Card First</button>
+        <button id="btnTrumpNudgeSkip" class="btn btn-outline" type="button" data-i18n="trumpNudgeBtnSkip">Skip &amp; Kick Off ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Halftime 45' Touchline Tactical Adjustment Modal (Single-Match Finals) -->
+  <div id="halftimeAdjustModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="halftimeModalTitle">
+    <div class="expert-modal-card halftime-modal-card">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="htKicker">HALF-TIME · 45'</span>
+          <h3 id="halftimeModalTitle" class="expert-title">⏱ <span data-i18n="htTitle">Touchline Adjustment</span></h3>
+        </div>
+      </div>
+      <div id="halftimeAdjustBody" class="expert-modal-body"></div>
+      <div class="expert-modal-foot">
+        <button id="btnHalftimeResume" class="btn btn-kickoff expert-kickoff-btn" type="button" data-i18n="htResumeBtn">Resume 2nd Half ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ahwa Tip Jar Modal (shown when data-tip-url / window.ELTASHKEELA_TIP_URL is not configured) -->
+  <div id="tipJarModal" class="tipjar-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tipJarModalTitle">
+    <div class="tipjar-modal-card">
+      <div class="tipjar-modal-head">
+        <div class="tipjar-head-copy">
+          <span class="tipjar-kicker" data-i18n="tipJarModalKicker">FREE FOREVER</span>
+          <h3 id="tipJarModalTitle"><span dir="ltr" data-i18n="tipJarModalTitle">☕ Buy me coffee</span></h3>
+        </div>
+        <button id="btnCloseTipJarX" class="tipjar-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="tipjar-modal-body">
+        <p class="tipjar-free-note" data-i18n="tipJarModalBody">
+          El Tashkeela is 100% free forever · zero login, zero paywalls. If a match made your ahwa night, your support keeps the pitch rolling!
+        </p>
+        <div class="tipjar-options-list" aria-label="Upcoming support options">
+          <div class="tipjar-option-row">
+            <span class="tipjar-option-name"><span aria-hidden="true">☕</span> <span data-i18n="tipJarOptionKofi">Ko-fi</span></span>
+            <span class="tipjar-soon-pill" data-i18n="tipJarComingSoon">Coming soon</span>
+          </div>
+          <div class="tipjar-option-row">
+            <span class="tipjar-option-name"><span aria-hidden="true">🫖</span> <span data-i18n="tipJarOptionBmc">Buy Me a Coffee</span></span>
+            <span class="tipjar-soon-pill" data-i18n="tipJarComingSoon">Coming soon</span>
+          </div>
+          <div class="tipjar-option-row">
+            <span class="tipjar-option-name"><span aria-hidden="true">⚡</span> <span data-i18n="tipJarOptionInstapay">InstaPay</span></span>
+            <span class="tipjar-soon-pill" data-i18n="tipJarComingSoon">Coming soon</span>
+          </div>
+        </div>
+        <p class="tipjar-pending-note" data-i18n="tipJarPendingNote">
+          Tip links aren't switched on yet · just playing and sharing matches is huge support! (Owner: set data-tip-url to enable.)
+        </p>
+        <button id="btnCloseTipJarModal" class="btn btn-primary tipjar-close-btn" type="button" data-i18n="tipJarClose">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHARED 1V1 & 5V5 JOIN ROOM TEAM PICKER + LIVE VIEWER MODAL -->
+  <div id="roomJoinPickerModal" class="join-picker-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="joinPickerTitle">
+    <div class="join-picker-dialog">
+      <div class="join-picker-head">
+        <div class="join-picker-head-meta">
+          <span id="joinPickerKicker" class="join-picker-kicker">1V1 LIVE</span>
+          <strong id="joinPickerCode" class="join-picker-code mono">------</strong>
+        </div>
+        <button id="btnCloseJoinPicker" class="join-picker-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="join-picker-body">
+        <h3 id="joinPickerTitle" class="join-picker-title">Pick Your Tashkeela</h3>
+        <p id="joinPickerSub" class="join-picker-sub">Choose an open team or join live as a viewer.</p>
+        <div id="joinPickerSeats" class="join-picker-seats"></div>
+        <div id="joinPickerNameWrap" class="join-picker-name-wrap">
+          <label id="joinPickerNameLabel" for="joinPickerTeamName">Your Tashkeela name (optional)</label>
+          <input id="joinPickerTeamName" type="text" maxlength="24" placeholder="El Tashkeela" />
+        </div>
+        <div id="joinPickerActions" class="join-picker-actions">
+          <button id="btnJoinPickerClaim" class="btn btn-primary join-picker-cta" type="button">Join Tashkeela</button>
+          <button id="btnJoinPickerViewer" class="btn btn-outline join-picker-viewer-btn" type="button">👁 Join as Viewer</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK COACH HINTS MODAL -->
+  <div id="coachHintsModal" class="expert-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="coachHintsModalTitle">
+    <div class="expert-modal-card" id="coachHintsSection">
+      <div class="expert-modal-head">
+        <div class="expert-modal-title-group">
+          <span class="expert-kicker" data-i18n="hintsKicker">COACH'S CHEAT SHEET</span>
+          <h3 id="coachHintsModalTitle" class="expert-title">💡 <span data-i18n="hintsTitle">Winning Tips</span></h3>
+        </div>
+        <button id="btnCloseCoachHints" class="expert-close-x" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="expert-modal-body">
+        <div class="coach-hints-grid" data-lang-block="en">
+          <div class="coach-hint-card">
+            <strong>Budget Pacing</strong>
+            <p>Aim roughly for FWD 38%, MID 29%, DEF 24%, GK 9% so your attack stays deadly late in the round.</p>
+          </div>
+          <div class="coach-hint-card">
+            <strong>Chemistry Links</strong>
+            <p>Same Club +3, Same Nation +3, Both +7 (+1 same era = +8). One gold triangle beats loose superstars.</p>
+          </div>
+          <div class="coach-hint-card">
+            <strong>Tactics &amp; Stamina</strong>
+            <p>Counter-Attack slices High Press. High Press pins Park the Bus. Watch stamina below 55% after 60'.</p>
+          </div>
+          <div class="coach-hint-card">
+            <strong>War of Nerves Timing</strong>
+            <p>Hold your card for the moment it hurts most: block their star striker, sack Mourinho, or drop Neutral Ground.</p>
+          </div>
+        </div>
+        <div class="coach-hints-grid hidden" data-lang-block="ar">
+          <div class="coach-hint-card">
+            <strong>توزيع الميزانية</strong>
+            <p>حاول تقسم الفلوس: هجوم ٣٨٪، وسط ٢٩٪، دفاع ٢٤٪، حارس ٩٪ عشان هجومك يفضل قوي.</p>
+          </div>
+          <div class="coach-hint-card">
+            <strong>روابط الكيمستري</strong>
+            <p>نفس النادي +٣، نفس المنتخب +٣، الاتنين سوا +٧ (+١ نفس الحقبة). مثلث دهبي واحد يكسب نجوم متفرقة.</p>
+          </div>
+          <div class="coach-hint-card">
+            <strong>الخطط واللياقة</strong>
+            <p>المرتدات بتكسر الضغط العالي، والضغط العالي بيخنق الأوتوبيس. خد بالك لو اللياقة نزلت تحت ٥٥٪.</p>
+          </div>
+          <div class="coach-hint-card">
+            <strong>توقيت كارتك</strong>
+            <p>استنى بكارت حرب الأعصاب للوقت الحاسم: امنع مهاجمهم، اقيل مدربهم، أو العب على ملعب محايد.</p>
+          </div>
+        </div>
+      </div>
+      <div class="expert-modal-foot trump-nudge-foot">
+        <a href="/guide" class="btn btn-sun" data-i18n="hintsFullGuideBtn">Open Full Playbook</a>
+        <button id="btnCloseCoachHintsFoot" class="btn btn-outline" type="button" data-i18n="hintsCloseBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/compat.js?v=66"></script>
+  <script src="/i18n.js?v=66"></script>
+  <script src="/mode-shell.js?v=66"></script>
+  <script src="/wasm_exec.js?v=66"></script>
+  <script src="/kit-avatars.js?v=66"></script>
+  <script src="/chemistry.js?v=66"></script>
+  <script src="/sfx.js?v=66"></script>
+  <script src="/theater.js?v=66"></script>
+  <script src="/titles.js?v=66"></script>
+  <script src="/videos.js?v=66"></script>
+  <script src="/receipt.js?v=66"></script>
+  <script src="/mindgames.js?v=66"></script>
+  <script src="/daily.js?v=66"></script>
+  <script src="/shilla.js?v=66"></script>
+  <script src="/tipjar.js?v=66"></script>
+  <script src="/app.js?v=66"></script>
+  <script src="/league.js?v=66"></script>
 </body>
 </html>

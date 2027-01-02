@@ -66,6 +66,10 @@ func PositionFitMultiplier(naturalRole, assignedRole Role, naturalPos, assignedP
 	if naturalRole == RoleGK || assignedRole == RoleGK {
 		return 0.45
 	}
+	// Striker/Winger forced into CDM defensive anchor role suffers heavy structural mismatch
+	if naturalRole == RoleFWD && strings.EqualFold(assignedPos, "CDM") {
+		return 0.68
+	}
 	// Adjacent lines (DEF<->MID, MID<->FWD): -15% soft penalty
 	if (naturalRole == RoleDEF && assignedRole == RoleMID) ||
 		(naturalRole == RoleMID && assignedRole == RoleDEF) ||
@@ -128,34 +132,44 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 					era = sp.Era
 				}
 				rp = ResolvedPlayer{
-					ID:           fmt.Sprintf("%s-t%d-%d", cp.ID, tIdx, pIdx),
-					RawName:      sp.RawName,
-					Name:         cp.Name,
-					Club:         cp.Club,
-					Nation:       cp.Nation,
-					Era:          era,
-					AssignedPos:  assignedPos,
-					AssignedRole: assignedRole,
-					NaturalPos:   cp.PrimaryPos,
-					NaturalRole:  cp.Role,
-					X:            clampCoord(sp.X),
-					Y:            clampCoord(sp.Y),
-					OVR:          cp.OVR,
-					PAC:          cp.PAC,
-					SHO:          cp.SHO,
-					PAS:          cp.PAS,
-					DRI:          cp.DRI,
-					DEF:          cp.DEF,
-					PHY:          cp.PHY,
-					GK:           cp.GK,
-					BaseElo:      baseElo,
-					PositionFit:  fit,
-					EffectiveElo: EffectivePlayerElo(baseElo, fit),
-					IsCustom:     false,
-					IsCaptain:    sp.IsCaptain,
-					MatchScore:   conf,
-					WikiTitle:    cp.WikiTitle,
-					ImageURL:     cp.ImageURL,
+					ID:             fmt.Sprintf("%s-t%d-%d", cp.ID, tIdx, pIdx),
+					RawName:        sp.RawName,
+					Name:           cp.Name,
+					Club:           cp.Club,
+					Nation:         cp.Nation,
+					Era:            era,
+					AssignedPos:    assignedPos,
+					AssignedRole:   assignedRole,
+					NaturalPos:     cp.PrimaryPos,
+					NaturalRole:    cp.Role,
+					X:              clampCoord(sp.X),
+					Y:              clampCoord(sp.Y),
+					OVR:            cp.OVR,
+					PAC:            cp.PAC,
+					SHO:            cp.SHO,
+					PAS:            cp.PAS,
+					DRI:            cp.DRI,
+					DEF:            cp.DEF,
+					PHY:            cp.PHY,
+					GK:             cp.GK,
+					STA:            cp.STA,
+					CMP:            cp.CMP,
+					SET:            cp.SET,
+					AER:            cp.AER,
+					VIS:            cp.VIS,
+					WRK:            cp.WRK,
+					PreferredStyle: normalizeStyleValue(cp.PreferredStyle),
+					BaseElo:        baseElo,
+					PositionFit:    fit,
+					EffectiveElo:   EffectivePlayerElo(baseElo, fit),
+					IsCustom:       false,
+					IsCaptain:      sp.IsCaptain,
+					MatchScore:     conf,
+					WikiTitle:      cp.WikiTitle,
+					ImageURL:       cp.ImageURL,
+				}
+				if rp.PreferredStyle == "" {
+					rp.PreferredStyle = inferPreferredStyleFromStats(rp)
 				}
 			} else {
 				rp = buildCustomPlayer(sp.RawName, assignedPos, assignedRole, pIdx)
@@ -164,6 +178,7 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 				rp.Y = clampCoord(sp.Y)
 				rp.Era = sp.Era
 				rp.IsCaptain = sp.IsCaptain
+				rp.PreferredStyle = inferPreferredStyleFromStats(rp)
 			}
 			resolvedPlayers = append(resolvedPlayers, rp)
 		}
@@ -172,6 +187,9 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 			Name:      name,
 			Color:     color,
 			Formation: DetectFormation(resolvedPlayers),
+			Tactic:    normalizeTactic(st.Tactic),
+			Manager:   normalizeManagerID(st.Manager),
+			Stadium:   normalizeStadiumID(st.Stadium),
 			Players:   resolvedPlayers,
 		}
 		applyTeamRatingsAndChem(&rt)
@@ -189,6 +207,12 @@ func ResolveTeams(scan ScanPayload, catalog []CatalogPlayer) MatchupPayload {
 
 func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 	rt.Formation = DetectFormation(rt.Players)
+	for i := range rt.Players {
+		rt.Players[i].PreferredStyle = normalizeStyleValue(rt.Players[i].PreferredStyle)
+		if rt.Players[i].PreferredStyle == "" {
+			rt.Players[i].PreferredStyle = inferPreferredStyleFromStats(rt.Players[i])
+		}
+	}
 	rt.Ratings = ComputeTeamLineElos(rt.Players)
 	chem := ComputeUnitChemistry(rt.Players)
 	rt.Ratings.Chemistry = chem.Total
@@ -208,6 +232,23 @@ func applyTeamRatingsAndChem(rt *ResolvedTeam) {
 			rt.Players[i].ChemPips = chem.PlayerPips[i]
 		}
 	}
+	rt.Tactic = normalizeTactic(rt.Tactic)
+	rt.Manager = normalizeManagerID(rt.Manager)
+	rt.Stadium = normalizeStadiumID(rt.Stadium)
+	rt.InferredTactic = inferTeamTactic(*rt)
+	effTactic := resolveEffectiveTactic(*rt)
+	mgrChem, _, _, _ := computeManagerBonus(*rt, effTactic)
+	stChem, _ := computeStadiumBonus(*rt)
+	rt.Ratings.ManagerChemBonus = mgrChem
+	rt.Ratings.StadiumChemBonus = stChem
+	totalBonus := mgrChem + stChem
+	if totalBonus > 0 {
+		rt.Ratings.Chemistry = int(clampFloat(float64(rt.Ratings.Chemistry+totalBonus), 0, 100))
+		rt.Ratings.AttChem = int(clampFloat(float64(rt.Ratings.AttChem+totalBonus), 0, 100))
+		rt.Ratings.DefChem = int(clampFloat(float64(rt.Ratings.DefChem+totalBonus), 0, 100))
+	}
+	styleFit, _, _ := computeTeamStyleFit(*rt, effTactic)
+	rt.Ratings.StyleFit = styleFit
 }
 
 func normalizeNationKey(nation string) string {
@@ -309,7 +350,8 @@ func areAdjacentOnPitch(a, b ResolvedPlayer) bool {
 
 // ComputeUnitChemistry computes overall Chemistry plus ATT_CHEM (frontline + creative mids)
 // and DEF_CHEM (backline + pivots + GK) from adjacent pitch links:
-//   Club/NT: +3, Country: +2, Era: +1, plus +5 Golden Generation bonus if >= 8 starters share an era.
+//
+//	Club/NT: +3, Country: +2, Era: +1, plus +5 Golden Generation bonus if >= 8 starters share an era.
 func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 	n := len(players)
 	if n == 0 {
@@ -360,9 +402,9 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 	}
 
-	// 1. Overall Position / Country / Club breakdown (0..100)
+	// 1. Overall Position / Country / Club breakdown (0..100) · Club and Nationality strictly symmetric
 	avgFit := fitSum / float64(n)
-	posFloat := clampFloat(((avgFit-0.50)/0.50)*45.0, 0, 45)
+	posFloat := clampFloat(((avgFit-0.50)/0.50)*44.0, 0, 44)
 
 	countryCreditSum := 0.0
 	clubCreditSum := 0.0
@@ -373,9 +415,9 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			case mates >= 3:
 				countryCreditSum += 1.0
 			case mates == 2:
-				countryCreditSum += 0.88
+				countryCreditSum += 0.90
 			case mates == 1:
-				countryCreditSum += 0.65
+				countryCreditSum += 0.70
 			}
 		}
 		if ck := clubKeys[i]; ck != "" {
@@ -391,24 +433,26 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 	}
 	countryFloat := clampFloat((countryCreditSum/float64(n))*28.0, 0, 28)
-	clubFloat := clampFloat((clubCreditSum/float64(n))*27.0, 0, 27)
+	clubFloat := clampFloat((clubCreditSum/float64(n))*28.0, 0, 28)
 
 	posPts := int(math.Round(posFloat))
 	countryPts := int(math.Round(countryFloat))
 	clubPts := int(math.Round(clubFloat))
 
 	// 2. Unit-level adjacent link scoring for ATT_CHEM and DEF_CHEM
-	// Pair weight: Club/NT +3, Country +2, Era +1
+	// Equal single match: Club +3 OR Nation +3; stronger when BOTH match: +7 (+1 Era = +8)
 	pairWeight := func(i, j int) int {
 		w := 0
 		sameClub := clubKeys[i] != "" && clubKeys[i] == clubKeys[j]
 		sameNation := nationKeys[i] != "" && nationKeys[i] == nationKeys[j]
 		sameEra := eraKeys[i] != "" && eraKeys[i] == eraKeys[j]
-		if sameClub {
+		switch {
+		case sameClub && sameNation:
+			w += 7
+		case sameClub:
 			w += 3
-		}
-		if sameNation {
-			w += 2
+		case sameNation:
+			w += 3
 		}
 		if sameEra {
 			w += 1
@@ -440,20 +484,20 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			fit = PositionFitMultiplier(players[i].NaturalRole, players[i].AssignedRole, players[i].NaturalPos, players[i].AssignedPos)
 		}
 		posScore := clampFloat(((fit-0.45)/0.55)*44.0, 0, 44)
-		linkScore := clampFloat(float64(pts)/16.0, 0, 1.0) * 56.0
+		linkScore := clampFloat(float64(pts)/20.0, 0, 1.0) * 56.0
 		playerScores[i] = int(math.Round(clampFloat(posScore+linkScore+float64(goldenBonus), 0, 100)))
 
 		switch {
 		case fit < 0.85 || pts == 0:
 			// Red: isolated (0 adjacent links) or severe OOP (<0.85 fit)
 			playerPips[i] = 0
-		case fit >= 0.96 && pts >= 8:
-			// Gold: natural position + >=8 adjacent link points
+		case fit >= 0.96 && pts >= 10:
+			// Gold: natural position + >=10 adjacent link points (rewards triangles or club+nation+era pairs)
 			playerPips[i] = 3
 		case fit >= 0.96 && pts >= 4:
-			// Emerald: natural position + 4-7 adjacent link points
+			// Emerald: natural position + 4-9 adjacent link points
 			playerPips[i] = 2
-		case fit >= 0.85 && pts >= 8:
+		case fit >= 0.85 && pts >= 10:
 			// Emerald: mild OOP with strong links capped below gold
 			playerPips[i] = 2
 		default:
@@ -476,13 +520,13 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 		}
 		unitPosBase := clampFloat(((unitFitSum/float64(len(indices))-0.50)/0.50)*44.0, 0, 44)
 
-		// Per-player adjacent link credit (saturating at 16 pts so mixed squads don't clip at 100/100)
+		// Per-player adjacent link credit (saturating at 20 pts for balanced +3/+3/+7 chemistry)
 		linkCreditSum := 0.0
 		for _, i := range indices {
-			linkCreditSum += clampFloat(float64(playerAdjPts[i])/16.0, 0, 1.0)
+			linkCreditSum += clampFloat(float64(playerAdjPts[i])/20.0, 0, 1.0)
 		}
 		unitLinkPts := (linkCreditSum / float64(len(indices))) * 56.0
-		score := int(math.Round(unitPosBase + unitLinkPts)) + goldenBonus
+		score := int(math.Round(unitPosBase+unitLinkPts)) + goldenBonus
 		if score > 100 {
 			score = 100
 		}
@@ -568,7 +612,7 @@ func ComputeUnitChemistry(players []ResolvedPlayer) UnitChemistryBreakdown {
 			case sameNation:
 				kind = "country"
 				label = players[i].Nation
-				prio = 2
+				prio = 3
 			default:
 				kind = "era"
 				label = strings.ToUpper(players[i].Era)
@@ -843,24 +887,477 @@ func pickWeightedIndex(rng *rand.Rand, weights []float64) int {
 	return len(weights) - 1
 }
 
+// normalizeTactic canonicalizes user/API tactic inputs to one of the supported stances.
+func normalizeTactic(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", TacticAuto:
+		return TacticAuto
+	case TacticBalanced:
+		return TacticBalanced
+	case TacticParkTheBus, "bus", "park":
+		return TacticParkTheBus
+	case TacticCounter, "counter":
+		return TacticCounter
+	case TacticHighPress, "press", "gegenpress":
+		return TacticHighPress
+	case TacticAllOutAttack, "all_out", "attack":
+		return TacticAllOutAttack
+	default:
+		return TacticAuto
+	}
+}
+
+// normalizeStyleValue returns a canonical non-auto style string or "" if invalid.
+func normalizeStyleValue(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case TacticBalanced:
+		return TacticBalanced
+	case TacticParkTheBus, "bus", "park":
+		return TacticParkTheBus
+	case TacticCounter, "counter":
+		return TacticCounter
+	case TacticHighPress, "press", "gegenpress":
+		return TacticHighPress
+	case TacticAllOutAttack, "all_out", "attack":
+		return TacticAllOutAttack
+	default:
+		return ""
+	}
+}
+
+// inferPreferredStyleFromStats provides a deterministic fallback when a player omits preferredStyle.
+func inferPreferredStyleFromStats(p ResolvedPlayer) string {
+	if s := normalizeStyleValue(p.PreferredStyle); s != "" {
+		return s
+	}
+	if p.NaturalRole == RoleGK || p.AssignedRole == RoleGK {
+		if p.PAS >= 80 && p.PAC >= 55 {
+			return TacticHighPress
+		}
+		if p.PAS >= 72 {
+			return TacticBalanced
+		}
+		return TacticParkTheBus
+	}
+	if p.NaturalRole == RoleDEF || p.AssignedRole == RoleDEF {
+		pos := strings.ToUpper(p.NaturalPos)
+		if pos == "LB" || pos == "RB" || pos == "LWB" || pos == "RWB" {
+			if p.PAC >= 84 {
+				return TacticCounter
+			}
+			return TacticBalanced
+		}
+		if p.DEF >= 84 && p.PAS < 74 {
+			return TacticParkTheBus
+		}
+		return TacticBalanced
+	}
+	if p.NaturalRole == RoleMID || p.AssignedRole == RoleMID {
+		if p.SHO >= 84 && p.DRI >= 85 && p.DEF < 60 {
+			return TacticAllOutAttack
+		}
+		if p.DEF >= 82 && p.PHY >= 83 && p.PAS < 78 {
+			return TacticParkTheBus
+		}
+		if p.PAS >= 84 && p.DEF >= 72 {
+			return TacticHighPress
+		}
+		return TacticBalanced
+	}
+	if p.PAC >= 86 && p.PAC >= p.SHO+3 {
+		return TacticCounter
+	}
+	if p.SHO >= 86 && p.PAS < 78 {
+		return TacticAllOutAttack
+	}
+	return TacticBalanced
+}
+
+// styleCompatScore scores how naturally a player's preferredStyle fits an active team tactic.
+func styleCompatScore(playerStyle, activeTactic string) (compat float64, duelEdge float64, drainMult float64) {
+	ps := normalizeStyleValue(playerStyle)
+	at := normalizeStyleValue(activeTactic)
+	if ps == "" || at == "" {
+		return 0.55, 0.0, 1.0
+	}
+	if ps == at {
+		return 1.0, 1.6, 0.94
+	}
+	// Balanced adapts calmly anywhere; compatible attacking/defensive pairs get partial fit.
+	if ps == TacticBalanced || at == TacticBalanced ||
+		(ps == TacticHighPress && at == TacticAllOutAttack) ||
+		(ps == TacticAllOutAttack && at == TacticHighPress) ||
+		(ps == TacticParkTheBus && at == TacticCounter) ||
+		(ps == TacticCounter && at == TacticParkTheBus) {
+		return 0.55, 0.3, 1.0
+	}
+	// Opposite clashes (bus vs attacking/pressing lines) feel awkward and drain slightly more.
+	if (ps == TacticParkTheBus && (at == TacticAllOutAttack || at == TacticHighPress)) ||
+		(at == TacticParkTheBus && (ps == TacticAllOutAttack || ps == TacticHighPress)) {
+		return 0.15, -1.0, 1.05
+	}
+	return 0.40, -0.3, 1.02
+}
+
+// computeTeamStyleFit computes squad-wide style compatibility (0..100), exact matches count,
+// and per-player duel edge bonuses.
+func computeTeamStyleFit(team ResolvedTeam, activeTactic string) (fitPct int, exactMatches int, playerEdge []float64) {
+	n := len(team.Players)
+	if n == 0 {
+		return 55, 0, nil
+	}
+	playerEdge = make([]float64, n)
+	sum := 0.0
+	for i, p := range team.Players {
+		ps := p.PreferredStyle
+		if ps == "" {
+			ps = inferPreferredStyleFromStats(p)
+		}
+		compat, edge, _ := styleCompatScore(ps, activeTactic)
+		if ps == normalizeStyleValue(activeTactic) {
+			exactMatches++
+		}
+		sum += compat
+		playerEdge[i] = edge
+	}
+	fitPct = int(math.Round(clampFloat((sum/float64(n))*100.0, 0, 100)))
+	return fitPct, exactMatches, playerEdge
+}
+
+func computeTeamStyleDrainMult(team ResolvedTeam, activeTactic string) float64 {
+	n := len(team.Players)
+	if n == 0 {
+		return 1.0
+	}
+	drainSum := 0.0
+	for _, p := range team.Players {
+		ps := p.PreferredStyle
+		if ps == "" {
+			ps = inferPreferredStyleFromStats(p)
+		}
+		_, _, dm := styleCompatScore(ps, activeTactic)
+		drainSum += dm
+	}
+	return clampFloat(drainSum/float64(n), 0.92, 1.08)
+}
+
+// inferTeamTactic infers a squad's natural playstyle directly from weighted player preferredStyle
+// votes combined with squad attributes and formation shape.
+func inferTeamTactic(team ResolvedTeam) string {
+	if len(team.Players) == 0 {
+		return TacticBalanced
+	}
+
+	scores := map[string]float64{
+		TacticBalanced:     0.6,
+		TacticParkTheBus:   0.0,
+		TacticCounter:      0.0,
+		TacticHighPress:    0.0,
+		TacticAllOutAttack: 0.0,
+	}
+
+	var defCnt, midCnt, fwdCnt int
+	var fwdPacSum, midPasSum float64
+	for _, p := range team.Players {
+		fit := p.PositionFit
+		if fit <= 0 {
+			fit = 1.0
+		}
+		w := clampFloat(float64(p.OVR)/85.0, 0.70, 1.25) * fit
+		ps := normalizeStyleValue(p.PreferredStyle)
+		if ps == "" {
+			ps = inferPreferredStyleFromStats(p)
+		}
+		scores[ps] += w
+
+		switch p.AssignedRole {
+		case RoleDEF:
+			defCnt++
+		case RoleMID:
+			midCnt++
+			midPasSum += effStat(p.PAS, fit)
+		case RoleFWD:
+			fwdCnt++
+			fwdPacSum += effStat(p.PAC, fit)
+		}
+	}
+
+	avgFwdPac := 0.0
+	if fwdCnt > 0 {
+		avgFwdPac = fwdPacSum / float64(fwdCnt)
+	}
+	avgMidPas := 0.0
+	if midCnt > 0 {
+		avgMidPas = midPasSum / float64(midCnt)
+	}
+	att := team.Ratings.Attack
+	mid := team.Ratings.Midfield
+	def := team.Ratings.Defense
+	attChem := team.Ratings.AttChem
+
+	// Squad attribute & formation shape reinforcements (ensures classic tactical archetypes win clearly)
+	if defCnt >= 5 || (def >= att+75 && def >= mid+45) {
+		scores[TacticParkTheBus] += 12.0
+	}
+	if fwdCnt >= 4 || (att >= def+85 && att >= mid+45) {
+		scores[TacticAllOutAttack] += 12.0
+	}
+	if avgFwdPac >= 85.0 && defCnt >= 4 && fwdCnt >= 2 && def >= att-40 && (avgFwdPac >= avgMidPas+4.0 || def >= mid+25) {
+		scores[TacticCounter] += 12.0
+	}
+	if (midCnt >= 4 && mid >= def+25 && attChem >= 65) ||
+		(mid >= att+55 && mid >= def+55) ||
+		(mid >= 1720 && attChem >= 75 && avgMidPas >= 84.0) {
+		scores[TacticHighPress] += 12.0
+	}
+
+	// Deterministic tie-break order (Balanced wins when squads are genuinely all-round)
+	candidates := []string{TacticParkTheBus, TacticCounter, TacticHighPress, TacticAllOutAttack, TacticBalanced}
+	best := TacticBalanced
+	bestScore := scores[TacticBalanced]
+	for _, c := range candidates {
+		if scores[c] > bestScore+1e-6 {
+			bestScore = scores[c]
+			best = c
+		}
+	}
+	return best
+}
+
+// resolveEffectiveTactic returns the active non-auto stance for a team.
+func resolveEffectiveTactic(team ResolvedTeam) string {
+	norm := normalizeTactic(team.Tactic)
+	if norm == TacticAuto {
+		if team.InferredTactic != "" && team.InferredTactic != TacticAuto {
+			return team.InferredTactic
+		}
+		return inferTeamTactic(team)
+	}
+	return norm
+}
+
+func tacticalLabelEn(tactic string) string {
+	switch tactic {
+	case TacticParkTheBus:
+		return "Park the Bus"
+	case TacticCounter:
+		return "Counter Attack"
+	case TacticHighPress:
+		return "High Press"
+	case TacticAllOutAttack:
+		return "All-Out Attack"
+	default:
+		return "Balanced"
+	}
+}
+
+func tacticalLabelAr(tactic string) string {
+	switch tactic {
+	case TacticParkTheBus:
+		return "ركن الأتوبيس"
+	case TacticCounter:
+		return "المرتدات"
+	case TacticHighPress:
+		return "ضغط عالي"
+	case TacticAllOutAttack:
+		return "هجوم كاسح"
+	default:
+		return "متوازن"
+	}
+}
+
+type tacticalModifiers struct {
+	controlDelta      float64
+	buildUpDelta      float64
+	paceThreatDelta   float64
+	aerialDelta       float64
+	setPieceDelta     float64
+	boxDefDelta       float64
+	paceDefDelta      float64
+	pressingDelta     float64
+	keeperDelta       float64
+	shotCreateDelta   float64
+	xgMult            float64
+	counterWeightAdd  float64
+	setPieceWeightAdd float64
+	earlyHalfEdge     float64
+	staminaDrainMult  float64
+	lateDrainMult     float64
+	redCardWeight     float64
+	redCardProbAdd    float64
+	matchupEdge       float64
+}
+
+// tacticMatchupEntry encodes an explicit pairwise advantage/disadvantage between two playstyles.
+type tacticMatchupEntry struct {
+	edge            float64
+	paceThreatDelta float64
+	paceDefDelta    float64
+	boxDefDelta     float64
+	setPieceDelta   float64
+	counterWeight   float64
+	setPieceWeight  float64
+	shotCreateDelta float64
+	xgMult          float64
+}
+
+// tacticMatchupTable explicitly encodes the 5x5 Playstyle Advantage / Disadvantage Matrix:
+//   - Park the Bus beats Counter Attack (+5.2), loses to All-Out Attack (-1.2) & High Press (-1.4)
+//   - Counter Attack beats High Press (+3.8) & All-Out Attack (+3.2), loses to Park the Bus (-4.2)
+//   - All-Out Attack beats Park the Bus (+1.4) & edges Balanced (+1.0), loses to Counter Attack (-2.6) & slightly High Press (-1.4)
+//   - High Press beats Park the Bus (+1.8), edges All-Out Attack (+1.4) & Balanced (+0.6), loses to Counter Attack (-3.0)
+//   - Balanced carries a passive ceiling disadvantage (-0.5..-0.8) vs committed press/attack, even vs mirror Balanced
+var tacticMatchupTable = map[string]map[string]tacticMatchupEntry{
+	TacticParkTheBus: {
+		TacticCounter:      {edge: 4.0, paceDefDelta: 2.5, xgMult: 1.02},
+		TacticAllOutAttack: {edge: -1.1, boxDefDelta: -0.7, xgMult: 1.0},
+		TacticHighPress:    {edge: -1.5, boxDefDelta: -0.8, xgMult: 1.0},
+	},
+	TacticCounter: {
+		TacticParkTheBus:   {edge: -3.2, counterWeight: -0.10, shotCreateDelta: -0.025, xgMult: 0.95},
+		TacticHighPress:    {edge: 3.6, paceThreatDelta: 2.8, counterWeight: 0.11, xgMult: 1.03},
+		TacticAllOutAttack: {edge: 3.0, paceThreatDelta: 2.2, counterWeight: 0.10, xgMult: 1.03},
+	},
+	TacticAllOutAttack: {
+		TacticParkTheBus: {edge: 1.0, setPieceDelta: 1.0, setPieceWeight: 0.03, xgMult: 1.0},
+		TacticCounter:    {edge: -2.4, paceDefDelta: -1.8, xgMult: 1.0},
+		TacticHighPress:  {edge: -1.3, paceDefDelta: -0.9, xgMult: 1.0},
+		TacticBalanced:   {edge: 1.0, xgMult: 1.01},
+	},
+	TacticHighPress: {
+		TacticParkTheBus:   {edge: 1.8, xgMult: 1.01},
+		TacticCounter:      {edge: -2.9, paceDefDelta: -2.1, xgMult: 1.0},
+		TacticAllOutAttack: {edge: 1.4, paceDefDelta: 0.8, xgMult: 1.01},
+		TacticBalanced:     {edge: 1.1, xgMult: 1.01},
+	},
+	TacticBalanced: {
+		TacticAllOutAttack: {edge: -0.8, xgMult: 0.99},
+		TacticHighPress:    {edge: -0.7, xgMult: 1.0},
+	},
+}
+
+// computeTacticalModifiers applies both base managerial stance tradeoffs and the
+// explicit 5x5 Playstyle Advantage/Disadvantage matrix against the opponent's stance.
+func computeTacticalModifiers(myTactic, oppTactic string) tacticalModifiers {
+	m := tacticalModifiers{
+		xgMult:           1.0,
+		staminaDrainMult: 1.0,
+		lateDrainMult:    1.0,
+		redCardWeight:    1.0,
+	}
+
+	// 1. Base stance traits (clear tradeoffs: ultra-low saves legs but struggles to score; balanced has lower ceiling)
+	switch myTactic {
+	case TacticParkTheBus:
+		m.controlDelta = -4.4
+		m.buildUpDelta = -3.4
+		m.boxDefDelta = 3.8
+		m.paceDefDelta = 3.4
+		m.keeperDelta = 2.4
+		m.shotCreateDelta = -0.048
+		m.xgMult = 0.87
+		m.staminaDrainMult = 0.82
+		m.lateDrainMult = 0.84
+		m.redCardWeight = 0.95
+	case TacticCounter:
+		m.controlDelta = -3.0
+		m.buildUpDelta = -1.6
+		m.paceThreatDelta = 3.6
+		m.boxDefDelta = 0.8
+		m.paceDefDelta = 0.6
+		m.xgMult = 1.04
+		m.counterWeightAdd = 0.16
+		m.staminaDrainMult = 0.94
+		m.lateDrainMult = 0.95
+	case TacticHighPress:
+		m.controlDelta = 3.6
+		m.buildUpDelta = 0.8
+		m.pressingDelta = 3.2
+		m.paceDefDelta = -2.2
+		m.shotCreateDelta = 0.016
+		m.earlyHalfEdge = 2.4
+		m.xgMult = 1.01
+		m.staminaDrainMult = 1.32
+		m.lateDrainMult = 1.58
+		m.redCardWeight = 1.12
+	case TacticAllOutAttack:
+		m.controlDelta = 1.4
+		m.buildUpDelta = 2.8
+		m.aerialDelta = 2.2
+		m.setPieceDelta = 2.6
+		m.boxDefDelta = -3.4
+		m.paceDefDelta = -4.0
+		m.shotCreateDelta = 0.032
+		m.xgMult = 1.04
+		m.setPieceWeightAdd = 0.06
+		m.staminaDrainMult = 1.16
+		m.lateDrainMult = 1.28
+		m.redCardWeight = 1.35
+		m.redCardProbAdd = 0.016
+	default: // Balanced: safe against hard counters, but pays a low-intensity ceiling penalty
+		m.shotCreateDelta = -0.012
+		m.xgMult = 0.97
+	}
+
+	// 2. Explicit 5x5 Playstyle Advantage / Disadvantage Matrix
+	if row, ok := tacticMatchupTable[myTactic]; ok {
+		if entry, ok2 := row[oppTactic]; ok2 {
+			m.matchupEdge += entry.edge
+			m.paceThreatDelta += entry.paceThreatDelta
+			m.paceDefDelta += entry.paceDefDelta
+			m.boxDefDelta += entry.boxDefDelta
+			m.setPieceDelta += entry.setPieceDelta
+			m.counterWeightAdd += entry.counterWeight
+			m.setPieceWeightAdd += entry.setPieceWeight
+			m.shotCreateDelta += entry.shotCreateDelta
+			if entry.xgMult > 0 {
+				m.xgMult *= entry.xgMult
+			}
+		}
+	}
+
+	// Park the Bus drags down match tempo/xG for opponents other than All-Out Attack
+	if oppTactic == TacticParkTheBus && myTactic != TacticAllOutAttack {
+		m.shotCreateDelta -= 0.022
+		m.xgMult *= 0.95
+	}
+
+	return m
+}
+
+func applyTacticalModifiersToProfile(prof *teamTacticalProfile, mod tacticalModifiers) {
+	prof.control = clampFloat(prof.control+mod.controlDelta, 30, 99)
+	prof.buildUp = clampFloat(prof.buildUp+mod.buildUpDelta, 30, 99)
+	prof.paceThreat = clampFloat(prof.paceThreat+mod.paceThreatDelta, 30, 99)
+	prof.aerialThreat = clampFloat(prof.aerialThreat+mod.aerialDelta, 30, 99)
+	prof.setPiece = clampFloat(prof.setPiece+mod.setPieceDelta, 40, 99)
+	prof.boxDefense = clampFloat(prof.boxDefense+mod.boxDefDelta, 25, 99)
+	prof.paceDefense = clampFloat(prof.paceDefense+mod.paceDefDelta, 25, 99)
+	prof.pressing = clampFloat(prof.pressing+mod.pressingDelta, 25, 99)
+	prof.keeperStop = clampFloat(prof.keeperStop+mod.keeperDelta, 26, 99)
+	prof.staminaDrain *= mod.staminaDrainMult
+}
+
 type teamTacticalProfile struct {
-	control        float64
-	buildUp        float64
-	paceThreat     float64
-	aerialThreat   float64
-	setPiece       float64
-	setPieceEdge   float64 // Implicit set-piece edge (defensive/aerial profile + Captain (C))
-	boxDefense     float64
-	paceDefense    float64
-	pressing       float64
-	keeperStop     float64
-	avgPhy         float64
-	staminaDrain   float64
-	attChem        int
-	defChem        int
-	hasCaptain     bool
-	captainName    string
-	gkIdx          int
+	control      float64
+	buildUp      float64
+	paceThreat   float64
+	aerialThreat float64
+	setPiece     float64
+	setPieceEdge float64 // Implicit set-piece edge (defensive/aerial profile + Captain (C))
+	boxDefense   float64
+	paceDefense  float64
+	pressing     float64
+	keeperStop   float64
+	avgPhy       float64
+	avgSta       float64
+	avgCmp       float64
+	staminaDrain float64
+	attChem      int
+	defChem      int
+	hasCaptain   bool
+	captainName  string
+	gkIdx        int
 
 	openPlayShooterW []float64
 	counterShooterW  []float64
@@ -874,6 +1371,40 @@ type teamTacticalProfile struct {
 
 func effStat(stat int, fit float64) float64 {
 	return 35.0 + (float64(stat)-35.0)*(0.35+0.65*fit)
+}
+
+// resolveExtendedStats returns (sta, cmp, set, aer, vis, wrk) for a player,
+// deriving neutral backward-compatible fallbacks from core attributes whenever
+// an extended stat is omitted (0) on legacy/synthetic players.
+func resolveExtendedStats(p ResolvedPlayer) (sta, cmp, set, aer, vis, wrk int) {
+	sta = p.STA
+	if sta <= 0 {
+		sta = p.PHY
+	}
+	cmp = p.CMP
+	if cmp <= 0 {
+		cmp = p.OVR
+		if cmp <= 0 {
+			cmp = 76
+		}
+	}
+	set = p.SET
+	if set <= 0 {
+		set = int(math.Round(0.52*float64(p.SHO) + 0.48*float64(p.PAS)))
+	}
+	aer = p.AER
+	if aer <= 0 {
+		aer = p.PHY
+	}
+	vis = p.VIS
+	if vis <= 0 {
+		vis = p.PAS
+	}
+	wrk = p.WRK
+	if wrk <= 0 {
+		wrk = int(math.Round(0.52*float64(p.DEF) + 0.48*float64(p.PHY)))
+	}
+	return sta, cmp, set, aer, vis, wrk
 }
 
 func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
@@ -897,14 +1428,15 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 	}
 
 	var (
-		midPasSum, midDriSum, midDefSum, midPhySum, midCnt float64
-		fwdPacSum, fwdDriSum, fwdShoSum, fwdPhySum, fwdCnt float64
-		defDefSum, defPhySum, defPacSum, defPasSum, defCnt float64
-		wingSum, wingCnt                                   float64
-		allPasSum, allDriSum, allDefSum, allPacSum         float64
-		outPhySum, outPhyCnt                               float64
-		bestSetPiece                                       float64
-		gkBestScore                                        float64
+		midPasSum, midDriSum, midDefSum, midPhySum, midVisSum, midWrkSum, midCnt float64
+		fwdPacSum, fwdDriSum, fwdShoSum, fwdPhySum, fwdAerSum, fwdCnt            float64
+		defDefSum, defPhySum, defAerSum, defPacSum, defPasSum, defCnt            float64
+		wingSum, wingCnt                                                         float64
+		allPasSum, allDriSum, allDefSum, allPacSum, allCmpSum                    float64
+		outPhySum, outStaSum, outPhyCnt                                          float64
+		bestSetPiece                                                             float64
+		gkBestScore                                                              float64
+		oopDefTax                                                                float64
 	)
 
 	for i, p := range players {
@@ -913,29 +1445,50 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 			prof.captainName = p.Name
 		}
 
+		staRaw, cmpRaw, setRaw, aerRaw, visRaw, wrkRaw := resolveExtendedStats(p)
 		pac := effStat(p.PAC, p.PositionFit)
 		sho := effStat(p.SHO, p.PositionFit)
 		pas := effStat(p.PAS, p.PositionFit)
 		dri := effStat(p.DRI, p.PositionFit)
 		def := effStat(p.DEF, p.PositionFit)
 		phy := effStat(p.PHY, p.PositionFit)
+		sta := effStat(staRaw, p.PositionFit)
+		cmp := effStat(cmpRaw, p.PositionFit)
+		set := effStat(setRaw, p.PositionFit)
+		aer := effStat(aerRaw, p.PositionFit)
+		vis := effStat(visRaw, p.PositionFit)
+		wrk := effStat(wrkRaw, p.PositionFit)
+
+		// Meaningful structural tax when an out-of-position player (especially a forward)
+		// is sabotaged into a defensive or CDM anchor slot.
+		if p.AssignedRole == RoleDEF && p.PositionFit < 0.85 {
+			oopDefTax += (0.85 - p.PositionFit) * 28.0
+			if p.NaturalRole == RoleFWD {
+				def *= 0.78
+			}
+		} else if (p.AssignedPos == "CDM" || p.AssignedRole == RoleMID) && p.NaturalRole == RoleFWD && p.PositionFit < 0.85 {
+			oopDefTax += (0.85 - p.PositionFit) * 34.0
+			def *= 0.74
+		}
 
 		allPasSum += pas
 		allDriSum += dri
 		allDefSum += def
 		allPacSum += pac
+		allCmpSum += cmp
 		if p.AssignedRole != RoleGK {
 			outPhySum += phy
+			outStaSum += sta
 			outPhyCnt++
 		}
 
-		spSkill := 0.52*sho + 0.48*pas
-		if p.AssignedRole != RoleGK && spSkill > bestSetPiece {
+		spSkill := 0.74*set + 0.15*sho + 0.11*pas
+		if (p.AssignedRole != RoleGK || setRaw >= 85) && spSkill > bestSetPiece {
 			bestSetPiece = spSkill
 		}
 
 		if p.AssignedPos == "LW" || p.AssignedPos == "RW" || p.AssignedPos == "LM" || p.AssignedPos == "RM" || p.AssignedPos == "LB" || p.AssignedPos == "RB" {
-			wingSum += 0.48*pac + 0.34*pas + 0.18*dri
+			wingSum += 0.44*pac + 0.26*pas + 0.14*vis + 0.16*dri
 			wingCnt++
 		}
 
@@ -954,6 +1507,7 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 		case RoleDEF:
 			defDefSum += def
 			defPhySum += phy
+			defAerSum += aer
 			defPacSum += pac
 			defPasSum += pas
 			defCnt++
@@ -962,12 +1516,15 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 			midDriSum += dri
 			midDefSum += def
 			midPhySum += phy
+			midVisSum += vis
+			midWrkSum += wrk
 			midCnt++
 		case RoleFWD:
 			fwdPacSum += pac
 			fwdDriSum += dri
 			fwdShoSum += sho
 			fwdPhySum += phy
+			fwdAerSum += aer
 			fwdCnt++
 		}
 
@@ -1033,18 +1590,18 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 		if p.IsCaptain {
 			capMult = 1.12
 		}
-		prof.openPlayShooterW[i] = roleShoot * math.Pow(sho/50.0, 2.2) * (0.7 + 0.3*(dri/80.0)) * fitFactor * capMult
+		prof.openPlayShooterW[i] = roleShoot * math.Pow(sho/50.0, 2.2) * (0.72 + 0.16*(dri/80.0) + 0.12*(cmp/80.0)) * fitFactor * capMult
 		prof.counterShooterW[i] = roleCounter * math.Pow((0.52*pac+0.30*sho+0.18*dri)/50.0, 2.3) * fitFactor * capMult
-		prof.headerShooterW[i] = roleHeader * math.Pow((0.55*phy+0.45*sho)/50.0, 2.0) * fitFactor * capMult
-		prof.setPieceTakerW[i] = math.Pow((0.55*sho+0.45*pas)/50.0, 4.2) * fitFactor * capMult
-		prof.penaltyTakerW[i] = math.Pow(sho/50.0, 5.0) * fitFactor * capMult
-		if p.AssignedRole == RoleGK {
+		prof.headerShooterW[i] = roleHeader * math.Pow((0.64*aer+0.18*phy+0.18*sho)/50.0, 2.2) * fitFactor * capMult
+		prof.setPieceTakerW[i] = math.Pow((0.76*set+0.14*sho+0.10*pas)/50.0, 4.6) * fitFactor * capMult
+		prof.penaltyTakerW[i] = math.Pow((0.52*sho+0.48*cmp)/50.0, 5.0) * fitFactor * capMult
+		if p.AssignedRole == RoleGK && setRaw < 85 {
 			prof.setPieceTakerW[i] = 0.001
 			prof.penaltyTakerW[i] = 0.001
 		}
-		prof.assisterW[i] = roleAssist * math.Pow((0.68*pas+0.32*dri)/50.0, 2.1) * fitFactor
-		prof.crosserW[i] = roleCross * math.Pow((0.62*pas+0.38*pac)/50.0, 2.0) * fitFactor
-		prof.defenderStopW[i] = roleDef * math.Pow((0.55*def+0.25*phy+0.20*pac)/50.0, 2.1) * fitFactor
+		prof.assisterW[i] = roleAssist * math.Pow((0.46*vis+0.34*pas+0.20*dri)/50.0, 2.2) * fitFactor
+		prof.crosserW[i] = roleCross * math.Pow((0.44*pas+0.22*vis+0.34*pac)/50.0, 2.0) * fitFactor
+		prof.defenderStopW[i] = roleDef * math.Pow((0.46*def+0.24*wrk+0.16*phy+0.14*pac)/50.0, 2.1) * fitFactor
 	}
 
 	nf := float64(n)
@@ -1053,29 +1610,34 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 	avgAllDef := allDefSum / nf
 	avgAllPac := allPacSum / nf
 	avgOutPhy := 72.0
+	avgOutSta := 72.0
 	if outPhyCnt > 0 {
 		avgOutPhy = outPhySum / outPhyCnt
+		avgOutSta = outStaSum / outPhyCnt
 	}
 
-	var midPas, midDri, midDef, midPhy float64
+	var midPas, midDri, midDef, midPhy, midVis, midWrk float64
 	if midCnt > 0 {
-		midPas, midDri, midDef, midPhy = midPasSum/midCnt, midDriSum/midCnt, midDefSum/midCnt, midPhySum/midCnt
+		midPas, midDri, midDef, midPhy, midVis, midWrk = midPasSum/midCnt, midDriSum/midCnt, midDefSum/midCnt, midPhySum/midCnt, midVisSum/midCnt, midWrkSum/midCnt
 	} else {
 		midPas, midDri, midDef, midPhy = avgAllPas-10, avgAllDri-10, avgAllDef-10, 62
+		midVis, midWrk = midPas, 62
 	}
 
-	var fwdPac, fwdDri, fwdSho, fwdPhy float64
+	var fwdPac, fwdDri, fwdSho, fwdPhy, fwdAer float64
 	if fwdCnt > 0 {
-		fwdPac, fwdDri, fwdSho, fwdPhy = fwdPacSum/fwdCnt, fwdDriSum/fwdCnt, fwdShoSum/fwdCnt, fwdPhySum/fwdCnt
+		fwdPac, fwdDri, fwdSho, fwdPhy, fwdAer = fwdPacSum/fwdCnt, fwdDriSum/fwdCnt, fwdShoSum/fwdCnt, fwdPhySum/fwdCnt, fwdAerSum/fwdCnt
 	} else {
 		fwdPac, fwdDri, fwdSho, fwdPhy = avgAllPac-8, midDri-8, midPas-12, midPhy-6
+		fwdAer = fwdPhy
 	}
 
-	var defDef, defPhy, defPac, defPas float64
+	var defDef, defPhy, defAer, defPac, defPas float64
 	if defCnt > 0 {
-		defDef, defPhy, defPac, defPas = defDefSum/defCnt, defPhySum/defCnt, defPacSum/defCnt, defPasSum/defCnt
+		defDef, defPhy, defAer, defPac, defPas = defDefSum/defCnt, defPhySum/defCnt, defAerSum/defCnt, defPacSum/defCnt, defPasSum/defCnt
 	} else {
 		defDef, defPhy, defPac, defPas = avgAllDef-16, 62, avgAllPac-10, avgAllPas-10
+		defAer = defPhy
 	}
 
 	wingQuality := avgAllPas
@@ -1116,28 +1678,32 @@ func buildTeamProfile(team ResolvedTeam) teamTacticalProfile {
 	defChemBoost := clampFloat((float64(prof.defChem)-60.0)/9.0, -4.0, 4.8)
 
 	// Implicit set-piece edge boosted by defensive/aerial profile and Captain (C)
-	aerialProfileBonus := clampFloat((defPhy-74.0)*0.16, -2.0, 3.2)
+	aerialProfileBonus := clampFloat((0.65*defAer+0.35*defPhy-74.0)*0.18, -2.2, 3.6)
 	captainBonus := 0.0
 	if prof.hasCaptain {
 		captainBonus = 3.5
 	}
 	prof.setPieceEdge = aerialProfileBonus + captainBonus
 
-	prof.control = clampFloat(0.48*midPas+0.26*midDri+0.14*defPas+0.12*fwdDri+midShape+(attChemBoost+defChemBoost)*0.55, 35, 99)
-	prof.buildUp = clampFloat(0.36*midPas+0.28*fwdDri+0.24*fwdSho+0.12*midDri+fwdShape+attChemBoost*1.10, 35, 99)
+	prof.control = clampFloat(0.28*midPas+0.18*midVis+0.22*midDri+0.12*defPas+0.10*fwdDri+0.10*midWrk+midShape+(attChemBoost+defChemBoost)*0.55, 35, 99)
+	prof.buildUp = clampFloat(0.22*midPas+0.16*midVis+0.26*fwdDri+0.24*fwdSho+0.12*midDri+fwdShape+attChemBoost*1.10, 35, 99)
 	prof.paceThreat = clampFloat(0.56*fwdPac+0.30*fwdDri+0.14*fwdSho+fwdShape*0.5+attChemBoost*0.55, 35, 99)
-	prof.aerialThreat = clampFloat(0.44*fwdPhy+0.36*wingQuality+0.20*fwdSho+fwdShape*0.4+attChemBoost*0.55+aerialProfileBonus*0.5, 35, 99)
+	prof.aerialThreat = clampFloat(0.34*fwdAer+0.12*fwdPhy+0.34*wingQuality+0.20*fwdSho+fwdShape*0.4+attChemBoost*0.55+aerialProfileBonus*0.5, 35, 99)
 	if bestSetPiece < 45 {
 		bestSetPiece = 60
 	}
 	prof.setPiece = clampFloat(bestSetPiece+prof.setPieceEdge+attChemBoost*0.35, 45, 99)
-	prof.boxDefense = clampFloat(0.56*defDef+0.26*defPhy+0.18*midDef+defShape+defChemBoost*1.05, 30, 99)
-	prof.paceDefense = clampFloat(0.56*defPac+0.34*defDef+0.10*midDef+defShape*0.7+defChemBoost*0.75, 30, 99)
-	prof.pressing = clampFloat(0.42*midDef+0.26*midPhy+0.18*defDef+0.14*avgAllPac+midShape*0.4+defChemBoost*0.85, 30, 99)
+	oopDefTax = clampFloat(oopDefTax, 0, 16.0)
+	prof.boxDefense = clampFloat(0.46*defDef+0.18*defAer+0.12*defPhy+0.14*midDef+0.10*midWrk+defShape+defChemBoost*1.05-oopDefTax, 26, 99)
+	prof.paceDefense = clampFloat(0.50*defPac+0.30*defDef+0.10*midDef+0.10*midWrk+defShape*0.7+defChemBoost*0.75-oopDefTax*0.72, 26, 99)
+	prof.pressing = clampFloat(0.30*midDef+0.30*midWrk+0.14*midPhy+0.14*defDef+0.12*avgAllPac+midShape*0.4+defChemBoost*0.85-oopDefTax*0.60, 26, 99)
 	prof.avgPhy = clampFloat(avgOutPhy, 40, 99)
+	prof.avgSta = clampFloat(avgOutSta, 40, 99)
+	prof.avgCmp = clampFloat(allCmpSum/nf, 40, 99)
 
-	phyDrainFactor := clampFloat(1.38-(prof.avgPhy-50.0)*0.0155, 0.66, 1.55)
-	pressWorkload := 1.0 + clampFloat((prof.pressing-76.0)/90.0, -0.10, 0.14)
+	endurance := 0.72*prof.avgSta + 0.28*prof.avgPhy
+	phyDrainFactor := clampFloat(1.38-(endurance-50.0)*0.0155, 0.66, 1.55)
+	pressWorkload := 1.0 + clampFloat((prof.pressing-76.0)/240.0, -0.04, 0.05)
 	shortSquadFactor := 1.0 + math.Max(0, float64(11-n))*0.045
 	prof.staminaDrain = 1.04 * phyDrainFactor * pressWorkload * shortSquadFactor
 
@@ -1162,6 +1728,9 @@ func sigmoid(x float64) float64 {
 }
 
 func resolveVenueForConfig(cfg SimConfig) string {
+	if cfg.ForceNeutralVenue {
+		return "neutral"
+	}
 	v := strings.ToLower(strings.TrimSpace(cfg.Venue))
 	if v == "neutral" || v == "homea" || v == "homeb" || v == "derby" {
 		if v == "homea" {
@@ -1183,6 +1752,193 @@ func resolveVenueForConfig(cfg SimConfig) string {
 		return "derby" // Match 3+ escalates to Derby venue
 	}
 	return "neutral"
+}
+
+// findCaptainIndex returns the active captain index: explicit CaptainID match,
+// IsCaptain flag, or highest-OVR starter fallback (-1 if team has no players).
+func findCaptainIndex(team ResolvedTeam) int {
+	if len(team.Players) == 0 {
+		return -1
+	}
+	if team.CaptainID != "" {
+		for i, p := range team.Players {
+			if p.ID == team.CaptainID {
+				return i
+			}
+		}
+	}
+	for i, p := range team.Players {
+		if p.IsCaptain {
+			return i
+		}
+	}
+	bestIdx := 0
+	for i := 1; i < len(team.Players); i++ {
+		if team.Players[i].OVR > team.Players[bestIdx].OVR {
+			bestIdx = i
+		}
+	}
+	return bestIdx
+}
+
+// simulatePenaltyShootout resolves a tied 1-match final via deterministic 5-kick (+ sudden death)
+// spot kicks weighted by each taker's CMP/SET/SHO against the opposing GK's shot-stopping & composure.
+// Uses an isolated PCG stream so existing match/event/injury RNG streams never shift.
+func simulatePenaltyShootout(teamA, teamB ResolvedTeam, profA, profB teamTacticalProfile, seed int64) *PenaltyShootout {
+	s1 := splitMix64(uint64(seed) ^ 0x50454e53484f4f54)
+	s2 := splitMix64(s1 ^ 0x9e3779b97f4a7c15)
+	rng := rand.New(rand.NewPCG(s1, s2))
+
+	rankTakers := func(players []ResolvedPlayer) []ResolvedPlayer {
+		order := make([]ResolvedPlayer, len(players))
+		copy(order, players)
+		sort.SliceStable(order, func(i, j int) bool {
+			a, b := order[i], order[j]
+			_, cmpA, setA, _, _, _ := resolveExtendedStats(a)
+			_, cmpB, setB, _, _, _ := resolveExtendedStats(b)
+			scoreA := 0.50*effStat(cmpA, a.PositionFit) + 0.30*effStat(setA, a.PositionFit) + 0.20*effStat(a.SHO, a.PositionFit)
+			scoreB := 0.50*effStat(cmpB, b.PositionFit) + 0.30*effStat(setB, b.PositionFit) + 0.20*effStat(b.SHO, b.PositionFit)
+			if a.AssignedRole == RoleGK && setA < 85 {
+				scoreA -= 35.0
+			}
+			if b.AssignedRole == RoleGK && setB < 85 {
+				scoreB -= 35.0
+			}
+			if a.IsCaptain {
+				scoreA += 2.0
+			}
+			if b.IsCaptain {
+				scoreB += 2.0
+			}
+			if scoreA != scoreB {
+				return scoreA > scoreB
+			}
+			return a.ID < b.ID
+		})
+		return order
+	}
+
+	takersA := rankTakers(teamA.Players)
+	takersB := rankTakers(teamB.Players)
+
+	gkStopSkill := func(team ResolvedTeam, prof teamTacticalProfile) float64 {
+		if prof.gkIdx < 0 || prof.gkIdx >= len(team.Players) {
+			return 55.0
+		}
+		gk := team.Players[prof.gkIdx]
+		_, gkCmp, _, _, _, _ := resolveExtendedStats(gk)
+		return 0.72*prof.keeperStop + 0.28*float64(gkCmp)
+	}
+	gkA := gkStopSkill(teamA, profA)
+	gkB := gkStopSkill(teamB, profB)
+
+	takeKick := func(round, teamIdx int, takers []ResolvedPlayer, oppGK float64, suddenDeath bool) ShootoutKick {
+		taker := ResolvedPlayer{ID: fmt.Sprintf("t%d_k%d", teamIdx, round), Name: fmt.Sprintf("Taker #%d", round)}
+		if len(takers) > 0 {
+			taker = takers[(round-1)%len(takers)]
+		}
+		_, cmpRaw, setRaw, _, _, _ := resolveExtendedStats(taker)
+		takerSkill := 0.52*effStat(cmpRaw, taker.PositionFit) + 0.30*effStat(setRaw, taker.PositionFit) + 0.18*effStat(taker.SHO, taker.PositionFit)
+		nerveDrag := 0.0
+		if suddenDeath {
+			nerveDrag = 0.03
+		}
+		convProb := clampFloat(0.76+(takerSkill-80.0)*0.0055-(oppGK-80.0)*0.0042-nerveDrag, 0.52, 0.91)
+		scored := rng.Float64() < convProb
+		saved := false
+		if !scored {
+			saveShare := clampFloat(0.62+(oppGK-78.0)*0.01, 0.45, 0.82)
+			saved = rng.Float64() < saveShare
+		}
+		return ShootoutKick{
+			Round:     round,
+			TeamIndex: teamIdx,
+			TakerID:   taker.ID,
+			TakerName: taker.Name,
+			Scored:    scored,
+			Saved:     saved,
+		}
+	}
+
+	out := &PenaltyShootout{
+		KicksA: make([]ShootoutKick, 0, 8),
+		KicksB: make([]ShootoutKick, 0, 8),
+	}
+	var pipsA, pipsB strings.Builder
+
+	for round := 1; round <= 5; round++ {
+		kA := takeKick(round, 0, takersA, gkB, false)
+		out.KicksA = append(out.KicksA, kA)
+		if kA.Scored {
+			out.ScoreA++
+			pipsA.WriteString("⚽")
+		} else {
+			pipsA.WriteString("❌")
+		}
+		remA := 5 - round
+		remB := 5 - (round - 1)
+		if out.ScoreA > out.ScoreB+remB || out.ScoreB > out.ScoreA+remA {
+			break
+		}
+
+		kB := takeKick(round, 1, takersB, gkA, false)
+		out.KicksB = append(out.KicksB, kB)
+		if kB.Scored {
+			out.ScoreB++
+			pipsB.WriteString("⚽")
+		} else {
+			pipsB.WriteString("❌")
+		}
+		remB = 5 - round
+		if out.ScoreA > out.ScoreB+remB || out.ScoreB > out.ScoreA+remA {
+			break
+		}
+	}
+
+	for round := 6; out.ScoreA == out.ScoreB && round <= 20; round++ {
+		out.SuddenDeath = true
+		kA := takeKick(round, 0, takersA, gkB, true)
+		out.KicksA = append(out.KicksA, kA)
+		if kA.Scored {
+			out.ScoreA++
+			pipsA.WriteString("⚽")
+		} else {
+			pipsA.WriteString("❌")
+		}
+
+		kB := takeKick(round, 1, takersB, gkA, true)
+		out.KicksB = append(out.KicksB, kB)
+		if kB.Scored {
+			out.ScoreB++
+			pipsB.WriteString("⚽")
+		} else {
+			pipsB.WriteString("❌")
+		}
+	}
+
+	if out.ScoreA == out.ScoreB {
+		out.SuddenDeath = true
+		if rng.Float64() < 0.5 {
+			out.ScoreA++
+			pipsA.WriteString("⚽")
+			pipsB.WriteString("❌")
+		} else {
+			out.ScoreB++
+			pipsA.WriteString("❌")
+			pipsB.WriteString("⚽")
+		}
+	}
+
+	out.PipsA = pipsA.String()
+	out.PipsB = pipsB.String()
+	if out.ScoreA > out.ScoreB {
+		out.WinnerIndex = 0
+		out.WinnerName = teamA.Name
+	} else {
+		out.WinnerIndex = 1
+		out.WinnerName = teamB.Name
+	}
+	return out
 }
 
 // SimulateTournament executes N deterministic football matches with Split-PCG sub-streams,
@@ -1208,8 +1964,51 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	rngEvents := streams.events
 	rngInjuries := streams.injuries
 
+	tacticA := resolveEffectiveTactic(teamA)
+	tacticB := resolveEffectiveTactic(teamB)
+	tacModA := computeTacticalModifiers(tacticA, tacticB)
+	tacModB := computeTacticalModifiers(tacticB, tacticA)
+	styleA := styleStaminaProfileFor(tacticA)
+	styleB := styleStaminaProfileFor(tacticB)
+
+	styleFitA, _, _ := computeTeamStyleFit(teamA, tacticA)
+	styleFitB, _, _ := computeTeamStyleFit(teamB, tacticB)
+	_, mgrEdgeA, mgrDrainA, balOffsetA := computeManagerBonus(teamA, tacticA)
+	_, mgrEdgeB, mgrDrainB, balOffsetB := computeManagerBonus(teamB, tacticB)
+	_, crowdEdgeA := computeStadiumBonus(teamA)
+	_, crowdEdgeB := computeStadiumBonus(teamB)
+	if cfg.ForceNeutralVenue {
+		crowdEdgeA = 0
+		crowdEdgeB = 0
+	}
+	styleDrainA := computeTeamStyleDrainMult(teamA, tacticA)
+	styleDrainB := computeTeamStyleDrainMult(teamB, tacticB)
+
+	tacModA.matchupEdge += clampFloat((float64(styleFitA)-52.0)*0.055, -2.0, 2.6) + mgrEdgeA + crowdEdgeA
+	tacModB.matchupEdge += clampFloat((float64(styleFitB)-52.0)*0.055, -2.0, 2.6) + mgrEdgeB + crowdEdgeB
+	if tacticA == TacticBalanced && balOffsetA > 0 {
+		tacModA.shotCreateDelta += 0.014 * balOffsetA
+		tacModA.xgMult *= 1.0 + 0.04*balOffsetA
+	}
+	if tacticB == TacticBalanced && balOffsetB > 0 {
+		tacModB.shotCreateDelta += 0.014 * balOffsetB
+		tacModB.xgMult *= 1.0 + 0.04*balOffsetB
+	}
+	styleA.baseMult *= mgrDrainA * styleDrainA
+	styleA.lateMult *= mgrDrainA * styleDrainA
+	styleB.baseMult *= mgrDrainB * styleDrainB
+	styleB.lateMult *= mgrDrainB * styleDrainB
+
 	profA := buildTeamProfile(teamA)
 	profB := buildTeamProfile(teamB)
+	applyTacticalModifiersToProfile(&profA, tacModA)
+	applyTacticalModifiersToProfile(&profB, tacModB)
+
+	baseDrainsA := computePlayerBaseDrains(teamA, profA)
+	baseDrainsB := computePlayerBaseDrains(teamB, profB)
+	laneMatchups := buildLaneMatchups(teamA, teamB)
+	playerStamA := make([]float64, len(teamA.Players))
+	playerStamB := make([]float64, len(teamB.Players))
 
 	venue := resolveVenueForConfig(cfg)
 	venueEdgeA, venueEdgeB, derbyTempo := 0.0, 0.0, 0.0
@@ -1227,22 +2026,27 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 	liveEloA := teamA.Ratings.Overall
 	liveEloB := teamB.Ratings.Overall
+	seriesFormA, seriesFormB := 0.0, 0.0
 
 	summaryA := TeamTournamentSummary{
-		Name:      teamA.Name,
-		Color:     teamA.Color,
-		StartElo:  liveEloA,
-		Chemistry: teamA.Ratings.Chemistry,
-		AttChem:   teamA.Ratings.AttChem,
-		DefChem:   teamA.Ratings.DefChem,
+		Name:           teamA.Name,
+		Color:          teamA.Color,
+		Tactic:         tacticA,
+		InferredTactic: teamA.InferredTactic,
+		StartElo:       liveEloA,
+		Chemistry:      teamA.Ratings.Chemistry,
+		AttChem:        teamA.Ratings.AttChem,
+		DefChem:        teamA.Ratings.DefChem,
 	}
 	summaryB := TeamTournamentSummary{
-		Name:      teamB.Name,
-		Color:     teamB.Color,
-		StartElo:  liveEloB,
-		Chemistry: teamB.Ratings.Chemistry,
-		AttChem:   teamB.Ratings.AttChem,
-		DefChem:   teamB.Ratings.DefChem,
+		Name:           teamB.Name,
+		Color:          teamB.Color,
+		Tactic:         tacticB,
+		InferredTactic: teamB.InferredTactic,
+		StartElo:       liveEloB,
+		Chemistry:      teamB.Ratings.Chemistry,
+		AttChem:        teamB.Ratings.AttChem,
+		DefChem:        teamB.Ratings.DefChem,
 	}
 
 	type accStat struct {
@@ -1286,8 +2090,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	heatA := make([]float64, hmCols*hmRows)
 	heatB := make([]float64, hmCols*hmRows)
 	recordHeat := func(teamIdx int, x, y, weight float64) {
-		cx := int(clampFloat(x, 0, 99.9) / 100.0 * float64(hmCols))
-		cy := int(clampFloat(y, 0, 99.9) / 100.0 * float64(hmRows))
+		fx := clampFloat(x, 0, 99.9) / 100.0 * float64(hmCols)
+		fy := clampFloat(y, 0, 99.9) / 100.0 * float64(hmRows)
+		cx := int(fx)
+		cy := int(fy)
 		if cx < 0 {
 			cx = 0
 		} else if cx >= hmCols {
@@ -1298,11 +2104,26 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		} else if cy >= hmRows {
 			cy = hmRows - 1
 		}
-		idx := cy*hmCols + cx
-		if teamIdx == 0 {
-			heatA[idx] += weight
-		} else {
-			heatB[idx] += weight
+		target := heatA
+		if teamIdx != 0 {
+			target = heatB
+		}
+		const invTwoSigmaSq = 1.0 / (2.0 * 0.68 * 0.68)
+		for dr := -1; dr <= 1; dr++ {
+			rr := cy + dr
+			if rr < 0 || rr >= hmRows {
+				continue
+			}
+			dy := (float64(rr) + 0.5) - fy
+			for dc := -1; dc <= 1; dc++ {
+				cc := cx + dc
+				if cc < 0 || cc >= hmCols {
+					continue
+				}
+				dx := (float64(cc) + 0.5) - fx
+				k := math.Exp(-(dx*dx + dy*dy) * invTwoSigmaSq)
+				target[rr*hmCols+cc] += weight * k
+			}
 		}
 	}
 
@@ -1371,6 +2192,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 	if profB.gkIdx >= 0 {
 		gkNameB = teamB.Players[profB.gkIdx].Name
 	}
+	capIdxA := findCaptainIndex(teamA)
+	capIdxB := findCaptainIndex(teamB)
+	capNameA, capNameB := "", ""
+	if capIdxA >= 0 {
+		capNameA = teamA.Players[capIdxA].Name
+	}
+	if capIdxB >= 0 {
+		capNameB = teamB.Players[capIdxB].Name
+	}
 	type midDramaCand struct {
 		score int
 		tie   uint64
@@ -1380,8 +2210,11 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 	for g := 1; g <= n; g++ {
 		eloABefore, eloBBefore := liveEloA, liveEloB
-		formA := clampFloat((liveEloA-teamA.Ratings.Overall)/22.0, -3.5, 3.5)
-		formB := clampFloat((liveEloB-teamB.Ratings.Overall)/22.0, -3.5, 3.5)
+		// Fast-decaying short-term hot/cold streak prevents runaway sweeps between even teams.
+		seriesFormA *= 0.55
+		seriesFormB *= 0.55
+		formA := clampFloat(seriesFormA, -1.0, 1.0)
+		formB := clampFloat(seriesFormB, -1.0, 1.0)
 
 		// Matchday form & GK form via rngEvents (independent of rngMatch)
 		matchFormA := clampFloat(rngEvents.NormFloat64()*4.4, -13.0, 13.0)
@@ -1389,8 +2222,66 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		gkFormA := clampFloat(rngEvents.NormFloat64()*4.2, -10.0, 10.0)
 		gkFormB := clampFloat(rngEvents.NormFloat64()*4.2, -10.0, 10.0)
 
-		matchIncidents := make([]MatchIncident, 0, 4)
+		matchIncidents := make([]MatchIncident, 0, 6)
 		hadChaosThisMatch := false
+
+		// Captain (C) Leadership Roll via rngEvents (independent of rngMatch & rngInjuries),
+		// gated by real Composure (CMP) vs opposing pressing intensity & hostile venue pressure.
+		capImpactA, capImpactB := 0, 0
+		capSharpnessA, capSharpnessB := 0.0, 0.0
+		capRatingDeltaA, capRatingDeltaB := 0.0, 0.0
+		rollCaptainImpact := func(tIdx int, team ResolvedTeam, capIdx int, oppProf teamTacticalProfile, oppTacMod tacticalModifiers, oppName string) (int, float64, float64) {
+			if capIdx < 0 || capIdx >= len(team.Players) {
+				return 0, 0.0, 0.0
+			}
+			cap := team.Players[capIdx]
+			_, capCmp, _, _, _, _ := resolveExtendedStats(cap)
+			hostileVenue := 0.0
+			if (tIdx == 0 && venue == "homeB") || (tIdx == 1 && venue == "homeA") {
+				hostileVenue = 5.5
+			} else if venue == "derby" {
+				hostileVenue = 3.0
+			} else if (tIdx == 0 && venue == "homeA") || (tIdx == 1 && venue == "homeB") {
+				hostileVenue = -1.5
+			}
+			oppPressPressure := (oppProf.pressing+oppTacMod.pressingDelta-76.0)*0.70 + hostileVenue
+			nerveGap := float64(capCmp) - (79.0 + oppPressPressure)
+			capRating := 0.50*float64(cap.OVR) + 0.50*float64(capCmp)
+			ovrShift := clampFloat((capRating-80.0)*0.0050, -0.07, 0.09)
+			inspireProb := clampFloat(0.24+ovrShift, 0.14, 0.37)
+			buryProb := clampFloat(0.16-nerveGap*0.0085, 0.03, 0.36)
+			u := rngEvents.Float64()
+			if u < inspireProb {
+				matchIncidents = append(matchIncidents, MatchIncident{
+					Minute:     1,
+					TeamIndex:  tIdx,
+					Kind:       "captain_inspires",
+					PlayerName: cap.Name,
+					DetailEn:   fmt.Sprintf("1' Captain's spark! %s (CMP %d) rallies %s with ice-cold leadership", cap.Name, capCmp, team.Name),
+					DetailAr:   fmt.Sprintf("د1 شارة القيادة تشعل الملعب! %s (هدوء %d) يرفع معنويات %s", cap.Name, capCmp, team.Name),
+				})
+				return 1, 4.0, 0.65
+			} else if u < inspireProb+buryProb {
+				causeEn := fmt.Sprintf("under %s's press", oppName)
+				causeAr := fmt.Sprintf("تحت ضغط %s", oppName)
+				if hostileVenue >= 3.0 {
+					causeEn = fmt.Sprintf("in a hostile cauldron against %s's press", oppName)
+					causeAr = fmt.Sprintf("في ملعب مشتعل وتحت ضغط %s", oppName)
+				}
+				matchIncidents = append(matchIncidents, MatchIncident{
+					Minute:     36,
+					TeamIndex:  tIdx,
+					Kind:       "captain_buried",
+					PlayerName: cap.Name,
+					DetailEn:   fmt.Sprintf("36' Captain rattled! %s (CMP %d) fades %s", cap.Name, capCmp, causeEn),
+					DetailAr:   fmt.Sprintf("د36 الكابتن اتهز! %s (هدوء %d) اختفى %s", cap.Name, capCmp, causeAr),
+				})
+				return -1, -4.0, -0.75
+			}
+			return 0, 0.0, 0.0
+		}
+		capImpactA, capSharpnessA, capRatingDeltaA = rollCaptainImpact(0, teamA, capIdxA, profB, tacModB, teamB.Name)
+		capImpactB, capSharpnessB, capRatingDeltaB = rollCaptainImpact(1, teamB, capIdxB, profA, tacModA, teamA.Name)
 
 		// Fixed Entropy Event 1: GK Form Swing (~8% of matches)
 		gkSwingTeam := -1
@@ -1431,14 +2322,21 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			})
 		}
 
-		// Fixed Entropy Event 2: Red Card (~6.5% of matches)
+		// Fixed Entropy Event 2: Red Card (~6.5% baseline, elevated for exposed All-Out Attack lines)
 		redCardMinute := -1
 		redCardTeam := -1
-		if rngEvents.Float64() < probRedCardPerMatch {
+		redCardProb := clampFloat(probRedCardPerMatch+tacModA.redCardProbAdd+tacModB.redCardProbAdd, 0.03, 0.14)
+		if rngEvents.Float64() < redCardProb {
 			totalRedCards++
 			hadChaosThisMatch = true
 			redCardMinute = 14 + rngEvents.IntN(68)
-			redCardTeam = rngEvents.IntN(2)
+			if tacModA.redCardWeight == tacModB.redCardWeight {
+				redCardTeam = rngEvents.IntN(2)
+			} else if rngEvents.Float64() < tacModA.redCardWeight/(tacModA.redCardWeight+tacModB.redCardWeight) {
+				redCardTeam = 0
+			} else {
+				redCardTeam = 1
+			}
 			victimTeam := teamA
 			if redCardTeam == 1 {
 				victimTeam = teamB
@@ -1500,10 +2398,16 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			})
 		}
 
-		sharpA := formA + matchFormA + sizeEdgeA + venueEdgeA + derbyTempo
-		sharpB := formB + matchFormB + sizeEdgeB + venueEdgeB + derbyTempo
+		sharpA := formA + matchFormA + sizeEdgeA + venueEdgeA + derbyTempo + capSharpnessA
+		sharpB := formB + matchFormB + sizeEdgeB + venueEdgeB + derbyTempo + capSharpnessB
 
 		staminaA, staminaB := 100.0, 100.0
+		for i := range playerStamA {
+			playerStamA[i] = 100.0
+		}
+		for i := range playerStamB {
+			playerStamB[i] = 100.0
+		}
 		momentumA, momentumB := 0.0, 0.0
 		staminaSumA[0] += 100.0
 		staminaSumB[0] += 100.0
@@ -1519,7 +2423,18 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			bigSavesA, bigSavesB int
 			lateGoalScored       bool
 			lateSurgeRecorded    bool
+			concededLateGassedA  int
+			concededLateGassedB  int
+			scoredLateFreshA     int
+			scoredLateFreshB     int
+			laneDuelScoreA       [3]int
+			laneDuelScoreB       [3]int
 			penIncidentIdx       = -1
+			htScoreA, htScoreB   int
+			htShotsA, htShotsB   int
+			htXGA, htXGB         float64
+			htStamA, htStamB     int
+			htApplied            bool
 		)
 
 		matchGoals := make([]GoalEvent, 0, 8)
@@ -1532,11 +2447,73 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			matchRatings[p.ID] = 6.2 + (float64(p.OVR)-78.0)/55.0 + (rngMatch.Float64()-0.5)*0.55
 			statsMap[p.ID].stat.Games++
 		}
+		if capIdxA >= 0 {
+			matchRatings[teamA.Players[capIdxA].ID] += capRatingDeltaA
+		}
+		if capIdxB >= 0 {
+			matchRatings[teamB.Players[capIdxB].ID] += capRatingDeltaB
+		}
 
 		collectShotsThisGame := (g == 1 || g == n || g%shotSampleStride == 0) && len(shotMap) < 72
 
 		const totalPhases = 34
 		for phase := 0; phase < totalPhases; phase++ {
+			if phase == 17 && !htApplied {
+				htApplied = true
+				htScoreA, htScoreB = goalsA, goalsB
+				htShotsA, htShotsB = shotsA, shotsB
+				htXGA, htXGB = xgA, xgB
+				htStamA, htStamB = int(math.Round(staminaA)), int(math.Round(staminaB))
+				if n == 1 && (cfg.SecondHalfTacticA != "" || cfg.SecondHalfTacticB != "") {
+					tac2A := tacticA
+					if cfg.SecondHalfTacticA != "" {
+						tac2A = normalizeTactic(cfg.SecondHalfTacticA)
+						if tac2A == TacticAuto {
+							tac2A = tacticA
+						}
+					}
+					tac2B := tacticB
+					if cfg.SecondHalfTacticB != "" {
+						tac2B = normalizeTactic(cfg.SecondHalfTacticB)
+						if tac2B == TacticAuto {
+							tac2B = tacticB
+						}
+					}
+					if tac2A != tacticA || tac2B != tacticB {
+						tacticA, tacticB = tac2A, tac2B
+						tacModA = computeTacticalModifiers(tacticA, tacticB)
+						tacModB = computeTacticalModifiers(tacticB, tacticA)
+						styleA = styleStaminaProfileFor(tacticA)
+						styleB = styleStaminaProfileFor(tacticB)
+						sf2A, _, _ := computeTeamStyleFit(teamA, tacticA)
+						sf2B, _, _ := computeTeamStyleFit(teamB, tacticB)
+						_, mEdge2A, mDrain2A, bOff2A := computeManagerBonus(teamA, tacticA)
+						_, mEdge2B, mDrain2B, bOff2B := computeManagerBonus(teamB, tacticB)
+						sDrain2A := computeTeamStyleDrainMult(teamA, tacticA)
+						sDrain2B := computeTeamStyleDrainMult(teamB, tacticB)
+						tacModA.matchupEdge += clampFloat((float64(sf2A)-52.0)*0.055, -2.0, 2.6) + mEdge2A + crowdEdgeA
+						tacModB.matchupEdge += clampFloat((float64(sf2B)-52.0)*0.055, -2.0, 2.6) + mEdge2B + crowdEdgeB
+						if tacticA == TacticBalanced && bOff2A > 0 {
+							tacModA.shotCreateDelta += 0.014 * bOff2A
+							tacModA.xgMult *= 1.0 + 0.04*bOff2A
+						}
+						if tacticB == TacticBalanced && bOff2B > 0 {
+							tacModB.shotCreateDelta += 0.014 * bOff2B
+							tacModB.xgMult *= 1.0 + 0.04*bOff2B
+						}
+						styleA.baseMult *= mDrain2A * sDrain2A
+						styleA.lateMult *= mDrain2A * sDrain2A
+						styleB.baseMult *= mDrain2B * sDrain2B
+						styleB.lateMult *= mDrain2B * sDrain2B
+						profA = buildTeamProfile(teamA)
+						profB = buildTeamProfile(teamB)
+						applyTacticalModifiersToProfile(&profA, tacModA)
+						applyTacticalModifiersToProfile(&profB, tacModB)
+						baseDrainsA = computePlayerBaseDrains(teamA, profA)
+						baseDrainsB = computePlayerBaseDrains(teamB, profB)
+					}
+				}
+			}
 			minStart := (phase * 92) / totalPhases
 			minEnd := ((phase + 1) * 92) / totalPhases
 			if minEnd <= minStart {
@@ -1612,20 +2589,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				}
 			}
 
-			drainMultA := redDrainA
-			if pushA > 0 {
-				drainMultA *= 1.35
-			} else if pushA < 0 {
-				drainMultA *= 0.82
-			}
-			drainMultB := redDrainB
-			if pushB > 0 {
-				drainMultB *= 1.35
-			} else if pushB < 0 {
-				drainMultB *= 0.82
-			}
-			staminaA = clampFloat(staminaA-profA.staminaDrain*drainMultA*(0.78+rngMatch.Float64()*0.46), 18.0, 100.0)
-			staminaB = clampFloat(staminaB-profB.staminaDrain*drainMultB*(0.78+rngMatch.Float64()*0.46), 18.0, 100.0)
+			staminaA = drainTeamPlayersForPhase(playerStamA, baseDrainsA, teamA.Players, styleA, minute, redDrainA, pushA, rngMatch)
+			staminaB = drainTeamPlayersForPhase(playerStamB, baseDrainsB, teamB.Players, styleB, minute, redDrainB, pushB, rngMatch)
 
 			for nextCheckpoint < 7 && minute >= staminaMinutes[nextCheckpoint] {
 				staminaSumA[nextCheckpoint] += staminaA
@@ -1635,26 +2600,33 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 			fatA := fatiguePenalty(staminaA)
 			fatB := fatiguePenalty(staminaB)
-			// 65'+ defensive fatigue decay scaled by DEF_CHEM
+			// 65'+ defensive fatigue decay scaled by DEF_CHEM + amplified collapse when gassed (<55%)
 			defFatA, defFatB := fatA, fatB
 			if minute >= 65 {
 				defFatA = fatA * defFatigueScaleA
 				defFatB = fatB * defFatigueScaleB
+				if staminaA < 55.0 {
+					defFatA *= 1.22
+				}
+				if staminaB < 55.0 {
+					defFatB *= 1.22
+				}
 			}
 
 			// Scheduled Penalty Kick trigger for this phase
 			forcedPenaltyThisPhase := !penaltyTaken && penaltyMinute > 0 && minute >= penaltyMinute
 
 			var (
-				attTeamIdx          int
-				attTeam, defTeam    ResolvedTeam
-				attProf, defProf    teamTacticalProfile
-				attSharp, defSharp  float64
-				attPush, defPush    float64
-				attFat, defFat      float64
-				attMom, defMom      float64
-				attChemEdge         float64
-				defGKForm           float64
+				attTeamIdx         int
+				attTeam, defTeam   ResolvedTeam
+				attProf, defProf   teamTacticalProfile
+				attTac             tacticalModifiers
+				attSharp, defSharp float64
+				attPush, defPush   float64
+				attFat, defFat     float64
+				attMom, defMom     float64
+				attChemEdge        float64
+				defGKForm          float64
 			)
 
 			if forcedPenaltyThisPhase {
@@ -1682,6 +2654,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			if attTeamIdx == 0 {
 				attTeam, defTeam = teamA, teamB
 				attProf, defProf = profA, profB
+				attTac = tacModA
 				attSharp, defSharp = sharpA-redPenA-injPenA, sharpB-redPenB-injPenB
 				attPush, defPush = pushA, pushB
 				attFat, defFat = fatA, defFatB
@@ -1691,6 +2664,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			} else {
 				attTeam, defTeam = teamB, teamA
 				attProf, defProf = profB, profA
+				attTac = tacModB
 				attSharp, defSharp = sharpB-redPenB-injPenB, sharpA-redPenA-injPenA
 				attPush, defPush = pushB, pushA
 				attFat, defFat = fatB, defFatA
@@ -1710,6 +2684,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				isFreeKick bool
 				attackKind int
 				matchEdge  float64
+				activeLane = LaneCenter
 			)
 
 			if forcedPenaltyThisPhase {
@@ -1731,9 +2706,9 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				}
 			} else {
 				wBuild := 0.43 + math.Max(0, (attProf.buildUp-attProf.paceThreat)*0.006)
-				wCounter := 0.26 + math.Max(0, (attProf.paceThreat-defProf.paceDefense)*0.008) + math.Max(0, defPush*0.028) + math.Max(0, (defFat-attFat)*0.014)
+				wCounter := math.Max(0.08, 0.26+math.Max(0, (attProf.paceThreat-defProf.paceDefense)*0.008)+math.Max(0, defPush*0.028)+math.Max(0, (defFat-attFat)*0.014)+attTac.counterWeightAdd)
 				wWing := 0.19 + math.Max(0, (attProf.aerialThreat-defProf.boxDefense)*0.005)
-				wSetPiece := 0.12 + clampFloat(attProf.setPieceEdge*0.006, 0, 0.04)
+				wSetPiece := math.Max(0.08, 0.12+clampFloat(attProf.setPieceEdge*0.006, 0, 0.04)+attTac.setPieceWeightAdd)
 
 				rType := rngMatch.Float64() * (wBuild + wCounter + wWing + wSetPiece)
 				switch {
@@ -1770,29 +2745,84 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 					midX = clampFloat(50.0+rngMatch.NormFloat64()*24.0, 10, 90)
 					midY = 74.0 + rngMatch.Float64()*16.0
 				}
+				if midX < 34 {
+					activeLane = LaneLeft
+				} else if midX > 66 {
+					activeLane = LaneRight
+				} else {
+					activeLane = LaneCenter
+				}
 				if attTeamIdx == 1 {
 					midY = 100.0 - midY
 				}
 				recordHeat(attTeamIdx, midX, midY, 1.0)
+				// Record realistic buildup/transition corridor touches (zero extra RNG calls)
+				buildupX := 50.0 + (midX-50.0)*0.68
+				var buildupY float64
+				switch attackKind {
+				case 0: // possession build-up through midfield pivot
+					buildupY = 38.0 + (midY-50.0)*0.22
+					if attTeamIdx == 1 {
+						buildupY = 100.0 - (38.0 + (50.0-midY)*0.22)
+					}
+					recordHeat(attTeamIdx, buildupX, buildupY, 0.42)
+				case 1: // counter-attack transition channel
+					buildupY = 34.0
+					if attTeamIdx == 1 {
+						buildupY = 66.0
+					}
+					recordHeat(attTeamIdx, buildupX, buildupY, 0.36)
+				case 2: // wide flank overlap
+					buildupY = 48.0
+					if attTeamIdx == 1 {
+						buildupY = 52.0
+					}
+					recordHeat(attTeamIdx, midX, buildupY, 0.44)
+				}
 
 				phaseChaos := rngMatch.NormFloat64() * 4.2
+				tacticPhaseBonus := attTac.matchupEdge
+				if minute <= 45 {
+					tacticPhaseBonus += attTac.earlyHalfEdge
+				}
 				switch attackKind {
 				case 0:
 					matchEdge = (attProf.buildUp + attSharp + attChemEdge + attMom*0.8 + attPush*0.6 - attFat*0.65) -
-						(0.45*defProf.pressing + 0.55*defProf.boxDefense + defSharp + defMom*0.5 - defPush*0.4 - defFat*1.18) + phaseChaos
+						(0.45*defProf.pressing + 0.55*defProf.boxDefense + defSharp + defMom*0.5 - defPush*0.4 - defFat*1.18) + tacticPhaseBonus + phaseChaos
 				case 1:
 					matchEdge = (attProf.paceThreat + attSharp + attChemEdge*0.8 + attMom*0.7 + attPush*0.4 - attFat*0.82) -
-						(defProf.paceDefense + defSharp + defMom*0.4 - defPush*0.95 - defFat*1.32) + phaseChaos
+						(defProf.paceDefense + defSharp + defMom*0.4 - defPush*0.95 - defFat*1.32) + tacticPhaseBonus + phaseChaos
 				case 2:
 					matchEdge = (attProf.aerialThreat + attSharp + attChemEdge*0.7 + attMom*0.6 + attPush*0.5 - attFat*0.62) -
-						(defProf.boxDefense + defSharp + defMom*0.4 - defPush*0.3 - defFat*1.10) + phaseChaos
+						(defProf.boxDefense + defSharp + defMom*0.4 - defPush*0.3 - defFat*1.10) + tacticPhaseBonus + phaseChaos
 				case 3:
 					matchEdge = (attProf.setPiece + attSharp*0.6 + attMom*0.5 - attFat*0.30) -
-						(0.65*defProf.boxDefense + 0.35*defProf.keeperStop + defSharp*0.5 - defFat*0.65) + phaseChaos*0.8
+						(0.65*defProf.boxDefense + 0.35*defProf.keeperStop + defSharp*0.5 - defFat*0.65) + tacticPhaseBonus*0.75 + phaseChaos*0.8
 				}
 
-				shotCreateProb := clampFloat(0.66*sigmoid(matchEdge/18.0)+0.22, 0.20, 0.86)
-				if rngMatch.Float64() > shotCreateProb {
+				var lanePair laneDuelPair
+				var attStams, defStams []float64
+				if attTeamIdx == 0 {
+					lanePair = laneMatchups.A[activeLane]
+					attStams, defStams = playerStamA, playerStamB
+				} else {
+					lanePair = laneMatchups.B[activeLane]
+					attStams, defStams = playerStamB, playerStamA
+				}
+
+				createdShot, laneDelta, _ := resolveMarkovZoneProgression(
+					attackKind, activeLane, lanePair, attTeam, defTeam, attStams, defStams,
+					matchEdge, attTac.shotCreateDelta, rngMatch,
+				)
+				matchEdge += laneDelta * 0.45
+				if !createdShot {
+					if attackKind != 3 {
+						if attTeamIdx == 0 {
+							laneDuelScoreB[activeLane]++
+						} else {
+							laneDuelScoreA[activeLane]++
+						}
+					}
 					recordHeat(1-attTeamIdx, midX, midY, 0.65)
 					if len(defTeam.Players) > 0 {
 						dIdx := pickWeightedIndex(rngMatch, defProf.defenderStopW)
@@ -1803,6 +2833,13 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 						}
 					}
 					continue
+				}
+				if attackKind != 3 {
+					if attTeamIdx == 0 {
+						laneDuelScoreA[activeLane]++
+					} else {
+						laneDuelScoreB[activeLane]++
+					}
 				}
 
 				switch attackKind {
@@ -1832,6 +2869,10 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 			shooter := attTeam.Players[shooterIdx]
 			shooterSho := effStat(shooter.SHO, shooter.PositionFit)
+			_, sCmpRaw, sSetRaw, sAerRaw, _, _ := resolveExtendedStats(shooter)
+			shooterCmp := effStat(sCmpRaw, shooter.PositionFit)
+			shooterSet := effStat(sSetRaw, shooter.PositionFit)
+			shooterAer := effStat(sAerRaw, shooter.PositionFit)
 
 			var shotX, shotY float64
 			switch {
@@ -1877,12 +2918,35 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			}
 
 			// Calibrated shot quality (peaks at realistic 1-0, 2-1, 1-1, 2-0 scorelines across 10k sims)
+			shooterStam := 100.0
+			attAvgStam := staminaA
+			if attTeamIdx == 1 {
+				attAvgStam = staminaB
+				if shooterIdx >= 0 && shooterIdx < len(playerStamB) {
+					shooterStam = playerStamB[shooterIdx]
+				}
+			} else if shooterIdx >= 0 && shooterIdx < len(playerStamA) {
+				shooterStam = playerStamA[shooterIdx]
+			}
+			shotXGMult := attTac.xgMult
+			if !isPenalty && (shooterStam < 50.0 || attAvgStam < 50.0) {
+				shotXGMult *= 0.92
+			}
+			// Composure weighs heavier in late clutch minutes (75'+) and 1v1 penalties
+			finishSkill := 0.70*shooterSho + 0.30*shooterCmp
+			if minute >= 75 {
+				finishSkill = 0.55*shooterSho + 0.45*shooterCmp
+			}
+			if goalType == "Header" {
+				finishSkill = 0.55*shooterAer + 0.30*shooterSho + 0.15*shooterCmp
+			}
 			var shotXG float64
 			if isPenalty {
-				shotXG = clampFloat(0.76+(shooterSho-80.0)*0.004-(defProf.keeperStop-82.0)*0.004, 0.62, 0.88)
+				penSkill := 0.50*shooterSho + 0.50*shooterCmp
+				shotXG = clampFloat(0.76+(penSkill-80.0)*0.0048-(defProf.keeperStop-82.0)*0.004, 0.60, 0.90)
 			} else if isFreeKick {
-				fkSkill := 0.55*shooterSho + 0.45*effStat(shooter.PAS, shooter.PositionFit)
-				shotXG = clampFloat(0.080*math.Pow(10.0, (fkSkill-80.0)/48.0)*(0.75+rngMatch.Float64()*0.55), 0.04, 0.24)
+				fkSkill := 0.76*shooterSet + 0.14*shooterSho + 0.10*effStat(shooter.PAS, shooter.PositionFit)
+				shotXG = clampFloat(0.080*math.Pow(10.0, (fkSkill-80.0)/46.0)*(0.75+rngMatch.Float64()*0.55)*shotXGMult, 0.04, 0.28)
 			} else {
 				baseXG := 0.095
 				if attackKind == 1 {
@@ -1890,8 +2954,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				} else if attackKind == 2 {
 					baseXG = 0.089
 				}
-				shotXG = baseXG * math.Pow(10.0, (matchEdge*0.60+(shooterSho-80.0)*0.52)/76.0)
-				shotXG = clampFloat(shotXG*(0.38+rngMatch.Float64()*1.46), 0.03, 0.48)
+				shotXG = baseXG * math.Pow(10.0, (matchEdge*0.60+(finishSkill-80.0)*0.52)/76.0)
+				shotXG = clampFloat(shotXG*(0.38+rngMatch.Float64()*1.46)*shotXGMult, 0.03, 0.50)
 			}
 
 			if attTeamIdx == 0 {
@@ -1904,9 +2968,13 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 
 			var onTargetProb float64
 			if isPenalty {
-				onTargetProb = clampFloat(0.86+(shooterSho-80.0)*0.003, 0.76, 0.94)
+				penSkill := 0.50*shooterSho + 0.50*shooterCmp
+				onTargetProb = clampFloat(0.86+(penSkill-80.0)*0.0035, 0.74, 0.95)
+			} else if isFreeKick {
+				fkSkill := 0.76*shooterSet + 0.14*shooterSho + 0.10*effStat(shooter.PAS, shooter.PositionFit)
+				onTargetProb = clampFloat(0.36+(fkSkill-72.0)*0.0065+shotXG*0.35-attFat*0.004, 0.22, 0.72)
 			} else {
-				onTargetProb = clampFloat(0.36+(shooterSho-72.0)*0.006+shotXG*0.35-attFat*0.004, 0.22, 0.70)
+				onTargetProb = clampFloat(0.36+(finishSkill-72.0)*0.006+shotXG*0.35-attFat*0.004, 0.22, 0.70)
 			}
 			onTarget := rngMatch.Float64() <= onTargetProb
 			if !onTarget {
@@ -1991,6 +3059,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			if attTeamIdx == 0 {
 				goalsA++
 				goalsByPeriod[periodIdx].GoalsA++
+				if !isPenalty {
+					laneDuelScoreA[activeLane] += 2
+				}
+				if minute >= 65 && staminaB < 55.0 {
+					concededLateGassedB++
+					if staminaA >= 65.0 {
+						scoredLateFreshA++
+					}
+				}
 				switch goalType {
 				case "Counter":
 					summaryA.GoalStyles.Counter++
@@ -2012,6 +3089,15 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			} else {
 				goalsB++
 				goalsByPeriod[periodIdx].GoalsB++
+				if !isPenalty {
+					laneDuelScoreB[activeLane] += 2
+				}
+				if minute >= 65 && staminaA < 55.0 {
+					concededLateGassedA++
+					if staminaB >= 65.0 {
+						scoredLateFreshB++
+					}
+				}
 				switch goalType {
 				case "Counter":
 					summaryB.GoalStyles.Counter++
@@ -2049,6 +3135,26 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				matchRatings[assister.ID] += 0.62
 				ev.AssistID = assister.ID
 				ev.AssistName = assister.Name
+				ckA := normalizeClubKey(shooter.Club, shooter.Nation)
+				ckB := normalizeClubKey(assister.Club, assister.Nation)
+				nkA := normalizeNationKey(shooter.Nation)
+				nkB := normalizeNationKey(assister.Nation)
+				sameClub := ckA != "" && ckA == ckB
+				sameNation := nkA != "" && nkA == nkB
+				switch {
+				case sameClub && sameNation:
+					ev.ChemLinkKind = "perfect"
+					ev.ChemLinkBonus = 7
+					ev.ChemLinkLabel = fmt.Sprintf("%s + %s", strings.TrimSuffix(shooter.Club, " Legends"), shooter.Nation)
+				case sameClub:
+					ev.ChemLinkKind = "club"
+					ev.ChemLinkBonus = 3
+					ev.ChemLinkLabel = strings.TrimSuffix(shooter.Club, " Legends")
+				case sameNation:
+					ev.ChemLinkKind = "country"
+					ev.ChemLinkBonus = 3
+					ev.ChemLinkLabel = shooter.Nation
+				}
 			}
 
 			if defProf.gkIdx >= 0 {
@@ -2157,12 +3263,22 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			wildestMatchAr = fmt.Sprintf("%s %d–%d %s (ماتش #%d)", teamA.Name, goalsA, goalsB, teamB.Name, g)
 		}
 
+		if goalsA > goalsB {
+			seriesFormA = clampFloat(seriesFormA+0.50, -1.0, 1.0)
+			seriesFormB = clampFloat(seriesFormB-0.50, -1.0, 1.0)
+		} else if goalsB > goalsA {
+			seriesFormA = clampFloat(seriesFormA-0.50, -1.0, 1.0)
+			seriesFormB = clampFloat(seriesFormB+0.50, -1.0, 1.0)
+		}
+
 		if cfg.DynamicElo {
 			expectedA := EloExpectedScore(liveEloA, liveEloB)
-			kFactor := 24.0 * goalDiffMultiplier(goalsA-goalsB)
+			kFactor := 16.0 * goalDiffMultiplier(goalsA-goalsB)
 			delta := kFactor * (actualA - expectedA)
-			liveEloA = math.Round((liveEloA+delta)*10) / 10
-			liveEloB = math.Round((liveEloB-delta)*10) / 10
+			revA := 0.05 * (liveEloA - teamA.Ratings.Overall)
+			revB := 0.05 * (liveEloB - teamB.Ratings.Overall)
+			liveEloA = math.Round((liveEloA+delta-revA)*10) / 10
+			liveEloB = math.Round((liveEloB-delta-revB)*10) / 10
 		}
 
 		// Deterministic slice-order MOTM selection (never relies on map iteration order)
@@ -2239,40 +3355,114 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		eloWindowDeltaA := liveEloA - eloTrackA[lookback]
 		hasEloWindow := g >= 2
 
+		duelWinnerTeam := -1
+		duelAttacker, duelDefender := "", ""
+		duelLaneEn, duelLaneAr := "", ""
+		duelEdge := 0
+		for lane := 0; lane < 3; lane++ {
+			diff := laneDuelScoreA[lane] - laneDuelScoreB[lane]
+			absDiff := diff
+			if absDiff < 0 {
+				absDiff = -absDiff
+			}
+			if absDiff > duelEdge {
+				duelEdge = absDiff
+				duelLaneEn, duelLaneAr = laneNames(lane)
+				if diff > 0 {
+					duelWinnerTeam = 0
+					pair := laneMatchups.A[lane]
+					if pair.KeyAttIdx >= 0 && pair.KeyAttIdx < len(teamA.Players) {
+						duelAttacker = teamA.Players[pair.KeyAttIdx].Name
+					}
+					if pair.KeyDefIdx >= 0 && pair.KeyDefIdx < len(teamB.Players) {
+						duelDefender = teamB.Players[pair.KeyDefIdx].Name
+					}
+				} else {
+					duelWinnerTeam = 1
+					pair := laneMatchups.B[lane]
+					if pair.KeyAttIdx >= 0 && pair.KeyAttIdx < len(teamB.Players) {
+						duelAttacker = teamB.Players[pair.KeyAttIdx].Name
+					}
+					if pair.KeyDefIdx >= 0 && pair.KeyDefIdx < len(teamA.Players) {
+						duelDefender = teamA.Players[pair.KeyDefIdx].Name
+					}
+				}
+			}
+		}
+
+		var matchShootout *PenaltyShootout
+		if n == 1 && goalsA == goalsB {
+			matchShootout = simulatePenaltyShootout(teamA, teamB, profA, profB, cfg.Seed)
+			if matchShootout.WinnerIndex == 0 {
+				summaryA.Wins = 1
+				summaryB.Losses = 1
+				summaryA.Draws = 0
+				summaryB.Draws = 0
+			} else {
+				summaryB.Wins = 1
+				summaryA.Losses = 1
+				summaryA.Draws = 0
+				summaryB.Draws = 0
+			}
+		}
+
 		drama := analyzeMatchDrama(goalsA, goalsB, matchGoals, matchIncidents)
 		matchCards := collectMatchEventCards(matchEventContext{
-			Seed:            cfg.Seed,
-			GameNumber:      g,
-			NumGames:        n,
-			DynamicElo:      cfg.DynamicElo,
-			TeamA:           teamA,
-			TeamB:           teamB,
-			ScoreA:          goalsA,
-			ScoreB:          goalsB,
-			EloABefore:      eloABefore,
-			EloBBefore:      eloBBefore,
-			EloAAfter:       liveEloA,
-			EloBAfter:       liveEloB,
-			EloWindowDeltaA: eloWindowDeltaA,
-			HasEloWindow:    hasEloWindow,
-			SavesA:          savesA,
-			SavesB:          savesB,
-			BigSavesA:       bigSavesA,
-			BigSavesB:       bigSavesB,
-			GKNameA:         gkNameA,
-			GKNameB:         gkNameB,
-			GKSwingHotHand:  gkSwingHotHand,
-			GKSwingTeam:     gkSwingTeam,
-			PrevLeadTeam:    prevNonTiedLead,
-			NewLeadTeam:     seriesLeadTeam,
-			PrevStreakTeam:  prevStreakTeam,
-			PrevStreakCount: prevStreakCount,
-			NewStreakTeam:   winStreakTeam,
-			NewStreakCount:  winStreakCount,
-			CSStreakA:       csStreakA,
-			CSStreakB:       csStreakB,
-			Goals:           matchGoals,
-			Incidents:       matchIncidents,
+			Seed:                cfg.Seed,
+			GameNumber:          g,
+			NumGames:            n,
+			DynamicElo:          cfg.DynamicElo,
+			TeamA:               teamA,
+			TeamB:               teamB,
+			TacticA:             tacticA,
+			TacticB:             tacticB,
+			ScoreA:              goalsA,
+			ScoreB:              goalsB,
+			XGA:                 xgA,
+			XGB:                 xgB,
+			HalftimeXGA:         htXGA,
+			HalftimeXGB:         htXGB,
+			Shootout:            matchShootout,
+			EloABefore:          eloABefore,
+			EloBBefore:          eloBBefore,
+			EloAAfter:           liveEloA,
+			EloBAfter:           liveEloB,
+			EloWindowDeltaA:     eloWindowDeltaA,
+			HasEloWindow:        hasEloWindow,
+			SavesA:              savesA,
+			SavesB:              savesB,
+			BigSavesA:           bigSavesA,
+			BigSavesB:           bigSavesB,
+			GKNameA:             gkNameA,
+			GKNameB:             gkNameB,
+			CaptainImpactA:      capImpactA,
+			CaptainImpactB:      capImpactB,
+			CaptainNameA:        capNameA,
+			CaptainNameB:        capNameB,
+			GKSwingHotHand:      gkSwingHotHand,
+			GKSwingTeam:         gkSwingTeam,
+			PrevLeadTeam:        prevNonTiedLead,
+			NewLeadTeam:         seriesLeadTeam,
+			PrevStreakTeam:      prevStreakTeam,
+			PrevStreakCount:     prevStreakCount,
+			NewStreakTeam:       winStreakTeam,
+			NewStreakCount:      winStreakCount,
+			CSStreakA:           csStreakA,
+			CSStreakB:           csStreakB,
+			EndStaminaA:         staminaA,
+			EndStaminaB:         staminaB,
+			ConcededLateGassedA: concededLateGassedA,
+			ConcededLateGassedB: concededLateGassedB,
+			ScoredLateFreshA:    scoredLateFreshA,
+			ScoredLateFreshB:    scoredLateFreshB,
+			DuelWinnerTeam:      duelWinnerTeam,
+			DuelAttacker:        duelAttacker,
+			DuelDefender:        duelDefender,
+			DuelLaneEn:          duelLaneEn,
+			DuelLaneAr:          duelLaneAr,
+			DuelEdge:            duelEdge,
+			Goals:               matchGoals,
+			Incidents:           matchIncidents,
 		}, drama, &lastEloSwingGame)
 		eventCandidates = append(eventCandidates, matchCards...)
 
@@ -2334,26 +3524,35 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 				return matchIncidents[i].Minute < matchIncidents[j].Minute
 			})
 			mr := MatchResult{
-				GameNumber:     g,
-				ScoreA:         goalsA,
-				ScoreB:         goalsB,
-				EloAAfter:      math.Round(liveEloA),
-				EloBAfter:      math.Round(liveEloB),
-				PossessionA:    possPctA,
-				PossessionB:    possPctB,
-				ShotsA:         shotsA,
-				ShotsB:         shotsB,
-				ShotsOnTargetA: sotA,
-				ShotsOnTargetB: sotB,
-				XGA:            math.Round(xgA*100) / 100,
-				XGB:            math.Round(xgB*100) / 100,
-				EndStaminaA:    int(math.Round(staminaA)),
-				EndStaminaB:    int(math.Round(staminaB)),
-				Venue:          venue,
-				Goals:          matchGoals,
-				Events:         matchIncidents,
-				MVPName:        motmName,
-				MVPRating:      math.Round(motmRating*10) / 10,
+				GameNumber:       g,
+				ScoreA:           goalsA,
+				ScoreB:           goalsB,
+				EloAAfter:        math.Round(liveEloA),
+				EloBAfter:        math.Round(liveEloB),
+				PossessionA:      possPctA,
+				PossessionB:      possPctB,
+				ShotsA:           shotsA,
+				ShotsB:           shotsB,
+				ShotsOnTargetA:   sotA,
+				ShotsOnTargetB:   sotB,
+				XGA:              math.Round(xgA*100) / 100,
+				XGB:              math.Round(xgB*100) / 100,
+				EndStaminaA:      int(math.Round(staminaA)),
+				EndStaminaB:      int(math.Round(staminaB)),
+				HalftimeScoreA:   htScoreA,
+				HalftimeScoreB:   htScoreB,
+				HalftimeShotsA:   htShotsA,
+				HalftimeShotsB:   htShotsB,
+				HalftimeXGA:      math.Round(htXGA*100) / 100,
+				HalftimeXGB:      math.Round(htXGB*100) / 100,
+				HalftimeStaminaA: htStamA,
+				HalftimeStaminaB: htStamB,
+				Venue:            venue,
+				Goals:            matchGoals,
+				Events:           matchIncidents,
+				Shootout:         matchShootout,
+				MVPName:          motmName,
+				MVPRating:        math.Round(motmRating*10) / 10,
 			}
 			if g == 1 {
 				headlineMatch = mr
@@ -2399,7 +3598,65 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		sampleMatches = merged
 	}
 
-	// Normalize pitch heatmaps to 0..1
+	// Blend deterministic formation & tactical positional touch footprint so heatmaps reflect
+	// genuine full-pitch football shape (wing corridors, half-spaces, midfield pivot, pressing height).
+	addFormationFootprint := func(teamIdx int, tm ResolvedTeam, tac string, raw []float64) {
+		totalPhase := 0.0
+		for _, v := range raw {
+			totalPhase += v
+		}
+		if totalPhase <= 0 || len(tm.Players) == 0 {
+			return
+		}
+		yShift := 0.0
+		switch tac {
+		case TacticHighPress:
+			yShift = 10.0
+		case TacticAllOutAttack:
+			yShift = 13.0
+		case TacticParkTheBus:
+			yShift = -9.0
+		case TacticCounter:
+			yShift = -3.0
+		}
+		dir := 1.0
+		if teamIdx == 1 {
+			dir = -1.0
+		}
+		// Keep formation footprint subtle (~16% of phase activity) and weighted by each player's
+		// real involvement (passing/dribbling + role) so stronger flanks naturally run hotter!
+		baseUnit := (totalPhase * 0.16) / float64(len(tm.Players))
+		for _, p := range tm.Players {
+			roleMult := 1.0
+			switch p.AssignedRole {
+			case RoleGK:
+				roleMult = 0.28
+			case RoleMID:
+				roleMult = 1.15
+			case RoleDEF:
+				roleMult = 0.78
+			case RoleFWD:
+				roleMult = 1.08
+			}
+			// Let higher-rated playmakers/wingers carry more touch volume on their side of the pitch
+			involvement := 0.72 + clampFloat((float64(p.PAS+p.DRI)/2.0-68.0)/45.0, 0.0, 0.65)
+			px := clampFloat(p.X, 6, 94)
+			py := p.Y
+			if p.AssignedRole != RoleGK {
+				py = clampFloat(p.Y+dir*yShift, 8, 92)
+			}
+			recordHeat(teamIdx, px, py, baseUnit*roleMult*involvement)
+			// Outfield wingers & fullbacks also create touches further up their flank channel
+			if p.AssignedRole != RoleGK && (px < 30 || px > 70) {
+				advY := clampFloat(py+dir*14.0, 10, 90)
+				recordHeat(teamIdx, px, advY, baseUnit*0.42*involvement)
+			}
+		}
+	}
+	addFormationFootprint(0, teamA, tacticA, heatA)
+	addFormationFootprint(1, teamB, tacticB, heatB)
+
+	// Normalize pitch heatmaps to 0..1 with crisp football contrast
 	normHeat := func(raw []float64) []float64 {
 		maxVal := 0.0
 		for _, v := range raw {
@@ -2412,7 +3669,8 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 			return out
 		}
 		for i, v := range raw {
-			out[i] = math.Round((v/maxVal)*1000) / 1000
+			scaled := math.Pow(clampFloat(v/maxVal, 0, 1), 0.96)
+			out[i] = math.Round(scaled*1000) / 1000
 		}
 		return out
 	}
@@ -2577,6 +3835,7 @@ func SimulateTournament(cfg SimConfig) TournamentResult {
 		ShotMap:        shotMap,
 		StaminaCurve:   staminaCurve,
 		GoalsByPeriod:  goalsByPeriod,
+		Shootout:       headlineMatch.Shootout,
 	}
 }
 
@@ -2602,11 +3861,11 @@ func buildSimHighlights(
 		unitEn = fmt.Sprintf("%s Attack Chem (%d) exploited %s Defense Chem (%d)", teamB.Name, teamB.Ratings.AttChem, teamA.Name, teamA.Ratings.DefChem)
 		unitAr = fmt.Sprintf("تناغم هجوم %s (%d) تفوّق على دفاع %s (%d)", teamB.Name, teamB.Ratings.AttChem, teamA.Name, teamA.Ratings.DefChem)
 	} else if teamA.Ratings.Overall >= teamB.Ratings.Overall {
-		unitEn = fmt.Sprintf("Tight tactical duel — %s edged midfield control (ATT %d / DEF %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
-		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة — %s حسم السيطرة (هجوم %d / دفاع %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
+		unitEn = fmt.Sprintf("Tight tactical duel · %s edged midfield control (ATT %d / DEF %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
+		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة · %s حسم السيطرة (هجوم %d / دفاع %d)", teamA.Name, teamA.Ratings.AttChem, teamA.Ratings.DefChem)
 	} else {
-		unitEn = fmt.Sprintf("Tight tactical duel — %s edged midfield control (ATT %d / DEF %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
-		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة — %s حسم السيطرة (هجوم %d / دفاع %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
+		unitEn = fmt.Sprintf("Tight tactical duel · %s edged midfield control (ATT %d / DEF %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
+		unitAr = fmt.Sprintf("معركة تكتيكية متقاربة · %s حسم السيطرة (هجوم %d / دفاع %d)", teamB.Name, teamB.Ratings.AttChem, teamB.Ratings.DefChem)
 	}
 
 	// Beat 2: Sharpest Turning Point
@@ -2633,8 +3892,8 @@ func buildSimHighlights(
 		verdictEn = fmt.Sprintf("%s take the crown (%.1f%% win rate · %d–%d goals)", sumB.Name, sumB.WinRate, sumB.GoalsFor, sumA.GoalsFor)
 		verdictAr = fmt.Sprintf("%s يحسم اللقب (نسبة فوز %.1f%% · أهداف %d–%d)", sumB.Name, sumB.WinRate, sumB.GoalsFor, sumA.GoalsFor)
 	} else {
-		verdictEn = fmt.Sprintf("%s — nothing could separate these two XIs!", winnerName)
-		verdictAr = fmt.Sprintf("تعادل تام — مفيش حاجة قدرت تفرق بين التشكيلتين!")
+		verdictEn = fmt.Sprintf("%s · nothing could separate these two XIs!", winnerName)
+		verdictAr = fmt.Sprintf("تعادل تام · مفيش حاجة قدرت تفرق بين التشكيلتين!")
 	}
 
 	// Chemistry edge summary

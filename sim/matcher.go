@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"hash/fnv"
 	"math"
@@ -186,98 +188,98 @@ func NormalizeFranco(s string) string {
 }
 
 var nicknameAliasMap = map[string]string{
-	"trika":       "mohamed aboutrika",
-	"treka":       "mohamed aboutrika",
-	"abotrika":    "mohamed aboutrika",
-	"abotreka":    "mohamed aboutrika",
-	"abo trika":   "mohamed aboutrika",
-	"abo treka":   "mohamed aboutrika",
-	"تريكه":       "mohamed aboutrika",
-	"ابوتريكه":    "mohamed aboutrika",
-	"ابو تريكه":   "mohamed aboutrika",
-	"zizo":        "ahmed sayed zizo",
-	"زيزو":        "ahmed sayed zizo",
-	"kahraba":     "mahmoud kahraba",
-	"كهربا":       "mahmoud kahraba",
-	"shika":       "shikabala",
-	"شيكا":        "shikabala",
-	"شيكابالا":    "shikabala",
-	"bibo":        "mahmoud el khatib",
-	"بيبو":        "mahmoud el khatib",
-	"خطيب":        "mahmoud el khatib",
-	"حضري":        "essam el hadary",
-	"hadary":      "essam el hadary",
-	"elhadary":    "essam el hadary",
-	"عميد":        "ahmed hassan",
-	"ameed":       "ahmed hassan",
-	"صلاح":        "mohamed salah",
-	"مو صلاح":     "mohamed salah",
-	"mo salah":    "mohamed salah",
-	"مرموش":       "omar marmoush",
-	"معلول":       "ali maaloul",
-	"عاشور":       "emam ashour",
-	"امام عاشور":  "emam ashour",
-	"حازم امام":   "hazem emam",
-	"الشناوي":     "el shenawy",
-	"شناوي":       "el shenawy",
-	"جمعه":        "wael gomaa",
-	"وائل جمعه":   "wael gomaa",
-	"حسام حسن":    "hossam hassan",
-	"بركات":       "mohamed barakat",
-	"شحات":        "hussein el shahat",
-	"افشه":        "afsha",
-	"afsha":       "mohamed magdy afsha",
-	"تريزيجيه":    "trezeguet",
-	"ميسي":        "lionel messi",
-	"رونالدو":     "cristiano ronaldo",
-	"مبابي":       "kylian mbappe",
-	"هالاند":      "erling haaland",
-	"زيدان":       "zinedine zidane",
-	"بوفون":       "gianluigi buffon",
-	"اليسون":      "alisson becker",
-	"فان دايك":    "virgil van dijk",
+	"trika":      "mohamed aboutrika",
+	"treka":      "mohamed aboutrika",
+	"abotrika":   "mohamed aboutrika",
+	"abotreka":   "mohamed aboutrika",
+	"abo trika":  "mohamed aboutrika",
+	"abo treka":  "mohamed aboutrika",
+	"تريكه":      "mohamed aboutrika",
+	"ابوتريكه":   "mohamed aboutrika",
+	"ابو تريكه":  "mohamed aboutrika",
+	"zizo":       "ahmed sayed zizo",
+	"زيزو":       "ahmed sayed zizo",
+	"kahraba":    "mahmoud kahraba",
+	"كهربا":      "mahmoud kahraba",
+	"shika":      "shikabala",
+	"شيكا":       "shikabala",
+	"شيكابالا":   "shikabala",
+	"bibo":       "mahmoud el khatib",
+	"بيبو":       "mahmoud el khatib",
+	"خطيب":       "mahmoud el khatib",
+	"حضري":       "essam el hadary",
+	"hadary":     "essam el hadary",
+	"elhadary":   "essam el hadary",
+	"عميد":       "ahmed hassan",
+	"ameed":      "ahmed hassan",
+	"صلاح":       "mohamed salah",
+	"مو صلاح":    "mohamed salah",
+	"mo salah":   "mohamed salah",
+	"مرموش":      "omar marmoush",
+	"معلول":      "ali maaloul",
+	"عاشور":      "emam ashour",
+	"امام عاشور": "emam ashour",
+	"حازم امام":  "hazem emam",
+	"الشناوي":    "el shenawy",
+	"شناوي":      "el shenawy",
+	"جمعه":       "wael gomaa",
+	"وائل جمعه":  "wael gomaa",
+	"حسام حسن":   "hossam hassan",
+	"بركات":      "mohamed barakat",
+	"شحات":       "hussein el shahat",
+	"افشه":       "afsha",
+	"afsha":      "mohamed magdy afsha",
+	"تريزيجيه":   "trezeguet",
+	"ميسي":       "lionel messi",
+	"رونالدو":    "cristiano ronaldo",
+	"مبابي":      "kylian mbappe",
+	"هالاند":     "erling haaland",
+	"زيدان":      "zinedine zidane",
+	"بوفون":      "gianluigi buffon",
+	"اليسون":     "alisson becker",
+	"فان دايك":   "virgil van dijk",
 }
 
 // clubAliasTokens maps common English/Arabic club tokens to canonical substrings matched against CatalogPlayer.Club.
 var clubAliasTokens = map[string]string{
-	"ahly":       "ahly",
-	"alahly":     "ahly",
-	"اهلي":       "ahly",
-	"zamalek":    "zamalek",
-	"زمالك":      "zamalek",
-	"pyramids":   "pyramids",
-	"بيراميدز":   "pyramids",
-	"ismaily":    "ismaily",
-	"اسماعيلي":   "ismaily",
-	"masry":      "masry",
-	"مصري":       "masry",
-	"liverpool":  "liverpool",
-	"ليفربول":    "liverpool",
-	"madrid":     "real madrid",
-	"ريال":       "real madrid",
-	"barca":      "barcelona",
-	"barcelona":  "barcelona",
-	"برشلونه":    "barcelona",
-	"city":       "manchester city",
-	"سيتي":       "manchester city",
-	"arsenal":    "arsenal",
-	"ارسنال":     "arsenal",
-	"chelsea":    "chelsea",
-	"تشيلسي":     "chelsea",
-	"milan":      "milan",
-	"ميلان":      "milan",
-	"inter":      "inter",
-	"bayern":     "bayern",
-	"بايرن":      "bayern",
-	"psg":        "paris",
-	"باريس":      "paris",
-	"juventus":   "juventus",
-	"juve":       "juventus",
-	"nantes":     "nantes",
-	"nice":       "nice",
-	"frankfurt":  "frankfurt",
-	"egypt":      "egypt",
-	"مصر":        "egypt",
+	"ahly":      "ahly",
+	"alahly":    "ahly",
+	"اهلي":      "ahly",
+	"zamalek":   "zamalek",
+	"زمالك":     "zamalek",
+	"pyramids":  "pyramids",
+	"بيراميدز":  "pyramids",
+	"ismaily":   "ismaily",
+	"اسماعيلي":  "ismaily",
+	"masry":     "masry",
+	"مصري":      "masry",
+	"liverpool": "liverpool",
+	"ليفربول":   "liverpool",
+	"madrid":    "real madrid",
+	"ريال":      "real madrid",
+	"barca":     "barcelona",
+	"barcelona": "barcelona",
+	"برشلونه":   "barcelona",
+	"city":      "manchester city",
+	"سيتي":      "manchester city",
+	"arsenal":   "arsenal",
+	"ارسنال":    "arsenal",
+	"chelsea":   "chelsea",
+	"تشيلسي":    "chelsea",
+	"milan":     "milan",
+	"ميلان":     "milan",
+	"inter":     "inter",
+	"bayern":    "bayern",
+	"بايرن":     "bayern",
+	"psg":       "paris",
+	"باريس":     "paris",
+	"juventus":  "juventus",
+	"juve":      "juventus",
+	"nantes":    "nantes",
+	"nice":      "nice",
+	"frankfurt": "frankfurt",
+	"egypt":     "egypt",
+	"مصر":       "egypt",
 }
 
 // arabicToLatinSkeleton maps Arabic consonants into a compact Latin phonetic skeleton
@@ -834,4 +836,140 @@ func buildCustomPlayer(rawName, assignedPos string, role Role, idx int) Resolved
 		IsCustom:     true,
 		MatchScore:   0,
 	}
+}
+
+type packedCatalogV2 struct {
+	V    int                 `json:"v"`
+	C    []string            `json:"c"`
+	N    []string            `json:"n"`
+	P    []string            `json:"p"`
+	R    []string            `json:"r"`
+	E    []string            `json:"e"`
+	Sc   []string            `json:"sc"`
+	St   []string            `json:"st"`
+	Rows [][]json.RawMessage `json:"rows"`
+}
+
+func tableLookup(tbl []string, idx int, fallback string) string {
+	if idx >= 0 && idx < len(tbl) {
+		return tbl[idx]
+	}
+	return fallback
+}
+
+// ParsePlayerCatalogJSON decodes players.min.json in either legacy v1 array form
+// or compact v2 dictionary-interned tuple form.
+func ParsePlayerCatalogJSON(data []byte) ([]CatalogPlayer, error) {
+	trimmed := bytes.TrimSpace(data)
+	if len(trimmed) == 0 {
+		return nil, fmt.Errorf("empty catalog payload")
+	}
+	if trimmed[0] == '[' {
+		var loaded []CatalogPlayer
+		if err := json.Unmarshal(trimmed, &loaded); err != nil {
+			return nil, err
+		}
+		return loaded, nil
+	}
+
+	var packed packedCatalogV2
+	if err := json.Unmarshal(trimmed, &packed); err != nil {
+		return nil, err
+	}
+	if packed.V != 2 {
+		return nil, fmt.Errorf("unsupported catalog version %d", packed.V)
+	}
+
+	out := make([]CatalogPlayer, 0, len(packed.Rows))
+	for i, row := range packed.Rows {
+		if len(row) < 22 {
+			return nil, fmt.Errorf("packed catalog row %d too short (%d)", i, len(row))
+		}
+		var id, name, nameAr string
+		if err := json.Unmarshal(row[0], &id); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(row[1], &name); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(row[2], &nameAr); err != nil {
+			return nil, err
+		}
+		var ints [19]int
+		for j := 0; j < 19; j++ {
+			if err := json.Unmarshal(row[3+j], &ints[j]); err != nil {
+				return nil, fmt.Errorf("row %d col %d: %w", i, 3+j, err)
+			}
+		}
+
+		var wiki string
+		if len(row) > 22 {
+			_ = json.Unmarshal(row[22], &wiki)
+		}
+		var aliases []string
+		if len(row) > 23 {
+			_ = json.Unmarshal(row[23], &aliases)
+		}
+		var extStats []int
+		if len(row) > 24 {
+			_ = json.Unmarshal(row[24], &extStats)
+		}
+		var staVal, cmpVal, setVal, aerVal, visVal, wrkVal int
+		if len(extStats) >= 6 {
+			staVal = extStats[0]
+			cmpVal = extStats[1]
+			setVal = extStats[2]
+			aerVal = extStats[3]
+			visVal = extStats[4]
+			wrkVal = extStats[5]
+		}
+		if nameAr != "" {
+			hasAr := false
+			for _, a := range aliases {
+				if strings.EqualFold(a, nameAr) {
+					hasAr = true
+					break
+				}
+			}
+			if !hasAr {
+				aliases = append(aliases, nameAr)
+			}
+		}
+
+		out = append(out, CatalogPlayer{
+			ID:             id,
+			Name:           name,
+			NameAr:         nameAr,
+			Aliases:        aliases,
+			Club:           tableLookup(packed.C, ints[0], "World Football"),
+			Nation:         tableLookup(packed.N, ints[1], "World"),
+			PrimaryPos:     tableLookup(packed.P, ints[2], "CM"),
+			Role:           Role(tableLookup(packed.R, ints[3], "MID")),
+			OVR:            ints[4],
+			ATT:            ints[5],
+			PAC:            ints[6],
+			SHO:            ints[7],
+			PAS:            ints[8],
+			DRI:            ints[9],
+			DEF:            ints[10],
+			PHY:            ints[11],
+			GK:             ints[12],
+			STA:            staVal,
+			CMP:            cmpVal,
+			SET:            setVal,
+			AER:            aerVal,
+			VIS:            visVal,
+			WRK:            wrkVal,
+			Era:            tableLookup(packed.E, ints[13], "modern"),
+			Scope:          tableLookup(packed.Sc, ints[14], "2026/27 Modern"),
+			PreferredStyle: tableLookup(packed.St, ints[15], "balanced"),
+			Stats: &PlayerHeadlineStats{
+				Goals:   ints[16],
+				Assists: ints[17],
+				Apps:    ints[18],
+			},
+			WikiTitle: wiki,
+		})
+	}
+	return out, nil
 }

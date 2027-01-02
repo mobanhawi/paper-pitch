@@ -51,9 +51,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Test & build Go-Wasm
+      - name: Validate frontend quality gates, test & build Go-Wasm
         if: steps.check_secrets.outputs.ready == 'true'
         run: |
+          python3 scripts/check_frontend.py --check-esbuild
           make test
           make build-wasm
 

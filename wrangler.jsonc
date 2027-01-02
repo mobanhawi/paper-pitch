@@ -17,12 +17,15 @@
     "run_worker_first": [
       "/api/*",
       "/",
+      "/guide",
       "/about",
       "/faq",
       "/privacy",
       "/room",
       "/room/*",
       "/league/*",
+      "/r/*",
+      "/shilla/*",
       "/games",
       "/gasoos",
       "/gasoos/*"

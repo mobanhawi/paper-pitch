@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Cairo Print Arcade — El Gasoos (الجاسوس) &amp; El Tashkeela (التشكيلة)</title>
-  <meta name="description" content="Free Egyptian party &amp; football games made for the ahwa and group chats. Play El Gasoos (الجاسوس) social deduction and El Tashkeela (التشكيلة) live 1v1 football draft — no login." />
+  <title>Cairo Print Arcade - El Gasoos (الجاسوس) &amp; El Tashkeela (التشكيلة)</title>
+  <meta name="description" content="Free Egyptian party &amp; football games made for the ahwa and group chats. Play El Gasoos (الجاسوس) social deduction and El Tashkeela (التشكيلة) live 1v1 football draft, free and no login." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Cairo Print Arcade" />
-  <meta property="og:title" content="Cairo Print Arcade — El Gasoos &amp; El Tashkeela" />
+  <meta property="og:title" content="Cairo Print Arcade - El Gasoos &amp; El Tashkeela" />
   <meta property="og:description" content="Two fast Egyptian games for your shilla. Play live online or pass one phone on the ahwa." />
   <meta property="og:image" content="https://gasoos.mobanhawi.com/api/og/gasoos.svg" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -15,9 +15,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
-  <link rel="stylesheet" href="/theme-print.css" />
-  <link rel="stylesheet" href="/games/gasoos/gasoos.css" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
+  <link rel="stylesheet" href="/theme-print.css?v=66" />
+  <link rel="stylesheet" href="/games/gasoos/gasoos.css?v=66" />
 </head>
 <body class="gasoos-body games-hub-body">
   <header class="topbar">
@@ -59,9 +59,10 @@
     </footer>
   </main>
 
-  <script src="/i18n.js"></script>
-  <script src="/core/game-registry.js"></script>
-  <script src="/games/gasoos/gasoos-i18n.js"></script>
+  <script src="/compat.js?v=66"></script>
+  <script src="/i18n.js?v=66"></script>
+  <script src="/core/game-registry.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-i18n.js?v=66"></script>
   <script>
     (function () {
       const reg = window.CairoGamesRegistry;
@@ -72,7 +73,7 @@
       const btnLang = document.getElementById("btnLangToggle");
 
       function escapeHtml(val) {
-        return String(val ?? "")
+        return String(val == null ? "" : val)
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")

@@ -21,8 +21,21 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ROOM_CODE_RE = re.compile(r"^[A-Z2-9]{4,10}$")
+from platform_core import (
+    ALLOWED_SHARE_CHANNELS,
+    ALLOWED_TELEMETRY_EVENTS,
+    ALLOWED_TELEMETRY_FORMATS,
+    ALLOWED_TELEMETRY_MODES,
+    CANONICAL_HOST,
+    DATE_KEY_RE,
+    REDIRECT_LEGACY_HOSTS,
+    ROOM_ALPHABET,
+    ROOM_CODE_RE,
+    get_canonical_redirect_url,
+    normalize_referrer_source,
+    normalize_telemetry_path,
+)
+
 SHILLA_CODE_RE = re.compile(r"^[A-Z2-9]{6}$")
 MAX_SHILLA_MEMBERS = 40
 MAX_SHILLA_FEED = 20
@@ -38,44 +51,6 @@ CATALOG_MAX_OVR = 95
 _CTRL_AND_ANGLE_RE = re.compile(r"[<>\x00-\x1f\x7f]")
 _SLUG_RE = re.compile(r"^[a-z0-9_]{0,32}$")
 
-CANONICAL_HOST = "eltashkeela.com"
-REDIRECT_LEGACY_HOSTS = frozenset({
-    "www.eltashkeela.com",
-    "paper-pitch.mobanhawi.com",
-})
-
-ALLOWED_TELEMETRY_EVENTS = frozenset({
-    "page_view",
-    "session_ping",
-    "room_created",
-    "room_joined",
-    "spectator_joined",
-    "draft_started",
-    "draft_completed",
-    "demo_started",
-    "manual_started",
-    "pool_selected",
-    "trump_drawn",
-    "trump_played",
-    "halftime_adjusted",
-    "sim_run",
-    "sim_shared",
-    "landing_view",
-    "first_pick",
-    "sim_viewed",
-    "daily_completed",
-    "daily_shared",
-    "rematch_clicked",
-    "lang_switched",
-    "shilla_created",
-    "shilla_joined",
-    "shilla_submitted",
-    "viewer_chant",
-    "choke_pick",
-})
-ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual", "home", "about", "faq", "privacy", "guide", "report", "shilla"})
-ALLOWED_TELEMETRY_FORMATS = frozenset({"5v5", "11v11"})
-ALLOWED_SHARE_CHANNELS = frozenset({"link", "whatsapp", "png"})
 ALLOWED_TELEMETRY_SOURCES = frozenset({
     "online",
     "local",
@@ -87,8 +62,6 @@ ALLOWED_TELEMETRY_SOURCES = frozenset({
 })
 ALLOWED_TELEMETRY_ROLES = frozenset({"player", "spectator"})
 ALLOWED_TELEMETRY_PHASES = frozenset({"lobby", "banning", "drafting", "captain", "ready", "finished"})
-
-DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 ALLOWED_EMOJIS = frozenset({"⚽", "🔥", "🏆", "😱", "👏", "😂", "🇪🇬", "💪"})
 VIEWER_CHANTS: dict[str, dict[str, str]] = {
@@ -322,16 +295,6 @@ AUTO_PICK_POOL: list[dict[str, Any]] = [
 ]
 
 
-def get_canonical_redirect_url(url: str) -> str | None:
-    """Return canonical https://eltashkeela.com URL for legacy/www hosts or plain HTTP."""
-    parts = urlsplit(str(url or ""))
-    scheme = (parts.scheme or "").lower()
-    host = (parts.hostname or "").lower()
-    if host in REDIRECT_LEGACY_HOSTS or (host == CANONICAL_HOST and scheme == "http"):
-        return urlunsplit(("https", CANONICAL_HOST, parts.path or "/", parts.query, ""))
-    return None
-
-
 def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
     """Validate and strip telemetry payloads to strict zero-PII fields."""
     if not isinstance(payload, dict):
@@ -546,42 +509,6 @@ def render_squad_og_svg(params: dict[str, Any]) -> str:
     )
 
 
-def normalize_telemetry_path(path: str) -> str:
-    """Bucket request paths to low-cardinality routes without room codes or query strings."""
-    clean = urlsplit(str(path or "")).path.strip().lower()
-    if not clean or clean == "/":
-        return "/"
-    if len(clean) > 1 and clean.endswith("/"):
-        clean = clean.rstrip("/")
-    if clean in {"/about", "/faq", "/privacy", "/guide"}:
-        return clean
-    if clean == "/room" or clean.startswith("/room/"):
-        return "/room"
-    if clean == "/league" or clean.startswith("/league/"):
-        return "/league"
-    if clean == "/r" or clean.startswith("/r/"):
-        return "/r"
-    if clean == "/shilla" or clean.startswith("/shilla/"):
-        return "/shilla"
-    if clean == "/api" or clean.startswith("/api/"):
-        return "/api"
-    return ""
-
-
-def normalize_referrer_source(referer: str) -> str:
-    """Extract only a sanitized referrer hostname (no path, query, or PII)."""
-    raw = str(referer or "").strip()
-    if not raw:
-        return "direct"
-    host = (urlsplit(raw).hostname or "").strip().lower()
-    if host.startswith("www."):
-        host = host[4:]
-    if not host or host == CANONICAL_HOST or host in REDIRECT_LEGACY_HOSTS:
-        return "direct"
-    sanitized = re.sub(r"[^a-z0-9.-]+", "", host)[:40]
-    return sanitized or "direct"
-
-
 def classify_device_bucket(user_agent: str) -> str:
     ua = str(user_agent or "").lower()
     if not ua:
@@ -608,8 +535,6 @@ def compute_daily_visitor_id(ip: str, user_agent: str, *, salt: str = "", date_k
     secret_key = f"eltashkeela-telemetry:{dk}:{salt}".encode("utf-8")
     msg = f"{str(ip or '').strip()}|{str(user_agent or '').strip()[:160]}".encode("utf-8")
     return hmac.new(secret_key, msg, hashlib.sha256).hexdigest()[:16]
-
-
 def build_analytics_datapoint(
     record: dict[str, Any],
     *,

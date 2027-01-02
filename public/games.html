@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Cairo Print Arcade - El Gasoos (الجاسوس) &amp; El Tashkeela (التشكيلة)</title>
+  <meta name="description" content="Free Egyptian party &amp; football games made for the ahwa and group chats. Play El Gasoos (الجاسوس) social deduction and El Tashkeela (التشكيلة) live 1v1 football draft, free and no login." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Cairo Print Arcade" />
+  <meta property="og:title" content="Cairo Print Arcade - El Gasoos &amp; El Tashkeela" />
+  <meta property="og:description" content="Two fast Egyptian games for your shilla. Play live online or pass one phone on the ahwa." />
+  <meta property="og:image" content="https://gasoos.mobanhawi.com/api/og/gasoos.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/png" href="/assets/gasoos/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
+  <link rel="stylesheet" href="/theme-print.css?v=66" />
+  <link rel="stylesheet" href="/games/gasoos/gasoos.css?v=66" />
+</head>
+<body class="gasoos-body games-hub-body">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/games" class="brand brand-link">
+        <img src="/assets/gasoos/logo.png" alt="Cairo Print Arcade" class="brand-logo" width="44" height="44" decoding="async" />
+        <div class="brand-text">
+          <h1 data-i18n="hubTitle">Cairo Print Arcade</h1>
+          <p class="subtitle" data-i18n="hubKicker">MULTI-GAME ARCADE · CAIRO EDITION</p>
+        </div>
+      </a>
+      <div class="topbar-actions">
+        <nav class="top-nav" aria-label="Games navigation">
+          <a id="navGasoosLink" href="/gasoos" class="top-nav-link" data-i18n="navGasoos">El Gasoos</a>
+          <a id="navTashkeelaLink" href="/" class="top-nav-link" data-i18n="navTashkeela">El Tashkeela</a>
+        </nav>
+        <button id="btnLangToggle" class="btn btn-outline btn-sm lang-toggle" type="button" aria-label="Switch language">
+          <span data-i18n="langToggle">عربي</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="gasoos-main">
+    <section class="gasoos-hero">
+      <div>
+        <span class="gasoos-kicker" data-i18n="hubKicker">MULTI-GAME ARCADE · CAIRO EDITION</span>
+        <h2 data-i18n="hubTitle">Cairo Print Arcade</h2>
+        <p class="lead" data-i18n="hubSubtitle">
+          Two games. Zero login. Built for the ahwa, group chats, and late-night arguments.
+        </p>
+      </div>
+    </section>
+
+    <section id="arcadeGrid" class="gasoos-hub-grid" aria-label="Available games"></section>
+
+    <footer class="gasoos-footer">
+      <p data-i18n="hubFooter">Free forever · No login · Works on mobile &amp; desktop in English and Egyptian Arabic.</p>
+    </footer>
+  </main>
+
+  <script src="/compat.js?v=66"></script>
+  <script src="/i18n.js?v=66"></script>
+  <script src="/core/game-registry.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-i18n.js?v=66"></script>
+  <script>
+    (function () {
+      const reg = window.CairoGamesRegistry;
+      const i18n = window.ElTashkeelaI18n;
+      const grid = document.getElementById("arcadeGrid");
+      const navGasoos = document.getElementById("navGasoosLink");
+      const navTashkeela = document.getElementById("navTashkeelaLink");
+      const btnLang = document.getElementById("btnLangToggle");
+
+      function escapeHtml(val) {
+        return String(val == null ? "" : val)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      if (navGasoos && reg) navGasoos.href = reg.getGameUrl("gasoos");
+      if (navTashkeela && reg) navTashkeela.href = reg.getGameUrl("tashkeela");
+
+      function renderHub() {
+        const lang = i18n ? i18n.getLang() : "en";
+        const isAr = lang === "ar";
+        const games = reg ? reg.listGames() : [];
+
+        grid.innerHTML = games
+          .map((g) => {
+            const href = reg.getGameUrl(g.id);
+            const title = isAr ? g.titleAr : g.titleEn;
+            const kicker = isAr ? g.kickerAr : g.kickerEn;
+            const tagline = isAr ? g.taglineAr : g.taglineEn;
+            const players = isAr ? g.playersAr : g.playersEn;
+            const duration = isAr ? g.durationAr : g.durationEn;
+            const badge = isAr ? g.badgeAr : g.badgeEn;
+            const cta = isAr ? g.ctaAr : g.ctaEn;
+            const modes = (isAr ? g.modesAr : g.modesEn) || [];
+            const cardCls = g.theme === "noir" ? "gasoos-hub-card gasoos-card-noir" : "gasoos-hub-card gasoos-card";
+            const btnCls = g.id === "gasoos" ? "gasoos-btn gasoos-btn-crimson" : "gasoos-btn gasoos-btn-emerald";
+
+            return `
+              <article class="${cardCls}">
+                <a href="${escapeHtml(href)}" class="gasoos-poster-frame" style="display:block;text-decoration:none;">
+                  <img src="${escapeHtml(g.banner)}" alt="${escapeHtml(title)}" class="gasoos-poster-img" width="1200" height="675" loading="eager" decoding="async" />
+                </a>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;margin-top:0.9rem;flex-wrap:wrap;">
+                  <span class="gasoos-kicker">${escapeHtml(kicker)}</span>
+                  <span class="gasoos-stamp ${g.id === "gasoos" ? "stamp-red" : "stamp-green"}" style="font-size:0.72rem;padding:0.18rem 0.5rem;">${escapeHtml(badge)}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.65rem;margin-top:0.55rem;">
+                  <img src="${escapeHtml(g.logo)}" alt="" width="40" height="40" decoding="async" style="border-radius:8px;border:2px solid #121417;flex-shrink:0;object-fit:cover;" />
+                  <h3 style="margin:0;font-size:1.55rem;line-height:1.2;">${escapeHtml(title)}</h3>
+                </div>
+                <p style="margin:0.65rem 0 0.85rem;opacity:0.88;line-height:1.55;">${escapeHtml(tagline)}</p>
+                <div style="display:flex;flex-wrap:wrap;gap:0.45rem;margin-bottom:0.85rem;">
+                  <span class="gasoos-pill">${escapeHtml(players)}</span>
+                  <span class="gasoos-pill">${escapeHtml(duration)}</span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:1.05rem;">
+                  ${modes.map((m) => `<span class="gasoos-pill" style="opacity:0.85;">${escapeHtml(m)}</span>`).join("")}
+                </div>
+                <a href="${escapeHtml(href)}" class="${btnCls}" style="width:100%;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:0.45rem;">
+                  <span>${escapeHtml(cta)}</span>
+                  <span aria-hidden="true">${isAr ? "←" : "→"}</span>
+                </a>
+              </article>
+            `;
+          })
+          .join("");
+      }
+
+      if (btnLang && i18n) {
+        btnLang.addEventListener("click", () => {
+          i18n.toggleLang();
+        });
+      }
+
+      window.addEventListener("eltashkeela:langchange", renderHub);
+      if (i18n) i18n.applyDomTranslations();
+      renderHub();
+    })();
+  </script>
+</body>
+</html>

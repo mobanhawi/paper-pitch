@@ -33,8 +33,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PUBLIC_DIR = ROOT / "public"
-IGNORED_HTML_ROUTES = {"/", "/guide", "/about", "/faq", "/privacy"}
-IGNORED_ROUTE_PREFIXES = ("/room/", "/league/", "/api/")
+IGNORED_HTML_ROUTES = {"/", "/guide", "/about", "/faq", "/privacy", "/games", "/gasoos"}
+IGNORED_ROUTE_PREFIXES = ("/room/", "/league/", "/gasoos/", "/r/", "/shilla/", "/api/")
 
 
 def strip_js_comments_and_strings(text: str) -> str:
@@ -216,6 +216,23 @@ vm.runInNewContext(i18nCode, sandbox);
 const en = sandbox.__TRANSLATIONS.en || {};
 const ar = sandbox.__TRANSLATIONS.ar || {};
 
+let gEn = {};
+let gAr = {};
+const gasoosI18nPath = path.join(pub, "games", "gasoos", "gasoos-i18n.js");
+if (fs.existsSync(gasoosI18nPath)) {
+  const gSandbox = {
+    window: {},
+    document: sandbox.document,
+    localStorage: sandbox.localStorage,
+    CustomEvent: sandbox.CustomEvent,
+  };
+  gSandbox.window = gSandbox;
+  vm.runInNewContext(fs.readFileSync(gasoosI18nPath, "utf8"), gSandbox);
+  const gs = gSandbox.GasoosI18nStrings || {};
+  gEn = gs.EN || {};
+  gAr = gs.AR || {};
+}
+
 const out = {
   enCount: Object.keys(en).length,
   arCount: Object.keys(ar).length,
@@ -244,13 +261,34 @@ for (const k of Object.keys(en)) {
   }
 }
 
-// All HTML data-i18n & data-i18n-placeholder keys must exist directly in i18n.js
+for (const k of Object.keys(gEn)) {
+  if (!(k in gAr) || !String(gAr[k]).trim()) out.missingInAr.push(`gasoos.${k}`);
+}
+for (const k of Object.keys(gAr)) {
+  if (!(k in gEn) || !String(gEn[k]).trim()) out.missingInEn.push(`gasoos.${k}`);
+}
+for (const k of Object.keys(gEn)) {
+  if (!(k in gAr)) continue;
+  const vEn = Array.from(String(gEn[k]).matchAll(/\{([a-zA-Z0-9_]+)\}/g)).map(m => m[1]).sort();
+  const vAr = Array.from(String(gAr[k]).matchAll(/\{([a-zA-Z0-9_]+)\}/g)).map(m => m[1]).sort();
+  if (JSON.stringify(vEn) !== JSON.stringify(vAr)) {
+    out.placeholderMismatches.push({ key: `gasoos.${k}`, en: vEn, ar: vAr });
+  }
+}
+
+// All HTML data-i18n & data-i18n-placeholder keys must exist in i18n.js
+// (games.html and gasoos.html may also use keys from gasoos-i18n.js)
+const combinedEn = Object.assign({}, en, gEn);
+const combinedAr = Object.assign({}, ar, gAr);
+const gasoosPages = new Set(["games.html", "gasoos.html"]);
 for (const hf of fs.readdirSync(pub).filter(f => f.endsWith(".html")).sort()) {
   const txt = fs.readFileSync(path.join(pub, hf), "utf8");
   const keys = new Set(Array.from(txt.matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)).map(m => m[1]));
+  const dictEn = gasoosPages.has(hf) ? combinedEn : en;
+  const dictAr = gasoosPages.has(hf) ? combinedAr : ar;
   for (const k of keys) {
-    if (!(k in en) || !(k in ar)) {
-      out.missingHtmlKeys.push({ file: hf, key: k, inEn: k in en, inAr: k in ar });
+    if (!(k in dictEn) || !(k in dictAr)) {
+      out.missingHtmlKeys.push({ file: hf, key: k, inEn: k in dictEn, inAr: k in dictAr });
     }
   }
 }

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>El Gasoos (الجاسوس) - Egyptian Social Deduction Party Game</title>
+  <meta name="description" content="One secret Egyptian star. One smooth spy trying to blend in. Play El Gasoos (الجاسوس) live with 3–8 friends or pass one phone at the ahwa, free and no login." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="El Gasoos · Cairo Print Arcade" />
+  <meta property="og:title" content="El Gasoos (الجاسوس) - Find the Spy Before They Escape!" />
+  <meta property="og:description" content="Drop slick clues, interrogate your shilla, and expose El Gasoos before their clutch guess steals the round." />
+  <meta property="og:image" content="https://gasoos.mobanhawi.com/assets/gasoos/og-banner.jpg" />
+  <meta property="og:url" content="https://gasoos.mobanhawi.com/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://gasoos.mobanhawi.com/assets/gasoos/og-banner.jpg" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <link rel="icon" type="image/png" href="/assets/gasoos/favicon.png" />
+  <link rel="preload" as="image" href="/assets/gasoos/banner.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=66" />
+  <link rel="stylesheet" href="/theme-print.css?v=66" />
+  <link rel="stylesheet" href="/games/gasoos/gasoos.css?v=66" />
+</head>
+<body class="gasoos-body">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a id="gasoosHomeBrand" href="/gasoos" class="brand brand-link">
+        <img src="/assets/gasoos/logo.png" alt="El Gasoos emblem" class="brand-logo" width="44" height="44" decoding="async" />
+        <div class="brand-text">
+          <h1 data-i18n="gasoosBrand">El Gasoos</h1>
+          <p class="subtitle" data-i18n="gasoosBrandSub">Cairo Noir Social Deduction</p>
+        </div>
+      </a>
+
+      <div class="topbar-actions">
+        <nav class="top-nav" aria-label="Primary links">
+          <a href="/games" class="top-nav-link" data-i18n="navGamesHub">All Games</a>
+        </nav>
+        <button id="btnRulesToggle" class="btn btn-outline btn-sm gasoos-rules-btn" type="button" aria-label="How to play and scoring rules" aria-haspopup="dialog" aria-controls="rulesModal" title="Rules &amp; Scoring">
+          <span aria-hidden="true">?</span>
+        </button>
+        <button id="btnSfxToggle" class="btn btn-outline btn-sm sfx-toggle" type="button" aria-pressed="true" aria-label="Sound effects on" title="Sound effects">
+          <span class="sfx-icon" aria-hidden="true">&#128266;</span>
+        </button>
+        <button id="btnLangToggle" class="btn btn-outline btn-sm lang-toggle" type="button" aria-label="Switch language">
+          <span data-i18n="langToggle">عربي</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="gasoos-main">
+    <!-- Connection / Catalog Banner -->
+    <div id="gasoosStatusBanner" class="gasoos-pill hidden" role="status" aria-live="polite" style="margin-bottom:0.85rem;"></div>
+
+    <!-- VIEW 1: HOME / SETUP -->
+    <section id="viewHome" class="gasoos-view">
+      <div class="gasoos-hero">
+        <div class="gasoos-hero-grid">
+          <div>
+            <div class="gasoos-poster-frame">
+              <img src="/assets/gasoos/banner.webp" alt="El Gasoos Cairo Noir Spy Game" class="gasoos-poster-img" width="1200" height="675" fetchpriority="high" decoding="async" />
+            </div>
+            <span class="gasoos-kicker" data-i18n="gasoosKicker">CAIRO NOIR · SOCIAL DEDUCTION</span>
+            <h2 data-i18n="gasoosHeroTitle">One Star. One Liar. Don't Get Fooled.</h2>
+            <p class="lead" data-i18n="gasoosHeroLead">
+              Everyone knows the secret Egyptian star, except El Gasoos. Drop slick clues, interrogate the shilla, and expose the spy before they guess the name and steal the round.
+            </p>
+            <dl class="process-strip">
+              <div>
+                <dt data-i18n="gasoosStep1Title">1. Peek the Dossier</dt>
+                <dd data-i18n="gasoosStep1Desc">Insiders see the secret star. The Spy gets only a pack (or vibe) hint.</dd>
+              </div>
+              <div>
+                <dt data-i18n="gasoosStep2Title">2. Interrogate the Table</dt>
+                <dd data-i18n="gasoosStep2Desc">Chat out loud at the ahwa or drop crisp text clues live.</dd>
+              </div>
+              <div>
+                <dt data-i18n="gasoosStep3Title">3. Vote &amp; Clutch Guess</dt>
+                <dd data-i18n="gasoosStep3Desc">Catch the spy red-handed, they still get one last shot to guess the star!</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div>
+            <div class="gasoos-card-noir">
+              <div class="gasoos-mode-tabs" role="tablist" aria-label="Game mode">
+                <button id="tabModeLive" class="gasoos-mode-tab active" type="button" role="tab" aria-selected="true" aria-controls="panelLiveSetup" tabindex="0" data-i18n="tabModeLive">
+                  Live Shilla Room (3&#8209;8)
+                </button>
+                <button id="tabModeAhwa" class="gasoos-mode-tab" type="button" role="tab" aria-selected="false" aria-controls="panelAhwaSetup" tabindex="-1" data-i18n="tabModeAhwa">
+                  Ahwa Pass &amp; Play (1&nbsp;Phone)
+                </button>
+              </div>
+
+              <!-- Live Shilla Room Panel -->
+              <div id="panelLiveSetup" role="tabpanel" aria-labelledby="tabModeLive">
+                <span class="gasoos-kicker" data-i18n="liveGasoosKicker">REAL-TIME ROOM</span>
+                <h3 style="margin:0.25rem 0 0.35rem;" data-i18n="liveGasoosTitle">Open a Shilla Room</h3>
+                <p style="margin:0 0 1rem;opacity:0.84;font-size:0.92rem;" data-i18n="liveGasoosHint">
+                  3–8 friends on separate phones or laptops. Instant link, live votes, zero installs.
+                </p>
+
+                <div style="display:grid;gap:0.65rem;">
+                  <input id="livePlayerName" class="gasoos-input" type="text" maxlength="20" autocomplete="nickname" aria-label="Your nickname" data-i18n-placeholder="playerNamePlaceholder" placeholder="Your nickname…" />
+                  <button id="btnCreateRoom" class="gasoos-btn gasoos-btn-crimson" type="button" data-i18n="btnCreateGasoosRoom">
+                    Create Live Room
+                  </button>
+                </div>
+
+                <div class="gasoos-divider">
+                  <span data-i18n="gasoosJoinDivider">or join with a room code</span>
+                </div>
+
+                <form id="joinRoomForm" style="display:flex;gap:0.5rem;">
+                  <input id="joinRoomCode" class="gasoos-input" type="text" maxlength="10" autocapitalize="characters" spellcheck="false" aria-label="Room code" data-i18n-placeholder="gasoosCodePlaceholder" placeholder="CODE (e.g. SPY42)" style="text-transform:uppercase;font-family:var(--font-mono);letter-spacing:0.08em;" />
+                  <button id="btnJoinRoom" class="gasoos-btn gasoos-btn-gold" type="submit" style="white-space:nowrap;" data-i18n="btnJoinGasoos">
+                    Join
+                  </button>
+                </form>
+              </div>
+
+              <!-- Ahwa Pass & Play Panel -->
+              <div id="panelAhwaSetup" class="hidden" role="tabpanel" aria-labelledby="tabModeAhwa">
+                <span class="gasoos-kicker" data-i18n="ahwaKicker">OFFLINE · ONE PHONE</span>
+                <h3 style="margin:0.25rem 0 0.35rem;" data-i18n="ahwaTitle">Ahwa Pass &amp; Play</h3>
+                <p style="margin:0 0 0.9rem;opacity:0.84;font-size:0.92rem;" data-i18n="ahwaHint">
+                  Sitting together at the ahwa or on the couch? Pass one phone around, works 100% offline!
+                </p>
+
+                <div style="margin-bottom:0.85rem;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.45rem;">
+                    <strong style="font-size:0.86rem;" data-i18n="ahwaPlayersLabel">Shilla Players (3&#8209;10)</strong>
+                    <button id="btnAddAhwaPlayer" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="btnAddPlayer">+ Add Player</button>
+                  </div>
+                  <div id="ahwaPlayersList" style="display:grid;gap:0.45rem;"></div>
+                </div>
+
+                <div id="ahwaSettingsMount" class="gasoos-settings-grid"></div>
+
+                <div style="margin-top:1rem;">
+                  <button id="btnStartAhwa" class="gasoos-btn gasoos-btn-gold" type="button" style="width:100%;" data-i18n="btnStartAhwa">
+                    Deal Secret Dossiers
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: LIVE LOBBY -->
+    <section id="viewLobby" class="gasoos-view hidden">
+      <div class="gasoos-room-header">
+        <div>
+          <span class="gasoos-kicker" data-i18n="roomCodeHeading">ROOM CODE</span>
+          <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;margin-top:0.2rem;">
+            <span id="lobbyRoomCode" class="gasoos-code-badge">------</span>
+            <span id="lobbySpectators" class="gasoos-pill hidden"></span>
+            <span id="lobbyConnBadge" class="gasoos-pill"></span>
+          </div>
+        </div>
+        <div class="gasoos-share-row">
+          <button id="btnCopyInvite" class="gasoos-btn gasoos-btn-gold gasoos-btn-sm" type="button" data-i18n="btnCopyInvite">Copy Invite Link</button>
+          <a id="btnWhatsAppInvite" href="#" target="_blank" rel="noopener noreferrer" class="gasoos-btn gasoos-btn-emerald gasoos-btn-sm" style="text-decoration:none;" data-i18n="btnShareWhatsApp">WhatsApp Shilla</a>
+          <button id="btnRenameMe" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm" type="button" aria-haspopup="dialog" aria-controls="renameModal" data-i18n="renameBtn">Edit Name</button>
+          <button id="btnLeaveRoom" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm" type="button" data-i18n="btnLeaveRoom">Leave</button>
+        </div>
+      </div>
+
+      <div id="lobbySeatsGrid" class="gasoos-seats-grid"></div>
+
+      <div class="gasoos-card" style="margin-top:1rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem;">
+          <span class="gasoos-kicker" data-i18n="lobbyBadge">CASE FILE OPEN</span>
+          <span id="lobbySettingsNote" class="gasoos-pill"></span>
+        </div>
+        <div id="lobbySettingsMount" class="gasoos-settings-grid"></div>
+        <div style="margin-top:1.1rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+          <span id="lobbyStartHint" style="font-size:0.9rem;opacity:0.85;"></span>
+          <button id="btnStartLiveGame" class="gasoos-btn gasoos-btn-crimson" type="button" data-i18n="btnStartGame">
+            Deal Dossiers &amp; Start
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: PASS-PHONE PRIVACY SCREEN (Ahwa Mode) -->
+    <section id="viewPassPhone" class="gasoos-view hidden">
+      <div class="gasoos-pass-screen gasoos-card-noir">
+        <span class="gasoos-kicker" data-i18n="passPhoneKicker">NO PEEKING!</span>
+        <p id="passPhoneSub" style="margin:0.4rem 0 0;opacity:0.85;" data-i18n="passPhoneTitle">Hand the phone to</p>
+        <h2 id="passPhoneName" style="margin:0.25rem 0 0.7rem;font-size:2.1rem;">-</h2>
+        <p id="passPhoneWarning" style="margin:0 0 1.4rem;opacity:0.82;"></p>
+        <button id="btnPassConfirm" class="gasoos-btn gasoos-btn-gold" type="button">-</button>
+      </div>
+    </section>
+
+    <!-- VIEW 4: SECRET DOSSIER REVEAL -->
+    <section id="viewReveal" class="gasoos-view hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <span class="gasoos-kicker" data-i18n="dossierTopSecret">TOP SECRET · CASE FILE</span>
+          <h2 id="revealHeading" style="margin:0.15rem 0 0;">-</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <span id="revealRoundPill" class="gasoos-pill"></span>
+          <span id="revealTimerPill" class="gasoos-timer-pill hidden">--s</span>
+        </div>
+      </div>
+
+      <div id="roundTwistBanner" class="gasoos-twist-banner hidden" role="status" aria-live="polite"></div>
+
+      <div class="gasoos-dossier-stage">
+        <div id="dossierCard" class="gasoos-dossier-card" tabindex="0" role="button" aria-pressed="false" aria-label="Hold or press to reveal secret dossier">
+          <div class="gasoos-dossier-cover">
+            <span class="gasoos-stamp stamp-red" data-i18n="dossierTopSecret">TOP SECRET · CASE FILE</span>
+            <h3 id="dossierCoverPlayer" style="margin:0.9rem 0 0.3rem;font-size:1.4rem;"></h3>
+            <p style="margin:0;opacity:0.85;" data-i18n="dossierHoldHint">Press &amp; hold to peek</p>
+          </div>
+          <div class="gasoos-dossier-secret">
+            <img id="dossierArt" class="gasoos-dossier-art" src="/assets/gasoos/card-insider.webp" alt="" width="800" height="600" decoding="async" />
+            <div id="dossierStarPortrait" class="gasoos-star-polaroid hidden"></div>
+            <span id="dossierRoleStamp" class="gasoos-stamp stamp-indigo">-</span>
+            <h3 id="dossierSecretTitle" style="margin:0.55rem 0 0.25rem;font-size:1.65rem;">-</h3>
+            <p id="dossierSecretSub" style="margin:0 0 0.6rem;opacity:0.85;"></p>
+            <div id="dossierMetaBox" style="display:grid;gap:0.4rem;width:100%;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:0.6rem;justify-content:center;margin-top:0.85rem;">
+          <button id="btnDossierToggle" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm" type="button" data-i18n="dossierTapToggle">
+            Tap to Reveal
+          </button>
+          <button id="btnRerollStar" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm hidden" type="button">🔄 Swap Star</button>
+          <button id="btnDossierReady" class="gasoos-btn gasoos-btn-emerald" type="button" data-i18n="btnReadyDossier">
+            Got It - I'm Ready
+          </button>
+        </div>
+      </div>
+
+      <div id="revealSeatsMount" class="gasoos-seats-grid" style="margin-top:1.1rem;"></div>
+    </section>
+
+    <!-- VIEW 5: CLUES / INTERROGATION -->
+    <section id="viewClues" class="gasoos-view hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <span class="gasoos-kicker" data-i18n="cluesKicker">INTERROGATION ROOM</span>
+          <h2 id="cluesHeading" style="margin:0.15rem 0 0;">-</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <span id="cluesRoundPill" class="gasoos-pill"></span>
+          <button id="btnPeekReminder" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="btnPeekReminder">Peek My Card</button>
+        </div>
+      </div>
+
+      <div id="cluesStatusBar" class="gasoos-status-bar gasoos-card">
+        <p id="cluesStatusText" style="margin:0;font-weight:700;flex:1;min-width:0;"></p>
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
+          <span id="cluesTimerPill" class="gasoos-timer-pill hidden">--s</span>
+          <button id="btnSpyHijack" class="gasoos-btn gasoos-hijack-btn hidden" type="button" data-i18n="btnSpyHijack">🚨 Hijack Round!</button>
+          <button id="btnStartVote" class="gasoos-btn gasoos-btn-crimson gasoos-btn-sm" type="button" data-i18n="btnStartVoteNow">Call the Vote</button>
+        </div>
+      </div>
+
+      <div id="cluesTimerDoneBanner" class="gasoos-pill is-error hidden" role="alert" style="margin-top:0.65rem;"></div>
+      <div id="cluesTwistBanner" class="gasoos-twist-banner hidden" role="status" aria-live="polite" style="margin-top:0.65rem;"></div>
+
+      <div id="clueFeedSection" class="gasoos-card" style="margin-top:0.9rem;">
+        <div id="clueOrderStrip" class="gasoos-clue-order hidden" aria-label="Turn order"></div>
+        <div id="clueFeed" class="gasoos-clue-feed"></div>
+        <form id="clueSubmitForm" class="hidden" style="display:flex;gap:0.5rem;margin-top:0.85rem;flex-wrap:wrap;">
+          <input id="clueInput" class="gasoos-input" type="text" maxlength="80" aria-label="Your clue" data-i18n-placeholder="cluePlaceholder" placeholder="Type a sly clue (don't name the star!)…" style="flex:1 1 180px;" />
+          <button id="btnSkipTurn" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm" type="button" data-i18n="btnSkipTurn">Pass Turn</button>
+          <button id="btnSendClue" class="gasoos-btn gasoos-btn-crimson" type="submit" style="white-space:nowrap;" data-i18n="btnSendClue">Drop Clue</button>
+        </form>
+        <p id="clueTurnStatus" style="margin:0.65rem 0 0;font-size:0.9rem;opacity:0.82;"></p>
+      </div>
+
+      <div id="cluesSeatsMount" class="gasoos-seats-grid" style="margin-top:0.9rem;"></div>
+      <p id="cluesSusHint" class="gasoos-sus-hint" data-i18n="cluesSusHint" style="margin:0.45rem 0 0;font-size:0.8rem;opacity:0.78;text-align:center;">Tap a friend to mark Suspect / Safe / Spy!</p>
+
+      <div id="cluesReactionBarWrap" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:0.7rem;margin-top:0.95rem;">
+        <div id="cluesReactionMount"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 6: VOTING -->
+    <section id="viewVoting" class="gasoos-view hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <span class="gasoos-kicker" data-i18n="voteKicker">EMERGENCY BALLOT</span>
+          <h2 id="voteHeading" style="margin:0.15rem 0 0;" data-i18n="voteTitle">Who is El Gasoos?</h2>
+          <p id="voteSub" style="margin:0.25rem 0 0;opacity:0.82;font-size:0.92rem;" data-i18n="voteHint">Lock your secret accusation. Ties keep everyone sweating!</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <span id="voteProgressPill" class="gasoos-pill"></span>
+          <span id="voteTimerPill" class="gasoos-timer-pill hidden">--s</span>
+        </div>
+      </div>
+
+      <div id="voteCard" class="gasoos-card">
+        <div id="voteGrid" class="gasoos-vote-grid"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-top:1rem;">
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;">
+            <button id="btnUndoBallot" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm hidden" type="button" data-i18n="btnUndoBallot">← Undo Last Voter</button>
+            <button id="btnVoteSecondary" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm hidden" type="button"></button>
+          </div>
+          <button id="btnConfirmVote" class="gasoos-btn gasoos-btn-crimson" type="button" disabled data-i18n="btnConfirmVote">Lock Accusation</button>
+        </div>
+        <p id="voteStatusMsg" style="margin:0.75rem 0 0;font-weight:600;"></p>
+      </div>
+
+      <!-- Ahwa Ballot Results / Accusation Reveal Beat -->
+      <div id="ahwaAccusationStage" class="gasoos-card-noir hidden" style="margin-top:0.95rem;">
+        <span class="gasoos-kicker" data-i18n="accusationBeatKicker">BALLOT COUNT</span>
+        <h3 id="ahwaAccusationHeadline" style="margin:0.35rem 0 0.25rem;font-size:1.55rem;">-</h3>
+        <p id="ahwaAccusationSub" style="margin:0 0 0.9rem;opacity:0.88;"></p>
+        <div id="ahwaAccusationTally" style="display:grid;gap:0.45rem;margin-bottom:0.9rem;"></div>
+        <div id="ahwaAccusationBallots" class="gasoos-ballot-list" style="margin-bottom:1rem;"></div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button id="btnAccusationProceed" class="gasoos-btn gasoos-btn-gold" type="button">-</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 7: SPY CLUTCH GUESS -->
+    <section id="viewSpyGuess" class="gasoos-view hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.85rem;">
+        <div>
+          <span class="gasoos-kicker" data-i18n="guessKicker">ONE LAST SHOT</span>
+          <h2 style="margin:0.15rem 0 0;" data-i18n="guessTitle">Spy Clutch Guess!</h2>
+          <p id="guessSubtitle" style="margin:0.25rem 0 0;opacity:0.85;"></p>
+        </div>
+        <span id="guessTimerPill" class="gasoos-timer-pill hidden">--s</span>
+      </div>
+
+      <div id="guessHijackBanner" class="gasoos-twist-banner hidden" role="alert" style="margin-bottom:0.75rem;"></div>
+
+      <div class="gasoos-card-noir" style="margin-bottom:0.95rem;">
+        <div style="display:flex;align-items:center;gap:0.85rem;flex-wrap:wrap;">
+          <img id="guessBanner" src="/assets/gasoos/card-clutch-guess.webp" alt="Spy clutch guess" class="gasoos-guess-banner-img" width="800" height="600" decoding="async" />
+          <div style="flex:1;min-width:0;">
+            <p id="guessInstruction" style="margin:0;font-weight:700;"></p>
+          </div>
+        </div>
+      </div>
+
+      <div id="guessInteractiveWrap">
+        <div id="guessCandidatesGrid" class="gasoos-guess-grid"></div>
+
+        <div class="gasoos-divider">
+          <span data-i18n="guessOrSearch">OR SEARCH ANY STAR</span>
+        </div>
+
+        <div class="gasoos-search-wrap">
+          <input id="guessSearchInput" class="gasoos-input" type="text" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="guessAcMenu" aria-autocomplete="list" aria-label="Search secret star" data-i18n-placeholder="guessSearchPlaceholder" placeholder="Search EN / عربي / Franco (e.g. 3adel emam, mo salah)…" />
+          <div id="guessAcMenu" class="gasoos-ac-menu hidden" role="listbox"></div>
+        </div>
+
+        <div id="guessSelectedPreview" class="gasoos-pill hidden" style="margin-top:0.65rem;"></div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.65rem;margin-top:1rem;">
+          <button id="btnPassGuess" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm" type="button" data-i18n="btnPassGuess">Give Up Guess</button>
+          <button id="btnLockGuess" class="gasoos-btn gasoos-btn-gold" type="button" disabled data-i18n="btnLockGuess">Lock Final Guess</button>
+        </div>
+      </div>
+
+      <div id="guessWaitingWrap" class="gasoos-card hidden" style="padding:1.1rem;">
+        <p id="guessWaitingMsg" style="margin:0 0 0.9rem;font-weight:700;font-size:1.05rem;text-align:center;"></p>
+        <div id="guessReadOnlyWrap" class="hidden">
+          <div class="gasoos-divider">
+            <span data-i18n="guessWatchingCardsTitle">8 Suspects on the Table (Live Watch)</span>
+          </div>
+          <div id="guessReadOnlyGrid" class="gasoos-guess-grid is-readonly"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 8: VERDICT / ROUND OVER / MATCH OVER -->
+    <section id="viewVerdict" class="gasoos-view hidden">
+      <div class="gasoos-verdict-banner">
+        <img id="verdictArt" class="gasoos-verdict-art" src="/assets/gasoos/card-exposed.webp" alt="" width="800" height="600" decoding="async" />
+        <div style="flex:1;min-width:0;">
+          <span id="verdictStamp" class="gasoos-stamp stamp-green stamp-slam">EXPOSED!</span>
+          <h2 id="verdictHeadline" style="margin:0.65rem 0 0.35rem;">-</h2>
+          <p id="verdictSubline" style="margin:0;opacity:0.9;"></p>
+        </div>
+      </div>
+
+      <div id="roundHistoryStrip" class="gasoos-round-history hidden" aria-label="Round history" style="margin-top:0.85rem;"></div>
+
+      <div id="verdictRevealGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0.8rem;margin-top:0.95rem;"></div>
+
+      <div id="verdictTallyMount" class="gasoos-card hidden" style="margin-top:0.9rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.6rem;">
+          <h3 id="verdictTallyHeader" style="margin:0;" data-i18n="voteTallyTitle">Vote Breakdown</h3>
+          <span id="verdictTieBadge" class="gasoos-stamp stamp-red hidden" data-i18n="voteTieBadge">TIE</span>
+        </div>
+        <div id="verdictTallyBars" style="display:grid;gap:0.45rem;"></div>
+      </div>
+
+      <div id="verdictBallotsMount" class="gasoos-card hidden" style="margin-top:0.9rem;">
+        <h3 style="margin:0 0 0.6rem;" data-i18n="ballotRevealTitle">The Ballots</h3>
+        <div id="verdictBallotsList" class="gasoos-ballot-list"></div>
+      </div>
+
+      <div id="verdictAwardsMount" class="gasoos-card hidden" style="margin-top:0.9rem;">
+        <h3 style="margin:0 0 0.65rem;" data-i18n="awardsTitle">Shilla Roast Awards</h3>
+        <div id="verdictAwardsList" style="display:flex;flex-wrap:wrap;gap:0.55rem;"></div>
+      </div>
+
+      <div class="gasoos-card" style="margin-top:0.9rem;">
+        <h3 style="margin:0 0 0.65rem;" data-i18n="leaderboardTitle">Case File Standings</h3>
+        <div id="verdictLeaderboard" class="gasoos-leaderboard"></div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:0.6rem;margin-top:1rem;justify-content:space-between;align-items:center;">
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;">
+          <button id="btnShareReceipt" class="gasoos-btn gasoos-btn-gold" type="button" data-i18n="btnShareReceipt">Story Card (9:16)</button>
+          <button id="btnVerdictLeave" class="gasoos-btn gasoos-btn-ghost" type="button" data-i18n="btnLeaveRoom">Leave</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.55rem;">
+          <button id="btnEditAhwaRoster" class="gasoos-btn gasoos-btn-ghost hidden" type="button" data-i18n="btnEditAhwaRoster">Edit Roster / Settings</button>
+          <button id="btnNextRound" class="gasoos-btn gasoos-btn-crimson" type="button" data-i18n="btnNextRound">Next Round</button>
+          <button id="btnPlayAgain" class="gasoos-btn gasoos-btn-emerald hidden" type="button" data-i18n="btnPlayAgain">Play Again</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="gasoos-footer">
+      <p data-i18n="hubFooter">Free forever · No login · Works on mobile &amp; desktop in English and Egyptian Arabic.</p>
+    </footer>
+  </main>
+
+  <!-- Floating Reaction Tray -->
+  <div id="reactionTray" class="gasoos-reaction-tray" aria-live="polite"></div>
+
+  <!-- Rules & Scoring Modal -->
+  <div id="rulesModal" class="gasoos-modal hidden" role="dialog" aria-modal="true" aria-labelledby="rulesModalTitle">
+    <div class="gasoos-modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.75rem;">
+        <h3 id="rulesModalTitle" style="margin:0;" data-i18n="rulesModalTitle">How to Play &amp; Scoring</h3>
+        <button id="btnCloseRulesModal" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="close">Close</button>
+      </div>
+      <div style="display:grid;gap:0.75rem;font-size:0.9rem;line-height:1.5;">
+        <div class="gasoos-card" style="padding:0.75rem;box-shadow:none;">
+          <strong data-i18n="rulesObjTitle">Roles</strong>
+          <p style="margin:0.3rem 0 0;" data-i18n="rulesObjInsider"></p>
+          <p style="margin:0.3rem 0 0;" data-i18n="rulesObjSpy"></p>
+        </div>
+        <div class="gasoos-card" style="padding:0.75rem;box-shadow:none;">
+          <strong data-i18n="rulesHintTitle">What Vibe Hint Shows</strong>
+          <p style="margin:0.3rem 0 0;" data-i18n="rulesHintBody"></p>
+        </div>
+        <div class="gasoos-card" style="padding:0.75rem;box-shadow:none;">
+          <strong data-i18n="rulesTieTitle">Why Ties = Spy Escapes</strong>
+          <p style="margin:0.3rem 0 0;" data-i18n="rulesTieBody"></p>
+        </div>
+        <div class="gasoos-card" style="padding:0.75rem;box-shadow:none;">
+          <strong data-i18n="rulesScoringTitle">Exact Scoring</strong>
+          <ul style="margin:0.35rem 0 0;padding-inline-start:1.2rem;display:grid;gap:0.3rem;">
+            <li data-i18n="rulesScoreCaught"></li>
+            <li data-i18n="rulesScoreEscape"></li>
+            <li data-i18n="rulesScoreClutch"></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Rename Modal -->
+  <div id="renameModal" class="gasoos-modal hidden" role="dialog" aria-modal="true" aria-labelledby="renameModalTitle">
+    <div class="gasoos-modal-box" style="max-width:380px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.75rem;">
+        <h3 id="renameModalTitle" style="margin:0;" data-i18n="renameModalTitle">Change Your Nickname</h3>
+        <button id="btnCloseRenameModal" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="close">Close</button>
+      </div>
+      <form id="renameForm" style="display:grid;gap:0.75rem;">
+        <input id="renameInput" class="gasoos-input" type="text" maxlength="20" autocomplete="nickname" aria-label="New nickname" data-i18n-placeholder="renameInputPlaceholder" placeholder="Your nickname…" />
+        <div style="display:flex;justify-content:flex-end;gap:0.5rem;">
+          <button id="btnCancelRename" class="gasoos-btn gasoos-btn-ghost gasoos-btn-sm" type="button" data-i18n="cancel">Cancel</button>
+          <button id="btnSaveRename" class="gasoos-btn gasoos-btn-gold gasoos-btn-sm" type="submit" data-i18n="renameSaveBtn">Save Name</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Card Peek Modal (during clues) -->
+  <div id="peekModal" class="gasoos-modal hidden" role="dialog" aria-modal="true" aria-labelledby="peekModalTitle">
+    <div class="gasoos-modal-box">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.65rem;">
+        <h3 id="peekModalTitle" style="margin:0;" data-i18n="dossierTopSecret">TOP SECRET · CASE FILE</h3>
+        <button id="btnClosePeekModal" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="close">Close</button>
+      </div>
+      <div id="peekModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Ahwa Privacy Re-Peek / Spy Hijack Picker Modal -->
+  <div id="repeekModal" class="gasoos-modal hidden" role="dialog" aria-modal="true" aria-labelledby="repeekModalTitle">
+    <div class="gasoos-modal-box" style="max-width:420px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.45rem;">
+        <h3 id="repeekModalTitle" style="margin:0;" data-i18n="repeekModalTitle">Forgot Your Card?</h3>
+        <button id="btnCloseRepeekModal" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="close">Close</button>
+      </div>
+      <p id="repeekModalSub" style="margin:0 0 0.85rem;font-size:0.88rem;opacity:0.82;" data-i18n="repeekModalSub">Pass the phone privately: tap your name to peek your role again.</p>
+      <div id="repeekList" class="gasoos-repeek-list"></div>
+    </div>
+  </div>
+
+  <!-- 9:16 Case File Receipt Modal -->
+  <div id="receiptModal" class="gasoos-modal hidden" role="dialog" aria-modal="true" aria-labelledby="receiptModalTitle">
+    <div class="gasoos-modal-box" style="max-width:440px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;margin-bottom:0.7rem;">
+        <h3 id="receiptModalTitle" style="margin:0;" data-i18n="receiptTitle">Case File Ready to Print</h3>
+        <button id="btnCloseReceiptModal" class="gasoos-btn gasoos-btn-ghost gasoos-btn-xs" type="button" data-i18n="receiptCloseBtn">Close</button>
+      </div>
+      <div style="background:#0e1014;border-radius:8px;padding:0.5rem;display:flex;justify-content:center;max-height:58vh;overflow:hidden;">
+        <img id="receiptPreviewImg" alt="El Gasoos 9:16 Case File Receipt" style="max-height:55vh;width:auto;max-width:100%;border-radius:4px;" />
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:0.55rem;margin-top:0.85rem;">
+        <button id="btnDownloadReceipt" class="gasoos-btn gasoos-btn-gold" type="button" style="flex:1;" data-i18n="receiptDownloadBtn">Save / Share PNG</button>
+        <a id="btnWhatsAppReceipt" href="#" target="_blank" rel="noopener noreferrer" class="gasoos-btn gasoos-btn-emerald" style="flex:1;text-decoration:none;text-align:center;" data-i18n="receiptWhatsAppBtn">Share on WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="gasoosToast" class="gasoos-toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Exact Script Load Order -->
+  <script src="/compat.js?v=66"></script>
+  <script src="/i18n.js?v=66"></script>
+  <script src="/sfx.js?v=66"></script>
+  <script src="/core/game-registry.js?v=66"></script>
+  <script src="/core/fuzzy-search.js?v=66"></script>
+  <script src="/core/room-client.js?v=66"></script>
+  <script src="/core/print-canvas.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-i18n.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-sfx.js?v=66"></script>
+  <script src="/games/gasoos/gasoos-receipt.js?v=66"></script>
+  <script src="/games/gasoos/gasoos.js?v=66"></script>
+</body>
+</html>

@@ -14,7 +14,19 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/", "/about", "/faq", "/privacy", "/room/*", "/league/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/",
+      "/about",
+      "/faq",
+      "/privacy",
+      "/room",
+      "/room/*",
+      "/league/*",
+      "/games",
+      "/gasoos",
+      "/gasoos/*"
+    ]
   },
   "durable_objects": {
     "bindings": [
@@ -25,6 +37,10 @@
       {
         "name": "LEAGUE_ROOM",
         "class_name": "LeagueRoom"
+      },
+      {
+        "name": "GAME_ROOM",
+        "class_name": "GameRoom"
       }
     ]
   },
@@ -36,6 +52,10 @@
     {
       "tag": "v2",
       "new_sqlite_classes": ["LeagueRoom"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["GameRoom"]
     }
   ],
   "analytics_engine_datasets": [
@@ -47,6 +67,7 @@
   "routes": [
     { "pattern": "eltashkeela.com", "custom_domain": true },
     { "pattern": "www.eltashkeela.com", "custom_domain": true },
-    { "pattern": "paper-pitch.mobanhawi.com", "custom_domain": true }
+    { "pattern": "paper-pitch.mobanhawi.com", "custom_domain": true },
+    { "pattern": "gasoos.mobanhawi.com", "custom_domain": true }
   ]
 }

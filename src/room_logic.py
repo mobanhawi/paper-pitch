@@ -16,37 +16,20 @@ import unicodedata
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ROOM_CODE_RE = re.compile(r"^[A-Z2-9]{4,10}$")
-
-CANONICAL_HOST = "eltashkeela.com"
-REDIRECT_LEGACY_HOSTS = frozenset({
-    "www.eltashkeela.com",
-    "paper-pitch.mobanhawi.com",
-})
-
-ALLOWED_TELEMETRY_EVENTS = frozenset({
-    "room_created",
-    "room_joined",
-    "draft_started",
-    "draft_completed",
-    "demo_started",
-    "manual_started",
-    "sim_run",
-    "sim_shared",
-    "landing_view",
-    "first_pick",
-    "sim_viewed",
-    "daily_completed",
-    "daily_shared",
-    "rematch_clicked",
-    "lang_switched",
-})
-ALLOWED_TELEMETRY_MODES = frozenset({"1v1", "solo", "league", "ghost", "daily", "demo", "manual"})
-ALLOWED_TELEMETRY_FORMATS = frozenset({"5v5", "11v11"})
-ALLOWED_SHARE_CHANNELS = frozenset({"link", "whatsapp", "png"})
-
-DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+from platform_core import (
+    ALLOWED_SHARE_CHANNELS,
+    ALLOWED_TELEMETRY_EVENTS,
+    ALLOWED_TELEMETRY_FORMATS,
+    ALLOWED_TELEMETRY_MODES,
+    CANONICAL_HOST,
+    DATE_KEY_RE,
+    REDIRECT_LEGACY_HOSTS,
+    ROOM_ALPHABET,
+    ROOM_CODE_RE,
+    get_canonical_redirect_url,
+    normalize_referrer_source,
+    normalize_telemetry_path,
+)
 
 ALLOWED_EMOJIS = frozenset({"⚽", "🔥", "🏆", "😱", "👏", "😂", "🇪🇬", "💪"})
 VALID_POSITIONS = frozenset({
@@ -121,15 +104,6 @@ AUTO_PICK_POOL: list[dict[str, Any]] = [
     {"id": "haaland", "name": "Erling Haaland", "club": "Manchester City", "nation": "Norway", "pos": "ST", "ovr": 91, "pac": 89, "sho": 94, "pas": 70, "dri": 81, "def": 45, "phy": 90, "gk": 16, "wiki": "Erling_Haaland"},
     {"id": "mbappe", "name": "Kylian Mbappé", "club": "Real Madrid", "nation": "France", "pos": "ST", "ovr": 92, "pac": 97, "sho": 91, "pas": 82, "dri": 93, "def": 36, "phy": 78, "gk": 14, "wiki": "Kylian_Mbappé"},
 ]
-
-
-def get_canonical_redirect_url(url: str) -> str | None:
-    """Return canonical https://eltashkeela.com URL if request arrived on a legacy/www host."""
-    parts = urlsplit(str(url or ""))
-    host = (parts.hostname or "").lower()
-    if host not in REDIRECT_LEGACY_HOSTS:
-        return None
-    return urlunsplit(("https", CANONICAL_HOST, parts.path or "/", parts.query, ""))
 
 
 def sanitize_telemetry_event(payload: Any) -> dict[str, Any] | None:
@@ -316,38 +290,6 @@ def render_squad_og_svg(params: dict[str, Any]) -> str:
         '</g>'
         '</svg>'
     )
-
-
-def normalize_telemetry_path(path: str) -> str:
-    """Bucket request paths to low-cardinality routes without room codes or query strings."""
-    clean = urlsplit(str(path or "")).path.strip().lower()
-    if not clean or clean == "/":
-        return "/"
-    if len(clean) > 1 and clean.endswith("/"):
-        clean = clean.rstrip("/")
-    if clean in {"/about", "/faq", "/privacy"}:
-        return clean
-    if clean == "/room" or clean.startswith("/room/"):
-        return "/room"
-    if clean == "/league" or clean.startswith("/league/"):
-        return "/league"
-    if clean == "/api" or clean.startswith("/api/"):
-        return "/api"
-    return ""
-
-
-def normalize_referrer_source(referer: str) -> str:
-    """Extract only a sanitized referrer hostname (no path, query, or PII)."""
-    raw = str(referer or "").strip()
-    if not raw:
-        return "direct"
-    host = (urlsplit(raw).hostname or "").strip().lower()
-    if host.startswith("www."):
-        host = host[4:]
-    if not host or host == CANONICAL_HOST or host in REDIRECT_LEGACY_HOSTS:
-        return "direct"
-    sanitized = re.sub(r"[^a-z0-9.-]+", "", host)[:40]
-    return sanitized or "direct"
 
 
 def build_analytics_datapoint(
